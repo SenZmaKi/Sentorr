@@ -7,6 +7,7 @@ import '../../../../backup/notifier.dart';
 import '../../../../settings/models.dart';
 import '../../../../settings/notifier.dart';
 import '../../../components/buttons.dart';
+import '../../../components/confirm_dialog.dart';
 import '../../../shared/theme/theme.dart';
 import '../../../shared/title_format.dart';
 import '../settings_controls.dart';
@@ -34,6 +35,17 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
     if (mounted && merged) {
       setState(() => _note = 'Merged the backup into your history');
     }
+  }
+
+  Future<void> _disconnect() async {
+    final ok = await confirm(
+      context,
+      title: 'Disconnect Google Drive?',
+      message:
+          'Syncing stops on this device. Backups already in your Drive stay.',
+      confirmLabel: 'Disconnect',
+    );
+    if (ok) await ref.read(backupProvider.notifier).disconnect();
   }
 
   @override
@@ -107,7 +119,7 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
                       const SizedBox(width: Space.s8),
                       SButton.ghost(
                         label: 'Disconnect',
-                        onPressed: backup.busy ? null : notifier.disconnect,
+                        onPressed: backup.busy ? null : _disconnect,
                       ),
                     ],
                   )

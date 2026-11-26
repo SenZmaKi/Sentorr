@@ -6,6 +6,7 @@ import '../../../library/models.dart';
 import '../../../smart_downloads/controller.dart';
 import '../../components/buttons.dart';
 import '../../components/cards/card_parts.dart';
+import '../../components/confirm_dialog.dart';
 import '../../components/progress_track.dart';
 import '../../shared/download_actions.dart';
 import '../../shared/verify_download.dart';
@@ -41,14 +42,14 @@ class DownloadRow extends ConsumerWidget {
     },
     onTap: () => ref.playDownload(entry),
     actions: entry.origin == LibraryOrigin.smart
-        ? _smartActions(ref)
+        ? _smartActions(context, ref)
         : _actions(context, ref),
     compact: compact,
   );
 
   /// Smart downloads come and go on their own: the viewer keeps one or
   /// lets another be picked instead.
-  List<Widget> _smartActions(WidgetRef ref) => [
+  List<Widget> _smartActions(BuildContext context, WidgetRef ref) => [
     SIconButton(
       icon: Icons.bookmark_add_outlined,
       tooltip: 'Keep download',
@@ -57,7 +58,15 @@ class DownloadRow extends ConsumerWidget {
     SIconButton(
       icon: Icons.close_rounded,
       tooltip: 'Remove and pick something else',
-      onPressed: () => ref.read(smartDownloadsProvider).remove(entry.id),
+      onPressed: () async {
+        final ok = await confirm(
+          context,
+          title: 'Remove this download?',
+          message: 'Its file is deleted and something else is picked instead.',
+          confirmLabel: 'Remove',
+        );
+        if (ok) await ref.read(smartDownloadsProvider).remove(entry.id);
+      },
     ),
   ];
 

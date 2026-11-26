@@ -128,7 +128,17 @@ class ContinueWatchingShelf extends ConsumerWidget {
           onTap: () => ref.resume(entry),
           // A suggested next episode is not in the history to remove.
           onRemove: editable && entry.position > Duration.zero
-              ? () => history.remove(entry.key)
+              ? () async {
+                  final ok = await confirm(
+                    context,
+                    title: 'Remove ${show.title}?',
+                    message:
+                        'Its watch progress is forgotten and it plays from '
+                        'the start next time.',
+                    confirmLabel: 'Remove',
+                  );
+                  if (ok) await history.remove(entry.key);
+                }
               : null,
           preview: entry.isEpisode ? null : _preview(ref, show),
         );

@@ -5,6 +5,7 @@ import '../../../../settings/models.dart';
 import '../../../../settings/notifier.dart';
 import '../../../../smart_downloads/controller.dart';
 import '../../../components/buttons.dart';
+import '../../../components/confirm_dialog.dart';
 import '../../../components/toggle.dart';
 import '../settings_controls.dart';
 import '../settings_group.dart';
@@ -65,7 +66,15 @@ class SmartDownloadGroup extends ConsumerWidget {
           keywords: 'remove delete reset',
           trailing: SButton(
             label: 'Clear',
-            onPressed: () => ref.read(smartDownloadsProvider).clear(),
+            onPressed: () async {
+              final ok = await confirm(
+                context,
+                title: 'Clear smart downloads?',
+                message: 'Their files are deleted. Downloads you chose to keep stay.',
+                confirmLabel: 'Clear',
+              );
+              if (ok) await ref.read(smartDownloadsProvider).clear();
+            },
           ),
         ),
       ],

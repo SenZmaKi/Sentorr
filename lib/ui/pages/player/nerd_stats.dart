@@ -9,6 +9,7 @@ import '../../../player/diagnostics.dart';
 import '../../../player/engine.dart';
 import '../../../settings/notifier.dart';
 import '../../../shared/persistence/app_paths.dart';
+import '../../components/confirm_dialog.dart';
 import '../../shared/theme/theme.dart';
 import 'nerd_stats_controls.dart';
 import 'nerd_stats_rows.dart';
@@ -113,7 +114,19 @@ class _NerdStatsState extends ConsumerState<NerdStats> {
     widget.onRecordingChanged(true);
   }
 
-  void _discard() {
+  Future<void> _discard() async {
+    final recording = _recorder.recording;
+    if (recording != null &&
+        !recording.exported &&
+        !await confirm(
+          context,
+          title: 'Discard recording?',
+          message: "It hasn't been exported and can't be recovered.",
+          confirmLabel: 'Discard',
+        )) {
+      return;
+    }
+    if (!mounted) return;
     setState(_recorder.discard);
     widget.onRecordingChanged(false);
   }

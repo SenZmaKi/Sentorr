@@ -47,6 +47,8 @@ void main() {
       expect(find.byTooltip('Mark season 2 unwatched'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.remove_done_rounded));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Mark unwatched'));
+      await tester.pumpAndSettle();
       expect(find.byIcon(Icons.done_all_rounded), findsOneWidget);
       expect(find.byTooltip('Mark season 2 watched'), findsOneWidget);
       expect(

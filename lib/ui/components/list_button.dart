@@ -12,6 +12,7 @@ import '../../settings/models.dart';
 import '../../settings/notifier.dart';
 import '../shared/title_icons.dart';
 import 'buttons.dart';
+import 'confirm_dialog.dart';
 import 'menu.dart';
 
 /// Puts [title] on one of the viewer's lists, or moves or takes it off.
@@ -46,7 +47,7 @@ class ListButton extends ConsumerWidget {
             'Remove from lists',
             icon: Icons.close_rounded,
             destructive: true,
-            onPressed: () => lists.set(title, null),
+            onPressed: () => removeFromLists(context, ref, title),
           ),
       ],
       builder: (context, menu) => compact
@@ -95,4 +96,19 @@ class ListButton extends ConsumerWidget {
         ),
     ];
   }
+}
+
+/// Takes [title] off the viewer's lists once confirmed.
+Future<void> removeFromLists(
+  BuildContext context,
+  WidgetRef ref,
+  ImdbTitle title,
+) async {
+  final ok = await confirm(
+    context,
+    title: 'Remove ${title.title} from your lists?',
+    message: 'Any new-episode notifications and downloads set for it stop too.',
+    confirmLabel: 'Remove',
+  );
+  if (ok) await ref.read(watchListsProvider.notifier).set(title, null);
 }

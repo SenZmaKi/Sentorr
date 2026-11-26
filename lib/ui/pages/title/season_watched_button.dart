@@ -5,6 +5,7 @@ import '../../../imdb/models.dart';
 import '../../../lists/mark_watched.dart';
 import '../../../shared/errors/error_reports.dart';
 import '../../components/buttons.dart';
+import '../../components/confirm_dialog.dart';
 
 /// Marks a season watched or clears its watched status.
 class SeasonWatchedButton extends ConsumerStatefulWidget {
@@ -30,6 +31,16 @@ class _SeasonWatchedButtonState extends ConsumerState<SeasonWatchedButton> {
   bool _busy = false;
 
   Future<void> _mark(bool seen) async {
+    if (seen &&
+        !await confirm(
+          context,
+          title: 'Mark season ${widget.season} unwatched?',
+          message: 'Its episodes are no longer marked as seen.',
+          confirmLabel: 'Mark unwatched',
+        )) {
+      return;
+    }
+    if (!mounted) return;
     setState(() => _busy = true);
     try {
       final marker = ref.read(seasonMarkerProvider);

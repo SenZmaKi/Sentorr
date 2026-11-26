@@ -5,10 +5,10 @@ import '../../../following/auto_downloads.dart';
 import '../../../following/models.dart';
 import '../../../following/notifier.dart';
 import '../../../following/tracked.dart';
-import '../../../lists/notifier.dart';
 import '../../../settings/models.dart';
 import '../../../settings/notifier.dart';
 import '../../components/buttons.dart';
+import '../../components/list_button.dart';
 import '../../components/motion.dart';
 import '../../components/toggle.dart';
 import '../../components/skeleton.dart';
@@ -84,9 +84,7 @@ class NewEpisodesPanel extends ConsumerWidget {
                   SIconButton(
                     icon: Icons.close_rounded,
                     tooltip: 'Remove from Watching',
-                    onPressed: () => ref
-                        .read(watchListsProvider.notifier)
-                        .set(s.series, null),
+                    onPressed: () => removeFromLists(context, ref, s.series),
                   ),
                 ],
               ),

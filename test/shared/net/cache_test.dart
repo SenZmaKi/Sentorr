@@ -39,6 +39,7 @@ void main() {
                           'node': {
                             'id': 'tt$first',
                             'titleText': {'text': 'Title $first'},
+                            'titleType': {'id': 'movie'},
                           },
                         },
                       ],

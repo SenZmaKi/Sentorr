@@ -21,11 +21,13 @@ class FakeTorrents implements DownloadTorrents {
   @override
   Future<List<int>> verify(String hash) async {
     verifications++;
+    await verificationGate?.future;
     if (failVerification) throw StateError('disk verification failed');
     if (verifiedBytes != null) byHash[hash]!.done = verifiedBytes!;
     return [0, byHash[hash]!.done];
   }
 
+  Completer<void>? verificationGate;
   int verifications = 0;
   int? verifiedBytes;
   bool failVerification = false;

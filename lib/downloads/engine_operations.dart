@@ -10,7 +10,8 @@ class _DownloadAttempt {
 }
 
 extension DownloadEngineOperations on DownloadQueue {
-  Future<void> _tick() async {
+  Future<List<Future<void>>> _tick() async {
+    final checks = <Future<void>>[];
     final failure = torrents.failure;
     if (failure != null) {
       var changed = false;
@@ -27,7 +28,7 @@ extension DownloadEngineOperations on DownloadQueue {
       } else {
         _publish();
       }
-      return;
+      return checks;
     }
     var changed = false;
     final snapshots = {for (final t in torrents.torrents) t.infoHash: t};
@@ -48,15 +49,10 @@ extension DownloadEngineOperations on DownloadQueue {
         uploadedBefore: _uploadBefore[id] ?? 0,
       );
       if (next.isDone && previous.status != DownloadStatus.paused) {
-        try {
+        if (next.seedingStartedAt == null) {
+          checks.add(_verifyCompletion(next, _attempts[id]!));
+        } else {
           next = await _finish(next);
-        } catch (error, stack) {
-          _log.warning('Download verification failed', error, stack);
-          await _release(previous);
-          next = previous.withStatus(
-            DownloadStatus.failed,
-            error: 'Could not verify downloaded data: $error',
-          );
         }
       }
       changed |= next.status != previous.status;
@@ -73,6 +69,59 @@ extension DownloadEngineOperations on DownloadQueue {
     } else {
       _publish();
     }
+    return checks;
+  }
+
+  /// Disk checks can take minutes. Wait outside the command queue so pause,
+  /// cancel and other downloads remain responsive, then apply to this owner
+  /// only: a cancelled or replaced attempt must never be completed later.
+  Future<void> _verifyCompletion(
+    DownloadItem item,
+    _DownloadAttempt attempt,
+  ) async {
+    List<int>? bytes;
+    Object? failure;
+    try {
+      bytes = await torrents.verify(item.infoHash!);
+    } catch (error, stack) {
+      _log.warning('Download verification failed', error, stack);
+      failure = error;
+    }
+    if (_disposed) return;
+    await _serial(() async {
+      if (!identical(_attempts[item.id], attempt) ||
+          !_attached.contains(item.id)) {
+        return;
+      }
+      final current = _item(item.id);
+      if (failure != null) {
+        await _release(current);
+        _replace(
+          current.withStatus(
+            DownloadStatus.failed,
+            error: 'Could not verify downloaded data: $failure',
+          ),
+        );
+      } else {
+        var next = current.copyWith(
+          files: [
+            for (final f in current.files)
+              DownloadFileProgress(
+                f.index,
+                f.path,
+                f.totalBytes,
+                f.index < bytes!.length ? bytes[f.index] : 0,
+              ),
+          ],
+        );
+        if (next.isDone && next.status != DownloadStatus.paused) {
+          next = await _finish(next);
+        }
+        _replace(next);
+      }
+      _reconcile();
+      await _commit();
+    });
   }
 
   // Starting sharing records that all selected files finished downloading.

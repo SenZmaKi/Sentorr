@@ -55,10 +55,30 @@ void main() {
     final muted = await resolveAudioSelection(
       AudioTrack.no(),
       const [],
-      readNativeId: () async => '1',
+      readNativeId: () async => null,
     );
     expect(muted?.id, 'no');
   });
+
+  test(
+    'native selection overrides an explicit requested audio track',
+    () async {
+      const english = AudioTrack('3', null, 'eng');
+      const russian = AudioTrack('1', null, 'rus');
+      final selected = await resolveAudioSelection(english, const [
+        english,
+        russian,
+      ], readNativeId: () async => '1');
+      expect(selected, russian);
+      expect(
+        await resolveAudioSelection(english, const [
+          english,
+          russian,
+        ], readNativeId: () async => 'no'),
+        AudioTrack.no(),
+      );
+    },
+  );
 
   test(
     'audio restore matches description when native IDs differ on receiver',

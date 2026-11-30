@@ -95,7 +95,8 @@ class TorrentPlayback {
       onChoose: ({subtitle, enabled}) => saveSelection?.call(
         (s) => s.copyWith(subtitle: subtitle, captionsEnabled: enabled),
       ),
-      defaultEnabled: bufferSettings?.call().captionsEnabled ?? false,
+      defaultEnabledForItem: () =>
+          bufferSettings?.call().captionsEnabled ?? false,
       preferredLanguage: () => bufferSettings?.call().subtitleLanguage ?? '',
     );
     _watchPeer();

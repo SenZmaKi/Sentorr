@@ -39,7 +39,7 @@ class StreamingSettings {
     return start < Duration.zero ? Duration.zero : start;
   }
 
-  /// Initial caption intent for a new player session.
+  /// Initial caption intent for each item without a saved override.
   final bool captionsEnabled;
 
   /// Preferred caption language; empty accepts any language.

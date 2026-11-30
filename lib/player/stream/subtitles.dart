@@ -36,6 +36,7 @@ class PlaybackSubtitles extends ChangeNotifier {
   PlaybackSubtitles(
     this.player, {
     bool? defaultEnabled,
+    this.defaultEnabledForItem,
     this.preferredLanguage,
     this.saved,
     this.onChoose,
@@ -47,6 +48,7 @@ class PlaybackSubtitles extends ChangeNotifier {
     });
   }
   final bool? _defaultEnabled;
+  final bool Function()? defaultEnabledForItem;
   final ItemPlaybackPreferences? Function()? saved;
   final void Function({TrackPreference? subtitle, bool? enabled})? onChoose;
   final String Function()? preferredLanguage;
@@ -58,6 +60,8 @@ class PlaybackSubtitles extends ChangeNotifier {
   int? selectedFile;
   SubtitleTrack? _embedded;
   String? _applied, _selectedKey;
+  String? _language;
+  ItemPlaybackPreferences? _preference;
   final _imports = <String, SubtitleTrack>{};
   Set<String>? _originalTrackIds;
   final _sidecarTitles = <String>{};
@@ -113,6 +117,8 @@ class PlaybackSubtitles extends ChangeNotifier {
     _originalTrackIds = null;
     _sidecarTitles.clear();
     _opened = false;
+    _language = null;
+    _preference = null;
     if (saved != null) _explicit = false;
     notifyListeners();
     return _commands;
@@ -180,6 +186,8 @@ class PlaybackSubtitles extends ChangeNotifier {
   }
 
   void opened() {
+    _language = trackLanguage(preferredLanguage?.call() ?? '', null);
+    _preference = saved?.call();
     _opened = true;
     final track = player.state.track.subtitle;
     if (track.id != 'no' && track.id != 'auto') {
@@ -188,7 +196,8 @@ class PlaybackSubtitles extends ChangeNotifier {
     }
     if (!_explicit) {
       enabled =
-          saved?.call()?.captionsEnabled ??
+          _preference?.captionsEnabled ??
+          defaultEnabledForItem?.call() ??
           _defaultEnabled ??
           (_embedded != null);
     }
@@ -253,7 +262,7 @@ class PlaybackSubtitles extends ChangeNotifier {
   }
 
   void _chooseDefault() {
-    final stored = saved?.call()?.subtitle;
+    final stored = (_opened ? _preference : saved?.call())?.subtitle;
     if (stored != null) {
       if (stored.file) {
         final match = files
@@ -265,9 +274,12 @@ class PlaybackSubtitles extends ChangeNotifier {
           return;
         }
       } else {
-        final match = embedded
+        final matches = embedded
             .where((t) => stored.matches(t.id, t.title, t.language))
-            .firstOrNull;
+            .toList();
+        final match =
+            matches.where((t) => t.id == stored.id).firstOrNull ??
+            matches.firstOrNull;
         if (match != null) {
           _embedded = match;
           selectedFile = null;
@@ -275,8 +287,9 @@ class PlaybackSubtitles extends ChangeNotifier {
         }
       }
     }
-    final preference = preferredLanguage?.call() ?? '';
-    final language = trackLanguage(preference, null);
+    final language = _opened
+        ? _language
+        : trackLanguage(preferredLanguage?.call() ?? '', null);
     if (language != null) {
       final match = embedded
           .where((t) => trackLanguage(t.title, t.language) == language)

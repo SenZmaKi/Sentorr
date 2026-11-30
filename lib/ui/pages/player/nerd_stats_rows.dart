@@ -127,6 +127,7 @@ class NerdStatsSnapshot {
     'viewportHeight': viewport.height.round(),
     'devicePixelRatio': pixelRatio,
     for (final key in PlaybackDiagnostics.video) key: _d.typed(key),
+    for (final key in PlaybackDiagnostics.audio) key: _d.typed(key),
     // Resident memory: leaks and pressure show as a climb over a session.
     'memoryBytes': ProcessInfo.currentRss,
     ..._network.metrics,

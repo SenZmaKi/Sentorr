@@ -60,6 +60,7 @@ class PlaybackDiagnostics extends ChangeNotifier {
   };
   static const properties = [
     ...video,
+    ...audio,
     'demuxer-cache-duration',
     'video-bitrate',
     'audio-bitrate',
@@ -70,6 +71,14 @@ class PlaybackDiagnostics extends ChangeNotifier {
     'current-tracks/sub/lang',
     'current-tracks/sub/external',
     'sub-delay',
+  ];
+
+  /// Native selection, independent of MediaKit's requested track state.
+  static const audio = [
+    'aid',
+    'current-tracks/audio/id',
+    'current-tracks/audio/lang',
+    'current-tracks/audio/title',
   ];
 
   /// Decode and presentation readouts, recorded under their mpv names.

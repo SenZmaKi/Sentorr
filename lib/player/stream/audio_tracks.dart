@@ -25,9 +25,13 @@ class PlaybackAudio {
   bool _opened = false, _explicit = false;
   int _generation = 0;
   String? _applied;
+  String? _language;
+  TrackPreference? _preference;
   Future<void> _commands = Future.value();
 
   void opened() {
+    _language = trackLanguage(preferredLanguage(), null);
+    _preference = saved?.call();
     _opened = true;
     _applyDefault();
   }
@@ -36,6 +40,8 @@ class PlaybackAudio {
     _generation++;
     _opened = _explicit = false;
     _applied = null;
+    _language = null;
+    _preference = null;
     // Restore native default selection before opening another file.
     _select(AudioTrack.auto());
     return _commands;
@@ -49,24 +55,27 @@ class PlaybackAudio {
 
   void _applyDefault() {
     if (!_opened || _explicit) return;
-    final preference = saved?.call();
+    final preference = _preference;
     if (preference?.id == 'no') {
       if (_applied != 'no') _select(AudioTrack.no());
       return;
     }
-    final restored = player.state.tracks.audio
+    final matches = player.state.tracks.audio
         .where(
           (t) =>
               t.id != 'auto' &&
               t.id != 'no' &&
               preference?.matches(t.id, t.title, t.language) == true,
         )
-        .firstOrNull;
+        .toList();
+    final restored =
+        matches.where((t) => t.id == preference?.id).firstOrNull ??
+        matches.firstOrNull;
     if (restored != null) {
       if (restored.id != _applied) _select(restored);
       return;
     }
-    final language = trackLanguage(preferredLanguage(), null);
+    final language = _language;
     if (language == null) return;
     final match = player.state.tracks.audio
         .where(

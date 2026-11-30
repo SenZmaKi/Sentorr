@@ -8,7 +8,7 @@ import '../../components/section_header.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import 'menu_rows.dart';
-import 'audio_selection.dart';
+import 'track_selection.dart';
 import 'track_labels.dart';
 import 'player_actions.dart';
 import 'player_ui.dart';
@@ -68,11 +68,11 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
                 builder: (context, tracks) => PlayerValue(
                   stream: p.stream.track,
                   initial: p.state.track,
-                  builder: (context, reportedTrack) => AudioSelection(
+                  builder: (context, reportedTrack) => PlayerTrackSelection(
                     player: p,
                     tracks: tracks,
                     track: reportedTrack,
-                    builder: (audio) => PlayerValue(
+                    builder: (selectedTrack) => PlayerValue(
                       stream: p.stream.rate,
                       initial: p.state.rate,
                       builder: (context, rate) => Column(
@@ -80,17 +80,17 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
                         children: switch (widget.actions.ui.settingsPage) {
                           PlayerSettingsPage.root => _root(
                             tracks,
-                            reportedTrack.copyWith(audio: audio),
+                            selectedTrack,
                             rate,
                           ),
                           PlayerSettingsPage.speed => _speed(rate),
                           PlayerSettingsPage.audio => _audio(
                             tracks,
-                            reportedTrack.copyWith(audio: audio),
+                            selectedTrack,
                           ),
                           PlayerSettingsPage.subtitles => _subtitles(
                             tracks,
-                            reportedTrack,
+                            selectedTrack,
                           ),
                           PlayerSettingsPage.sleep => _sleep(),
                         },

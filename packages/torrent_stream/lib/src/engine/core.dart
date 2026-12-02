@@ -137,6 +137,9 @@ class EngineCore {
     holder.wanted
       ..clear()
       ..addAll(files);
+    if (entry.storage == TorrentStorage.kept) {
+      await entry.streamFiles.keep(files);
+    }
     await entry.applyWanted((ready) => waitUntil(entry.lifetime, ready));
     publish();
   }
@@ -170,6 +173,10 @@ class EngineCore {
     );
     if (file.size == 0 || (file.flags & 1) != 0) {
       throw ArgumentError('Select a nonempty, non-pad file');
+    }
+    if (entry.storage == TorrentStorage.kept &&
+        !entry.owners.values.any((o) => o.wanted.contains(index))) {
+      await entry.streamFiles.record(index, file.path);
     }
     entry.materialized.add(index);
     await entry.disk.exclusive(
@@ -281,6 +288,16 @@ class EngineCore {
       rethrow;
     } catch (_) {
       // A failed handle is already gone from libtorrent's point of view.
+    }
+    if (entry.storage == TorrentStorage.kept && !deleteFiles) {
+      // Native handles must be gone before deleting physical stream files.
+      // Invalidate resume state first: its bitmap still includes these pieces.
+      await entry.streamFiles.clean(
+        invalidate: () async {
+          final resume = resumeFile(entry.savePath, entry.infoHash);
+          if (await resume.exists()) await resume.delete();
+        },
+      );
     }
     _torrents.remove(entry.infoHash);
     for (final folder in entry.temporary) {

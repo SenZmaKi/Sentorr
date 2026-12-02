@@ -95,8 +95,21 @@ extension EngineStorage on EngineCore {
       }
       entry.lifetime.check();
     }
+    final promoted =
+        entry.storage != TorrentStorage.kept && storage == TorrentStorage.kept;
     entry.savePath = directory;
     entry.storage = storage;
+    if (promoted) {
+      final wanted = {for (final owner in entry.owners.values) ...owner.wanted};
+      for (final index in entry.materialized.difference(wanted)) {
+        await entry.streamFiles.record(
+          index,
+          entry.files[index].path,
+          moved: true,
+        );
+      }
+      await entry.streamFiles.keep(wanted);
+    }
     final left = [...entry.temporary];
     entry.temporary.clear();
     for (final folder in left) {

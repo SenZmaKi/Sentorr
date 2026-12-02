@@ -10,6 +10,7 @@ import 'cancellation.dart';
 import 'file_ranges.dart';
 import 'piece_scheduler.dart';
 import 'stream_host.dart';
+import 'stream_files.dart';
 
 /// Normal libtorrent priority for files downloaded in full.
 const wantedPriority = 4;
@@ -39,6 +40,7 @@ class TorrentEntry {
   // Materialize streamed files instead of storing their bytes in .parts.
   // Keep this choice for the entry lifetime, independently of download demand.
   final materialized = <int>{};
+  late final streamFiles = StreamFiles(() => savePath, infoHash);
   Set<int>? _appliedMaterialized;
 
   /// Engine-created folders to delete when the torrent leaves.

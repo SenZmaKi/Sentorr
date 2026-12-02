@@ -266,6 +266,11 @@ class TorrentEngine {
     await _command('closeStream', {'stream': stream});
   }
 
+  /// Evicts journaled streams only when native storage has no owners.
+  Future<bool> evictStreams(String infoHash, String directory) async =>
+      await _command('evictStreams', {'hash': infoHash, 'directory': directory})
+          as bool;
+
   /// Drops [owner]'s hold and streams; the last owner removes the torrent.
   Future<void> release(
     String infoHash,

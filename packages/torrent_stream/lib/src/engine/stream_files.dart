@@ -15,7 +15,14 @@ class StreamFiles {
 
   Future<Map<int, String>> _read() async {
     if (!await _journal.exists()) return {};
-    final data = jsonDecode(await _journal.readAsString()) as Map;
+    final String text;
+    try {
+      text = await _journal.readAsString();
+    } on FileSystemException {
+      if (!await _journal.exists()) return {};
+      rethrow;
+    }
+    final data = jsonDecode(text) as Map;
     return data.map(
       (key, value) => MapEntry(int.parse(key as String), value as String),
     );
@@ -52,8 +59,23 @@ class StreamFiles {
     await _write(files);
   });
 
-  /// Called only after native torrent removal. Failed deletes remain journaled
-  /// for a later retry, including after a process restart.
+  /// Persistent ownership survives native torrent release and process restarts.
+  Future<Map<int, String>> paths() => _tail.then((_) => _read());
+
+  Future<int> size() async {
+    var bytes = 0;
+    for (final relative in (await paths()).values) {
+      final file = _file(relative);
+      try {
+        if (await file.exists()) bytes += await file.length();
+      } on FileSystemException {
+        // Ownership can transfer or eviction finish while measuring.
+      }
+    }
+    return bytes;
+  }
+
+  /// The cache calls this only for eviction/clear, once no native owners remain.
   Future<void> clean({required Future<void> Function() invalidate}) =>
       _serial(() async {
         final files = await _read();
@@ -88,4 +110,16 @@ class StreamFiles {
     _tail = result.then((_) {}, onError: (Object _) {});
     return result;
   }
+}
+
+/// Eviction is serialized against native adds by the engine when it is running.
+Future<void> evictSharedStreamFiles(String hash, String directory) async {
+  await StreamFiles(() => directory, hash).clean(
+    invalidate: () async {
+      for (final suffix in ['resume']) {
+        final file = File(p.join(directory, '.$hash.$suffix'));
+        if (await file.exists()) await file.delete();
+      }
+    },
+  );
 }

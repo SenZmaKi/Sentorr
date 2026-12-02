@@ -326,20 +326,23 @@ final playbackEngineProvider = Provider.autoDispose<PlaybackEngine>((ref) {
       final source = session.source;
       final snapshot = session.engine.torrent(session.infoHash ?? '');
       if (source is TorrentMetadataSource &&
-          snapshot?.storage == TorrentStorage.cached) {
+          snapshot != null &&
+          (snapshot.storage == TorrentStorage.cached ||
+              snapshot.storage == TorrentStorage.kept)) {
         final release = stream.candidate.release;
         unawaited(
           ref
               .read(torrentCacheProvider)
               .remember(
                 stream.item.id,
-                snapshot!.savePath,
+                snapshot.savePath,
                 ReusableTorrent.fromFile(
                   release,
                   stream.stream.file,
                   item: stream.item,
                 ),
                 source.bytes,
+                shared: snapshot.storage == TorrentStorage.kept,
               )
               .then((_) => pinCachedPlayback(ref, stream, snapshot.savePath))
               .catchError((Object error, StackTrace stack) {

@@ -16,6 +16,7 @@ import 'metadata_hash_cache.dart';
 import 'tracker_policy.dart';
 import 'snapshot_equality.dart';
 import 'stream_host.dart';
+import 'stream_files.dart';
 import 'torrent_entry.dart';
 
 part 'adds.dart';
@@ -289,21 +290,18 @@ class EngineCore {
     } catch (_) {
       // A failed handle is already gone from libtorrent's point of view.
     }
-    if (entry.storage == TorrentStorage.kept && !deleteFiles) {
-      // Native handles must be gone before deleting physical stream files.
-      // Invalidate resume state first: its bitmap still includes these pieces.
-      await entry.streamFiles.clean(
-        invalidate: () async {
-          final resume = resumeFile(entry.savePath, entry.infoHash);
-          if (await resume.exists()) await resume.delete();
-        },
-      );
-    }
     _torrents.remove(entry.infoHash);
     for (final folder in entry.temporary) {
       await deleteSoon(folder);
     }
   }
+
+  Future<bool> evictStreams(String hash, String directory) =>
+      _serialize(hash, () async {
+        if (_torrents.containsKey(hash)) return false;
+        await evictSharedStreamFiles(hash, directory);
+        return true;
+      });
 
   Future<void> close() async {
     if (_closed) return;

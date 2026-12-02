@@ -145,7 +145,7 @@ class TorrentStreamSession {
           : '${config.cacheDirectory}/$retained',
       storage: retained == null
           ? TorrentStorage.temporary
-          : TorrentStorage.cached,
+          : config.retainedStorage,
       peers: peers,
     );
     // Close may come while adding; the hold it creates is still released.

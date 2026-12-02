@@ -5,6 +5,7 @@ import '../player/models.dart';
 import '../player/session.dart';
 import '../player/stream/reusable_torrent.dart';
 import '../player/stream/session_config.dart';
+import '../player/stream/torrent_cache.dart';
 import '../sync/shared_streams.dart';
 import '../watching/notifier.dart';
 import 'planner.dart';
@@ -36,18 +37,25 @@ class StreamDownloads {
           .firstOrNull
           ?.release,
     );
-    Future<bool> saveCached(CachedTorrent cached) =>
-        cache.reuse(cached, () async {
-          await planner.downloadStream(
-            item,
-            cached.torrent,
-            metadata: cached.torrent.fileIndex == null
-                ? null
-                : await cachedTorrentMetadata(cached.directory).readAsBytes(),
-            directory: cached.directory,
-            storage: TorrentStorage.cached,
-          );
-        });
+    Future<bool> saveCached(CachedTorrent cached) async {
+      final shared = await cache.sharedDirectoryFor(
+        cached.torrent.release.infoHash,
+      );
+      return cache.reuse(cached, () async {
+        await planner.downloadStream(
+          item,
+          cached.torrent,
+          metadata: cached.torrent.fileIndex == null
+              ? null
+              : await cachedTorrentMetadata(
+                  cached.directory,
+                  hash: cached.torrent.release.infoHash,
+                ).readAsBytes(),
+          directory: cached.directory,
+          storage: shared != null ? TorrentStorage.kept : TorrentStorage.cached,
+        );
+      });
+    }
 
     if (live != null && source is TorrentMetadataSource) {
       final session = live.session;

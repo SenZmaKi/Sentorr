@@ -10,6 +10,7 @@ import '../player/stream/file_choice.dart';
 import '../player/stream/offline_source.dart';
 import '../player/stream/reusable_torrent.dart';
 import '../player/stream/session_config.dart';
+import '../player/stream/torrent_cache.dart';
 import '../sync/shared_streams.dart';
 import '../torrents/engine.dart';
 import '../torrents/resolution_models.dart';
@@ -68,11 +69,15 @@ Future<SharedStream?> openCachedStream(
   if (item == null) return null;
   final release = await cache.acquire(cached);
   if (release == null) return null;
+  final shared = await cache.sharedDirectoryFor(hash);
   final session = TorrentStreamSession(
     engine: ref.read(torrentEngineProvider),
     config: TorrentStreamConfig(
-      cacheDirectory: p.dirname(cached.directory),
-      retainedDirectory: p.basename(cached.directory),
+      cacheDirectory: shared ?? p.dirname(cached.directory),
+      retainedDirectory: shared != null ? '.' : p.basename(cached.directory),
+      retainedStorage: shared != null
+          ? TorrentStorage.kept
+          : TorrentStorage.cached,
       readAheadBytes: 2 * 1024 * 1024,
       pieceCacheBytes: 0,
     ),

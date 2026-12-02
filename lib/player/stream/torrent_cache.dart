@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as path;
+import 'package:torrent_stream/torrent_stream.dart';
 
 import '../../shared/persistence/directory_size.dart';
 import '../../shared/persistence/json_file_store.dart';
@@ -12,6 +13,7 @@ import '../../torrents/models.dart';
 import 'reusable_torrent.dart';
 
 part 'torrent_cache_entry.dart';
+part 'torrent_cache_shared.dart';
 
 final _log = Logger('sentorr.player.cache');
 
@@ -21,7 +23,18 @@ final _log = Logger('sentorr.player.cache');
 /// when it was watched; the least recently watched go first. Only folders
 /// it recorded, and sessions' leftover temporary folders, are ever deleted.
 class TorrentCache {
-  TorrentCache(this.index, {required this.budget});
+  TorrentCache(
+    this.index, {
+    required this.budget,
+    this.active,
+    this.evictShared,
+  });
+
+  final Future<bool> Function(String hash, String directory)? evictShared;
+
+  /// Native storage must be released before evicting files from a mixed folder.
+  final bool Function(String hash)? active;
+  final _pendingShared = <String>{};
 
   /// Prefix the streaming engine gives sessions that keep nothing.
   static const temporaryPrefix = 'torrent-stream-';
@@ -81,10 +94,12 @@ class TorrentCache {
   }) async {
     final limit = budget();
     bool held(_Entry e) =>
-        e.hash == playing || _pins.containsKey(_key(e.directory));
+        e.hash == playing ||
+        _pins.containsKey(_key(e.directory)) ||
+        (e.shared && (active?.call(e.hash) ?? false));
     final sizes = <_Entry, int>{};
     for (final e in entries) {
-      final size = await directorySize(e.directory);
+      final size = await _entrySize(e);
       sizes[e] = e.hash == playing && reserve > size ? reserve : size;
     }
     // Too big to keep on their own: they go whatever else is kept.
@@ -96,8 +111,10 @@ class TorrentCache {
     final evicted = <_Entry>[];
     for (final e in entries.reversed) {
       if (held(e)) continue;
-      if (oversized(e)) {
+      if ((e.shared && _pendingShared.contains(_sharedKey(e))) ||
+          oversized(e)) {
         evicted.add(e);
+        if (!oversized(e)) total -= sizes[e]!;
       } else if (total > limit) {
         evicted.add(e);
         total -= sizes[e]!;
@@ -105,8 +122,7 @@ class TorrentCache {
     }
     for (final e in evicted) {
       _log.info('Evicting kept torrent ${e.hash} from ${e.root}');
-      entries.remove(e);
-      await _delete(e.directory);
+      if (await _deleteEntry(e)) entries.remove(e);
     }
     return evicted.isNotEmpty;
   }
@@ -115,23 +131,30 @@ class TorrentCache {
     String itemId,
     String directory,
     ReusableTorrent torrent,
-    Uint8List metadata,
-  ) => _serial(() async {
+    Uint8List metadata, {
+    bool shared = false,
+  }) => _serial(() async {
     final entries = await _read();
-    final entry = entries
+    final hash = torrent.release.infoHash.toLowerCase();
+    var entry = entries
         .where(
-          (e) =>
-              path.equals(e.directory.path, directory) &&
-              e.hash == torrent.release.infoHash.toLowerCase(),
+          (e) => e.hash == hash && path.equals(e.directory.path, directory),
         )
         .firstOrNull;
+    if (shared) entry = await _share(entries, hash, directory);
     if (entry == null || !await entry.directory.exists()) return;
-    await cachedTorrentMetadata(directory).writeAsBytes(metadata);
-    entries[entries.indexOf(entry)] = _Entry(
-      entry.hash,
-      entry.root,
-      entry.usedAt,
-      {...entry.items, itemId: torrent},
+    await cachedTorrentMetadata(
+      directory,
+      hash: hash,
+      shared: shared,
+    ).writeAsBytes(metadata);
+    entries.remove(entry);
+    entries.insert(
+      0,
+      _Entry(entry.hash, entry.root, DateTime.now(), {
+        ...entry.items,
+        itemId: torrent,
+      }, sharedDirectory: entry.sharedDirectory),
     );
     // The file playing is known now: make room for all of it.
     await _trim(entries, playing: entry.hash, reserve: torrent.size);
@@ -226,8 +249,17 @@ class TorrentCache {
 
   Future<bool> _hasPayload(_Entry entry, ReusableTorrent torrent) async {
     final dir = entry.directory.path;
+    if (entry.shared) {
+      final paths = await StreamFiles(() => dir, entry.hash).paths();
+      if (torrent.fileIndex == null ||
+          paths[torrent.fileIndex] != torrent.filePath) {
+        return false;
+      }
+    }
     if (torrent.filePath case final filePath?) {
-      if (!await cachedTorrentMetadata(dir).exists()) return false;
+      if (!await cachedTorrentMetadata(dir, hash: entry.hash).exists()) {
+        return false;
+      }
       final file = path.normalize(path.join(dir, filePath));
       if (path.isWithin(dir, file) && await File(file).exists()) return true;
     }
@@ -247,6 +279,9 @@ class TorrentCache {
   /// Bytes on disk for kept torrents and leftovers under [roots].
   Future<int> size(Iterable<String> roots) => _serial(() async {
     var total = 0;
+    for (final e in await _read()) {
+      if (e.shared) total += await _entrySize(e);
+    }
     for (final d in await _folders(roots)) {
       total += await directorySize(d);
     }
@@ -255,33 +290,25 @@ class TorrentCache {
 
   /// Deletes every kept torrent and leftover under [roots].
   Future<void> clear(Iterable<String> roots) => _serial(() async {
+    final entries = await _read();
+    final deferred = <_Entry>[];
+    for (final e in entries.where((e) => e.shared)) {
+      if ((active?.call(e.hash) ?? false) ||
+          _pins.containsKey(_key(e.directory))) {
+        _pendingShared.add(_sharedKey(e));
+        deferred.add(e);
+      } else if (!await _deleteEntry(e)) {
+        _pendingShared.add(_sharedKey(e));
+        deferred.add(e);
+      }
+    }
     final folders = await _folders(roots);
     _log.info('Clearing ${folders.length} kept torrent folders');
     for (final d in folders) {
       await _delete(d);
     }
-    await _write(const []);
+    await _write(deferred);
   });
-
-  Future<List<Directory>> _folders(Iterable<String> roots) async {
-    final kept = {
-      for (final e in await _read())
-        path.normalize(path.absolute(e.directory.path)),
-      ..._pins.keys,
-    }.map(Directory.new).toList();
-    final leftovers = <Directory>[];
-    for (final root in {...roots, for (final d in kept) d.parent.path}) {
-      final dir = Directory(root);
-      if (!await dir.exists()) continue;
-      await for (final child in dir.list(followLinks: false)) {
-        if (child is Directory &&
-            path.basename(child.path).startsWith(temporaryPrefix)) {
-          leftovers.add(child);
-        }
-      }
-    }
-    return [...kept, ...leftovers];
-  }
 
   Future<List<_Entry>> _read() async {
     final json = await index.read();

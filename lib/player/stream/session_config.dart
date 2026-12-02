@@ -3,11 +3,12 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:path/path.dart' as p;
+import 'package:logging/logging.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:torrent_stream/torrent_stream.dart';
 
 import '../../app/services.dart';
-import '../../library/notifier.dart';
+import '../../torrents/engine.dart';
 import '../../settings/notifier.dart';
 import '../../shared/persistence/json_file_store.dart';
 import '../../torrents/models.dart';
@@ -17,10 +18,32 @@ import 'reusable_torrent.dart';
 import 'torrent_cache.dart';
 
 final torrentCacheProvider = Provider<TorrentCache>((ref) {
+  final engine = ref.watch(torrentEngineProvider);
   final cache = TorrentCache(
     JsonFileStore(ref.watch(appPathsProvider).torrentCacheIndexFile),
     budget: () => ref.read(settingsProvider).streaming.torrentBudgetBytes,
+    active: (hash) => engine.torrent(hash) != null,
+    evictShared: engine.evictStreams,
   );
+  String? previous;
+  final subscription = engine.states.listen((torrents) {
+    final key = torrents
+        .map(
+          (t) =>
+              '${t.infoHash}:${t.storage}:${t.savePath}:${t.owners}:${t.streams.map((s) => s.id).join(',')}:${t.fileBytes.fold<int>(0, (sum, n) => sum + n) ~/ (1024 * 1024)}',
+        )
+        .join('|');
+    if (key == previous) return;
+    previous = key;
+    unawaited(
+      cache.reconcile(torrents).catchError((Object error, StackTrace stack) {
+        Logger('sentorr.player.cache')
+            .warning('Could not reconcile shared streams', error, stack);
+      }),
+    );
+  });
+  ref.onDispose(subscription.cancel);
+  unawaited(cache.trim());
   ref.listen(settingsProvider.select((s) => s.streaming.torrentBudgetBytes), (
     before,
     now,
@@ -71,17 +94,16 @@ Future<TorrentStreamConfig> sessionConfigFor(
 ) async {
   final s = ref.read(settingsProvider).streaming;
   final cache = ref.read(torrentCacheProvider);
+  final shared = await cache.sharedDirectoryFor(release.infoHash);
   final existing = await cache.directoryFor(release.infoHash);
-  final root = existing == null
-      ? ref.read(torrentDirectoryProvider)
-      : p.dirname(existing);
-  // A download keeps its own files; the cache would only hold a copy.
-  final downloaded = ref
-      .read(libraryProvider)
-      .any((e) => e.infoHash == release.infoHash);
-  final retained = downloaded
-      ? null
-      : await ref.read(torrentCacheProvider).use(root, release.infoHash);
+  final String root =
+      shared ??
+      (existing == null
+          ? ref.read(torrentDirectoryProvider)
+          : p.dirname(existing));
+  final retained = shared != null
+      ? '.'
+      : await cache.use(root, release.infoHash);
   return TorrentStreamConfig(
     cacheDirectory: root,
     // Small urgent read window while media duration is still being discovered.
@@ -93,6 +115,9 @@ Future<TorrentStreamConfig> sessionConfigFor(
     metadataTimeout: Duration(seconds: s.metadataTimeoutSeconds),
     pieceTimeout: Duration(seconds: s.pieceTimeoutSeconds),
     retainedDirectory: retained,
+    retainedStorage: shared != null
+        ? TorrentStorage.kept
+        : TorrentStorage.cached,
   );
 }
 
@@ -106,7 +131,7 @@ Future<Uint8List> streamMetadataFor(
       .read(torrentCacheProvider)
       .directoryFor(release.infoHash);
   if (directory != null) {
-    final file = cachedTorrentMetadata(directory);
+    final file = cachedTorrentMetadata(directory, hash: release.infoHash);
     if (await file.exists()) {
       final bytes = await file.readAsBytes();
       try {

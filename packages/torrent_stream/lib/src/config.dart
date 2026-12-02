@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'engine_models.dart';
+
 enum TorrentTransport { tcpOnly, mixedTcpUtp }
 
 enum TorrentProxyKind { none, socks5, socks4, http }
@@ -130,6 +132,7 @@ class TorrentStreamConfig {
     this.prepareContainer = true,
     this.downloadAheadMinutes = 10,
     this.retainedDirectory,
+    this.retainedStorage = TorrentStorage.cached,
   }) {
     if (!Directory(cacheDirectory).isAbsolute ||
         downloadAheadMinutes < 0 ||
@@ -159,6 +162,9 @@ class TorrentStreamConfig {
   /// close, so a later session for the same torrent reuses what was
   /// downloaded. Null gives each session a temporary child, removed on close.
   final String? retainedDirectory;
+
+  /// Shared download folders stay persistent; the caller evicts only journaled streams.
+  final TorrentStorage retainedStorage;
 
   StreamOptions get streamOptions => StreamOptions(
     readAheadBytes: readAheadBytes,

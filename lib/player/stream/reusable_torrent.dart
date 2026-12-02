@@ -79,5 +79,13 @@ class ReusableTorrent {
 
 typedef CachedTorrent = ({ReusableTorrent torrent, String directory});
 
-File cachedTorrentMetadata(String directory) =>
-    File(p.join(directory, '.sentorr-source.torrent'));
+File cachedTorrentMetadata(
+  String directory, {
+  String? hash,
+  bool shared = false,
+}) {
+  final specific = File(p.join(directory, '.$hash.source.torrent'));
+  return hash != null && (shared || specific.existsSync())
+      ? specific
+      : File(p.join(directory, '.sentorr-source.torrent'));
+}

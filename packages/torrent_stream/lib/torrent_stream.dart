@@ -7,3 +7,5 @@ export 'src/engine_models.dart';
 export 'src/models.dart';
 export 'src/session.dart';
 export 'src/source.dart';
+
+export 'src/engine/stream_files.dart';

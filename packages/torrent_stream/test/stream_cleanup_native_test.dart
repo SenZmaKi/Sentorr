@@ -8,7 +8,7 @@ import 'engine_support.dart';
 
 void main() {
   test(
-    'promoted season pack removes streamed siblings after native release',
+    'promoted season pack retains streamed siblings until explicit cache eviction',
     () async {
       final root = await Directory.systemTemp.createTemp('stream-cleanup-');
       final pack = await Directory('${root.path}/pack').create();
@@ -75,8 +75,12 @@ void main() {
         // Moving already-kept storage must not reclassify a saved file
         // just because its download owner has finished.
         await engine.move(hash, destination);
+        expect(await engine.evictStreams(hash, destination), isFalse);
         await engine.release(hash, 'viewer');
         expect(await File('$destination/${saved.path}').readAsBytes(), bytes);
+        expect(await File('$destination/${before.path}').exists(), isTrue);
+        expect(await extra.exists(), isTrue);
+        expect(await engine.evictStreams(hash, destination), isTrue);
         expect(await File('$destination/${before.path}').exists(), isFalse);
         expect(await extra.exists(), isFalse);
         expect(await File('$destination/.$hash.resume').exists(), isFalse);
@@ -90,6 +94,8 @@ void main() {
         await engine.metadata(hash);
         await watch(after.index);
         await engine.release(hash, 'viewer');
+        expect(await extra.exists(), isTrue);
+        expect(await engine.evictStreams(hash, destination), isTrue);
         expect(await extra.exists(), isFalse);
         expect(await File('$destination/${saved.path}').exists(), isTrue);
       } finally {

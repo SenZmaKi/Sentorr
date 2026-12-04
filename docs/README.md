@@ -19,6 +19,7 @@ for implementation conventions. [DESIGN.md](../DESIGN.md) owns UI rules.
 
 ## Operations and validation
 
+- [Linux AppImage packaging and clean startup checks](../tool/linux/README.md).
 - [Release signing](signing-keys.md), [nightly releases](nightly-releases.md)
   and [Android Drive OAuth](android-drive-oauth.md).
 - [macOS native playback](playback/MACOS_NATIVE_PLAYBACK.md).

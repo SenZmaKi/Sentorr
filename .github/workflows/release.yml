@@ -338,7 +338,8 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends \
-            file clang cmake ninja-build libayatana-appindicator3-dev libgtk-3-dev libsecret-1-dev pkg-config libmpv-dev
+            file clang cmake ninja-build glib-networking gsettings-desktop-schemas shared-mime-info hicolor-icon-theme \
+            libayatana-appindicator3-dev libgtk-3-dev libsecret-1-dev pkg-config libmpv-dev
 
       - uses: actions/setup-python@v6
         with:
@@ -397,12 +398,21 @@ jobs:
           fi
           cp linux/com.sentorr.sentorr.desktop "$app_dir/$desktop_id.desktop"
           cp assets/images/sentorr-icon.png "$app_dir/$desktop_id.png"
+          # Shell variables below must expand when AppRun executes.
+          # shellcheck disable=SC2016
           printf '%s\n' \
             '#!/bin/sh' \
             'export LD_LIBRARY_PATH="$APPDIR/usr/bin/lib:${LD_LIBRARY_PATH:-}"' \
+            'export XDG_DATA_DIRS="$APPDIR/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"' \
+            'export GSETTINGS_SCHEMA_DIR="$APPDIR/usr/share/glib-2.0/schemas"' \
+            'export GIO_MODULE_DIR="$APPDIR/usr/bin/lib/gio/modules"' \
+            'export GDK_PIXBUF_MODULEDIR="$APPDIR/usr/bin/lib/gdk-pixbuf-2.0/2.10.0/loaders"' \
+            'export GDK_PIXBUF_MODULE_FILE="$APPDIR/usr/bin/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache"' \
             'exec "$APPDIR/usr/bin/sentorr" "$@"' \
             > "$app_dir/AppRun"
           chmod 755 "$app_dir/AppRun"
+
+          bash tool/linux/bundle-appimage.sh "$app_dir" "$APPIMAGE_ARCHITECTURE"
 
           curl --fail --location --retry 4 --retry-all-errors \
             "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-${APPIMAGE_ARCHITECTURE}.AppImage" \
@@ -512,7 +522,7 @@ jobs:
             destination="$release_dir/Sentorr-${VERSION}-${architecture}.apk"
             test -f "$source"
             cp "$source" "$destination"
-            build_tools="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+            build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -n 1)"
             "$ANDROID_HOME/build-tools/$build_tools/apksigner" verify --verbose "$destination"
             (cd "$release_dir" && sha256sum "$(basename "$destination")" > "$(basename "$destination").sha256")
           done

@@ -14,6 +14,7 @@ import 'package:sentorr/library/notifier.dart';
 import 'package:sentorr/library/planner.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/settings/models.dart';
+import 'package:sentorr/settings/notifier.dart';
 import 'package:sentorr/shared/persistence/json_file_store.dart';
 import 'package:sentorr/smart_downloads/controller.dart';
 import 'package:sentorr/smart_downloads/dismissals.dart';
@@ -42,6 +43,9 @@ class _Planner extends FakePlanner {
   final String root;
   late ProviderContainer container;
 
+  /// Runs after each pick lands, e.g. to change settings mid-run.
+  Future<void> Function()? afterPick;
+
   @override
   Future<TorrentCandidate?> download(
     PlaybackItem item, {
@@ -67,8 +71,16 @@ class _Planner extends FakePlanner {
             reason: reason,
           ),
         );
+    await afterPick?.call();
     return null;
   }
+}
+
+/// Applies changes at once, without the settings file or side effects.
+class _Settings extends SettingsNotifier {
+  @override
+  Future<void> update(AppSettings Function(AppSettings current) change) async =>
+      state = change(state);
 }
 
 void main() {
@@ -104,6 +116,7 @@ void main() {
             ),
           ),
         ),
+        settingsProvider.overrideWith(_Settings.new),
         backgroundHoldProvider.overrideWithValue(hold),
         ...watchHistoryOverrides(history ?? [watched(_finished)]),
         ...followedSeriesOverrides(),
@@ -228,5 +241,24 @@ void main() {
     await smart.refill();
     expect(c.read(libraryProvider.notifier).entry('tt11'), isNotNull);
     expect(smartIds(c), ['tt12'], reason: 'kept ones are not in the reserve');
+  });
+
+  test('a run fills to the target as it is now', () async {
+    // The run kept the target it started with, filling past a lowered one.
+    final c = container(target: 270);
+    planner.afterPick = () => c
+        .read(settingsProvider.notifier)
+        .update((s) => s.copyWith(smart: s.smart.copyWith(targetMinutes: 90)));
+    await c.read(smartDownloadsProvider).refill();
+    expect(planner.planned, ['tt11']);
+  });
+
+  test('turning off during a run stops it picking', () async {
+    final c = container(target: 270);
+    planner.afterPick = () => c
+        .read(settingsProvider.notifier)
+        .update((s) => s.copyWith(smart: s.smart.copyWith(enabled: false)));
+    await c.read(smartDownloadsProvider).refill();
+    expect(planner.planned, ['tt11']);
   });
 }

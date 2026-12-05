@@ -15,9 +15,10 @@ class AutoDownloadGroup extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final f = ref.watch(settingsProvider.select((s) => s.following));
-    void edit(FollowingSettings Function(FollowingSettings) change) => ref
-        .read(settingsProvider.notifier)
-        .update((a) => a.copyWith(following: change(a.following)));
+    Future<void> edit(FollowingSettings Function(FollowingSettings) change) =>
+        ref
+            .read(settingsProvider.notifier)
+            .update((a) => a.copyWith(following: change(a.following)));
     return SettingsGroup(
       title: 'Auto-download',
       description:
@@ -46,10 +47,11 @@ class AutoDownloadGroup extends ConsumerWidget {
               AutoDownload.all => 'Every series',
             },
             semanticLabel: 'Download new episodes',
-            onChanged: (m) {
-              edit((f) => f.copyWith(autoDownload: m));
+            onChanged: (m) async {
+              // The check reads the settings, so only once they are saved.
+              await edit((f) => f.copyWith(autoDownload: m));
               if (m != AutoDownload.off) {
-                ref.read(autoDownloadsProvider).checkAll();
+                await ref.read(autoDownloadsProvider).checkAll();
               }
             },
           ),

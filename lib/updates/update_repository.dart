@@ -78,9 +78,6 @@ class UpdateRepository {
   Future<void> savePrepared(PreparedUpdate prepared) =>
       JsonFileStore(paths.updateStateFile).write(prepared.toJson());
 
-  Future<void> clearPrepared() async {
-    if (await paths.updateStateFile.exists()) {
-      await paths.updateStateFile.delete();
-    }
-  }
+  Future<void> clearPrepared() =>
+      JsonFileStore(paths.updateStateFile).delete();
 }

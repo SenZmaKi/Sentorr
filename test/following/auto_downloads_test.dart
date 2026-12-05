@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/app/services.dart';
@@ -49,6 +50,21 @@ final _imdb = FakeImdbRepository(
     'tt2/2': [_episode(2, 1, _past), _episode(2, 2, _future)],
   },
 );
+
+/// Hands out the same next-page cursor forever.
+class _LoopingImdb extends FakeImdbRepository {
+  _LoopingImdb() : super(trending: [_series], seasons: _imdb.seasons);
+
+  @override
+  Future<ImdbPage<ImdbEpisode>> getEpisodes(
+    String id,
+    int seasonNumber, {
+    int limit = 20,
+    String? cursor,
+    bool refresh = false,
+    CancelToken? cancelToken,
+  }) async => ImdbPage(items: const [], nextCursor: 'again');
+}
 
 LibraryEntry _entry(int episode) => LibraryEntry(
   item: PlaybackItem(
@@ -131,6 +147,24 @@ void main() {
     },
   );
 
+  test('skipped episodes do not count toward the limit', () async {
+    // A backlog of downloaded or reviewed episodes hid every later one.
+    final due = await dueEpisodes(
+      _imdb,
+      following(_series, episode: 1, progress: .3),
+      limit: 2,
+      skip: (item) => item.id == 'tt912',
+    );
+    expect([for (final i in due) (i.season, i.episode)], [(1, 3), (2, 1)]);
+  });
+
+  test('a repeated episode page cursor fails instead of looping', () {
+    expect(
+      dueEpisodes(_LoopingImdb(), following(_series, episode: 1)),
+      throwsFormatException,
+    );
+  });
+
   test('a series with auto-download on queues what is due', () async {
     final c = container();
     planner.missing = {'tt913'};
@@ -172,6 +206,22 @@ void main() {
     expect([for (final e in c.read(libraryProvider)) e.item.episode]..sort(), [
       3,
       4,
+    ]);
+  });
+
+  test('fewer episodes than the limit are all kept', () async {
+    // Taking a negative count of watched episodes threw, ending the check
+    // and every series after it.
+    final c = container(
+      keep: 5,
+      reached: 3,
+      progress: 1,
+      library: [_entry(1), _entry(2)],
+    );
+    await c.read(autoDownloadsProvider).check('tt2');
+    expect([for (final e in c.read(libraryProvider)) e.item.episode]..sort(), [
+      1,
+      2,
     ]);
   });
 

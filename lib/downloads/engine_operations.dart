@@ -7,6 +7,9 @@ class _DownloadAttempt {
   final String owner;
   String? hash;
   bool deleteFiles = false;
+
+  /// The disk check in flight, which later ticks join instead of repeating.
+  Future<void>? verification;
 }
 
 extension DownloadEngineOperations on DownloadQueue {
@@ -43,6 +46,16 @@ extension DownloadEngineOperations on DownloadQueue {
         changed = true;
         continue;
       }
+      if (refetchingShared(previous, torrent)) {
+        _log.info(
+          '${_name(previous)} stopped sharing: its files are missing or '
+          'damaged on disk',
+        );
+        await _release(previous);
+        _replace(_afterFailure(previous, 'Files missing on disk'));
+        changed = true;
+        continue;
+      }
       var next = progressOf(
         previous,
         torrent,
@@ -50,7 +63,13 @@ extension DownloadEngineOperations on DownloadQueue {
       );
       if (next.isDone && previous.status != DownloadStatus.paused) {
         if (next.seedingStartedAt == null) {
-          checks.add(_verifyCompletion(next, _attempts[id]!));
+          final attempt = _attempts[id]!;
+          checks.add(
+            attempt.verification ??= _verifyCompletion(
+              next,
+              attempt,
+            ).whenComplete(() => attempt.verification = null),
+          );
         } else {
           next = await _finish(next);
         }

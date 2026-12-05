@@ -89,7 +89,13 @@ class ReleaseAlerts {
   }
 
   /// Whether the viewer was told about [update].
-  Future<bool> _notify(FollowedSeries followed, SeriesUpdate update) async {
+  Future<bool> _notify(FollowedSeries checked, SeriesUpdate update) async {
+    // The viewer may have watched, muted or unfollowed it meanwhile.
+    final followed = _ref
+        .read(trackedSeriesProvider)
+        .where((s) => s.id == checked.id)
+        .firstOrNull;
+    if (followed == null) return false;
     final settings = _ref.read(settingsProvider).notifications;
     final n = update.number;
     _log.fine(
@@ -107,7 +113,9 @@ class ReleaseAlerts {
         .showNewEpisode(
           seriesId: followed.id,
           title: '${update.series.title}: new episode',
-          body: 'S${n!.season} E${n.episode} · ${update.episode.title.title}',
+          body: isNextFor(followed, update)
+              ? 'S${n!.season} E${n.episode} · ${update.episode.title.title}'
+              : 'Season ${update.season} is out: ${n!.episode} episodes',
         );
     await _ref
         .read(followedSeriesProvider.notifier)

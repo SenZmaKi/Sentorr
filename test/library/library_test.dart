@@ -90,6 +90,41 @@ void main() {
     expect(LibraryEntry.fromJson({'title': 'nope'}), isNull);
   });
 
+  test('a wrongly typed record is skipped instead of failing the load', () {
+    final good = entry(episode()).toJson();
+    for (final bad in [
+      {...good, 'season': '1'},
+      {...good, 'addedAt': 5},
+      {...good, 'reason': 3},
+      {...good, 'verifiedAt': true},
+      {
+        ...good,
+        'title': {'id': 'tt90', 'title': 'x', 'releaseYear': '2019'},
+      },
+    ]) {
+      expect(() => LibraryEntry.fromJson(bad), returnsNormally);
+    }
+    expect(LibraryEntry.fromJson({...good, 'season': '1'})!.item.season, null);
+  });
+
+  test("a paired device's malformed release never throws", () {
+    final json = releaseToJson(fakeRelease(1));
+    final release = releaseFromJson({
+      ...json,
+      'torrentUrls': 'not a list',
+      'seeders': '9',
+      'size': 1.5,
+      'resolution': '1080',
+      'uploadedAt': 7,
+    })!;
+    expect(release.torrentUrls, isEmpty);
+    expect(
+      (release.seeders, release.sizeBytes, release.resolution),
+      (0, 0, null),
+    );
+    expect(releaseFromJson({...json, 'magnet': 5}), isNull);
+  });
+
   test('download status maps onto offline state', () async {
     final root = await Directory.systemTemp.createTemp('sentorr-offline-');
     addTearDown(() => root.delete(recursive: true));

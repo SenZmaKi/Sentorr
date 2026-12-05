@@ -3,39 +3,13 @@ import 'diagnostics.dart';
 import 'release_metadata.dart';
 import 'batch_matching.dart';
 
+export 'magnet.dart';
+
 int? integer(Object? value) => int.tryParse('$value');
 
 /// HTTP metadata cache for APIBay and older saved releases without URLs.
 Uri torrentCacheUrl(String hash) =>
     Uri.parse('https://itorrents.org/torrent/${hash.toUpperCase()}.torrent');
-
-String? infoHash(Object? value) {
-  final text = '$value';
-  if (!RegExp(r'^[a-fA-F0-9]{40}$').hasMatch(text) ||
-      RegExp(r'^0+$').hasMatch(text)) {
-    return null;
-  }
-  return text.toLowerCase();
-}
-
-Uri magnetFor(String hash, String name) => Uri(
-  scheme: 'magnet',
-  queryParameters: {'xt': 'urn:btih:$hash', 'dn': name},
-);
-String? magnetHash(Uri? uri) {
-  if (uri?.scheme != 'magnet') return null;
-  try {
-    for (final xt in uri!.queryParametersAll['xt'] ?? <String>[]) {
-      if (xt.toLowerCase().startsWith('urn:btih:')) {
-        return infoHash(xt.substring(9));
-      }
-    }
-  } on FormatException {
-    // Provider-controlled percent escapes can contain invalid UTF-8.
-    return null;
-  }
-  return null;
-}
 
 int? parseSize(String text) {
   final m = RegExp(
@@ -161,12 +135,16 @@ TorrentRejection? releaseRejection(
           )) {
     return TorrentRejection.titleMismatch;
   }
+  // Brackets often hold the year, e.g. "Dune [2021]"; keep their contents.
+  final dated = name.replaceAll(RegExp(r'[._]'), ' ');
   final years = RegExp(r'\b((?:19|20)\d{2})\b')
-      .allMatches(clean)
+      .allMatches(dated)
       .where(
-        (m) =>
-            !_normalize(query.title)
-                .startsWith(_normalize(clean.substring(0, m.end))),
+        (m) => !_normalize(query.title).startsWith(
+          _normalize(
+            dated.substring(0, m.end).replaceAll(RegExp(r'\[[^\]]*\]'), ''),
+          ),
+        ),
       );
   final year = years.isEmpty ? null : years.first;
   if (query.year != null && year != null && integer(year[1]) != query.year) {
@@ -191,9 +169,7 @@ TorrentRejection? releaseRejection(
             .replaceAll(RegExp(r'\[[^\]]*\]'), '')
             .trim();
     // Short and numeric titles require exact comparison; fuzzy matching admits sequels.
-    final digits = RegExp(r'\d+');
-    if (digits.allMatches(title).map((m) => m[0]).join(',') !=
-        digits.allMatches(query.title).map((m) => m[0]).join(',')) {
+    if (_numbers(title).join(',') != _numbers(query.title).join(',')) {
       return TorrentRejection.titleMismatch;
     }
     final exact = _normalize(title) == _normalize(query.title);
@@ -237,6 +213,37 @@ TorrentRejection? releaseRejection(
   }
   return null;
 }
+
+const _romans = {
+  'ii': 2,
+  'iii': 3,
+  'iv': 4,
+  'vi': 6,
+  'vii': 7,
+  'viii': 8,
+  'ix': 9,
+  'xi': 11,
+  'xii': 12,
+  'xiii': 13,
+  'xiv': 14,
+  'xv': 15,
+  'xvi': 16,
+  'xvii': 17,
+  'xviii': 18,
+  'xix': 19,
+  'xx': 20,
+};
+final _number = RegExp(
+  '\\b(?:\\d+|${_romans.keys.join('|')})\\b|\\d+',
+  caseSensitive: false,
+);
+
+/// Sequel numbers in a title, reading Roman numerals so "Part II" and
+/// "Part III" differ. Single letters (I, V, X) are too often words.
+List<String> _numbers(String title) => [
+  for (final m in _number.allMatches(title))
+    '${_romans[m[0]!.toLowerCase()] ?? m[0]}',
+];
 
 DateTime? unixDate(Object? value) {
   final seconds = integer(value);

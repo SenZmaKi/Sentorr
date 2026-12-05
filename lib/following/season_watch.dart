@@ -19,10 +19,11 @@ class SeasonWatch {
 
   static SeasonWatch? fromJson(Object? value) {
     if (value is! Map<String, dynamic>) return null;
-    final at = DateTime.tryParse(value['updatedAt'] as String? ?? '');
-    final through = value['through'];
+    final updated = value['updatedAt'], through = value['through'];
+    final at = updated is String ? DateTime.tryParse(updated) : null;
     if (at == null || (through != null && through is! int)) return null;
-    return SeasonWatch(through as int?, value['revision'] as int? ?? 0, at);
+    final revision = value['revision'];
+    return SeasonWatch(through as int?, revision is int ? revision : 0, at);
   }
 }
 

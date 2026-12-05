@@ -2,11 +2,14 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
 import '../downloads/manager.dart';
 import '../torrents/metadata_identity.dart';
 import 'models.dart';
+
+final _log = Logger('sentorr.library.metadata');
 
 /// [entry]'s torrent metadata already on this device, so it can be checked
 /// and recovered offline: its download's own, or the info dictionary its
@@ -23,15 +26,24 @@ Future<Uint8List?> localMetadata(Ref ref, LibraryEntry entry) async {
     try {
       validateMetadataIdentity(queued, entry.infoHash);
       return queued;
-    } on FormatException {
+    } on FormatException catch (error) {
       // A record from another torrent; the resume state may still match.
+      _log.info(
+        'Download ${entry.downloadId} metadata is not ${entry.infoHash}',
+        error,
+      );
     }
   }
   try {
     final resume = resumeFileOf(entry);
     if (!await resume.exists()) return null;
-    return metadataFromResume(await resume.readAsBytes(), entry.infoHash);
-  } on FileSystemException {
+    final data = metadataFromResume(await resume.readAsBytes(), entry.infoHash);
+    if (data == null) {
+      _log.info('${resume.path} has no metadata for ${entry.infoHash}');
+    }
+    return data;
+  } on FileSystemException catch (error) {
+    _log.info('Could not read ${resume.path}', error);
     return null;
   }
 }

@@ -59,7 +59,8 @@ class TorrentRepository {
                       rejected.update(reason, (n) => n + 1, ifAbsent: () => 1),
                 )
               : await source.search(query, cancelToken: cancelToken);
-          _log.fine(
+          // Rejection reasons explain missing releases in field logs.
+          _log.info(
             '${source.id.name}: ${releases.length} accepted'
             '${rejected.isEmpty ? '' : ', rejected ${describeRejections(rejected)}'} '
             'for "${query.searchText}"',
@@ -95,6 +96,15 @@ class TorrentRepository {
           failure = SourceFailure(
             source.id,
             error.message,
+            searchText: query.searchText,
+          );
+        } catch (error, stack) {
+          // A layout change can break an adapter in unforeseen ways; it
+          // must not take the other sources' results down with it.
+          _log.warning('${source.id.name} adapter error', error, stack);
+          failure = SourceFailure(
+            source.id,
+            'Unexpected ${error.runtimeType}',
             searchText: query.searchText,
           );
         }

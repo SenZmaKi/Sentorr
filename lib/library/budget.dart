@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
@@ -16,6 +17,7 @@ import 'budget_requests.dart';
 import 'models.dart';
 import 'notifier.dart';
 import 'planner.dart';
+import 'planning_cancel.dart';
 
 export 'budget_requests.dart';
 
@@ -99,24 +101,31 @@ class DownloadBudget {
   /// Holds room for [bytes] of [item] from [origin] until [release]. Makes
   /// it by deleting what may be deleted; when that is not enough asks the
   /// viewer to raise the budget for their own downloads, and throws
-  /// [DownloadBudgetFull] when they don't or nobody asked for it.
-  Future<void> hold(PlaybackItem item, int bytes, LibraryOrigin origin) =>
-      _serial(() async {
-        final sizes = await _sizes(except: item.id);
-        final used = sizes.fold(0, (sum, s) => sum + s.$2);
-        final short = used + bytes - _budget;
-        if (short > 0) {
-          final freed = _choose(sizes, short, origin: origin);
-          if (freed != null) {
-            await _delete(freed, 'make room for $item');
-          } else if (origin != LibraryOrigin.manual ||
-              !await _raise(item, bytes, used)) {
-            _log.info('No room for $item in the download budget');
-            throw const DownloadBudgetFull();
-          }
-        }
-        _held[item.id] = bytes;
-      });
+  /// [DownloadBudgetFull] when they don't or nobody asked for it. A
+  /// [cancel] withdraws the question and throws its cancellation.
+  Future<void> hold(
+    PlaybackItem item,
+    int bytes,
+    LibraryOrigin origin, {
+    CancelToken? cancel,
+  }) => _serial(() async {
+    cancel?.throwIfCancellationRequested();
+    final sizes = await _sizes(except: item.id);
+    final used = sizes.fold(0, (sum, s) => sum + s.$2);
+    final short = used + bytes - _budget;
+    if (short > 0) {
+      final freed = _choose(sizes, short, origin: origin);
+      if (freed != null) {
+        await _delete(freed, 'make room for $item');
+      } else if (origin != LibraryOrigin.manual ||
+          !await _raise(item, bytes, used, cancel)) {
+        cancel?.throwIfCancellationRequested();
+        _log.info('No room for $item in the download budget');
+        throw const DownloadBudgetFull();
+      }
+    }
+    _held[item.id] = bytes;
+  });
 
   /// Makes room for [entry], already counted as it is on its way, e.g. a
   /// copy; throws as [hold] does.
@@ -140,21 +149,28 @@ class DownloadBudget {
     await _delete(freed, 'fit a lowered budget');
   });
 
-  Future<bool> _raise(PlaybackItem item, int bytes, int used) async {
+  Future<bool> _raise(
+    PlaybackItem item,
+    int bytes,
+    int used,
+    CancelToken? cancel,
+  ) async {
     final needed = used + bytes;
     final suggested = (needed + raiseStep - 1) ~/ raiseStep * raiseStep;
-    final raise = await _ref
-        .read(budgetRequestsProvider.notifier)
-        .ask(
-          BudgetRequest(
-            item: item,
-            bytes: bytes,
-            used: used,
-            budget: _budget,
-            suggested: suggested,
-          ),
-        );
-    if (!raise) return false;
+    final requests = _ref.read(budgetRequestsProvider.notifier);
+    final request = BudgetRequest(
+      item: item,
+      bytes: bytes,
+      used: used,
+      budget: _budget,
+      suggested: suggested,
+    );
+    final answer = requests.ask(request);
+    // A cancelled download stops waiting on the viewer, and frees the
+    // budget for everything queued behind it.
+    unawaited(cancel?.whenCancel.then((_) => requests.withdraw(request)));
+    final raise = await answer;
+    if (!raise || (cancel?.isCancelled ?? false)) return false;
     _log.info('Raising the download budget to $suggested for $item');
     await _ref
         .read(settingsProvider.notifier)

@@ -54,12 +54,21 @@ class PairingFailed extends PairingState {
 
 /// The joiner, as the host knows it mid-pairing.
 class _Joiner {
-  _Joiner(this.id, this.name, this.certificatePem, this.commitment);
+  _Joiner(this.id, this.name, this.certificatePem, this.commitment, this.host);
   final String id, name, certificatePem, commitment;
+
+  /// Where it called from; later steps from elsewhere are not its own.
+  final String host;
   final nonce = pairingNonce();
   final decision = Completer<bool>();
   String? code;
+  bool confirming = false;
 }
+
+/// Ids and names a device would send; anything longer is not one.
+const _maxIdLength = 128, _maxNameLength = 200;
+bool _validLabel(Object? value, int max) =>
+    value is String && value.trim().isNotEmpty && value.length <= max;
 
 /// The host, as the joiner knows it mid-pairing.
 typedef _Host = ({DeviceAddress address, String id, String name, String pem});
@@ -194,7 +203,10 @@ class PairingNotifier extends Notifier<PairingState> {
           id is! String ||
           hostName is! String ||
           hostNonce is! String ||
+          !_validLabel(id, _maxIdLength) ||
+          !_validLabel(hostName, _maxNameLength) ||
           id == me.id ||
+          !isCertificatePem(pem) ||
           fingerprintOfPem(pem) != start.fingerprint) {
         return _fail("That device's answer didn't add up");
       }
@@ -275,7 +287,42 @@ class PairingNotifier extends Notifier<PairingState> {
 
   // The host's side, called by the server.
 
-  Future<Map<String, dynamic>> hostStart(Map<String, dynamic> body) async {
+  /// Whether the server should read a [step] body at all.
+  bool accepts(String step) => switch (step) {
+    'start' => state is PairingOpen && _joiner == null,
+    'reveal' => _joiner != null,
+    // Answered even when over, so the joiner learns it was not accepted.
+    'confirm' => true,
+    _ => false,
+  };
+
+  /// [step] of pairing, from a joiner at [from].
+  Future<Map<String, dynamic>> hostStep(
+    String step,
+    Map<String, dynamic> body,
+    DeviceAddress from,
+  ) => switch (step) {
+    'start' => hostStart(body, from: from),
+    'reveal' => hostReveal(body, from: from),
+    'confirm' => hostConfirm(body, from),
+    _ => throw const SyncRefusal('Unknown', status: 404),
+  };
+
+  /// A step from somewhere other than the joiner that started.
+  void _checkSource(_Joiner joiner, DeviceAddress? from) {
+    if (from != null && from.host != joiner.host) {
+      _log.info(
+        'Ignoring a pairing step from ${from.host}; '
+        '${joiner.name} is pairing from ${joiner.host}',
+      );
+      throw const SyncRefusal('Not pairing');
+    }
+  }
+
+  Future<Map<String, dynamic>> hostStart(
+    Map<String, dynamic> body, {
+    DeviceAddress? from,
+  }) async {
     if (state is! PairingOpen || _joiner != null) {
       throw const SyncRefusal('Not open for pairing');
     }
@@ -285,11 +332,24 @@ class PairingNotifier extends Notifier<PairingState> {
         name is! String ||
         pem is! String ||
         commitment is! String ||
+        !_validLabel(id, _maxIdLength) ||
+        !_validLabel(name, _maxNameLength) ||
+        commitment.length > 128 ||
         id == _me.id) {
       throw const SyncRefusal('Bad request', status: 400);
     }
+    if (!isCertificatePem(pem)) {
+      _log.info('Refused pairing from $name ($id): unreadable certificate');
+      throw const SyncRefusal('Bad certificate', status: 400);
+    }
     _log.info('$name ($id) is pairing');
-    final joiner = _joiner = _Joiner(id, name, pem, commitment);
+    final joiner = _joiner = _Joiner(
+      id,
+      name,
+      pem,
+      commitment,
+      from?.host ?? '',
+    );
     state = PairingConnecting(name);
     // One joiner at a time; and one that goes quiet must not hold the slot.
     // The announcement is left alone: restarting it mid-handshake makes
@@ -309,12 +369,16 @@ class PairingNotifier extends Notifier<PairingState> {
     };
   }
 
-  Future<Map<String, dynamic>> hostReveal(Map<String, dynamic> body) async {
+  Future<Map<String, dynamic>> hostReveal(
+    Map<String, dynamic> body, {
+    DeviceAddress? from,
+  }) async {
     final joiner = _joiner;
     final nonce = body['nonce'];
     if (joiner == null || joiner.code != null) {
       throw const SyncRefusal('Not pairing');
     }
+    _checkSource(joiner, from);
     if (nonce is! String || pairingCommitment(nonce) != joiner.commitment) {
       _release("${joiner.name}'s pairing didn't add up");
       throw const SyncRefusal('Commitment mismatch');
@@ -345,6 +409,10 @@ class PairingNotifier extends Notifier<PairingState> {
     final joiner = _joiner;
     // Cancelled or timed out here first.
     if (joiner == null || joiner.code == null) return {'accepted': false};
+    _checkSource(joiner, from);
+    // One answer per attempt; a repeat cannot pair it twice.
+    if (joiner.confirming) throw const SyncRefusal('Already confirming');
+    joiner.confirming = true;
     if (body['accepted'] != true) {
       _fail("The codes didn't match on ${joiner.name}");
       return {'accepted': false};
@@ -355,7 +423,7 @@ class PairingNotifier extends Notifier<PairingState> {
       return {'accepted': false};
     }
     try {
-      await _paired(
+      if (!await _paired(
         PairedDevice(
           id: joiner.id,
           name: joiner.name,
@@ -364,24 +432,34 @@ class PairingNotifier extends Notifier<PairingState> {
           address: from,
         ),
         session,
-      );
+      )) {
+        return {'accepted': false};
+      }
     } catch (error) {
       return {'accepted': false};
     }
     return {'accepted': true};
   }
 
-  /// Saves [device] as paired; a failure ends pairing and rethrows.
-  Future<void> _paired(PairedDevice device, int session) async {
+  /// Saves [device] as paired unless pairing ended meanwhile; a failure
+  /// ends pairing and rethrows. Whether it was paired.
+  Future<bool> _paired(PairedDevice device, int session) async {
+    final bool added;
     try {
-      await ref.read(syncServiceProvider).addPaired(device);
+      added = await ref
+          .read(syncServiceProvider)
+          .addPaired(device, valid: () => ref.mounted && session == _session);
     } catch (error) {
       if (session == _session) _fail("Couldn't save the pairing: $error");
       rethrow;
     }
-    if (session != _session) return;
+    if (!added || session != _session) {
+      _log.info('Pairing with ${device.name} ended before it was saved');
+      return false;
+    }
     _reset();
     _announce(false);
     state = PairingDone(device.name);
+    return true;
   }
 }

@@ -44,8 +44,11 @@ shared with streaming.
 
 Queue state lives in `state/downloads.json`: job, info hash, status, seed start,
 byte counts, upload total and history. Unfinished downloads are re-added on
-restart and libtorrent rechecks existing pieces; paused and finished ones stay
-out of the engine. No native fast-resume data is used.
+restart; paused and finished ones stay out of the engine. The engine saves
+libtorrent resume state (`.<infohash>.resume`) beside the files when a kept
+torrent leaves the session and loads it on the next add, rechecking pieces
+when it is missing or stale. A shared download whose files turn out missing
+after that check stops sharing instead of fetching them again.
 
 The queue survives navigation and desktop close-to-tray. On Android,
 `lib/downloads/android/` manages a foreground service for active transfers.

@@ -108,9 +108,12 @@ final pickUpProvider = FutureProvider.autoDispose.family<PickUp?, String>((
       (entries) => (known: entries.containsKey(key), next: entries[key]),
     ),
   );
+  // A saved episode stands; a saved "caught up" stands only for a series
+  // that has ended, since a running one airs new episodes after it.
   if (!followed.seasonWatches.values.any((watch) => watch.through != null) &&
       followed.seen(followed.reached) &&
-      saved.known) {
+      saved.known &&
+      (saved.next != null || hasEnded(followed.series))) {
     final next = saved.next;
     return PickUp(
       item: next?.item,

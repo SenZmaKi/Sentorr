@@ -73,3 +73,13 @@ DownloadItem progressOf(
     seeds: moving ? torrent.seeds : 0,
   );
 }
+
+/// Whether a finished download's torrent is fetching its files again after
+/// checking found them missing or damaged, e.g. deleted while the app was
+/// closed. Sharing reports those files as complete, so it must not go on.
+bool refetchingShared(DownloadItem item, TorrentSnapshot torrent) =>
+    item.seedingStartedAt != null &&
+    torrent.hasMetadata &&
+    torrent.transferState == TorrentTransferState.downloading &&
+    torrent.receivedBytes > 0 &&
+    item.files.any((f) => torrent.bytesOf(f.index) < f.totalBytes);

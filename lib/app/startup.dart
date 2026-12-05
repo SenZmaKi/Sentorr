@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../ui/components/app.dart';
 import '../ui/shared/theme/theme.dart';
@@ -54,7 +55,8 @@ class _AppStartupState extends State<AppStartup> {
       });
       _allowFirstFrame();
       _revealAfterRendering(runtime.window);
-    } catch (error) {
+    } catch (error, stack) {
+      Logger('sentorr.app').severe('Startup failed', error, stack);
       if (!mounted) return;
       setState(() {
         _error = error;

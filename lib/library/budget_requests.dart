@@ -73,4 +73,11 @@ class BudgetRequests extends Notifier<List<BudgetRequest>> {
     _answers.remove(request)?.complete(raise);
     state = [...state.where((r) => r != request)];
   }
+
+  /// Takes back [request] unanswered, e.g. its download was cancelled; the
+  /// rest of its season is still asked about.
+  void withdraw(BudgetRequest request) {
+    _answers.remove(request)?.complete(false);
+    if (ref.mounted) state = [...state.where((r) => r != request)];
+  }
 }

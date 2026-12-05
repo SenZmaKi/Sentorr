@@ -135,4 +135,27 @@ void main() {
     expect(back.notified, 'tt7');
     expect(back.series.id, _series.id);
   });
+
+  test('badly typed fields skip the record or fall back, never throw', () {
+    // A cast threw on valid JSON with a wrong type, failing startup.
+    final good = following(_series, episode: 2).toJson();
+    expect(FollowedSeries.fromJson({...good, 'watchedAt': 123}), isNull);
+    final odd = FollowedSeries.fromJson({
+      ...good,
+      'notified': 5,
+      'autoDownload': 'yes',
+      'seasonWatches': {
+        '1': {'through': 3, 'updatedAt': 7, 'revision': 'x'},
+        '2': {
+          'through': 3,
+          'updatedAt': '2026-01-01T00:00:00Z',
+          'revision': 'x',
+        },
+      },
+    })!;
+    expect(odd.notified, isNull);
+    expect(odd.autoDownload, isNull);
+    expect(odd.seasonWatches.keys, [2]);
+    expect(odd.seasonWatches[2]!.revision, 0);
+  });
 }

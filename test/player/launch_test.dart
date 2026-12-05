@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/app/services.dart';
@@ -35,13 +37,23 @@ ImdbEpisode _episode(int season, int n) => ImdbEpisode(
 final _movie = fakeTitle(1);
 final _series = fakeTitle(2, series: true);
 
+class _HeldBuilder extends QueueBuilder {
+  _HeldBuilder() : super(FakeImdbRepository(), (_) async => throw StateError(''));
+  final held = Completer<PlayQueue>();
+  @override
+  Future<PlayQueue> resolve(PlayRequest request, CancelToken cancel) =>
+      held.future;
+}
+
 ProviderContainer _container(
   FakeTorrentSource source, {
   TorrentSettings torrents = const TorrentSettings(),
   List<WatchEntry> watched = const [],
+  QueueBuilder? builder,
 }) {
   final container = ProviderContainer(
     overrides: [
+      if (builder != null) queueBuilderProvider.overrideWithValue(builder),
       preparedStreamsProvider.overrideWith((ref) {
         final engine = FakeStreamingEngine();
         final prepared = PreparedStreams(
@@ -279,5 +291,29 @@ void main() {
         .start(PlayTitle(fakeTitle(3, series: true)));
     final failed = (await _settled(container))!;
     expect(failed.error, isA<StateError>());
+  });
+
+  test('a cancelled launch\'s late queue never reaches the next launch', () async {
+    final builder = _HeldBuilder();
+    final container = _container(
+      FakeTorrentSource((_) async => [fakeRelease(1)]),
+      builder: builder,
+    );
+    final launch = container.read(playbackLaunchProvider.notifier);
+    launch.start(PlayTitle(_series));
+    await Future<void>.delayed(Duration.zero);
+    launch.cancel();
+    launch.start(PlayTitle(_movie));
+    final found = (await _settled(container))!;
+    builder.held.complete(
+      PlayQueue(
+        items: [PlaybackItem.episode(_series, _episode(1, 1))],
+        index: 0,
+        kind: QueueKind.episodes,
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    launch.play(found.match!.candidate);
+    expect(container.read(playerSessionProvider)!.current!.id, _movie.id);
   });
 }

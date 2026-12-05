@@ -1,8 +1,11 @@
+import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
 import '../player/models.dart';
 import '../torrents/models.dart';
 import '../watching/title_codec.dart';
+
+final _log = Logger('sentorr.library.models');
 
 /// Who asked for a download, which decides who may delete it.
 enum LibraryOrigin {
@@ -125,14 +128,24 @@ class LibraryEntry {
     'bytes': ?bytes,
   };
 
-  /// Null when [json] is not an entry, so one bad record is skipped.
+  /// Null when [json] is not an entry, so one bad record is skipped rather
+  /// than failing the whole library's load.
   static LibraryEntry? fromJson(Object? json) {
+    try {
+      return _fromJson(json);
+    } on TypeError catch (error) {
+      _log.warning('Skipped a malformed library entry', error);
+      return null;
+    }
+  }
+
+  static LibraryEntry? _fromJson(Object? json) {
     if (json is! Map<String, dynamic>) return null;
     final title = titleFromJson(json['title']);
     final release = releaseFromJson(json['release']);
     final download = json['download'], file = json['file'];
     final path = json['path'];
-    final at = DateTime.tryParse(json['addedAt'] as String? ?? '');
+    final at = DateTime.tryParse(_string(json['addedAt']) ?? '');
     if (title == null ||
         release == null ||
         download is! String ||
@@ -145,8 +158,8 @@ class LibraryEntry {
       item: PlaybackItem(
         title: title,
         series: titleFromJson(json['series']),
-        season: json['season'] as int?,
-        episode: json['episode'] as int?,
+        season: _int(json['season']),
+        episode: _int(json['episode']),
       ),
       downloadId: download,
       release: release,
@@ -160,10 +173,10 @@ class LibraryEntry {
           (json['automatic'] == true
               ? LibraryOrigin.series
               : LibraryOrigin.manual),
-      reason: json['reason'] as String?,
-      verifiedAt: DateTime.tryParse(json['verifiedAt'] as String? ?? '')
+      reason: _string(json['reason']),
+      verifiedAt: DateTime.tryParse(_string(json['verifiedAt']) ?? '')
           ?.toLocal(),
-      bytes: json['bytes'] is int ? json['bytes'] as int : null,
+      bytes: _int(json['bytes']),
     );
   }
 }
@@ -182,33 +195,40 @@ Map<String, dynamic> releaseToJson(TorrentRelease r) => {
   'seriesPack': r.isSeriesPack,
 };
 
+/// Null when [json] is not a release. Also reads paired devices' libraries,
+/// so a wrongly typed field never throws.
 TorrentRelease? releaseFromJson(Object? json) {
   if (json is! Map<String, dynamic>) return null;
   final source = TorrentSourceId.values
       .where((s) => s.name == json['source'])
       .firstOrNull;
   final name = json['name'], hash = json['infoHash'];
-  final magnet = Uri.tryParse(json['magnet'] as String? ?? '');
+  final magnet = Uri.tryParse(_string(json['magnet']) ?? '');
   if (source == null || name is! String || hash is! String || magnet == null) {
     return null;
   }
+  final urls = json['torrentUrls'];
   return TorrentRelease(
     source: source,
     name: name,
     infoHash: hash,
     magnet: magnet,
     torrentUrls: [
-      for (final value in (json['torrentUrls'] as List? ?? const []))
-        if (value is String) ?Uri.tryParse(value),
+      if (urls is List)
+        for (final value in urls)
+          if (value is String) ?Uri.tryParse(value),
     ],
-    seeders: json['seeders'] as int? ?? 0,
-    sizeBytes: json['size'] as int? ?? 0,
-    resolution: json['resolution'] as int?,
-    uploadedAt: DateTime.tryParse(json['uploadedAt'] as String? ?? ''),
+    seeders: _int(json['seeders']) ?? 0,
+    sizeBytes: _int(json['size']) ?? 0,
+    resolution: _int(json['resolution']),
+    uploadedAt: DateTime.tryParse(_string(json['uploadedAt']) ?? ''),
     isSeasonPack: json['seasonPack'] == true,
     isSeriesPack: json['seriesPack'] == true,
   );
 }
+
+int? _int(Object? value) => value is int ? value : null;
+String? _string(Object? value) => value is String ? value : null;
 
 /// Where an item stands offline, for buttons and the player.
 sealed class OfflineState {

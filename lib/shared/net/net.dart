@@ -101,7 +101,11 @@ Dio buildDio({
     ..maxConnectionsPerHost = perHost
     ..idleTimeout = const Duration(minutes: 3);
   if (http2) preferHttp2(dio);
+  final concurrency = ConcurrencyInterceptor(perHost: perHost);
   dio.interceptors.addAll([
+    // Errors and responses pass interceptors in order; the cache may
+    // resolve a failure, so permits are released before it.
+    concurrency.releaser,
     // Ahead of the cache, which may answer a failed request from disk.
     if (onNetworkFailure != null) NetworkFailureInterceptor(onNetworkFailure),
     const ScopedCancelTokenInterceptor(),
@@ -115,7 +119,7 @@ Dio buildDio({
       ),
     ),
     if (simulateOffline) const SimulatedOfflineInterceptor(),
-    ConcurrencyInterceptor(perHost: perHost),
+    concurrency,
     RateLimitInterceptor(dio),
     if (logging) RequestLoggingInterceptor(Logger('sentorr.net')),
   ]);

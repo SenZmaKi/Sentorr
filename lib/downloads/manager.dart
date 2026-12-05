@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../app/services.dart';
 import '../shared/persistence/json_file_store.dart';
@@ -11,6 +12,8 @@ import 'models.dart';
 import 'queue.dart';
 import 'repository.dart';
 import 'torrents.dart';
+
+final _log = Logger('sentorr.downloads');
 
 /// The download queue, polled each second while the app runs. Bootstrap
 /// initializes it and awaits its writes on shutdown.
@@ -23,7 +26,14 @@ final downloadQueueProvider = Provider<DownloadQueue>((ref) {
   );
   ref.listen(
     settingsProvider.select((s) => s.downloads),
-    (_, next) => unawaited(queue.configure(next.queue)),
+    (_, next) => unawaited(
+      queue
+          .configure(next.queue)
+          .catchError(
+            (Object e, StackTrace s) =>
+                _log.warning('Could not apply download settings', e, s),
+          ),
+    ),
   );
   ref.listen(
     backgroundHoldProvider,
@@ -32,7 +42,12 @@ final downloadQueueProvider = Provider<DownloadQueue>((ref) {
   );
   final timer = Timer.periodic(
     const Duration(seconds: 1),
-    (_) => unawaited(queue.tick()),
+    (_) => unawaited(
+      queue.tick().catchError(
+        (Object e, StackTrace s) =>
+            _log.warning('Could not update downloads', e, s),
+      ),
+    ),
   );
   ref.onDispose(() {
     timer.cancel();

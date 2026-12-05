@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:sentorr/shared/net/cache_tiers.dart';
 import 'package:sentorr/shared/net/net.dart';
 import 'package:sentorr/shared/net/request_cancellation_scope.dart';
 import 'package:test/test.dart';
@@ -55,6 +56,35 @@ void main() {
       }
     },
   );
+
+  test('answers the cache gives to failed requests release their permits', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final network = NetworkClient(http2: false, perHost: 1);
+    server.listen((r) async {
+      r.response.write('cached');
+      await r.response.close();
+    });
+    final url = 'http://127.0.0.1:${server.port}/';
+    final options = Options(
+      extra: cachedRequest(CacheTier.catalogue, refresh: true),
+    );
+    try {
+      await network.dio.get<String>(
+        url,
+        options: Options(extra: cachedRequest(CacheTier.catalogue)),
+      );
+      await server.close(force: true);
+      for (var i = 0; i < 3; i++) {
+        final response = await network.dio
+            .get<String>(url, options: options)
+            .timeout(const Duration(seconds: 5));
+        expect(response.data, 'cached');
+      }
+    } finally {
+      await network.close();
+      await server.close(force: true);
+    }
+  });
 
   test('429 retry happens once, and mutations are not replayed', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -113,6 +143,36 @@ void main() {
       token.cancel();
       await assertion;
       expect(requests, 1);
+    } finally {
+      await network.close();
+      await server.close(force: true);
+    }
+  });
+
+  test('an unparseable Retry-After still settles the request', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final network = NetworkClient(http2: false);
+    var requests = 0;
+    server.listen((r) async {
+      requests++;
+      r.response.statusCode = 429;
+      r.response.headers.set('Retry-After', 'soon');
+      await r.response.close();
+    });
+    try {
+      await expectLater(
+        network.dio
+            .get('http://127.0.0.1:${server.port}/')
+            .timeout(const Duration(seconds: 10)),
+        throwsA(
+          isA<DioException>().having(
+            (e) => e.response?.statusCode,
+            'status',
+            429,
+          ),
+        ),
+      );
+      expect(requests, 2);
     } finally {
       await network.close();
       await server.close(force: true);

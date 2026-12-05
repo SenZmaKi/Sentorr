@@ -27,7 +27,12 @@ class AndroidDriveAuth extends DriveAuth {
 
   @override
   Future<bool> restore() async {
-    _connected = await channel.invokeMethod<bool>('restore') ?? false;
+    try {
+      _connected = await channel.invokeMethod<bool>('restore') ?? false;
+    } on PlatformException catch (error) {
+      _log.warning('Native Drive restore failed: ${error.code}');
+      _connected = false;
+    }
     return _connected;
   }
 
@@ -105,7 +110,13 @@ class AndroidDriveAuth extends DriveAuth {
     final token = _token;
     _connected = false;
     _token = null;
-    await channel.invokeMethod<void>('forget', {'token': token});
+    try {
+      await channel.invokeMethod<void>('forget', {'token': token});
+    } on PlatformException catch (error) {
+      // Disconnected for this run; the native preference may reconnect it
+      // at the next launch.
+      _log.warning('Native Drive forget failed: ${error.code}');
+    }
     if (token == null) return;
     try {
       await dio.post<void>(

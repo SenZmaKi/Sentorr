@@ -24,6 +24,11 @@ class SearchNotifier extends Notifier<SearchState> {
   Timer? _debounce;
   CancelToken? _cancel;
 
+  /// The query the shown results answer. Typing changes [SearchState.query]
+  /// before its debounced search runs, and a later page must continue the
+  /// cursor of the query that produced it.
+  SearchQuery? _shown;
+
   @override
   SearchState build() {
     ref.onDispose(() {
@@ -71,7 +76,7 @@ class SearchNotifier extends Notifier<SearchState> {
     _cancel?.cancel();
     final cancel = _cancel = CancelToken();
     final previous = state.results;
-    final query = state.query;
+    final query = more ? _shown ?? state.query : state.query;
     _setResults(
       more
           ? SearchResults(
@@ -91,7 +96,8 @@ class SearchNotifier extends Notifier<SearchState> {
             cursor: more ? previous.nextCursor : null,
             cancelToken: cancel,
           );
-      if (cancel != _cancel) return;
+      if (cancel != _cancel || !ref.mounted) return;
+      _shown = query;
       _log.fine(
         '"${query.term.trim()}"${more ? ' (more)' : ''}: '
         '${page.items.length} of ${page.total ?? '?'} titles',
@@ -109,7 +115,7 @@ class SearchNotifier extends Notifier<SearchState> {
       );
     } catch (error, stack) {
       final cancelled = error is DioException && CancelToken.isCancel(error);
-      if (cancel != _cancel || cancelled) return;
+      if (cancel != _cancel || cancelled || !ref.mounted) return;
       _log.warning('Search for "${query.term.trim()}" failed', error, stack);
       _setResults(
         SearchResults(

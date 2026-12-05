@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/app/services.dart';
@@ -21,6 +24,30 @@ class _Notifications extends NotificationService {
     required String title,
     required String body,
   }) async => shown.add('$seriesId $body');
+}
+
+/// Holds title details until [release] completes.
+class _SlowImdb extends FakeImdbRepository {
+  _SlowImdb(FakeImdbRepository from)
+    : super(
+        trending: from.trending,
+        seasons: from.seasons,
+        episodes: from.episodes,
+      );
+  final release = Completer<void>();
+  final asked = Completer<void>();
+
+  @override
+  Future<ImdbTitleDetails> getTitleDetails(
+    String id, {
+    int previewLimit = 10,
+    bool refresh = false,
+    CancelToken? cancelToken,
+  }) async {
+    if (!asked.isCompleted) asked.complete();
+    await release.future;
+    return super.getTitleDetails(id, previewLimit: previewLimit);
+  }
 }
 
 class _NoSettingsFile implements SettingsRepository {
@@ -52,11 +79,14 @@ void main() {
     },
   );
 
-  (ProviderContainer, _Notifications) setUpWith(AppSettings settings) {
+  (ProviderContainer, _Notifications) setUpWith(
+    AppSettings settings, {
+    FakeImdbRepository? source,
+  }) {
     final notifications = _Notifications();
     final c = ProviderContainer(
       overrides: [
-        imdbRepositoryProvider.overrideWithValue(imdb),
+        imdbRepositoryProvider.overrideWithValue(source ?? imdb),
         notificationServiceProvider.overrideWithValue(notifications),
         initialSettingsProvider.overrideWithValue(settings),
         settingsRepositoryProvider.overrideWithValue(_NoSettingsFile()),
@@ -93,5 +123,16 @@ void main() {
     await c.read(releaseAlertsProvider).check();
     expect(notifications.shown, isEmpty);
     expect(c.read(followedSeriesProvider).single.notified, isNull);
+  });
+
+  test('a series muted during the check is not notified', () async {
+    final slow = _SlowImdb(imdb);
+    final (c, notifications) = setUpWith(const AppSettings(), source: slow);
+    final checking = c.read(releaseAlertsProvider).check();
+    await slow.asked.future;
+    await c.read(followedSeriesProvider.notifier).setNotify('tt1', false);
+    slow.release.complete();
+    await checking;
+    expect(notifications.shown, isEmpty);
   });
 }

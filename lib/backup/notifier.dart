@@ -137,7 +137,13 @@ class BackupNotifier extends Notifier<BackupState> {
   /// Picks up a Drive sign-in from an earlier run and syncs with it.
   Future<void> initialize() async {
     final generation = _generation;
-    if (!driveConfigured || !await ref.read(driveAuthProvider).restore()) {
+    try {
+      if (!driveConfigured || !await ref.read(driveAuthProvider).restore()) {
+        return;
+      }
+    } catch (error, stack) {
+      // Runs unawaited at launch: report rather than crash the zone.
+      _log.warning('Could not restore the Drive sign-in', error, stack);
       return;
     }
     if (!ref.mounted || generation != _generation) return;
@@ -163,8 +169,15 @@ class BackupNotifier extends Notifier<BackupState> {
     final generation = ++_generation;
     _coordinator.stopRepeating();
     _coordinator.clearFollowUp();
-    await ref.read(driveAuthProvider).disconnect();
-    if (ref.mounted && generation == _generation) state = const BackupState();
+    try {
+      await ref.read(driveAuthProvider).disconnect();
+    } catch (error, stack) {
+      _log.warning('Drive disconnect did not finish cleanly', error, stack);
+    } finally {
+      if (ref.mounted && generation == _generation) {
+        state = const BackupState();
+      }
+    }
   }
 
   /// Merges Drive's copy into this device and backs the result up.

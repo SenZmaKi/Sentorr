@@ -12,16 +12,23 @@ final smartDownloadsStoreProvider = Provider<JsonFileStore>(
 class SmartDismissals {
   SmartDismissals(this._store);
   final JsonFileStore _store;
-  Set<String>? _ids;
+  Future<Set<String>>? _ids;
 
   /// Most recent last; older ones are forgotten past this many.
   static const capacity = 500;
 
-  Future<Set<String>> load() async {
-    if (_ids case final ids?) return ids;
-    final json = await _store.read();
-    final ids = json?['dismissed'];
-    return _ids = {if (ids is List) ...ids.whereType<String>()};
+  /// Shared by concurrent callers, so a dismissal added during the first
+  /// read is not lost to a second copy of the set.
+  Future<Set<String>> load() => _ids ??= _read();
+
+  Future<Set<String>> _read() async {
+    try {
+      final ids = (await _store.read())?['dismissed'];
+      return {if (ids is List) ...ids.whereType<String>()};
+    } catch (_) {
+      _ids = null;
+      rethrow;
+    }
   }
 
   Future<void> add(String id) async {

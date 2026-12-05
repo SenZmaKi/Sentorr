@@ -167,4 +167,45 @@ void main() {
       expect(exists('My own folder'), isTrue);
     },
   );
+
+  group('a live native session', () {
+    late Set<String> live;
+    late TorrentCache watched;
+
+    setUp(() {
+      live = {};
+      watched = TorrentCache(
+        cache.index,
+        budget: () => budget,
+        active: live.contains,
+      );
+    });
+
+    test('keeps its folder through trims until it closes', () async {
+      await watched.use(root.path, _hash(1));
+      await download(_hash(1), bytes: 300);
+      live.add(_hash(1));
+      // A later trim, e.g. on engine progress, must not delete what the
+      // unpinned session is still writing.
+      await watched.trim();
+      expect(exists(_hash(1)), isTrue);
+      live.clear();
+      await watched.trim();
+      expect(exists(_hash(1)), isFalse);
+    });
+
+    test('survives a clear and goes once it closes', () async {
+      for (final n in [1, 2]) {
+        await watched.use(root.path, _hash(n));
+        await download(_hash(n));
+      }
+      live.add(_hash(2));
+      await watched.clear([root.path]);
+      expect(exists(_hash(1)), isFalse);
+      expect(exists(_hash(2)), isTrue);
+      live.clear();
+      await watched.trim();
+      expect(exists(_hash(2)), isFalse);
+    });
+  });
 }

@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../following/notifier.dart';
 import '../imdb/models.dart';
-import '../lists/notifier.dart';
 import '../titles/pick_up.dart';
 import '../watching/models.dart';
 import 'watch_activity.dart';
@@ -27,10 +26,12 @@ final continueRowsProvider = Provider<List<ContinueRow>>((ref) {
         entry: entry,
       ),
   };
-  final removed = ref.watch(removedListTitlesProvider);
+  // Paused, dropped and planned series stay off the shelf too, not only
+  // their resume entries.
+  final hidden = ref.watch(continueHiddenProvider);
   for (final followed in ref.watch(followedSeriesProvider)) {
     if (followed.manual ||
-        removed.contains(followed.id) ||
+        hidden.contains(followed.id) ||
         rows.containsKey(followed.id)) {
       continue;
     }

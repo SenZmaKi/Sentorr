@@ -23,6 +23,8 @@ class BufferedMedia {
     }
     final key = '$itemId:${hash.toLowerCase()}';
     var active = _leases[key];
+    // A lease whose torrent failed to open closes before it leaves the map.
+    if (active != null && active.closed) active = null;
     if (active == null) {
       final pending = _opening.putIfAbsent(key, () => _open(itemId, hash, key));
       try {

@@ -7,6 +7,33 @@ void main() {
   test('malformed magnet UTF-8 is rejected locally', () {
     expect(magnetHash(Uri.parse('magnet:?xt=%FF')), isNull);
   });
+  test('base32 magnets resolve to the same hex info hash', () {
+    // 0123456789abcdef0123456789abcdef01234567 in RFC 4648 base32.
+    final magnet = Uri.parse(
+      'magnet:?xt=urn:btih:AERUKZ4JVPG66AJDIVTYTK6N54ASGRLH',
+    );
+    expect(magnetHash(magnet), hash);
+    expect(magnetHash(Uri.parse('magnet:?xt=urn:btih:${'1' * 32}')), isNull);
+  });
+  test('bracketed years still reject a different release year', () {
+    final dune = TorrentQuery(title: 'Dune', year: 1984);
+    expect(matchesRelease(dune, 'Dune [2021] 1080p'), isFalse);
+    expect(matchesRelease(dune, 'Dune [1984] 1080p'), isTrue);
+    final war = TorrentQuery(title: '1917', year: 2019);
+    expect(matchesRelease(war, '[YTS] 1917 (2019) 1080p'), isTrue);
+  });
+  test('Roman numeral sequels are different titles', () {
+    final query = TorrentQuery(title: 'The Godfather Part II', year: 1974);
+    expect(matchesRelease(query, 'The.Godfather.Part.III.1080p'), isFalse);
+    expect(matchesRelease(query, 'The.Godfather.Part.II.1974.1080p'), isTrue);
+    expect(
+      matchesRelease(
+        TorrentQuery(title: 'The Godfather Part III'),
+        'The.Godfather.Part.II.1080p',
+      ),
+      isFalse,
+    );
+  });
   test('resolution accepts underscore-delimited release names', () {
     expect(resolutionOf('big_buck_bunny_1080p_h264.mov'), 1080);
   });

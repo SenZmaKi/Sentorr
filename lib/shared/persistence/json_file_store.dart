@@ -11,7 +11,10 @@ class JsonFileStore {
   JsonFileStore(this.file);
   final File file;
   Future<void> _tail = Future.value();
-  int _sequence = 0;
+
+  /// Shared by every store, so two stores opened on one file never write
+  /// the same temporary file.
+  static int _sequence = 0;
   String? _pending;
   final _waiters = <Completer<void>>[];
   bool _running = false;
@@ -47,6 +50,15 @@ class JsonFileStore {
       throw const FormatException('Expected a JSON object');
     }
     return value;
+  }
+
+  /// Removes the file and its [backup] once queued saves land, so a later
+  /// [read] cannot recover what was deliberately cleared.
+  Future<void> delete() async {
+    await _tail;
+    for (final target in [file, backup]) {
+      if (await target.exists()) await target.delete();
+    }
   }
 
   Future<void> write(Map<String, dynamic> value) {

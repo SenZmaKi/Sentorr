@@ -209,12 +209,21 @@ class DownloadQueue {
   });
 
   /// Reads transfer progress from the engine and applies queue policy.
+  /// Overlapping calls share one queued run. Each run's future also waits
+  /// for the disk checks it started, but later runs do not: progress keeps
+  /// updating while a large download is verified.
   Future<void> tick() {
     if (_disposed) return Future.value();
-    return _pendingTick ??= _serial(_tick)
-        .then((checks) => Future.wait(checks))
-        .then((_) {})
-        .whenComplete(() => _pendingTick = null);
+    if (_pendingTick case final pending?) return pending;
+    final run = _serial(_tick);
+    final whole = run.then((checks) => Future.wait(checks)).then((_) {});
+    _pendingTick = whole;
+    void clear() {
+      if (identical(_pendingTick, whole)) _pendingTick = null;
+    }
+
+    run.then((_) => clear(), onError: (Object _) => clear());
+    return whole;
   }
 
   /// Seeds when settings ask, then completes and lets the torrent go.

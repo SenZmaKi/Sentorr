@@ -4,13 +4,15 @@ import 'latest_episode.dart';
 import 'models.dart';
 
 /// Aired episodes of [followed] after the furthest it reached, oldest
-/// first, at most [limit]. [refresh] skips cached responses.
+/// first, at most [limit] of those [skip] lets through, so skipped ones
+/// never hide later episodes. [refresh] skips cached responses.
 Future<List<PlaybackItem>> dueEpisodes(
   ImdbRepository imdb,
   FollowedSeries followed, {
   int limit = 20,
   bool refresh = false,
   DateTime? now,
+  bool Function(PlaybackItem item)? skip,
 }) async {
   final today = now ?? DateTime.now();
   final details = await imdb.getTitleDetails(
@@ -23,6 +25,7 @@ Future<List<PlaybackItem>> dueEpisodes(
         ..sort();
   final due = <PlaybackItem>[];
   for (final season in seasons) {
+    final cursors = <String>{};
     String? cursor;
     do {
       final page = await imdb.getEpisodes(
@@ -40,10 +43,15 @@ Future<List<PlaybackItem>> dueEpisodes(
             0) {
           continue;
         }
-        due.add(PlaybackItem.episode(details.title, e, season: season));
+        final item = PlaybackItem.episode(details.title, e, season: season);
+        if (skip?.call(item) ?? false) continue;
+        due.add(item);
         if (due.length >= limit) return due;
       }
       cursor = page.nextCursor;
+      if (cursor != null && !cursors.add(cursor)) {
+        throw const FormatException('Repeated episode page cursor');
+      }
     } while (cursor != null);
   }
   return due;

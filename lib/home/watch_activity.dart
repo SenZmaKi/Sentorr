@@ -8,18 +8,23 @@ import '../watching/next_episode.dart';
 import '../watching/models.dart';
 import '../watching/notifier.dart';
 
-/// Paused movies/episodes and the next aired episode of started series.
-/// Next metadata is persisted separately; it never counts as watched.
-final continueWatchingProvider = Provider<AsyncValue<List<WatchEntry>>>((ref) {
-  final removed = ref.watch(removedListTitlesProvider);
-  final hidden = {
-    ...removed,
+/// Titles kept off Continue watching: removed from the lists, or set
+/// aside as paused, dropped or only planned.
+final continueHiddenProvider = Provider<Set<String>>(
+  (ref) => {
+    ...ref.watch(removedListTitlesProvider),
     for (final entry in ref.watch(watchListsProvider))
       if (entry.status == WatchStatus.paused ||
           entry.status == WatchStatus.dropped ||
           entry.status == WatchStatus.planned)
         entry.id,
-  };
+  },
+);
+
+/// Paused movies/episodes and the next aired episode of started series.
+/// Next metadata is persisted separately; it never counts as watched.
+final continueWatchingProvider = Provider<AsyncValue<List<WatchEntry>>>((ref) {
+  final hidden = ref.watch(continueHiddenProvider);
   final entries = {for (final e in ref.watch(inProgressProvider)) e.key: e};
   for (final followed in ref.watch(followedSeriesProvider)) {
     if (followed.manual || hidden.contains(followed.id)) continue;

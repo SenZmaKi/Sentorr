@@ -62,10 +62,15 @@ class TorrentCache {
     entries.remove(previous);
     if (keep) {
       _pendingDelete.remove(_key(Directory(path.join(root, hash))));
-      entries.insert(
-        0,
-        _Entry(hash, root, DateTime.now(), previous?.items ?? const {}),
+      final entry = _Entry(
+        hash,
+        root,
+        DateTime.now(),
+        previous?.items ?? const {},
       );
+      // Watched again after a clear deferred it: keep it after all.
+      _pendingShared.remove(_sharedKey(entry));
+      entries.insert(0, entry);
     } else if (previous != null) {
       await _delete(previous.directory);
     }
@@ -93,10 +98,12 @@ class TorrentCache {
     int reserve = 0,
   }) async {
     final limit = budget();
+    // A live native session still writes into its folder, kept or shared,
+    // e.g. a prepared next episode that playback has not pinned yet.
     bool held(_Entry e) =>
         e.hash == playing ||
         _pins.containsKey(_key(e.directory)) ||
-        (e.shared && (active?.call(e.hash) ?? false));
+        (active?.call(e.hash) ?? false);
     final sizes = <_Entry, int>{};
     for (final e in entries) {
       final size = await _entrySize(e);
@@ -111,7 +118,7 @@ class TorrentCache {
     final evicted = <_Entry>[];
     for (final e in entries.reversed) {
       if (held(e)) continue;
-      if ((e.shared && _pendingShared.contains(_sharedKey(e))) ||
+      if (_pendingShared.contains(_sharedKey(e)) ||
           oversized(e)) {
         evicted.add(e);
         if (!oversized(e)) total -= sizes[e]!;
@@ -292,18 +299,30 @@ class TorrentCache {
   Future<void> clear(Iterable<String> roots) => _serial(() async {
     final entries = await _read();
     final deferred = <_Entry>[];
-    for (final e in entries.where((e) => e.shared)) {
-      if ((active?.call(e.hash) ?? false) ||
-          _pins.containsKey(_key(e.directory))) {
-        _pendingShared.add(_sharedKey(e));
-        deferred.add(e);
-      } else if (!await _deleteEntry(e)) {
+    for (final e in entries) {
+      final live = active?.call(e.hash) ?? false;
+      // A pinned plain folder is deleted on release; a live one waits for
+      // the next trim after its session closes.
+      if (!e.shared && !live) continue;
+      if (live ||
+          _pins.containsKey(_key(e.directory)) ||
+          !await _deleteEntry(e)) {
         _pendingShared.add(_sharedKey(e));
         deferred.add(e);
       }
     }
-    final folders = await _folders(roots);
-    _log.info('Clearing ${folders.length} kept torrent folders');
+    final skip = {
+      for (final e in deferred)
+        if (!e.shared) _key(e.directory),
+    };
+    final folders = [
+      for (final d in await _folders(roots))
+        if (!skip.contains(_key(d))) d,
+    ];
+    _log.info(
+      'Clearing ${folders.length} kept torrent folders'
+      '${deferred.isEmpty ? '' : '; ${deferred.length} in use wait'}',
+    );
     for (final d in folders) {
       await _delete(d);
     }

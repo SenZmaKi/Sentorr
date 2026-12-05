@@ -34,17 +34,35 @@ class SettingsNotifier extends Notifier<AppSettings> {
           'Must not be negative',
         );
       }
-      if (next.window.launchAtStartup != state.window.launchAtStartup) {
+      final before = state.window, after = next.window;
+      final launch = after.launchAtStartup != before.launchAtStartup;
+      final onTop = after.alwaysOnTop != before.alwaysOnTop;
+      if (launch) {
         await LaunchAtStartupManager.getInstance().setEnabled(
-          next.window.launchAtStartup,
+          after.launchAtStartup,
         );
       }
-      if (next.window.alwaysOnTop != state.window.alwaysOnTop) {
-        await WindowManager.getInstance().applyAlwaysOnTop(
-          next.window.alwaysOnTop,
-        );
+      try {
+        if (onTop) {
+          await WindowManager.getInstance().applyAlwaysOnTop(after.alwaysOnTop);
+        }
+        await ref.read(settingsRepositoryProvider).save(next);
+      } catch (_) {
+        // The system keeps matching the settings, which stay as they were.
+        await _undo(() async {
+          if (launch) {
+            await LaunchAtStartupManager.getInstance().setEnabled(
+              before.launchAtStartup,
+            );
+          }
+          if (onTop) {
+            await WindowManager.getInstance().applyAlwaysOnTop(
+              before.alwaysOnTop,
+            );
+          }
+        });
+        rethrow;
       }
-      await ref.read(settingsRepositoryProvider).save(next);
       AppImageCache.applyMaxSizeBytes(next.imageCacheMaxBytes);
       final network = ref.read(networkClientProvider)
         ..ttls = next.cache.ttl
@@ -67,6 +85,14 @@ class SettingsNotifier extends Notifier<AppSettings> {
       update((current) => AppSettings(themeMode: current.themeMode));
 
   Future<void> get flushed => _tail;
+
+  Future<void> _undo(Future<void> Function() revert) async {
+    try {
+      await revert();
+    } catch (error, stack) {
+      _log.warning('Could not undo window settings', error, stack);
+    }
+  }
 }
 
 /// The top-level sections that differ, e.g. `streaming, torrents`.

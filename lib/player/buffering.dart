@@ -15,7 +15,8 @@ class PlaybackBuffering extends ValueNotifier<bool> {
   NativePlayer? _native;
   Future<void>? _ready;
 
-  Future<void> attach(Player player) => _ready ??= _attach(player);
+  Future<void> attach(Player player) =>
+      _disposed ? Future.value() : _ready ??= _attach(player);
 
   Future<void> _attach(Player player) async {
     playing(player.state.playing);

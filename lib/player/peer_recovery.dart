@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import 'package:logging/logging.dart';
+
+final _log = Logger('sentorr.player.peer');
+
 /// Bounds peer recovery across probes and native opens, not just each request.
 class PeerRecoveryPolicy {
   const PeerRecoveryPolicy({
@@ -29,8 +33,9 @@ class PeerRecoveryPolicy {
             .timeout(left < attemptTimeout ? left : attemptTimeout)) {
           return current();
         }
-      } on Object {
+      } on Object catch (error) {
         // Transport and native failures share this finite retry budget.
+        _log.info('Peer recovery attempt ${index + 1} failed: $error');
       }
       if (!current()) return false;
       final delay = delays[index.clamp(0, delays.length - 1)];

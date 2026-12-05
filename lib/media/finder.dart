@@ -66,7 +66,10 @@ class MediaFinder {
         final cached = await _ref.read(cachedPlaybackProvider)(item);
         if (cached == null) return null;
         // A paired device's finished file beats a partial stream cache.
-        if (await peer case PeerFile(buffered: false)) return null;
+        if (await peer case PeerFile(buffered: false)) {
+          _log.info('${item.id}: a paired device has it; skipping the cache');
+          return null;
+        }
         return cached;
       }),
       peer: () => peer,
@@ -84,7 +87,11 @@ class MediaFinder {
       final local = await lookup.local;
       if (local != null) return (source: local, torrents: null);
       final peer = await lookup.peer;
-      if (peer != null) return (source: peer, torrents: null);
+      if (peer != null) {
+        _log.info('${item.id}: no local copy; playing a paired device\'s');
+        return (source: peer, torrents: null);
+      }
+      _log.info('${item.id}: no local or paired copy; searching torrents');
       return (source: null, torrents: await lookup.torrents);
     } finally {
       lookup.close();

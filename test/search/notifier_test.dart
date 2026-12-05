@@ -121,6 +121,24 @@ void main() {
     expect(r.total, 3);
   });
 
+  test('loading more while typing continues the shown results', () async {
+    final imdb = _RecordingImdb(
+      (_, cursor) async =>
+          cursor == null ? _page([1, 2], next: 'c1') : _page([3]),
+    );
+    final container = _container(imdb);
+    await _settle();
+    final search = container.read(searchProvider.notifier);
+    search.setTerm('dune');
+    // The viewer scrolls before the typing pause ends.
+    search.loadMore();
+    await _settle();
+    final (filters, cursor) = imdb.calls.last;
+    expect(cursor, 'c1');
+    expect(filters.term, '');
+    expect(container.read(searchProvider).query.term, 'dune');
+  });
+
   test('a slow stale response never replaces a newer one', () async {
     final slow = Completer<ImdbPage<ImdbTitle>>();
     final imdb = _RecordingImdb(

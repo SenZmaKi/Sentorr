@@ -38,7 +38,13 @@ Stream<SmartPick> smartCandidates({
   for (final s in recent.take(maxSeries)) {
     try {
       episodes.add(
-        await dueEpisodes(imdb, s, limit: maxEpisodesPerSeries, now: now),
+        await dueEpisodes(
+          imdb,
+          s,
+          limit: maxEpisodesPerSeries,
+          now: now,
+          skip: skip,
+        ),
       );
     } catch (error) {
       _log.warning('Could not list episodes of ${s.id}', error);

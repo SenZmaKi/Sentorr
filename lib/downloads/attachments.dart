@@ -17,7 +17,6 @@ extension DownloadAttachments on DownloadQueue {
       String? hash;
       try {
         final job = _item(id).job;
-        _uploadBefore[id] = _item(id).uploadedBytes;
         hash = await torrents.add(
           job.source,
           owner: attempt.owner,
@@ -28,6 +27,12 @@ extension DownloadAttachments on DownloadQueue {
         final accepted = await _serial(() async {
           final item = _items.where((i) => i.id == id).firstOrNull;
           if (item == null || !current()) return false;
+          // The engine counts uploads from the torrent's own add, which a
+          // stream or an earlier attempt may have made: count from here.
+          final shared = torrents.torrents
+              .where((t) => t.infoHash == hash)
+              .firstOrNull;
+          _uploadBefore[id] = item.uploadedBytes - (shared?.uploadedBytes ?? 0);
           _replace(item.copyWith(infoHash: hash));
           return true;
         });

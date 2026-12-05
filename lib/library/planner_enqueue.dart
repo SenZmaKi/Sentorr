@@ -93,7 +93,7 @@ extension _EnqueueDownload on DownloadPlanner {
         );
       }
       final budget = _ref.read(downloadBudgetProvider);
-      await budget.hold(item, file.length, origin);
+      await budget.hold(item, file.length, origin, cancel: cancel);
       final String id;
       try {
         cancel?.throwIfCancellationRequested();
@@ -137,7 +137,9 @@ extension _EnqueueDownload on DownloadPlanner {
           .read(downloadQueueProvider)
           .items
           .where((d) => d.id == id)
-          .first;
+          .firstOrNull;
+      // Removed already, e.g. its season was cancelled meanwhile.
+      if (queued == null) return;
       if (queued.status == DownloadStatus.paused) {
         if (reuse && engine.torrent(hash)?.storage != TorrentStorage.kept) {
           await engine.move(hash, layout.directory);

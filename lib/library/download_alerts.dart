@@ -52,7 +52,11 @@ class DownloadAlerts {
     final finished = <DownloadItem>[];
     final failed = <DownloadItem>[];
     for (final item in items) {
-      if (_settled.contains(item.id)) continue;
+      if (_settled.contains(item.id)) {
+        // Retried after failing: told about again once it settles.
+        if (_retried(item)) _settled.remove(item.id);
+        continue;
+      }
       switch (item.status) {
         case DownloadStatus.seeding || DownloadStatus.completed:
           _settled.add(item.id);
@@ -88,6 +92,15 @@ class DownloadAlerts {
       );
     }
   }
+
+  static bool _retried(DownloadItem item) =>
+      !item.hasFinishedDownloading &&
+      switch (item.status) {
+        DownloadStatus.preparing ||
+        DownloadStatus.queued ||
+        DownloadStatus.downloading => true,
+        _ => false,
+      };
 
   void _finished(
     String key,

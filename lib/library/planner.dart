@@ -239,9 +239,13 @@ class DownloadPlanner {
         );
         return candidate;
       } catch (error, stack) {
+        // Once queued, another torrent would download it twice; a
+        // cancelled season refuses every torrent alike.
         if (_cancelled(error) ||
             error is DownloadBudgetFull ||
-            fallbacks >= maxFallbacks) {
+            fallbacks >= maxFallbacks ||
+            _ref.read(libraryProvider.notifier).entry(item.id) != null ||
+            _batchCancelled(item)) {
           rethrow;
         }
         _log.warning(
@@ -274,6 +278,13 @@ class DownloadPlanner {
         )
         .firstOrNull;
   }
+
+  bool _batchCancelled(PlaybackItem item) =>
+      item.series != null &&
+      item.season != null &&
+      _ref
+          .read(downloadQueueProvider)
+          .batchCancelled('${item.series!.id}:season:${item.season}');
 
   bool _cancelled(Object error) =>
       (error is DioException && CancelToken.isCancel(error)) ||

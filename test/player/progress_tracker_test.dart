@@ -133,4 +133,36 @@ void main() {
     await at(Duration.zero, playing: false);
     expect(saved, isEmpty);
   });
+
+  test('an unchanged position is not saved again on close', () async {
+    // E.g. a handoff paused this player; the other device's newer progress
+    // must not be overwritten when it closes.
+    await at(const Duration(minutes: 5), playing: true);
+    await at(const Duration(minutes: 6), playing: false);
+    expect(saved, [('tt1', const Duration(minutes: 6))]);
+    tracker.flush();
+    await tracker.dispose();
+    expect(saved, [('tt1', const Duration(minutes: 6))]);
+  });
+
+  test('a failed save is retried by the next flush', () async {
+    await tracker.dispose();
+    var fail = true;
+    tracker = ProgressTracker(
+      player,
+      canRecord: (_) => true,
+      save: (item, position, _) {
+        if (fail) throw StateError('disk full');
+        saved.add((item.id, position));
+      },
+    )..item = _movie;
+    await at(const Duration(minutes: 5), playing: true);
+    await at(const Duration(minutes: 6), playing: false);
+    await settlePlayback();
+    expect(saved, isEmpty);
+    fail = false;
+    tracker.flush();
+    await settlePlayback();
+    expect(saved, [('tt1', const Duration(minutes: 6))]);
+  });
 }

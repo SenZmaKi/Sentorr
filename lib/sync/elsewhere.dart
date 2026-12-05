@@ -36,18 +36,26 @@ class Elsewhere {
   int get _percent => (progress * 100).floor();
 
   /// Equal while it looks the same, so a button does not rebuild for every
-  /// byte another device receives.
+  /// byte another device receives. A replaced finished file is not equal:
+  /// actions captured from the old one would ask for a version that is gone.
   @override
   bool operator ==(Object other) =>
       other is Elsewhere &&
       other.deviceId == deviceId &&
       other.item.id == item.id &&
       other.download?.transfer == download?.transfer &&
-      other._percent == _percent;
+      other._percent == _percent &&
+      other._file == _file;
 
   @override
   int get hashCode =>
-      Object.hash(deviceId, item.id, download?.transfer, _percent);
+      Object.hash(deviceId, item.id, download?.transfer, _percent, _file);
+
+  /// What identifies the finished file a copy or playback asks for.
+  Object? get _file => switch (media) {
+    final m? => (m.version, m.release.infoHash, m.fileIndex, m.size),
+    null => null,
+  };
 }
 
 /// One reachable paired device and what it holds: finished items first,

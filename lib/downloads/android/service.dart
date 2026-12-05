@@ -90,8 +90,10 @@ class DownloadForegroundService {
   /// [exit] ends the app when downloads finish after its window was
   /// dismissed, since nothing would be left to use it.
   void start({Future<void> Function()? exit}) {
-    if (!Platform.isAndroid || _changes != null) return;
-    _exit = exit;
+    if (!Platform.isAndroid) return;
+    // An update download may have started the service first, without it.
+    if (exit != null) _exit = exit;
+    if (_changes != null) return;
     _initialize();
     FlutterForegroundTask.addTaskDataCallback(_onTaskData);
     _changes = queue.changes.listen(_render);
@@ -249,15 +251,18 @@ class DownloadForegroundService {
       case DownloadTask.cancelUpdate:
         cancelUpdate?.call();
       case DownloadTask.pause:
-        unawaited(_pauseAll());
+        unawaited(_pauseAll().catchError(_commandFailed));
       case DownloadTask.resume:
-        unawaited(_resumeHeld());
+        unawaited(_resumeHeld().catchError(_commandFailed));
       case DownloadTask.stopped:
         _log.warning('Android stopped the download foreground service');
         _running = false;
         _blocked = true;
     }
   }
+
+  void _commandFailed(Object error, StackTrace stack) =>
+      _log.warning('Notification download command failed', error, stack);
 
   /// Seeding goes on while the app runs; only downloads hold the service.
   Future<void> _pauseAll() async {
@@ -295,6 +300,8 @@ class DownloadForegroundService {
   }
 
   Future<void> dispose() async {
+    // Shutting down already: stopping the service must not exit again.
+    _exit = null;
     await _changes?.cancel();
     _changes = null;
     _lifecycle?.dispose();

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/player/models.dart';
+import 'package:sentorr/player/stream/media_kit_adapter.dart';
 import 'package:sentorr/player/stream/torrent_playback.dart';
 import 'package:sentorr/settings/streaming_settings.dart';
 import 'package:sentorr/torrents/models.dart';
@@ -83,4 +84,18 @@ void main() {
       }
     },
   );
+
+  test('mpv waits longer than the stall timeout the engine uses', () {
+    for (final seconds in [5, 45, 60, 600]) {
+      final settings = StreamingSettings(pieceTimeoutSeconds: seconds);
+      expect(
+        MediaKitTorrentAdapter.networkTimeoutFor(settings),
+        greaterThan(seconds),
+      );
+    }
+    expect(
+      MediaKitTorrentAdapter.networkTimeoutFor(const StreamingSettings()),
+      MediaKitTorrentAdapter.httpTimeoutSeconds,
+    );
+  });
 }

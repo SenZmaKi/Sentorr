@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logging/logging.dart';
 import 'package:sentorr/backup/backup_bundle.dart';
 import 'package:sentorr/backup/drive/drive_auth.dart';
 import 'package:sentorr/backup/drive/drive_client.dart';
@@ -185,6 +186,65 @@ void main() {
       await rejected;
       expect(auth.connected, true);
       expect(await auth.accessToken(), 'access-2');
+    });
+
+    test('revokes in the body and never logs the refresh token', () async {
+      final adapter = _Adapter((o) {
+        if (o.path.contains('/revoke')) {
+          throw DioException.connectionError(
+            requestOptions: o,
+            reason: 'refused',
+            error: HttpException('closed', uri: o.uri),
+          );
+        }
+        return _tokens(o);
+      });
+      final auth = await _connected(adapter);
+      final logs = <String>[];
+      final previous = Logger.root.level;
+      Logger.root.level = Level.ALL;
+      final listening = Logger.root.onRecord.listen(
+        (r) => logs.add('${r.message} ${r.error ?? ''}'),
+      );
+      addTearDown(() {
+        Logger.root.level = previous;
+        return listening.cancel();
+      });
+      await auth.disconnect();
+      final revoke = adapter.requests.last;
+      expect(revoke.path, contains('/revoke'));
+      expect(revoke.queryParameters, isEmpty);
+      expect(revoke.data, {'token': 'r'});
+      expect(logs.where((l) => l.contains('revoke')), isNotEmpty);
+      expect(logs.where((l) => l.contains('token=r')), isEmpty);
+      expect(auth.connected, isFalse);
+    });
+
+    test('a browser hanging up on the reply still completes sign-in', () async {
+      final adapter = _Adapter(_tokens);
+      final auth = _auth(
+        _dio(adapter),
+        open: (url) async {
+          final redirect = Uri.parse(url.queryParameters['redirect_uri']!)
+              .replace(
+                queryParameters: {
+                  'code': 'abc',
+                  'state': url.queryParameters['state'],
+                },
+              );
+          // Send the request line, then drop the socket without reading.
+          final socket = await Socket.connect(redirect.host, redirect.port);
+          socket.write(
+            'GET ${redirect.path.isEmpty ? '/' : redirect.path}'
+            '?${redirect.query} HTTP/1.1\r\nHost: x\r\n\r\n',
+          );
+          await socket.flush();
+          socket.destroy();
+          return true;
+        },
+      );
+      await auth.connect();
+      expect(auth.connected, isTrue);
     });
 
     test('signs out when Google refuses the saved sign-in', () async {

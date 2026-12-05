@@ -30,7 +30,10 @@ OfflineSource? sharedPeerSource(
           if (stream.id == item.id &&
               ((stream.bufferedBytes ?? 0) > 0 || stream.cached))
             (id: entry.key, stream: stream),
-  ]..sort((a, b) => b.stream.bufferedBytes!.compareTo(a.stream.bufferedBytes!));
+  ]..sort(
+    (a, b) =>
+        (b.stream.bufferedBytes ?? 0).compareTo(a.stream.bufferedBytes ?? 0),
+  );
   for (final candidate in candidates) {
     final name = devices.byId(candidate.id)?.name;
     final source = name == null

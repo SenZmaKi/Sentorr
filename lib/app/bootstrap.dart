@@ -62,7 +62,6 @@ import '../shared/net/net.dart';
 import '../shared/net/online.dart';
 import '../shared/net/reconnect.dart';
 import '../home/downloaded.dart';
-import '../settings/streaming_settings.dart';
 import '../watching/models.dart';
 import '../library/offline_warmup.dart';
 import '../shared/persistence/app_paths.dart';
@@ -107,6 +106,7 @@ class AppRuntime with WidgetsBindingObserver {
   bool _quitting = false;
   Future<void>? _shutdown;
   Future<void>? _quit;
+  Future<void>? _backgroundExit;
 
   static Future<AppRuntime> initialize({
     Directory? rootDirectory,
@@ -339,14 +339,14 @@ class AppRuntime with WidgetsBindingObserver {
         // once the check finds a connection, and otherwise leave it saved
         // for a later launch. What plays without one restores at once.
         if (container.read(playableOfflineProvider(recovery.id))) {
-          _restorePlayback(container, recovery, settings.streaming);
+          _restorePlayback(container, recovery);
         } else {
           unawaited(
             checked.then((_) {
               // Unless the viewer already started something meanwhile.
               if (container.read(onlineProvider) &&
                   container.read(playerSessionProvider) == null) {
-                _restorePlayback(container, recovery, settings.streaming);
+                _restorePlayback(container, recovery);
               }
             }),
           );
@@ -358,19 +358,20 @@ class AppRuntime with WidgetsBindingObserver {
     });
   }
 
-  Future<void> flush() async {
-    await container.read(playbackRecoveryProvider).flush();
-    await container.read(downloadQueueProvider).flush();
-    await container.read(settingsProvider.notifier).flushed;
-    await repository.store.flushed;
-    await history.store.flushed;
-    await following.store.flushed;
-    await lists.store.flushed;
-    await container.read(libraryRepositoryProvider).store.flushed;
-    await container.read(devicesRepositoryProvider).store.flushed;
-    if (supportsWindowCustomization) await window.flush();
-    await flushLogs();
-  }
+  /// Saves everything pending; one store failing still saves the rest.
+  Future<void> flush() => cleanupAll([
+    () => container.read(playbackRecoveryProvider).flush(),
+    () => container.read(downloadQueueProvider).flush(),
+    () => container.read(settingsProvider.notifier).flushed,
+    () => repository.store.flushed,
+    () => history.store.flushed,
+    () => following.store.flushed,
+    () => lists.store.flushed,
+    () => container.read(libraryRepositoryProvider).store.flushed,
+    () => container.read(devicesRepositoryProvider).store.flushed,
+    if (supportsWindowCustomization) window.flush,
+    flushLogs,
+  ]);
 
   @override
   Future<AppExitResponse> didRequestAppExit() async {
@@ -398,9 +399,15 @@ class AppRuntime with WidgetsBindingObserver {
 
   Future<void> dispose() => _shutdown ??= _dispose();
 
+  /// Never throws: a player that cannot pause must not keep the window open
+  /// or stop shutdown.
   Future<void> pauseActivePlayback() async {
-    if (container.read(playerSessionProvider) != null) {
-      await container.read(playbackEngineProvider).player.pause();
+    try {
+      if (container.read(playerSessionProvider) != null) {
+        await container.read(playbackEngineProvider).player.pause();
+      }
+    } catch (error, stack) {
+      Logger('sentorr.app').warning('Could not pause playback', error, stack);
     }
   }
 
@@ -408,6 +415,9 @@ class AppRuntime with WidgetsBindingObserver {
     _quitting = true;
     Logger('sentorr.app').info('Shutting down');
     await pauseActivePlayback();
+    // Read while the container lives: their last writes land after it goes.
+    final library = container.read(libraryRepositoryProvider).store;
+    final devices = container.read(devicesRepositoryProvider).store;
     await cleanupAll([
       tray.dispose,
       if (supportsWindowCustomization) window.hide,
@@ -431,6 +441,9 @@ class AppRuntime with WidgetsBindingObserver {
       () => history.store.flushed,
       () => following.store.flushed,
       () => lists.store.flushed,
+      () => repository.store.flushed,
+      () => library.flushed,
+      () => devices.flushed,
       flushLogs,
     ]);
   }
@@ -439,17 +452,26 @@ class AppRuntime with WidgetsBindingObserver {
 
   /// Ends an Android app kept running without a window, once its downloads
   /// finish. With no frames to unmount the UI, it saves and leaves.
-  Future<void> exitInBackground() async {
+  Future<void> exitInBackground() => _backgroundExit ??= _exitInBackground();
+
+  Future<void> _exitInBackground() async {
     _quitting = true;
-    Logger('sentorr.app').info('Exiting in the background');
-    await container.read(downloadAlertsProvider).shown;
-    await flush();
-    await container.read(downloadQueueProvider).dispose();
-    await container
-        .read(torrentEngineProvider)
-        .close()
-        .timeout(const Duration(seconds: 10), onTimeout: () {});
-    await flushLogs();
+    final log = Logger('sentorr.app')..info('Exiting in the background');
+    // A failing stage must not leave the process running without saving.
+    await cleanupAll([
+      () => container.read(downloadAlertsProvider).shown,
+      flush,
+      () => container.read(downloadQueueProvider).dispose(),
+      () => container
+          .read(torrentEngineProvider)
+          .close()
+          .timeout(
+            const Duration(seconds: 10),
+            onTimeout: () =>
+                log.warning('Torrent engine did not close in 10s; exiting'),
+          ),
+      flushLogs,
+    ]);
     exit(0);
   }
 
@@ -461,11 +483,9 @@ class AppRuntime with WidgetsBindingObserver {
 }
 
 /// Reopens the player, paused and minimised, where [recovery] left off.
-void _restorePlayback(
-  ProviderContainer container,
-  WatchEntry recovery,
-  StreamingSettings streaming,
-) {
+void _restorePlayback(ProviderContainer container, WatchEntry recovery) {
+  // Read now: a deferred restore runs after the viewer may have changed it.
+  final streaming = container.read(settingsProvider).streaming;
   final item = recovery.item;
   final request = item.series == null
       ? PlayTitle(item.title)

@@ -79,4 +79,68 @@ void main() {
       false,
     );
   });
+
+  SeriesUpdate drop(
+    int season,
+    int latest, {
+    required DateTime aired,
+    DateTime? premiered,
+    ({int season, int episode})? finale,
+  }) => SeriesUpdate(
+    series: _series,
+    season: season,
+    episode: ImdbEpisode(
+      title: ImdbTitle(id: 'tt9$season$latest', title: 'Episode $latest'),
+      seasonNumber: season,
+      episodeNumber: latest,
+    ),
+    aired: aired,
+    seasonEpisodes: latest,
+    premiered: premiered ?? aired,
+    premiere: ImdbEpisode(
+      title: ImdbTitle(id: 'tt9${season}1', title: 'Episode 1'),
+      seasonNumber: season,
+      episodeNumber: 1,
+    ),
+    previousSeasonFinale: finale,
+    previous: (season: season, episode: latest - 1),
+  );
+
+  test('a whole season out at once notifies who saw the season before', () {
+    // Only the newest episode was checked, so a drop never looked next.
+    final s2 = drop(2, 8, aired: today, finale: (season: 1, episode: 10));
+    final done = following(_series, episode: 10, watchedAt: lastWeek);
+    expect(shouldNotify(done, s2), true);
+    expect(
+      shouldNotify(following(_series, episode: 8, watchedAt: lastWeek), s2),
+      false,
+    );
+    // Weekly episodes past the premiere are not a drop.
+    expect(
+      shouldNotify(
+        done,
+        drop(
+          2,
+          3,
+          aired: today,
+          premiered: lastWeek,
+          finale: (season: 1, episode: 10),
+        ),
+      ),
+      false,
+    );
+  });
+
+  test('a premiere notifies a series followed before it aired', () {
+    final before = following(_series, episode: 0, watchedAt: lastWeek);
+    expect(shouldNotify(before, drop(1, 1, aired: today)), true);
+    expect(shouldNotify(before, drop(1, 6, aired: today)), true);
+    expect(
+      shouldNotify(
+        following(_series, episode: 1, progress: .2, watchedAt: lastWeek),
+        drop(1, 6, aired: today),
+      ),
+      false,
+    );
+  });
 }

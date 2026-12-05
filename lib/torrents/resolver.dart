@@ -49,7 +49,7 @@ class TorrentResolver {
       }
       failures.addAll(result.failures);
       if (rejected.isNotEmpty) {
-        _log.fine(
+        _log.info(
           '${stage.name} "${intent.searchText}": ${candidates.length} '
           'eligible, preferences rejected ${describeRejections(rejected)}',
         );

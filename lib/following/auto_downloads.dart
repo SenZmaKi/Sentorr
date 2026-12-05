@@ -14,6 +14,7 @@ import '../library/notifier.dart';
 import '../library/planner.dart';
 import '../notifications/notification_service.dart';
 import '../player/models.dart';
+import '../settings/models.dart';
 import '../settings/notifier.dart';
 import 'due_episodes.dart';
 import 'models.dart';
@@ -25,9 +26,13 @@ final _log = Logger('sentorr.following.downloads');
 
 /// An episode auto-download skipped because no torrent matched exactly.
 class AutoDownloadReview {
-  const AutoDownloadReview(this.item, this.reason);
+  const AutoDownloadReview(this.item, this.reason, {this.retry = false});
   final PlaybackItem item;
   final String reason;
+
+  /// Tried again on each check, as when there was no room or the search
+  /// failed; others wait for the viewer.
+  final bool retry;
 }
 
 /// Episodes waiting for the viewer to pick a download, newest first.
@@ -44,11 +49,17 @@ class AutoDownloadReviews extends Notifier<List<AutoDownloadReview>> {
   List<AutoDownloadReview> build() => const [];
 
   bool skipped(String id) =>
-      _dismissed.contains(id) || state.any((r) => r.item.id == id);
+      _dismissed.contains(id) || state.any((r) => r.item.id == id && !r.retry);
 
+  /// Shows [review], replacing an earlier one for the same item.
   void add(AutoDownloadReview review) {
-    if (skipped(review.item.id)) return;
-    state = [review, ...state];
+    final id = review.item.id;
+    if (_dismissed.contains(id)) return;
+    state = [
+      review,
+      for (final r in state)
+        if (r.item.id != id) r,
+    ];
   }
 
   void remove(String id) => state = [
@@ -78,12 +89,23 @@ class AutoDownloads {
   final _finished = <String>{};
   Future<void> _tail = Future.value();
   ProviderSubscription<BackgroundHold?>? _hold;
+  ProviderSubscription<FollowingSettings>? _settings;
 
   /// Whether a check was skipped while held, so it runs once released.
   bool _missed = false;
 
   /// Starts telling the viewer about finished automatic downloads.
   void start() {
+    // Turning downloads on, or keeping fewer episodes, applies at once.
+    _settings ??= _ref.listen(
+      settingsProvider.select((s) => s.following),
+      (before, now) {
+        if (before?.autoDownload != now.autoDownload ||
+            before?.keepEpisodes != now.keepEpisodes) {
+          unawaited(checkAll());
+        }
+      },
+    );
     _hold ??= _ref.listen(backgroundHoldProvider, (_, hold) {
       if (hold != null || !_missed) return;
       _missed = false;
@@ -98,7 +120,13 @@ class AutoDownloads {
           continue;
         }
         // Ones finished before this run were announced then.
-        if (!baseline) unawaited(_ready(d));
+        if (!baseline) {
+          unawaited(
+            _ready(d).catchError((Object error, StackTrace stack) {
+              _log.warning('Could not announce ${d.id} ready', error, stack);
+            }),
+          );
+        }
       }
       baseline = false;
     }, fireImmediately: true);
@@ -112,7 +140,13 @@ class AutoDownloads {
   Future<void> checkAll({bool refresh = false}) => _serial(() async {
     if (_held()) return;
     for (final s in _ref.read(trackedSeriesProvider)) {
-      await _run(s, refresh: refresh);
+      if (_held()) return;
+      // One series' failure must not stop the rest.
+      try {
+        await _run(s, refresh: refresh);
+      } catch (error, stack) {
+        _log.warning('Auto-download check of ${s.id} failed', error, stack);
+      }
     }
   });
 
@@ -141,6 +175,12 @@ class AutoDownloads {
     );
     final lists = _ref.listen(watchListsProvider, (_, _) => checkIntent());
     final settings = _ref.listen(settingsProvider, (_, _) => checkIntent());
+    // Paused for playback or mobile data: stop, and run again once free.
+    final hold = _ref.listen(backgroundHoldProvider, (_, hold) {
+      if (hold == null || cancel.isCancelled) return;
+      _missed = true;
+      cancel.cancel('Automatic downloads held');
+    });
     try {
       final List<PlaybackItem> due;
       try {
@@ -148,6 +188,8 @@ class AutoDownloads {
           _ref.read(imdbRepositoryProvider),
           series,
           refresh: refresh,
+          skip: (item) =>
+              library.entry(item.id) != null || reviews.skipped(item.id),
         );
       } catch (error, stack) {
         _log.warning('Could not list episodes of ${series.id}', error, stack);
@@ -165,11 +207,12 @@ class AutoDownloads {
               .read(downloadPlannerProvider)
               .download(item, origin: LibraryOrigin.series, cancel: cancel);
           queued++;
+          reviews.remove(item.id);
         } on DownloadBudgetFull catch (error) {
           if (!_eligible(series.id) || cancel.isCancelled) return;
           // The rest wouldn't fit either; the next check tries again.
           _log.info('No room for $item: $error');
-          reviews.add(AutoDownloadReview(item, error.message));
+          reviews.add(AutoDownloadReview(item, error.message, retry: true));
           break;
         } on DownloadPlanException catch (error) {
           if (!_eligible(series.id) || cancel.isCancelled) return;
@@ -179,7 +222,11 @@ class AutoDownloads {
           if (!_eligible(series.id) || cancel.isCancelled) return;
           _log.warning('Auto-download of $item failed', error, stack);
           reviews.add(
-            AutoDownloadReview(item, "Couldn't find a torrent right now."),
+            AutoDownloadReview(
+              item,
+              "Couldn't find a torrent right now.",
+              retry: true,
+            ),
           );
         }
       }
@@ -189,6 +236,7 @@ class AutoDownloads {
       tracking.close();
       lists.close();
       settings.close();
+      hold.close();
     }
   }
 
@@ -224,7 +272,9 @@ class AutoDownloads {
       for (final e in entries)
         if (series.seen(_number(e))) e,
     ]..sort((a, b) => compareEpisodes(_number(a), _number(b)));
-    for (final old in watched.take(entries.length - keep)) {
+    final excess = entries.length - keep;
+    if (excess <= 0) return;
+    for (final old in watched.take(excess)) {
       if (!_eligible(seriesId)) return;
       _log.info('Keeping $keep episodes of $seriesId: removing ${old.item}');
       await _ref.read(libraryProvider.notifier).remove(old.id);
@@ -262,5 +312,6 @@ class AutoDownloads {
   void dispose() {
     _watch?.close();
     _hold?.close();
+    _settings?.close();
   }
 }

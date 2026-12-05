@@ -20,13 +20,21 @@ class TrackPreference {
       language == candidateLanguage &&
       (title != null || language != null || id == candidateId);
 
-  factory TrackPreference.fromJson(Map<String, dynamic> json) =>
-      TrackPreference(
-        json['id'] as String,
-        json['title'] as String?,
-        json['language'] as String?,
-        file: json['file'] == true,
-      );
+  /// Null when [json] is not a track, so one malformed entry cannot fail
+  /// the whole settings file.
+  static TrackPreference? fromJson(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    final id = json['id'];
+    if (id is! String) return null;
+    String? text(Object? value) => value is String ? value : null;
+    return TrackPreference(
+      id,
+      text(json['title']),
+      text(json['language']),
+      file: json['file'] == true,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'title': title,
@@ -54,13 +62,12 @@ class ItemPlaybackPreferences {
   );
   factory ItemPlaybackPreferences.fromJson(Map<String, dynamic> json) =>
       ItemPlaybackPreferences(
-        audio: json['audio'] is Map<String, dynamic>
-            ? TrackPreference.fromJson(json['audio'])
-            : null,
-        subtitle: json['subtitle'] is Map<String, dynamic>
-            ? TrackPreference.fromJson(json['subtitle'])
-            : null,
-        captionsEnabled: json['captionsEnabled'] as bool?,
+        audio: TrackPreference.fromJson(json['audio']),
+        subtitle: TrackPreference.fromJson(json['subtitle']),
+        captionsEnabled: switch (json['captionsEnabled']) {
+          final bool enabled => enabled,
+          _ => null,
+        },
       );
   Map<String, dynamic> toJson() => {
     'audio': audio?.toJson(),

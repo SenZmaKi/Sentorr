@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../downloads/manager.dart';
 import '../downloads/models.dart';
@@ -11,6 +12,12 @@ import '../torrents/resolution_models.dart';
 import 'models.dart';
 import 'download_transfer.dart';
 import 'notifier.dart';
+
+final _log = Logger('sentorr.library.playback');
+
+/// Library files already reported missing, so lookups repeated by builds
+/// and prefetch log each once.
+final _missing = <String>{};
 
 /// Where else a download may be, e.g. on a paired device; none unless the
 /// app provides it.
@@ -45,8 +52,16 @@ OfflineSource? offlineSourceFor(Ref ref, PlaybackItem item) {
       .value
       ?.where((d) => d.id == entry.downloadId)
       .firstOrNull;
-  return switch (offlineStateOf(entry, download)) {
-    Downloaded() when File(entry.path).existsSync() => LocalFile(
+  final state = offlineStateOf(entry, download);
+  final exists = state is Downloaded && File(entry.path).existsSync();
+  if (state is Downloaded && !exists && _missing.add(entry.path)) {
+    _log.warning(
+      'Downloaded ${item.id} is missing at ${entry.path}; '
+      'looking for it elsewhere',
+    );
+  }
+  return switch (state) {
+    Downloaded() when exists => LocalFile(
       entry.path,
       transfers: download == null
           ? null

@@ -69,15 +69,26 @@ class LibraryNotifier extends Notifier<List<LibraryEntry>> {
     ];
     if (gone.isEmpty) return;
     final queue = ref.read(downloadQueueProvider);
+    // One file that can't go, e.g. open elsewhere, doesn't keep the rest.
+    (Object, StackTrace)? failure;
     // Items can share resume state and folders; clean them up in order.
     for (final entry in gone) {
       _log.info('Removing ${entry.item} and ${entry.path}');
-      // Cleared from download history, the queue no longer knows it.
-      if (queue.items.any((d) => d.id == entry.downloadId)) {
-        await queue.cancel(entry.downloadId);
+      try {
+        // Cleared from download history, the queue no longer knows it.
+        if (queue.items.any((d) => d.id == entry.downloadId)) {
+          await queue.cancel(entry.downloadId);
+        }
+        await _delete(entry);
+      } catch (error, stack) {
+        _log.warning('Could not remove ${entry.item}; kept to retry', error);
+        failure ??= (error, stack);
+        continue;
       }
-      await _delete(entry);
       await _commit([...state.where((e) => e.id != entry.id)]);
+    }
+    if (failure case (final error, final stack)) {
+      Error.throwWithStackTrace(error, stack);
     }
   }
 
@@ -115,8 +126,8 @@ class LibraryNotifier extends Notifier<List<LibraryEntry>> {
         await folder.delete();
         folder = folder.parent;
       }
-    } on FileSystemException catch (error) {
-      _log.warning('Could not delete ${entry.path}', error);
+    } on FileSystemException {
+      _log.warning('Could not delete ${entry.path}');
       rethrow;
     }
   }

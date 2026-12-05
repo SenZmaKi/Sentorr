@@ -102,7 +102,13 @@ class MediaProxy {
         }
       }
     } catch (error) {
-      _log.fine('Peer media request ended: $error');
+      // The player ending a read (a seek) is routine; a source that broke
+      // off and could not be resumed ends playback.
+      if (cancellation.isCancelled) {
+        _log.fine('Peer media request ended: $error');
+      } else {
+        _log.info('Peer media read failed: $error');
+      }
       try {
         (await response.detachSocket(writeHeaders: false)).destroy();
       } catch (_) {

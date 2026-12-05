@@ -14,6 +14,21 @@ class ConcurrencyInterceptor extends Interceptor {
   final _queues = <String, Queue<_Waiter>>{};
   static const _permitKey = 'sentorr.permit';
 
+  /// Releases permits ahead of the cache. A cache that answers a failed
+  /// request resolves it, skipping every later error handler, including
+  /// this one's; without the releaser each such answer leaks a permit
+  /// until the host queues forever. Place it before the cache interceptor.
+  late final Interceptor releaser = InterceptorsWrapper(
+    onResponse: (response, handler) {
+      _release(response.requestOptions);
+      handler.next(response);
+    },
+    onError: (err, handler) {
+      _release(err.requestOptions);
+      handler.next(err);
+    },
+  );
+
   @override
   Future<void> onRequest(
     RequestOptions options,

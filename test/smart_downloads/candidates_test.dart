@@ -80,7 +80,8 @@ void main() {
     final ids = [
       for (final (id, _) in await picks(skip: {'tt3', 'tt2-e2'})) id,
     ];
-    expect(ids, ['tt4-e2', 'tt2-e3', 'tt2-e4', 'tt5']);
+    // A skipped episode does not use up its series' share of picks.
+    expect(ids, ['tt2-e3', 'tt4-e2', 'tt2-e4', 'tt2-e5', 'tt5']);
   });
 }
 

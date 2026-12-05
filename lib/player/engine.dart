@@ -182,6 +182,7 @@ class PlaybackEngine {
     }, start ?? Duration.zero);
     _log.info('Opening $item${start == null ? '' : ' at ${_clock(start)}'}');
     await _restartReady;
+    if (_disposal != null) return;
     await buffering.attach(player);
     buffering.reset();
     await streaming.play(
@@ -525,7 +526,9 @@ final playbackEngineProvider = Provider.autoDispose<PlaybackEngine>((ref) {
             ? session?.source
             : null,
         start: firstOpen ? session?.starts[item.id] ?? resume : resume,
-      ),
+      ).catchError((Object error, StackTrace stack) {
+        _log.warning('Could not open $item', error, stack);
+      }),
     );
   }, fireImmediately: true);
   return engine;

@@ -234,13 +234,14 @@ class FollowedSeries {
       ],
   };
 
-  /// Null when [json] is not a record, so one bad record is skipped.
+  /// Null when [json] is not a record, so one bad record is skipped; bad
+  /// optional fields fall back to their defaults.
   static FollowedSeries? fromJson(Object? json) {
     if (json is! Map<String, dynamic>) return null;
     final series = titleFromJson(json['series']);
     final season = json['season'], episode = json['episode'];
     final progress = json['progress'];
-    final at = DateTime.tryParse(json['watchedAt'] as String? ?? '');
+    final at = _time(json['watchedAt']);
     if (series == null ||
         season is! int ||
         episode is! int ||
@@ -252,12 +253,14 @@ class FollowedSeries {
       series: series,
       reached: (season: season, episode: episode),
       progress: progress.toDouble().clamp(0, 1),
-      watchedAt: at.toLocal(),
-      notified: json['notified'] as String?,
+      watchedAt: at,
+      notified: json['notified'] is String ? json['notified'] as String : null,
       notifiedAt: _time(json['notifiedAt']),
       notify: json['notify'] != false,
       notifyAt: _time(json['notifyAt']),
-      autoDownload: json['autoDownload'] as bool?,
+      autoDownload: json['autoDownload'] is bool
+          ? json['autoDownload'] as bool
+          : null,
       manual: json['manual'] == true,
       seasonWatches: {
         if (json['seasonWatches'] case final Map values)

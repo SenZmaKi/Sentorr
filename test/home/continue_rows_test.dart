@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/home/continue_rows.dart';
+import 'package:sentorr/lists/models.dart';
+import 'package:sentorr/lists/notifier.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/titles/pick_up.dart';
 import 'package:sentorr/watching/models.dart';
@@ -96,4 +98,43 @@ void main() {
       expect(attempts, 2);
     },
   );
+
+  test('paused, dropped and planned series stay off the shelf', () async {
+    final series = fakeTitle(2, series: true);
+    final next = PlaybackItem(
+      title: fakeTitle(23),
+      series: series,
+      season: 1,
+      episode: 3,
+    );
+    final c = ProviderContainer(
+      overrides: [
+        ...watchListsOverrides(),
+        ...watchHistoryOverrides(),
+        ...followedSeriesOverrides([following(series, episode: 2)]),
+        pickUpProvider(series.id)
+            .overrideWith((ref) async => PickUp(season: 1, item: next)),
+      ],
+    );
+    addTearDown(c.dispose);
+    final sub = c.listen(continueRowsProvider, (_, _) {});
+    addTearDown(sub.close);
+    await c.read(pickUpProvider(series.id).future);
+    await c.pump();
+    expect(c.read(continueRowsProvider).single.title.id, series.id);
+    final lists = c.read(watchListsProvider.notifier);
+    for (final status in [
+      WatchStatus.paused,
+      WatchStatus.dropped,
+      WatchStatus.planned,
+    ]) {
+      await lists.set(series, status);
+      await c.pump();
+      expect(c.read(continueRowsProvider), isEmpty, reason: status.name);
+    }
+    await lists.set(series, WatchStatus.watching);
+    await c.read(pickUpProvider(series.id).future);
+    await c.pump();
+    expect(c.read(continueRowsProvider).single.title.id, series.id);
+  });
 }

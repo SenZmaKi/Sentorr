@@ -184,8 +184,13 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
   }) async {
     try {
       final entry = _prefetched;
-      final item = state!.item ?? await _item(state!.request, cancel);
+      final known = state!.item;
+      final (item, queue) = known != null
+          ? (known, null)
+          : await _item(state!.request, cancel);
       if (cancel != _cancel || !ref.mounted) return;
+      // Only this launch's own queue: a cancelled one must not leak into it.
+      if (queue != null) _prepared = queue;
       final languages = ref.read(settingsProvider).torrents.languages;
       final query = torrentQueryFor(
         item,
@@ -230,8 +235,9 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
                   if (prefetched.resolution != null) {
                     return prefetched.resolution!;
                   }
-                } on Object {
+                } on Object catch (error) {
                   if (cancel != _cancel) rethrow;
+                  _log.info('Page search failed, searching again: $error');
                 } finally {
                   waiting = false;
                 }
@@ -339,24 +345,29 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
     }
   }
 
-  /// The item [request] starts on, building the queue only when needed.
-  Future<PlaybackItem> _item(PlayRequest request, CancelToken cancel) async {
+  /// The item [request] starts on, with its queue when building one was
+  /// needed to find it.
+  Future<(PlaybackItem, PlayQueue?)> _item(
+    PlayRequest request,
+    CancelToken cancel,
+  ) async {
     final builder = ref.read(queueBuilderProvider);
     final immediate = builder.immediate(request);
-    if (immediate != null) return immediate.current;
+    if (immediate != null) return (immediate.current, null);
     PlayQueue queue;
     try {
       queue = await builder.resolve(request, cancel);
     } catch (error) {
       // Offline, a series can still start on what is downloaded.
-      final downloaded = _cancelled(error)
+      final downloaded =
+          _cancelled(error) || cancel != _cancel || !ref.mounted
           ? null
           : downloadedQueue(ref, request);
       if (downloaded == null) rethrow;
+      _log.info('Starting on downloaded episodes instead: $error');
       queue = downloaded;
     }
-    _prepared = queue;
-    return queue.current;
+    return (queue.current, queue);
   }
 
   bool _cancelled(Object error) =>

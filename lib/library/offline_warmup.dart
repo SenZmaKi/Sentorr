@@ -20,35 +20,47 @@ const _artworkWidths = [360, 1080];
 /// Bootstrap reads it once; it follows the library from then on.
 final offlineWarmupProvider = Provider<void>((ref) {
   final warmed = <String>{};
-  var running = false;
+  var running = false, again = false;
 
   Future<void> warm() async {
-    if (running || !ref.read(onlineProvider)) return;
+    if (running) {
+      // Picked up once the current pass ends, against the latest library.
+      again = true;
+      return;
+    }
+    if (!ref.read(onlineProvider)) return;
     running = true;
     try {
-      final shows = <String, ({ImdbTitle show, Set<int> seasons})>{};
-      for (final e in ref.read(libraryProvider)) {
-        final show = e.item.series ?? e.item.title;
-        final s = shows.putIfAbsent(
-          show.id,
-          () => (show: show, seasons: <int>{}),
-        );
-        if (e.item.series != null && e.item.season != null) {
-          s.seasons.add(e.item.season!);
-        }
-      }
-      for (final (:show, :seasons) in shows.values) {
-        final keys = [show.id, for (final n in seasons) '${show.id}/$n'];
-        if (keys.every(warmed.contains)) continue;
-        if (!ref.mounted || !ref.read(onlineProvider)) return;
-        await _warmTitle(ref, show, seasons);
-        warmed.addAll(keys);
-      }
+      do {
+        again = false;
+        await warmLibrary();
+      } while (again && ref.mounted && ref.read(onlineProvider));
     } on Object catch (error) {
       // Left unmarked, so the next change or reconnection tries again.
       _log.info('Offline warm-up stopped', error);
     } finally {
       running = false;
+    }
+  }
+
+  Future<void> warmLibrary() async {
+    final shows = <String, ({ImdbTitle show, Set<int> seasons})>{};
+    for (final e in ref.read(libraryProvider)) {
+      final show = e.item.series ?? e.item.title;
+      final s = shows.putIfAbsent(
+        show.id,
+        () => (show: show, seasons: <int>{}),
+      );
+      if (e.item.series != null && e.item.season != null) {
+        s.seasons.add(e.item.season!);
+      }
+    }
+    for (final (:show, :seasons) in shows.values) {
+      final keys = [show.id, for (final n in seasons) '${show.id}/$n'];
+      if (keys.every(warmed.contains)) continue;
+      if (!ref.mounted || !ref.read(onlineProvider)) return;
+      await _warmTitle(ref, show, seasons);
+      warmed.addAll(keys);
     }
   }
 

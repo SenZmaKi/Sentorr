@@ -10,6 +10,7 @@ import '../shared/net/online.dart';
 import 'integrity.dart';
 import 'models.dart';
 import 'notifier.dart';
+import 'verification_session.dart';
 
 final _log = Logger('sentorr.library.audit');
 
@@ -84,10 +85,7 @@ class IntegrityAudit {
   LibraryEntry? _next() {
     final downloads = _ref.read(downloadQueueProvider).items;
     // Another session must not write a torrent's files while this hashes them.
-    final busy = {
-      for (final d in downloads)
-        if (!d.hasFinishedDownloading && !d.status.isTerminal) ?d.infoHash,
-    };
+    final busy = activeTorrentHashes(downloads);
     for (final entry in _ref.read(libraryProvider)) {
       if (entry.verifiedAt != null ||
           busy.contains(entry.infoHash) ||

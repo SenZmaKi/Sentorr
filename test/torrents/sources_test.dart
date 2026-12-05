@@ -6,6 +6,7 @@ import 'package:sentorr/torrents/parsing.dart';
 import 'package:sentorr/torrents/repository.dart';
 import 'package:sentorr/torrents/sources/bitsearch.dart';
 import 'package:sentorr/torrents/sources/pirate_bay.dart';
+import 'package:sentorr/torrents/sources/source.dart';
 import 'package:sentorr/torrents/sources/yts.dart';
 import 'package:test/test.dart';
 
@@ -314,6 +315,16 @@ void main() {
     expect(result.failures.single.source, TorrentSourceId.bitsearch);
     expect(result.failures.single.message, 'HTTP 403');
   });
+  test('an adapter crash is one source failure, not a failed search', () async {
+    payload = [pirate(seeds: '4')];
+    final result = await TorrentRepository([
+      PirateBaySource(dio),
+      _ThrowingSource(),
+    ]).search(movie);
+    expect(result.releases.single.seeders, 4);
+    expect(result.failures.single.source, TorrentSourceId.bitsearch);
+    expect(result.failures.single.message, 'Unexpected StateError');
+  });
   test(
     'cancellation propagates instead of turning into empty results',
     () async {
@@ -330,4 +341,16 @@ void main() {
       );
     },
   );
+}
+
+class _ThrowingSource implements TorrentSource {
+  @override
+  TorrentSourceId get id => TorrentSourceId.bitsearch;
+  @override
+  bool supports(TorrentQuery query) => true;
+  @override
+  Future<List<TorrentRelease>> search(
+    TorrentQuery query, {
+    CancelToken? cancelToken,
+  }) async => throw StateError('No element');
 }

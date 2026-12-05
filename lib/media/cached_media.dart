@@ -69,19 +69,27 @@ Future<SharedStream?> openCachedStream(
   if (item == null) return null;
   final release = await cache.acquire(cached);
   if (release == null) return null;
-  final shared = await cache.sharedDirectoryFor(hash);
-  final session = TorrentStreamSession(
-    engine: ref.read(torrentEngineProvider),
-    config: TorrentStreamConfig(
-      cacheDirectory: shared ?? p.dirname(cached.directory),
-      retainedDirectory: shared != null ? '.' : p.basename(cached.directory),
-      retainedStorage: shared != null
-          ? TorrentStorage.kept
-          : TorrentStorage.cached,
-      readAheadBytes: 2 * 1024 * 1024,
-      pieceCacheBytes: 0,
-    ),
-  );
+  final String? shared;
+  final TorrentStreamSession session;
+  try {
+    shared = await cache.sharedDirectoryFor(hash);
+    session = TorrentStreamSession(
+      engine: ref.read(torrentEngineProvider),
+      config: TorrentStreamConfig(
+        cacheDirectory: shared ?? p.dirname(cached.directory),
+        retainedDirectory: shared != null ? '.' : p.basename(cached.directory),
+        retainedStorage: shared != null
+            ? TorrentStorage.kept
+            : TorrentStorage.cached,
+        readAheadBytes: 2 * 1024 * 1024,
+        pieceCacheBytes: 0,
+      ),
+    );
+  } catch (_) {
+    // The lease must not outlive a stream that never opened.
+    await release();
+    rethrow;
+  }
   final subscription = session.states.listen((state) {
     if (state.phase == TorrentStreamPhase.closed) unawaited(release());
   });

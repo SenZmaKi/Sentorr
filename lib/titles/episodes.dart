@@ -1,8 +1,11 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../app/services.dart';
 import '../imdb/models.dart';
+
+final _log = Logger('sentorr.titles');
 
 /// A series and one of its season numbers.
 typedef SeasonKey = (String seriesId, int season);
@@ -85,15 +88,20 @@ class SeasonEpisodesNotifier extends Notifier<SeasonEpisodes> {
             cursor: more ? previous.nextCursor : null,
             cancelToken: cancel,
           );
-      if (cancel != _cancel) return;
+      if (cancel != _cancel || !ref.mounted) return;
       state = SeasonEpisodes(
         items: more ? [...previous.items, ...page.items] : page.items,
         total: page.total ?? previous.total,
         nextCursor: page.nextCursor,
       );
-    } catch (error) {
+    } catch (error, stack) {
       final cancelled = error is DioException && CancelToken.isCancel(error);
-      if (cancel != _cancel || cancelled) return;
+      if (cancel != _cancel || cancelled || !ref.mounted) return;
+      _log.warning(
+        'Episodes of ${key.$1} season ${key.$2} failed to load',
+        error,
+        stack,
+      );
       state = SeasonEpisodes(
         items: more ? previous.items : const [],
         total: previous.total,

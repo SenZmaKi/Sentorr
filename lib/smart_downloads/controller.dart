@@ -181,11 +181,14 @@ class SmartDownloads {
       _status(SmartStatus.off);
       return _dropUnfinished();
     }
+    // Owned before the first await, so turning off mid-run cancels it.
+    final cancel = _cancel = CancelToken();
     final hold = _ref.read(backgroundHoldProvider);
     if (hold == BackgroundHold.playback) {
       return _status(SmartStatus.waitingForPlayback);
     }
     await _evict();
+    if (cancel.isCancelled) return;
     if (hold != null) {
       return _status(switch (hold) {
         BackgroundHold.offline => SmartStatus.offline,
@@ -195,14 +198,13 @@ class SmartDownloads {
     if (_viewerDownloading()) {
       return _status(SmartStatus.waitingForDownloads);
     }
-    if (_settled(settings.target)) return;
+    if (_settled(_target)) return;
     final history = _ref.read(watchHistoryProvider);
     final series = _ref.read(trackedSeriesProvider);
     if (history.isEmpty && series.isEmpty) {
       return _status(SmartStatus.noHistory);
     }
     _status(SmartStatus.filling);
-    final cancel = _cancel = CancelToken();
     final dismissed = await _ref.read(smartDismissalsProvider).load();
     final watched = {for (final e in history) e.id: e};
     final followed = {
@@ -223,6 +225,7 @@ class SmartDownloads {
     )) {
       if (cancel.isCancelled || !_ref.mounted) return;
       if (_ref.read(backgroundHoldProvider) != null) return;
+      if (!_ref.read(settingsProvider).smart.enabled) return;
       if (attempts++ >= maxAttempts) break;
       _log.info('Picking $pick');
       try {
@@ -241,7 +244,7 @@ class SmartDownloads {
         _log.info('Could not pick ${pick.item}: $error');
         _failed.add(pick.item.id);
       }
-      if (_settled(settings.target)) return;
+      if (_settled(_target)) return;
     }
     if (!cancel.isCancelled && _ref.mounted) {
       final reserve = _ref.read(smartReserveProvider);
@@ -252,6 +255,9 @@ class SmartDownloads {
       );
     }
   }
+
+  /// The target now, as it may change during a run.
+  Duration get _target => _ref.read(settingsProvider).smart.target;
 
   /// Sets the status and says true when the reserve needs nothing more.
   bool _settled(Duration target) {

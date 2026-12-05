@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:torrent_stream/torrent_stream.dart';
@@ -19,6 +21,11 @@ class MediaKitTorrentAdapter {
 
   /// Must exceed the engine's piece wait, or mpv abandons slow reads.
   static const httpTimeoutSeconds = 60;
+
+  /// The engine's piece wait is the viewer's stall timeout (up to minutes),
+  /// so mpv waits at least that long plus a margin for the reply.
+  static int networkTimeoutFor(StreamingSettings s) =>
+      max(httpTimeoutSeconds, s.pieceTimeoutSeconds + 15);
 
   /// Plays [stream] from [start], or its beginning.
   Future<void> open(
@@ -76,9 +83,10 @@ class MediaKitTorrentAdapter {
   Future<void> configure({bool streaming = true}) async {
     final native = player.platform;
     if (native is! NativePlayer) return;
+    final s = settings?.call() ?? const StreamingSettings();
     for (final MapEntry(:key, :value) in {
       if (streaming) ...{
-        'network-timeout': '$httpTimeoutSeconds',
+        'network-timeout': '${networkTimeoutFor(s)}',
         'cache': 'yes',
         'cache-secs': '$forwardSeconds',
         'cache-pause': 'yes',

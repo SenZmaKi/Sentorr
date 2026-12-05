@@ -85,6 +85,9 @@ class BufferedStreamLease {
   int _readers = 0;
   bool _closed = false;
 
+  /// Closed after failing to open or expiring; it serves no more readers.
+  bool get closed => _closed;
+
   Future<Uri> _open(SharedStream source) async {
     try {
       await session.open(TorrentSource.magnet(source.candidate.release.magnet));

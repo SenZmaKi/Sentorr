@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
@@ -32,6 +33,11 @@ class PeerCopies {
 
   Future<void> _tail = Future.value();
   final _attempts = <String, PeerRequest>{};
+
+  /// How long the source may send nothing before the copy fails; its
+  /// partial file stays, so trying again resumes it.
+  @visibleForTesting
+  Duration stallTimeout = const Duration(minutes: 2);
 
   /// What reachable devices hold of the items [asked] wants that this
   /// device has not got or is not getting.
@@ -76,6 +82,10 @@ class PeerCopies {
     final root = _ref.read(downloadsDirectoryProvider);
     for (final copy in offer.copies) {
       final media = copy.media;
+      if (_attempts.containsKey(media.id)) {
+        _log.info('Already copying ${media.item}');
+        continue;
+      }
       final layout = layoutFor(media.item, root, media.name);
       final entry = LibraryEntry(
         item: media.item,
@@ -94,7 +104,13 @@ class PeerCopies {
       _log.info('Copying ${media.item} from ${copy.deviceName}');
       final attempt = PeerRequest();
       _attempts[entry.id] = attempt;
-      _tail = _tail.then((_) => _copy(copy, entry, attempt));
+      // A copy that fails unexpectedly must not stall the copies after it.
+      _tail = _tail
+          .then((_) => _copy(copy, entry, attempt))
+          .catchError(
+            (Object error, StackTrace stack) =>
+                _log.warning('Copy queue failed', error, stack),
+          );
     }
   }
 
@@ -175,7 +191,8 @@ class PeerCopies {
                 if (buffered) 'x-sentorr-torrent': copy.media.release.infoHash,
                 if (have > 0) HttpHeaders.rangeHeader: 'bytes=$have-',
               },
-            ),
+            )
+            .timeout(stallTimeout),
       );
       if (!_wanted(id, attempt)) {
         await response.listen((_) {}).cancel();
@@ -204,7 +221,7 @@ class PeerCopies {
       );
       var shown = DateTime.now();
       try {
-        await for (final chunk in response) {
+        await for (final chunk in response.timeout(stallTimeout)) {
           if (!_wanted(id, attempt)) break;
           sink.add(chunk);
           have += chunk.length;
@@ -244,7 +261,8 @@ class PeerCopies {
                 HttpHeaders.ifMatchHeader: '"$version"',
                 if (buffered) 'x-sentorr-torrent': copy.media.release.infoHash,
               },
-            ),
+            )
+            .timeout(stallTimeout),
       );
       final unchanged =
           verified.statusCode == HttpStatus.ok &&
@@ -266,12 +284,15 @@ class PeerCopies {
       final verifiedAt = data == null ? null : DateTime.now();
       if (!_wanted(id, attempt)) return;
       final target = File(entry.path);
-      // Windows will not rename over a file.
-      final exists = await target.exists();
-      if (!_wanted(id, attempt)) return;
-      if (exists) await target.delete();
-      if (!_wanted(id, attempt)) return;
-      await partial.rename(entry.path);
+      try {
+        await partial.rename(entry.path);
+      } on FileSystemException {
+        // Windows will not rename over a file; only then is the old one
+        // removed, so a failed rename elsewhere keeps it.
+        if (!await target.exists()) rethrow;
+        await target.delete();
+        await partial.rename(entry.path);
+      }
       if (await metadata.exists()) await metadata.delete();
       if (!_wanted(id, attempt)) {
         if (await target.exists()) await target.delete();

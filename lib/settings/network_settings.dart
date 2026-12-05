@@ -1,6 +1,9 @@
+import 'package:logging/logging.dart';
 import 'package:torrent_stream/torrent_stream.dart';
 
 import 'json.dart';
+
+final _log = Logger('sentorr.settings');
 
 /// The one torrent session's limits and peer discovery, shared by streams
 /// and downloads.
@@ -94,7 +97,8 @@ class NetworkSettings {
       proxy: ProxySettings.fromJson(jsonObject(json['proxy'])),
       networkInterface: switch (json['networkInterface']) {
         final String name when name.trim().isNotEmpty => name.trim(),
-        _ => null,
+        null || '' => null,
+        final other => _unrouted('network interface', other),
       },
     );
   }
@@ -157,7 +161,13 @@ class ProxySettings {
     const d = ProxySettings();
     String text(Object? value) => value is String ? value : '';
     return ProxySettings(
-      kind: jsonEnum(TorrentProxyKind.values, json['kind'], d.kind),
+      kind: switch (json['kind']) {
+        null => d.kind,
+        final kind =>
+          TorrentProxyKind.values.where((v) => v.name == kind).firstOrNull ??
+              _unrouted('proxy kind', kind) ??
+              d.kind,
+      },
       host: text(json['host']).trim(),
       port: jsonInt(json['port'], d.port, min: 1, max: 65535),
       username: text(json['username']),
@@ -172,4 +182,11 @@ class ProxySettings {
     'username': username,
     'password': password,
   };
+}
+
+/// Torrents then connect directly, which a viewer relying on a proxy or VPN
+/// must be able to find in the log.
+Null _unrouted(String what, Object? value) {
+  _log.warning('Unreadable saved $what "$value"; torrents connect directly');
+  return null;
 }

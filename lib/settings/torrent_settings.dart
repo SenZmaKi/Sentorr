@@ -57,8 +57,9 @@ class TorrentSettings {
     final resolution = json['preferredResolution'];
     final languages = json['languages'];
     return TorrentSettings(
-      preferredResolution: resolutions.contains(resolution)
-          ? resolution as int
+      // An int check first: 1080.0 equals 1080 but cannot be cast to int.
+      preferredResolution: resolution is int && resolutions.contains(resolution)
+          ? resolution
           : 1080,
       languages: languages is List
           ? {

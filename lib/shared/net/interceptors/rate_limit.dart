@@ -39,8 +39,9 @@ class RateLimitInterceptor extends Interceptor {
     } else if (raw != null) {
       try {
         wait = HttpDate.parse(raw).difference(DateTime.now().toUtc());
-      } on FormatException {
-        /* use bounded default */
+      } on HttpException {
+        // HttpDate throws HttpException, not FormatException; escaping this
+        // async onError would leave the request hanging forever.
       }
     }
     if (wait > maxWait) {

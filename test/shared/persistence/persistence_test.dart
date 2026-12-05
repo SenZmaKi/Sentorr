@@ -88,6 +88,29 @@ void main() {
     expect(await JsonFileStore(file).read(), {'value': 1});
   });
 
+  test('a deleted store does not recover its backup', () async {
+    final file = File('${root.path}/cleared.json');
+    final store = JsonFileStore(file);
+    await store.write({'value': 1});
+    await store.write({'value': 2});
+    await store.delete();
+    expect(await store.backup.exists(), isFalse);
+    expect(await JsonFileStore(file).read(), isNull);
+  });
+
+  test('two stores on one file never share a temporary file', () async {
+    final file = File('${root.path}/shared.json');
+    final first = JsonFileStore(file);
+    final second = JsonFileStore(file);
+    for (var i = 0; i < 20; i++) {
+      await Future.wait([
+        first.write({'value': i}),
+        second.write({'value': i}),
+      ]);
+    }
+    expect(await JsonFileStore(file).read(), {'value': 19});
+  });
+
   test('a corrupt file with no usable backup reads as empty', () async {
     final file = File('${root.path}/state.json');
     await file.writeAsString('{broken');

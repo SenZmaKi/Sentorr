@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/app/services.dart';
@@ -169,6 +170,31 @@ void main() {
       c.read(settingsProvider).downloads.budgetBytes,
       DownloadBudget.raiseStep,
     );
+  });
+
+  test('a cancelled download withdraws its budget question', () async {
+    final c = container([entry(1), entry(2)], budget: 250);
+    final budget = c.read(downloadBudgetProvider);
+    final cancel = CancelToken();
+
+    final held = budget.hold(
+      item(3),
+      100,
+      LibraryOrigin.manual,
+      cancel: cancel,
+    );
+    await pumpEventQueue();
+    expect(c.read(budgetRequestsProvider), hasLength(1));
+    cancel.cancel('Season cancelled');
+    await expectLater(
+      held,
+      throwsA(isA<DioException>().having(CancelToken.isCancel, 'cancel', true)),
+    );
+    expect(c.read(budgetRequestsProvider), isEmpty);
+    expect(c.read(settingsProvider).downloads.budgetBytes, 250);
+
+    // Holds queued behind it are not stuck waiting on the viewer.
+    await budget.hold(item(4), 50, LibraryOrigin.manual);
   });
 
   test('lowering the budget deletes what may go to fit it', () async {

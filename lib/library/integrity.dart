@@ -11,6 +11,7 @@ import 'package:torrent_stream/torrent_stream.dart';
 
 import '../downloads/manager.dart';
 import '../downloads/models.dart';
+import '../settings/notifier.dart';
 import '../shared/net/online.dart';
 import '../torrents/providers.dart';
 import 'models.dart';
@@ -19,6 +20,7 @@ import 'integrity_result.dart';
 export 'integrity_result.dart';
 import 'local_metadata.dart';
 import 'notifier.dart';
+import 'verification_session.dart';
 
 final _log = Logger('sentorr.library.integrity');
 
@@ -47,7 +49,13 @@ class LibraryIntegrity {
 
   Future<Uint8List?> metadata(LibraryEntry entry) async {
     if (await localMetadata(ref, entry) case final local?) return local;
-    if (!await ref.read(internetProbeProvider)()) return null;
+    if (!await ref.read(internetProbeProvider)()) {
+      _log.info(
+        'No torrent metadata for ${entry.id} (${entry.infoHash}) on this '
+        'device and no connection to fetch it',
+      );
+      return null;
+    }
     return ref
         .read(torrentMetadataProvider)
         .fetch(entry.release, CancelToken());
@@ -61,7 +69,10 @@ class LibraryIntegrity {
     var stage = 'fetching torrent metadata';
     try {
       onProgress?.call(const IntegrityProgress(IntegrityStage.details));
+      if (_busy(entry) case final busy?) return busy;
       final data = await metadata(entry);
+      // A download of the same torrent may have started meanwhile.
+      if (_busy(entry) case final busy?) return busy;
       if (data == null) {
         return const IntegrityResult(
           IntegrityState.unavailable,
@@ -80,12 +91,17 @@ class LibraryIntegrity {
         'file are valid.',
       );
     } on IncompleteMedia {
+      _log.info('Verification found damage in ${entry.id} (${entry.infoHash})');
       return const IntegrityResult(
         IntegrityState.damaged,
         'This file has missing or damaged data. Recover it to download '
         'the missing pieces.',
       );
     } on UnverifiableMedia {
+      _log.info(
+        'Verification of ${entry.id} (${entry.infoHash}) was inconclusive: '
+        'boundary pieces shared with neighbouring files did not check',
+      );
       return const IntegrityResult(
         IntegrityState.inconclusive,
         'Some pieces this file shares with neighbouring torrent files could '
@@ -104,6 +120,22 @@ class LibraryIntegrity {
         'failing, check the app logs for the verification error.',
       );
     }
+  }
+
+  /// Refuses to hash a torrent another session is still downloading: both
+  /// would hash, write and save resume state for the same files.
+  IntegrityResult? _busy(LibraryEntry entry) {
+    final items = ref.read(downloadQueueProvider).items;
+    if (!activeTorrentHashes(items).contains(entry.infoHash)) return null;
+    _log.info(
+      'Not verifying ${entry.id} (${entry.infoHash}): its torrent is still '
+      'downloading',
+    );
+    return const IntegrityResult(
+      IntegrityState.unavailable,
+      'This torrent is still downloading. Retry verification once its '
+      'download finishes or is paused.',
+    );
   }
 
   /// Hashes [path], [entry]'s file or a copy of it on its way, against
@@ -127,17 +159,20 @@ class LibraryIntegrity {
     Uint8List data, {
     OnIntegrityProgress? onProgress,
   }) async {
-    final engine = TorrentEngine();
     const owner = 'verification';
     StreamSubscription<List<TorrentSnapshot>>? checking;
     // The engine saves resume state when it closes. Only the library file's
     // belongs there; a copy's partial must not remap the torrent's file.
+    // Read before the engine exists, so a failure here cannot leak it.
     final resume = resumeFileOf(entry);
     final kept = path == entry.path
         ? null
         : await resume.exists()
         ? await resume.readAsBytes()
         : Uint8List(0);
+    final engine = TorrentEngine(
+      settings: verificationSettingsOf(ref.read(settingsProvider).network),
+    );
     try {
       onProgress?.call(const IntegrityProgress(IntegrityStage.file));
       final hash = await engine.add(
@@ -216,12 +251,31 @@ class LibraryIntegrity {
   /// Reuses existing bytes; the torrent engine checks them and fetches missing
   /// pieces. The replacement queue record cannot inherit stale completion.
   Future<void> recover(LibraryEntry entry) async {
+    try {
+      await _recover(entry);
+    } on Object catch (error, stack) {
+      _log.warning(
+        'Could not recover ${entry.id} (${entry.infoHash})',
+        error,
+        stack,
+      );
+      rethrow;
+    }
+  }
+
+  Future<void> _recover(LibraryEntry entry) async {
     final data = await metadata(entry);
     if (data == null) {
       throw StateError('Connect to the internet to recover this file.');
     }
     // Replacing the download while a check hashes its files would race.
     await _tail;
+    // Removed or replaced while waiting: recovering would bring it back.
+    final library = ref.read(libraryProvider.notifier);
+    if (!entry.sameFile(library.entry(entry.id))) {
+      throw StateError('${entry.id} changed before its recovery started');
+    }
+    _log.info('Recovering ${entry.id} (${entry.infoHash})');
     final queue = ref.read(downloadQueueProvider);
     if (queue.items.any((d) => d.id == entry.downloadId)) {
       await queue.cancel(entry.downloadId);
@@ -236,20 +290,18 @@ class LibraryIntegrity {
         renamedFiles: {entry.fileIndex: entry.savedName},
       ),
     );
-    await ref
-        .read(libraryProvider.notifier)
-        .add(
-          LibraryEntry(
-            item: entry.item,
-            downloadId: id,
-            release: entry.release,
-            fileIndex: entry.fileIndex,
-            path: entry.path,
-            addedAt: entry.addedAt,
-            origin: entry.origin,
-            reason: entry.reason,
-            bytes: entry.bytes,
-          ),
-        );
+    await library.add(
+      LibraryEntry(
+        item: entry.item,
+        downloadId: id,
+        release: entry.release,
+        fileIndex: entry.fileIndex,
+        path: entry.path,
+        addedAt: entry.addedAt,
+        origin: entry.origin,
+        reason: entry.reason,
+        bytes: entry.bytes,
+      ),
+    );
   }
 }

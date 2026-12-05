@@ -10,7 +10,7 @@ import 'package:logging/logging.dart';
 import '../../shared/persistence/credential_store.dart';
 import '../watch_backup.dart';
 import 'drive_config.dart';
-import 'sign_in_page.dart';
+import 'drive_callback.dart';
 
 final _log = Logger('sentorr.backup.auth');
 
@@ -82,7 +82,15 @@ class DriveAuth {
     try {
       _log.info('Drive callback listening on port ${server.port}');
       final redirect = 'http://127.0.0.1:${server.port}';
-      final code = _waitForCode(server, state);
+      final code = waitForDriveCode(
+        server,
+        state,
+        returnLink: returnLink,
+        bringBack: bringBack,
+      );
+      // A cancellation can land before the code is awaited below; observe it
+      // now so it is not reported as an unhandled error.
+      unawaited(code.then<void>((_) {}, onError: (Object _) {}));
       _log.info('Opening Drive consent browser');
       final opened = await openBrowser(
         Uri.parse(authorizeEndpoint).replace(
@@ -196,13 +204,18 @@ class DriveAuth {
     await _forget();
     if (token == null) return;
     try {
+      // In the body, never the URL: a failed request's error text carries
+      // its URI, which would put the refresh token in the log.
       await dio.post<void>(
         revokeEndpoint,
-        queryParameters: {'token': token},
+        data: {'token': token},
         options: Options(contentType: Headers.formUrlEncodedContentType),
       );
     } on DioException catch (error) {
-      _log.info('Could not revoke the Drive token: $error');
+      _log.info(
+        'Drive disconnected locally; revoke failed: ${error.type.name}, '
+        'httpStatus=${error.response?.statusCode}',
+      );
     }
   }
 
@@ -260,47 +273,6 @@ class DriveAuth {
         _log.warning('Could not delete the Drive token', error, stack);
       }
     }));
-  }
-
-  /// The code Google redirects the browser to us with, for our [state].
-  Future<String> _waitForCode(HttpServer server, String state) {
-    final done = Completer<String>();
-    server.listen((request) async {
-      final query = request.uri.queryParameters;
-      final mine = query['state'] == state;
-      final code = query['code'];
-      final failed = query['error'];
-      _log.info(
-        'Drive callback request: stateMatches=$mine, '
-        'hasCode=${code != null}, hasError=${failed != null}',
-      );
-      // Browsers also ask for a favicon, and strangers may knock.
-      if (!mine || (code == null && failed == null)) {
-        request.response.statusCode = HttpStatus.notFound;
-        await request.response.close();
-        return;
-      }
-      request.response.headers.contentType = ContentType.html;
-      request.response.write(
-        signInPage(signedIn: code != null, returnLink: returnLink),
-      );
-      await request.response.close();
-      _log.info(
-        'Drive callback response delivered; hasReturnLink=${returnLink != null}',
-      );
-      if (done.isCompleted) return;
-      unawaited(
-        bringBack?.call().catchError((Object error) {
-          _log.fine('Could not bring the window back: $error');
-        }),
-      );
-      if (code == null) {
-        done.completeError(const BackupException('Sign-in was cancelled.'));
-      } else {
-        done.complete(code);
-      }
-    });
-    return done.future;
   }
 
   static final _secure = Random.secure();

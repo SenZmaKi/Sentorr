@@ -48,6 +48,12 @@ class ProgressTracker {
   Duration _last = Duration.zero;
   PlaybackItem? _item;
   (Duration, Duration)? _snapshot;
+
+  /// The snapshot last handed to [save] for [_item]. Saving it again would
+  /// give stale progress a new revision, e.g. a player paused by a handoff
+  /// closing after the other device synced newer progress, or re-adding an
+  /// item removed from history while paused.
+  (Duration, Duration)? _saved;
   Future<void> _pending = Future.value();
 
   /// The item now playing; the one before it is saved first.
@@ -56,6 +62,7 @@ class ProgressTracker {
     flush();
     _item = next;
     _snapshot = null;
+    _saved = null;
     _last = Duration.zero;
     _clock.reset();
   }
@@ -101,17 +108,20 @@ class ProgressTracker {
     _clock
       ..reset()
       ..stop();
-    if (item == null || snapshot == null) return;
+    if (item == null || snapshot == null || snapshot == _saved) return;
+    _saved = snapshot;
     final operation = Future<void>.sync(
       () => save(item, snapshot.$1, snapshot.$2),
     );
     _pending = Future.wait([_pending, operation])
         .then((_) {})
-        .catchError(
-          (Object error, StackTrace stack) =>
-              Logger('sentorr.player.progress')
-                  .warning('Could not save playback progress', error, stack),
-        );
+        .catchError((Object error, StackTrace stack) {
+          // Let the next flush retry it.
+          if (identical(_item, item) && _saved == snapshot) _saved = null;
+          Logger(
+            'sentorr.player.progress',
+          ).warning('Could not save playback progress', error, stack);
+        });
   }
 
   Future<void> dispose() async {

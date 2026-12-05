@@ -135,23 +135,23 @@ void main() {
       10,
     );
   });
-  test('focus pausing defaults on for new and existing settings', () {
-    expect(const StreamingSettings().pauseOnFocusLoss, isTrue);
-    expect(AppSettings.fromJson({}).streaming.pauseOnFocusLoss, isTrue);
+  test('focus pausing defaults off for new and existing settings', () {
+    expect(const StreamingSettings().pauseOnFocusLoss, isFalse);
+    expect(AppSettings.fromJson({}).streaming.pauseOnFocusLoss, isFalse);
     expect(
       StreamingSettings.fromJson({'pauseOnFocusLoss': 'invalid'})
           .pauseOnFocusLoss,
-      isTrue,
+      isFalse,
     );
   });
-  test('disabling focus pausing survives saving and other edits', () {
+  test('enabling focus pausing survives saving and other edits', () {
     final settings = const StreamingSettings()
-        .copyWith(pauseOnFocusLoss: false)
+        .copyWith(pauseOnFocusLoss: true)
         .copyWith(torrentBudgetBytes: 4096);
     final restored = AppSettings.fromJson(
       AppSettings(streaming: settings).toJson(),
     );
-    expect(restored.streaming.pauseOnFocusLoss, isFalse);
+    expect(restored.streaming.pauseOnFocusLoss, isTrue);
     expect(restored.streaming.torrentBudgetBytes, 4096);
   });
 

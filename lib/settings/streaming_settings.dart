@@ -7,7 +7,7 @@ const _gb = 1024 * _mb;
 /// How streams buffer, and where their torrents are cached.
 class StreamingSettings {
   const StreamingSettings({
-    this.pauseOnFocusLoss = true,
+    this.pauseOnFocusLoss = false,
     this.playback = const PlaybackPreferences(),
     this.resumeRewindSeconds = 5,
     this.captionsEnabled = false,

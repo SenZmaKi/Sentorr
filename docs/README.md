@@ -16,6 +16,7 @@ for implementation conventions. [DESIGN.md](../DESIGN.md) owns UI rules.
 - [Downloads architecture](downloads/ARCHITECTURE.md) and
   [queue implementation](downloads/README.md).
 - [Device sync and backup](sync/ARCHITECTURE.md).
+- [Feature gaps](feature-gaps.md) against common streaming apps.
 
 ## Operations and validation
 

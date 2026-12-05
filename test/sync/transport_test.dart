@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/sync/client.dart';
+import 'package:sentorr/sync/file_version.dart';
 import 'package:sentorr/sync/compatibility.dart';
 import 'package:sentorr/sync/identity.dart';
 import 'package:sentorr/sync/media_proxy.dart';
@@ -44,8 +45,9 @@ class _Routes implements SyncRoutes {
   };
 
   @override
-  File? media(PairedDevice device, String itemId) =>
-      itemId == 'tt1' ? file : null;
+  SharedFile? media(PairedDevice device, String itemId) => itemId == 'tt1'
+      ? (file: file, version: (stat) => fileVersionFromStat(file, stat))
+      : null;
 
   @override
   Future<Map<String, dynamic>> pairStart(Map<String, dynamic> body) async => {

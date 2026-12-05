@@ -1,12 +1,11 @@
 import 'dart:io';
 
-import 'file_version.dart';
-
 /// Sends [file] in answer to [request], honouring a single byte range so
 /// the player on the other device can seek.
 Future<void> sendFile(
   HttpRequest request,
   File file, {
+  required String Function(FileStat stat) version,
   bool Function()? authorized,
 }) async {
   final response = request.response;
@@ -15,13 +14,13 @@ Future<void> sendFile(
     response.statusCode = HttpStatus.forbidden;
     return response.close();
   }
-  final version = '"${fileVersionFromStat(file, stat)}"';
+  final etag = '"${version(stat)}"';
   final expected = request.headers.value(HttpHeaders.ifMatchHeader);
-  if (expected != null && expected != version) {
+  if (expected != null && expected != etag) {
     response.statusCode = HttpStatus.preconditionFailed;
     return response.close();
   }
-  response.headers.set(HttpHeaders.etagHeader, version);
+  response.headers.set(HttpHeaders.etagHeader, etag);
   final length = stat.size;
   response.headers
     ..set(HttpHeaders.acceptRangesHeader, 'bytes')

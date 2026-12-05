@@ -22,10 +22,18 @@ class ElsewhereButton extends ConsumerWidget {
     required this.elsewhere,
     this.labelled = false,
     this.menu = true,
+    this.playing = false,
+    this.playingFrom,
   });
 
   final Elsewhere elsewhere;
   final bool labelled;
+
+  /// The item is open in the player, reading from [playingFrom]'s copy
+  /// when set; otherwise it streams a torrent and must not claim the
+  /// device's copy plays.
+  final bool playing;
+  final String? playingFrom;
 
   /// False inside a hover preview: a finished item plays from its device,
   /// one on its way opens the Downloads page.
@@ -44,7 +52,11 @@ class ElsewhereButton extends ConsumerWidget {
           color: c.foregroundSecondary,
         ),
         'On ${e.device}',
-        'Downloaded on ${e.device} · plays from there',
+        switch ((playing, playingFrom == e.device)) {
+          (true, true) => 'Playing from ${e.device}',
+          (true, false) => 'Downloaded on ${e.device} · streaming a torrent',
+          _ => 'Downloaded on ${e.device} · plays from there',
+        },
       ),
       final transfer => (
         DownloadRing(
@@ -76,11 +88,12 @@ class ElsewhereButton extends ConsumerWidget {
     return ActionMenu(
       actions: [
         if (e.finished) ...[
-          MenuAction(
-            'Play from ${e.device}',
-            icon: Icons.play_arrow_rounded,
-            onPressed: () => ref.playElsewhere(e),
-          ),
+          if (!playing || playingFrom != e.device)
+            MenuAction(
+              'Play from ${e.device}',
+              icon: Icons.play_arrow_rounded,
+              onPressed: () => ref.playElsewhere(e),
+            ),
           MenuAction(
             'Copy here from ${e.device}',
             icon: Icons.devices_rounded,

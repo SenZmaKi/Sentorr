@@ -10,6 +10,7 @@ import 'client.dart';
 import 'continuity/host.dart';
 import 'devices.dart';
 import 'discovery.dart';
+import 'file_version.dart';
 import 'identity.dart';
 import 'media_proxy.dart';
 import 'models.dart';
@@ -174,7 +175,8 @@ class SyncService
       (await sharedLibrary(_ref)).toJson();
 
   @override
-  File? media(PairedDevice device, String itemId) => sharedFile(_ref, itemId);
+  SharedFile? media(PairedDevice device, String itemId) =>
+      sharedFile(_ref, itemId);
 
   @override
   Future<void> buffered(

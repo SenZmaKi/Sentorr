@@ -392,24 +392,23 @@ void main() {
       addTearDown(() => root.delete(recursive: true));
       final file = await File('${root.path}/movie.mp4')
           .writeAsBytes([1, 2, 3, 4]);
-      await host
-          .read(libraryProvider.notifier)
-          .add(
-            LibraryEntry(
-              item: session().media.item,
-              downloadId: 'complete',
-              release: fakeRelease(1),
-              fileIndex: 2,
-              path: file.path,
-              addedAt: DateTime.now(),
-            ),
-          );
+      final entry = LibraryEntry(
+        item: session().media.item,
+        downloadId: 'complete',
+        release: fakeRelease(1),
+        fileIndex: 2,
+        path: file.path,
+        addedAt: DateTime.now(),
+      );
+      await host.read(libraryProvider.notifier).add(entry);
       final proxy = phone.read(syncServiceProvider).proxy;
       final valid = proxy.url(
         idOf(host),
         'tt1',
-        fileVersion: fileVersion(file),
+        fileVersion: downloadFileVersion(entry, 4),
       )!;
+      // A torrent seeding the file keeps touching its timestamps.
+      await file.setLastModified(DateTime.now().add(const Duration(hours: 1)));
       final request = await http.getUrl(valid);
       request.headers.set(HttpHeaders.rangeHeader, 'bytes=1-2');
       final response = await request.close();

@@ -53,7 +53,7 @@ Future<PeerLibrary> sharedLibrary(Ref ref) async {
           ? PeerMedia.of(
               entry,
               stat.size,
-              version: fileVersionFromStat(file, stat),
+              version: downloadFileVersion(entry, stat.size),
             )
           : null;
     },
@@ -94,13 +94,15 @@ Future<PeerLibrary> sharedLibrary(Ref ref) async {
 }
 
 /// [itemId]'s finished file, or null when this device has none to share.
-File? sharedFile(Ref ref, String itemId) {
+SharedFile? sharedFile(Ref ref, String itemId) {
   final entry = ref.read(libraryProvider.notifier).entry(itemId);
   if (entry == null) return null;
   final download = _downloads(ref)[entry.downloadId];
   if (offlineStateOf(entry, download) is! Downloaded) return null;
-  final file = File(entry.path);
-  return file;
+  return (
+    file: File(entry.path),
+    version: (stat) => downloadFileVersion(entry, stat.size),
+  );
 }
 
 /// Changes when what this device shares does: an item added, removed,

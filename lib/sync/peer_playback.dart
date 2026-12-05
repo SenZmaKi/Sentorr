@@ -54,7 +54,7 @@ class PeerLibraryRefresh {
         try {
           await peers.syncWith(device.id).timeout(remaining);
         } catch (error) {
-          _log.fine('Source refresh ${device.name}: $error');
+          _log.info('Source refresh ${device.name} failed: $error');
         }
       },
     );
@@ -130,10 +130,13 @@ Future<PeerFile?> verifiedPeerSource(
   // Probe in parallel but retain finished-file / buffered-byte preference.
   final available = await Future.wait([
     for (final candidate in candidates)
-      _probe(
-        service,
-        candidate,
-      ).timeout(const Duration(seconds: 3), onTimeout: () => false),
+      _probe(service, candidate).timeout(
+        const Duration(seconds: 3),
+        onTimeout: () {
+          _log.info('Peer offer ${candidate.deviceName} timed out');
+          return false;
+        },
+      ),
   ]);
   if (!ref.mounted) return null;
   for (var i = 0; i < candidates.length; i++) {
@@ -168,9 +171,15 @@ Future<bool> _probe(SyncService service, PeerFile candidate) async {
         .timeout(const Duration(seconds: 3));
     final available = response.statusCode == 200 || response.statusCode == 206;
     await response.drain<void>();
+    if (!available) {
+      _log.info(
+        'Peer offer ${candidate.deviceName} refused: '
+        'HTTP ${response.statusCode}',
+      );
+    }
     return available;
   } catch (error) {
-    _log.fine('Peer offer ${candidate.deviceName} unavailable: $error');
+    _log.info('Peer offer ${candidate.deviceName} unavailable: $error');
     return false;
   } finally {
     request.cancel();

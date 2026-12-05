@@ -19,6 +19,8 @@ import '../../shared/errors/error_reports.dart';
 import '../../sync/copies.dart';
 import '../../sync/copy_offer.dart';
 import '../../sync/elsewhere.dart';
+import '../../sync/peer_file.dart';
+import '../../sync/service.dart';
 import '../../titles/episodes.dart';
 import '../components/confirm_dialog.dart';
 import 'copy_prompt.dart';
@@ -133,9 +135,21 @@ extension DownloadActions on WidgetRef {
   }
 
   /// Plays [held] from its device at once: the viewer chose it, so there
-  /// is no offer to stream instead.
-  void playElsewhere(Elsewhere held) =>
-      read(playerSessionProvider.notifier).play(requestFor(held.item));
+  /// is no offer to stream instead, and no cached stream here wins over it.
+  void playElsewhere(Elsewhere held) {
+    final media = held.media;
+    read(playerSessionProvider.notifier).play(
+      requestFor(held.item),
+      source: media == null
+          ? null
+          : peerFileForOffer(
+              read(syncServiceProvider),
+              held.deviceId,
+              held.device,
+              media,
+            ),
+    );
+  }
 
   /// Copies [held]'s finished file from its device without asking.
   void copyHere(Elsewhere held) {

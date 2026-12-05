@@ -34,16 +34,6 @@ final cachedPlaybackProvider =
           (_) async => null,
     );
 
-Future<OfflineSource?> refreshedOfflineSourceFor(
-  Ref ref,
-  PlaybackItem item,
-) async {
-  final local = offlineSourceFor(ref, item);
-  if (local != null && local is! PeerFile) return local;
-  final cached = await ref.read(cachedPlaybackProvider)(item);
-  return cached ?? await ref.read(peerPlaybackProvider)(item, {});
-}
-
 /// [item]'s download for the player: its file once finished, its torrent
 /// while downloading, else a paired device's copy; null when there is none
 /// to use.

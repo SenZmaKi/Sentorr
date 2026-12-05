@@ -155,13 +155,24 @@ void main() {
   );
 
   test(
-    'a changed file invalidates the advertised copy before transfer',
+    'a replaced download invalidates the advertised copy before transfer',
     () async {
       final (laptop, phone) = await devices();
       final copies = phone.read(peerCopiesProvider);
       final offer = copies.offer((i) => i.id == 'tt101');
-      final entry = laptop.read(libraryProvider.notifier).entry('tt101')!;
+      final library = laptop.read(libraryProvider.notifier);
+      final entry = library.entry('tt101')!;
       File(entry.path).writeAsBytesSync(List.filled(_bytes(1).length, 255));
+      await library.update(
+        LibraryEntry(
+          item: entry.item,
+          downloadId: entry.downloadId,
+          release: entry.release,
+          fileIndex: entry.fileIndex,
+          path: entry.path,
+          addedAt: entry.addedAt.add(const Duration(minutes: 1)),
+        ),
+      );
       copies.start(offer);
       await until(() => phone.read(copyingProvider).isEmpty);
       expect(phone.read(libraryProvider), isEmpty);

@@ -46,7 +46,7 @@ class PlaybackErrors {
         onFailure();
       }
     } catch (error, stack) {
-      _log.fine('Could not inspect playback after an error', error, stack);
+      _log.warning('Could not inspect playback after an error', error, stack);
     }
   }
 

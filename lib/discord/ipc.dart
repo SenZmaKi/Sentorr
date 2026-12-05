@@ -48,7 +48,7 @@ class DiscordIpc {
         final ready = await ipc._receive();
         if (ready['evt'] == 'READY') return ipc;
       } catch (error) {
-        _log.fine('Discord handshake failed on $path', error);
+        _log.info('Discord handshake failed on $path', error);
       }
       await ipc.close();
     }

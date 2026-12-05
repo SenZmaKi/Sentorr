@@ -72,6 +72,9 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
   PlayQueue? _prepared;
   LaunchPrefetchEntry? _prefetched;
 
+  /// The paired device's copy the launch offers, verified; played as is.
+  PeerFile? _peer;
+
   @override
   PlaybackLaunch? build() {
     ref.onDispose(() {
@@ -123,9 +126,12 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
     final s = state;
     if (s == null || s.peer == null) return;
     final queue = _prepared;
+    final source = _peer;
     _log.info('Playing ${s.item} from ${s.peer}');
     cancel();
-    ref.read(playerSessionProvider.notifier).play(s.request, queue: queue);
+    ref
+        .read(playerSessionProvider.notifier)
+        .play(s.request, queue: queue, source: source);
   }
 
   /// Passes on the paired device's copy and finds a torrent instead.
@@ -162,6 +168,7 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
   }
 
   CancelToken _restart({bool keepPreparation = false}) {
+    _peer = null;
     if (!keepPreparation) ref.read(preparedStreamsProvider).clear();
     _prefetched?.cancel.cancel();
     _prefetched = null;
@@ -244,6 +251,7 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
         if (!skipPeer) {
           // Another device's copy: the viewer gets a moment to stream instead.
           _log.info('Offering $item from ${offline.deviceName}');
+          _peer = offline;
           state = PlaybackLaunch(
             request: state!.request,
             preferences: state!.preferences,
@@ -261,6 +269,9 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
         this.cancel();
         ref.read(playerSessionProvider.notifier).play(request, queue: queue);
         return;
+      }
+      if (offline == null && !skipPeer) {
+        _log.info('No paired device can play $item; streaming instead');
       }
       if (saved != null) {
         // Resuming: the torrent last streamed for it, no search.

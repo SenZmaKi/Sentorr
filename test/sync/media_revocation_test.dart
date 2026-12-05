@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/sync/client.dart';
+import 'package:sentorr/sync/file_version.dart';
 import 'package:sentorr/sync/identity.dart';
 import 'package:sentorr/sync/models.dart';
 import 'package:sentorr/sync/server.dart';
@@ -52,7 +53,8 @@ class Routes implements SyncRoutes {
   @override
   void seen(PairedDevice device, DeviceAddress address) {}
   @override
-  File? media(PairedDevice device, String id) => file;
+  SharedFile? media(PairedDevice device, String id) =>
+      (file: file, version: (stat) => fileVersionFromStat(file, stat));
   @override
   Map<String, dynamic> library(PairedDevice device) => {
     'revision': 'r',

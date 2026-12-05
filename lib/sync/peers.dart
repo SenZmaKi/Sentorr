@@ -167,7 +167,7 @@ class PeersNotifier extends Notifier<Map<String, PeerStatus>> {
         _set(id, (s) => s.copyWith(syncing: false));
         return;
       }
-      _log.fine('Sync with $id failed: $error');
+      _log.info('Sync with $id failed: $error');
       _set(
         id,
         (s) => PeerStatus(
@@ -273,7 +273,7 @@ class PeersNotifier extends Notifier<Map<String, PeerStatus>> {
       );
     } catch (error) {
       if (!valid()) return;
-      _log.fine('Refreshing $id failed: $error');
+      _log.info('Refreshing $id failed: $error');
       _set(
         id,
         (s) => PeerStatus(

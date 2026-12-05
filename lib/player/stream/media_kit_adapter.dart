@@ -46,7 +46,7 @@ class MediaKitTorrentAdapter {
       await session?.prepareSeek();
     } on TorrentStreamException catch (error) {
       // A closing session has nothing left to cancel.
-      _log.fine('Seek preparation skipped: $error');
+      _log.info('Seek preparation skipped: $error');
     }
     if (isCurrent()) await player.seek(position);
   }

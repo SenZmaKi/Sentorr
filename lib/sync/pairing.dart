@@ -130,7 +130,7 @@ class PairingNotifier extends Notifier<PairingState> {
         'accepted': accepted,
       });
     } catch (error) {
-      _log.fine('Could not tell ${host.name}: $error');
+      _log.info('Could not tell ${host.name}: $error');
     }
   }
 

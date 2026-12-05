@@ -46,7 +46,7 @@ final offlineWarmupProvider = Provider<void>((ref) {
       }
     } on Object catch (error) {
       // Left unmarked, so the next change or reconnection tries again.
-      _log.fine('Offline warm-up stopped', error);
+      _log.info('Offline warm-up stopped', error);
     } finally {
       running = false;
     }

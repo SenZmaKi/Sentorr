@@ -183,7 +183,14 @@ class TopBar extends StatelessWidget {
           ),
         const SizedBox(width: Space.s8),
         if (item != null && !panelOpen) ...[
-          DownloadButton(item: item),
+          ValueListenableBuilder(
+            valueListenable: stream,
+            builder: (context, status, _) => DownloadButton(
+              item: item,
+              playing: true,
+              playingFrom: status?.peer,
+            ),
+          ),
           const SizedBox(width: Space.s8),
         ],
         _BarButton(

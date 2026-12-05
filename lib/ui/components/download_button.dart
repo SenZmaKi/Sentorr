@@ -23,9 +23,16 @@ class DownloadButton extends ConsumerWidget {
     required this.item,
     this.labelled = false,
     this.menu = true,
+    this.playing = false,
+    this.playingFrom,
   });
 
   final PlaybackItem item;
+
+  /// [item] is open in the player, reading from [playingFrom]'s copy when
+  /// set, otherwise from a torrent.
+  final bool playing;
+  final String? playingFrom;
 
   /// A secondary button with words, e.g. on the title page; otherwise an
   /// icon button for rows and cards.
@@ -45,6 +52,8 @@ class DownloadButton extends ConsumerWidget {
           elsewhere: elsewhere,
           labelled: labelled,
           menu: menu,
+          playing: playing,
+          playingFrom: playingFrom,
         );
       }
     }

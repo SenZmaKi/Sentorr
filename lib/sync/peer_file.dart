@@ -1,8 +1,12 @@
+import 'package:logging/logging.dart';
+
 import '../player/stream/offline_source.dart';
 import '../torrents/resolution_models.dart';
 import 'client.dart';
 import 'payload.dart';
 import 'service.dart';
+
+final _log = Logger('sentorr.sync.peer');
 
 /// One transport contract for ordinary peer playback and continuity. A partial
 /// offer always uses verified bytes on its host, never a receiving torrent.
@@ -58,9 +62,13 @@ PeerFile? peerFileForOffer(
             .timeout(const Duration(seconds: 3));
         final ready = response.statusCode == 200 || response.statusCode == 206;
         await response.drain<void>();
+        if (!ready) {
+          _log.info('Peer $name refused: HTTP ${response.statusCode}');
+        }
         request.complete();
         return ready;
-      } on Object {
+      } on Object catch (error) {
+        _log.info('Peer $name unavailable: $error');
         return false;
       } finally {
         request.cancel();

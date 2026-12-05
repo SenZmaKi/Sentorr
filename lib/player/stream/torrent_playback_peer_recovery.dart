@@ -151,7 +151,8 @@ extension _TorrentPlaybackPeerRecovery on TorrentPlayback {
             currentItem,
             _failedPeers,
           ).timeout(const Duration(seconds: 3));
-        } on Object {
+        } on Object catch (error) {
+          _log.info('Peer recovery lookup failed: $error');
           break;
         }
         if (!current()) return;
@@ -179,7 +180,8 @@ extension _TorrentPlaybackPeerRecovery on TorrentPlayback {
           _peerHadError = false;
           _peerDesiredPlaying = desired;
           return;
-        } on Object {
+        } on Object catch (error) {
+          _log.info('Peer ${replacement.deviceName} failed to open: $error');
           if (!current()) return;
         }
       }

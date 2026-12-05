@@ -53,21 +53,29 @@ class MediaFinder {
     bool peers = true,
     Set<Uri> excluded = const {},
     Future<TorrentResolution> Function(CancelToken)? search,
-  }) => SourceLookup(
-    local: () => _optional(() async {
-      final local = offlineSourceFor(_ref, item);
-      if (local != null && local is! PeerFile) return local;
-      return _ref.read(cachedPlaybackProvider)(item);
-    }),
-    peer: () => _optional(
+  }) {
+    // Lazy, so discovery still starts in local, peer, torrent order.
+    late final peer = _optional(
       () async =>
           peers ? await _ref.read(peerPlaybackProvider)(item, excluded) : null,
-    ),
-    search:
-        search ??
-        (token) => _ref.read(torrentSearchProvider)(item, cancel: token),
-    cancel: cancel,
-  );
+    );
+    return SourceLookup(
+      local: () => _optional(() async {
+        final local = offlineSourceFor(_ref, item);
+        if (local != null && local is! PeerFile) return local;
+        final cached = await _ref.read(cachedPlaybackProvider)(item);
+        if (cached == null) return null;
+        // A paired device's finished file beats a partial stream cache.
+        if (await peer case PeerFile(buffered: false)) return null;
+        return cached;
+      }),
+      peer: () => peer,
+      search:
+          search ??
+          (token) => _ref.read(torrentSearchProvider)(item, cancel: token),
+      cancel: cancel,
+    );
+  }
 
   Future<({OfflineSource? source, TorrentResolution? torrents})>
   resolvePlayback(PlaybackItem item, CancelToken cancel) async {
@@ -103,7 +111,7 @@ class MediaFinder {
     try {
       return await lookup();
     } catch (error, stack) {
-      _log.fine('Source unavailable', error, stack);
+      _log.warning('Source unavailable', error, stack);
       return null;
     }
   }

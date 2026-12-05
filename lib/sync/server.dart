@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 
 import 'compatibility.dart';
 import 'file_response.dart';
+import 'file_version.dart';
 import 'identity.dart';
 import 'models.dart';
 
@@ -52,7 +53,7 @@ abstract interface class SyncRoutes {
 
   /// What this device shares: finished files and downloads under way.
   FutureOr<Map<String, dynamic>> library(PairedDevice device);
-  File? media(PairedDevice device, String itemId);
+  SharedFile? media(PairedDevice device, String itemId);
 }
 
 abstract interface class BufferedSyncRoutes {
@@ -216,8 +217,8 @@ class SyncServer {
           }
           await (buffered as BufferedSyncRoutes).buffered(request, device, id);
         case ('GET' || 'HEAD', ['v1', 'media', final id]):
-          final file = routes.media(device, id);
-          if (file == null || !await file.exists()) {
+          final shared = routes.media(device, id);
+          if (shared == null || !await shared.file.exists()) {
             throw const SyncRefusal('Gone', status: HttpStatus.notFound);
           }
           if (routes.paired(device.fingerprint) == null) {
@@ -228,7 +229,8 @@ class SyncServer {
           }
           await sendFile(
             request,
-            file,
+            shared.file,
+            version: shared.version,
             authorized: () => routes.paired(device.fingerprint) != null,
           );
         default:

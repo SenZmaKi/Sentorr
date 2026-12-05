@@ -43,16 +43,16 @@ class TorrentMetadataFetcher {
         _checkCancelled(cancel);
         if (CancelToken.isCancel(error)) rethrow;
         lastError = error;
-        _log.fine('Metadata download failed from ${url.host}', error);
+        _log.info('Metadata download failed from ${url.host}', error);
       } on TimeoutException catch (error) {
         lastError = error;
-        _log.fine('Metadata download timed out from ${url.host}', error);
+        _log.info('Metadata download timed out from ${url.host}', error);
       } on FormatException catch (error) {
         lastError = error;
-        _log.fine('Invalid torrent metadata from ${url.host}', error);
+        _log.info('Invalid torrent metadata from ${url.host}', error);
       } on SourceException catch (error) {
         lastError = error;
-        _log.fine('Invalid metadata response from ${url.host}', error);
+        _log.info('Invalid metadata response from ${url.host}', error);
       } finally {
         token.cancel('Metadata request finished');
       }

@@ -86,7 +86,7 @@ class NextTorrentWarmup {
       _prepare();
     } catch (error) {
       if (!cancel.isCancelled) {
-        _log.fine('Next item prewarm skipped: $error');
+        _log.info('Next item prewarm skipped: $error');
       }
     }
   }

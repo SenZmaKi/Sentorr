@@ -30,24 +30,30 @@ class WindowPreferences {
     this.startFullScreen = false,
     this.launchAtStartup = false,
     this.closeToTray = false,
+    this.discordPresence = true,
   });
   final bool alwaysOnTop,
       startMaximized,
       startFullScreen,
       launchAtStartup,
       closeToTray;
+
+  /// Show what is playing on the Discord profile.
+  final bool discordPresence;
   WindowPreferences copyWith({
     bool? alwaysOnTop,
     bool? startMaximized,
     bool? startFullScreen,
     bool? launchAtStartup,
     bool? closeToTray,
+    bool? discordPresence,
   }) => WindowPreferences(
     alwaysOnTop: alwaysOnTop ?? this.alwaysOnTop,
     startMaximized: startMaximized ?? this.startMaximized,
     startFullScreen: startFullScreen ?? this.startFullScreen,
     launchAtStartup: launchAtStartup ?? this.launchAtStartup,
     closeToTray: closeToTray ?? this.closeToTray,
+    discordPresence: discordPresence ?? this.discordPresence,
   );
 
   factory WindowPreferences.fromJson(Map<String, dynamic> json) =>
@@ -57,6 +63,7 @@ class WindowPreferences {
         startFullScreen: json['startFullScreen'] == true,
         launchAtStartup: json['launchAtStartup'] == true,
         closeToTray: json['closeToTray'] == true,
+        discordPresence: json['discordPresence'] != false,
       );
   Map<String, dynamic> toJson() => {
     'alwaysOnTop': alwaysOnTop,
@@ -64,6 +71,7 @@ class WindowPreferences {
     'startFullScreen': startFullScreen,
     'launchAtStartup': launchAtStartup,
     'closeToTray': closeToTray,
+    'discordPresence': discordPresence,
   };
 }
 

@@ -45,6 +45,7 @@ Paths below are relative to `../senpwai/`. Read the relevant branch on demand ra
 
 ## Misc
 - Google Drive backup needs build-time OAuth credentials. Local runs and builds: `flutter run --dart-define-from-file=dart_defines.local.json` (gitignored; keys `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET`). Release workflows read the same names from repo secrets. The Drive option is hidden without them.
+- Discord status reads the Discord application ID from the `DISCORD_CLIENT_ID` define (same local file and repo secret); the setting is hidden without it.
 - Keep files thin and focused instead of owning a lot of functionality, break down most things that go over 300 lines into smaller components unless justified.
 - When asked to commit use concise clear messages e.g., "Add home page" and no co-authored-by.
 - When running the app to test sth run it in hidden mode or sth to avoid it getting in focus and distracting the developer.

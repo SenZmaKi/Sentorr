@@ -14,6 +14,12 @@
 	<true/>
 	<key>com.apple.security.files.downloads.read-write</key>
 	<true/>
+	<key>com.apple.security.temporary-exception.files.absolute-path.read-only</key>
+	<array>
+		<string>/private/var/folders/</string>
+	</array>
+	<key>com.apple.security.temporary-exception.sbpl</key>
+	<string>(allow network-outbound (remote unix-socket (regex #"^/private/var/folders/[^/]+/[^/]+/T/discord-ipc-[0-9]$")))</string>
 	<key>com.apple.security.temporary-exception.mach-lookup.global-name</key>
 	<array>
 		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spks</string>

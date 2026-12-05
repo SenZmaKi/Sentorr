@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../discord/presence.dart';
 import '../../../../settings/models.dart';
 import '../../../../settings/notifier.dart';
 import '../../../components/toggle.dart';
@@ -75,6 +76,15 @@ class WindowSection extends ConsumerWidget {
           (w, v) =>
               w.copyWith(startFullScreen: v, startMaximized: v ? false : null),
         ),
+        if (discordPresenceSupported)
+          tile(
+            Icons.podcasts_rounded,
+            'Discord status',
+            'Show what you are watching on your Discord profile',
+            w.discordPresence,
+            (w, v) => w.copyWith(discordPresence: v),
+            keywords: 'discord rich presence activity status',
+          ),
       ],
     );
   }

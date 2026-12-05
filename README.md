@@ -119,6 +119,9 @@ Desktop Google Drive backup needs OAuth credentials at build time. Put
 `./tool/run.sh -d macos`). The local VS Code Sentorr launch configuration also
 loads this file automatically. Without the credentials the Drive option is hidden.
 
+Discord status on desktop needs `DISCORD_CLIENT_ID`, the Discord application's
+ID, in the same file. Without it the Discord status setting is hidden.
+
 Use `flutter build apk`, `flutter build linux`, `flutter build macos` or
 `flutter build windows` for a local build on a supported host. Release signing
 and packaging are handled by the [release workflow](.github/workflows/release.yml);

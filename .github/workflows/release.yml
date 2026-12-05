@@ -179,6 +179,7 @@ jobs:
             --build-number "$BUILD_NUMBER" \
             --dart-define "GOOGLE_DRIVE_CLIENT_ID=${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}" \
             --dart-define "GOOGLE_DRIVE_CLIENT_SECRET=${{ secrets.GOOGLE_DRIVE_CLIENT_SECRET }}" \
+            --dart-define "DISCORD_CLIENT_ID=${{ secrets.DISCORD_CLIENT_ID }}" \
             --dart-define "UPDATE_CHANNEL=${{ needs.prepare.outputs.channel }}"
 
       - name: Verify and package macOS app
@@ -365,6 +366,7 @@ jobs:
             --build-number "$BUILD_NUMBER" \
             --dart-define "GOOGLE_DRIVE_CLIENT_ID=${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}" \
             --dart-define "GOOGLE_DRIVE_CLIENT_SECRET=${{ secrets.GOOGLE_DRIVE_CLIENT_SECRET }}" \
+            --dart-define "DISCORD_CLIENT_ID=${{ secrets.DISCORD_CLIENT_ID }}" \
             --dart-define "UPDATE_CHANNEL=${{ needs.prepare.outputs.channel }}"
 
       - name: Package AppImage
@@ -504,6 +506,7 @@ jobs:
             --build-number "$BUILD_NUMBER" \
             --dart-define "GOOGLE_DRIVE_CLIENT_ID=${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}" \
             --dart-define "GOOGLE_DRIVE_CLIENT_SECRET=${{ secrets.GOOGLE_DRIVE_CLIENT_SECRET }}" \
+            --dart-define "DISCORD_CLIENT_ID=${{ secrets.DISCORD_CLIENT_ID }}" \
             --dart-define "UPDATE_CHANNEL=$UPDATE_CHANNEL"
 
       - name: Verify and package APKs
@@ -599,6 +602,7 @@ jobs:
             --build-number $env:BUILD_NUMBER `
             --dart-define "GOOGLE_DRIVE_CLIENT_ID=${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}" `
             --dart-define "GOOGLE_DRIVE_CLIENT_SECRET=${{ secrets.GOOGLE_DRIVE_CLIENT_SECRET }}" `
+            --dart-define "DISCORD_CLIENT_ID=${{ secrets.DISCORD_CLIENT_ID }}" `
             --dart-define "UPDATE_CHANNEL=$env:UPDATE_CHANNEL"
 
           $bundle = "build\windows\$env:ARCHITECTURE\runner\Release"

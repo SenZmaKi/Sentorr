@@ -23,6 +23,7 @@ import '../lists/notifier.dart';
 import '../watching/notifier.dart';
 import 'models.dart';
 import 'continuity_presence.dart';
+import 'discord_presence.dart';
 import 'preview/controller.dart';
 import 'preview/availability.dart';
 import '../sync/shared_streams.dart';
@@ -375,6 +376,7 @@ final playbackEngineProvider = Provider.autoDispose<PlaybackEngine>((ref) {
     ),
   );
   registerContinuityPlayer(ref, engine);
+  registerDiscordPresence(ref, engine);
   final recovery = ref.read(playbackRecoveryProvider);
   var activeSession = ref.read(playerSessionProvider);
   engine.streaming.canAutoplay = () => activeSession?.autoplay ?? true;

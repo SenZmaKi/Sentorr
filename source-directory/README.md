@@ -7,8 +7,8 @@ rollback before accepting changes. It caches the signed envelope and ETag;
 invalid caches use bundled defaults and failed refreshes retain valid endpoints.
 
 Bootstrap loads the cache, then refreshes without blocking the UI. Searches wait
-for launch refresh and resolve the current endpoint after that wait. All three
-adapters (Pirate Bay, YTS, Bitsearch) consume the directory. Settings → Updates
+for launch refresh and resolve the current endpoint after that wait. All four
+adapters (Pirate Bay, YTS, Bitsearch, Nyaa) consume the directory. Settings → Updates
 also offers manual refresh. Remote configuration changes endpoints only;
 provider parser changes require an app release.
 

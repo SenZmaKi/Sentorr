@@ -68,7 +68,8 @@ Future<void> main() async {
           )
           .toList(),
     };
-    const path = 'docs/Torrent/batch-live-validation.json';
+    const path = '.performance-profiles/torrent-sources/batch.json';
+    await File(path).parent.create(recursive: true);
     await File(
       path,
     ).writeAsString('${const JsonEncoder.withIndent('  ').convert(report)}\n');

@@ -1,9 +1,9 @@
 # Device sync and streaming
 
-Status: agreed with the owner on 4 October 2026 and implemented for the local
-network (phases 1–3 below). Google Drive sync lives in `lib/backup/` and shares user-state capture and
-merge with LAN peers through `lib/sync/user_state.dart`.
-Update this file when a decision changes.
+Google Drive sync lives in `lib/backup/` and shares user-state capture and
+merge with LAN peers through `lib/sync/user_state.dart`. See also
+[continuity and peer recovery](continuity.md) and
+[download integrity](../downloads/integrity.md).
 
 ## Shape
 
@@ -193,36 +193,17 @@ choices continue to bypass peer lookup. Partial peer playback uses the demuxer-c
 claims the whole file is downloaded. Unfinished library downloads that have not
 been opened as torrent streams still only appear as download progress.
 
-## Seeing other devices' downloads
+## Peer library presentation
 
-A device's library (`PeerLibrary` in `payload.dart`, built by
-`sharedLibrary`) holds its finished files (`PeerMedia`) and its downloads and
-copies under way (`PeerDownload`: queued, downloading, paused or copying,
-with progress and size). While a reachable device has downloads under way,
-its library is fetched every 5 s so their progress moves here too. Devices with
-active or parked stream offers are polled on the same cadence; unchanged library
-responses still include current stream progress. Stream availability changes
-trigger the same two-second sync deadline as download shape changes.
+`PeerLibrary` (`payload.dart`, built by `sharedLibrary`) carries finished files,
+active downloads/copies and stream offers. Reachable devices with ongoing work
+or active/parked streams are polled every five seconds. Conditional responses
+retain unchanged completed-media objects while updating live progress.
 
-`elsewhereProvider` (`lib/sync/elsewhere.dart`) lists each reachable device's
-items, and `elsewhereOfProvider` picks one item's best copy: the first device
-that has it finished, which is the one playback would use, else the furthest
-along. The UI only uses it where this device has nothing of that item, so a
-local download always wins.
-
-- **Download buttons** (episode rows, the player's episodes panel, previews,
-  the title hero) become `ElsewhereButton`: "On MacBook" with a devices glyph
-  when it's finished there, or a quieter ring and "On MacBook 42%" while it
-  downloads there. Episode rows also name the device in their facts ("On
-  MacBook", "On MacBook · 42%"), so touch screens see it without a tooltip.
-  The menu offers Play from MacBook, Copy here from MacBook and Download
-  instead, or Show in Downloads and Download here too. Play from MacBook opens
-  the player straight away: the viewer chose the copy, so the launch doesn't
-  offer streaming instead.
-- **The Downloads page** ends each tab with a section per device for what
-  this device lacks: downloads under way on Ongoing, finished ones on
-  Complete, each row playing on tap and offering a copy or a download here.
-  Tab counts and the tab the page opens on still follow this device alone.
+`elsewhereProvider` lists reachable items; `elsewhereOfProvider` prefers a
+finished copy, then the furthest progress. Local media takes priority. Download
+buttons and the Downloads page expose the source device, progress, playback,
+copy and local-download actions. Remote items do not change the local tab counts.
 
 ## Copying instead of downloading
 
@@ -269,15 +250,6 @@ file. A failure keeps the partial file so the next attempt resumes it.
 - On Android, bonsoir adds the multicast permission and manages its own lock.
 - Discovery failures are logged, never thrown, and devices stay reachable by
   address.
-
-## Later
-
-- Remote sync and streaming away from the home network: an encrypted copy of
-  the state in a folder the viewer picks, and streaming over Tailscale or a
-  typed-in address.
-- Streaming an unfinished library download before its torrent has been opened for playback.
-- Pausing or cancelling another device's download from this one.
-- A movie watchlist.
 
 ## Drive state sync and compatibility
 
@@ -328,155 +300,3 @@ request generations still guard late network results. Drive uses one coordinator
 and keeps its sign-in, errors, dirty-state policy and configured interval in
 `BackupNotifier`. The coordinator does not choose when idle changes should sync.
 Library polling and transport retries remain in their respective adapters.
-
-## Continuity
-
-Home shows an ephemeral **Playing on / Paused on … → Continue here** suggestion
-for reachable paired devices. `lib/sync/continuity/` owns presence polling and
-transfer coordination; `lib/player/continuity_presence.dart` registers callbacks
-only while a player exists. Reading presence never creates a native player.
-Presence is separate from watch-history merge and Drive backup. Home polls every
-three seconds while mounted, drops failed observations, and hides dismissed
-sessions or suggestions when a local player is open. Recently paused playback is
-eligible for two minutes. Multiple devices have separately labelled actions.
-
-`GET /v1/continuity` has its own version-1 envelope. Older peers without the
-endpoint simply contribute no suggestion; existing state/media formats are
-unchanged. All continuity requests use the existing compatibility probe, paired
-certificate checks and mutually authenticated pinned TLS.
-
-The receiver refreshes presence on tap, opens that precise peer source paused and
-waits up to 30 seconds for the native demuxer to recognise it. It skips the normal
-launch confirmation and source ranking: the tap already selected a device.
-Both continuity and ordinary peer playback construct their URLs through
-`peerFileForOffer`. Finished sources carry a file version enforced as If-Match on
-every proxy read; partial sources use the existing torrent-hash binding. Preparation failures do
-not silently fall through to another torrent before the handoff is accepted.
-After playback starts, bounded peer recovery may switch to another copy and then
-the original torrent locally. Retry retains the last playback/seek position. Once prepared, the receiver sends
-`POST /v1/continuity/take` with a session ID and unique handoff ID. The source
-validates the session, pauses and returns its final position; the receiver seeks
-to that position and plays. Session IDs distinguish player/source generations and
-file incarnations. A claim admits one receiver; duplicate requests share the
-same pause/result, including one retry after a lost acknowledgement.
-
-The original player stays mounted and paused, labelled **Continued on …**. Its
-streaming owner and the receiver's independent buffered-media owner keep serving
-bytes. Resuming the source creates a new presence identity. Closing/sleeping the
-host still interrupts media that depends on it. Playback already arriving from a
-peer is not advertised again, preventing forwarding chains. After the source
-pause, connection/seek failures remain possible: the error tells the viewer the
-other player may need a local Play press. This is a coordinated one-tap transfer,
-not an atomic or frame-perfect switch.
-
-The reproducible two-process macOS lab and hidden native smoke check are in
-`tool/continuity_lab/README.md`. They isolate app data and do not require a phone.
-
-Continuity presence optionally carries `HandoffSettings`: current native speed,
-volume and stable audio/subtitle descriptions plus caption visibility. The
-receiver imports only those controls and this title’s track preferences, preserving
-other titles and device/network/cache configuration. Track descriptions resolve
-against the receiver’s tracks instead of blindly trusting native IDs. Automatic
-audio selection is resolved from mpv’s actual `aid`, using the same resolver as
-the player UI, before capturing the handoff. A selected
-sidecar is fetched only on handoff through the authenticated continuity caption
-endpoint, validated against the current session and limited to 512 KiB. Its text
-is imported transiently; host file paths and caption payloads never enter saved
-settings. Older version-1 peers may omit playback settings.
-
-A buffered-media lease retains an independent owner of the existing host engine
-and storage but skips duplicate header warming and media-index construction.
-Discarding a player read closes its dedicated authenticated upstream request; the
-host relay also cancels its loopback read. This prevents abandoned probes/seeks
-from competing with current ranges. Lease readers are counted before asynchronous
-preparation so an expiry cannot close a lease another reader is opening.
-
-## Peer playback recovery
-
-The media relay resumes interrupted responses at the next unsent byte, validating
-Content-Range and file size while retaining the original file version/torrent
-binding. No-progress reads have a five-second idle deadline and a ten-second
-outage retry budget. Every retry resolves the latest peer address. Fully consumed
-HTTPS clients return to a bounded idle pool (four per peer); cancellation or an
-incomplete response discards that connection. Compatibility is still probed for
-every operation. Unpairing closes active and idle peer connections.
-
-A player watchdog detects ten seconds without playback progress while playing,
-independently of mpv error callbacks. Pauses, completions, seeks and source
-changes reset it. Recovery shows Reconnecting/Waiting for video, retries the
-exact peer for up to twenty seconds (four seconds per attempt, exponential
-backoff), checks up to three other peer offers with bounded waits, and finally
-uses a local file/download or opens the original torrent and file index on this
-device. Local torrent recovery still needs usable metadata and swarm peers.
-
-Position is captured before stopping native playback. An outstanding seek target
-cannot be overwritten by late pre-seek position events. Speed, volume, audio
-preferences and current captions intent survive recovery, including sidecar text
-and a pause/caption change made after handoff. Closing playback, switching items
-or disposing the player cancels late reconnects and prevents fallback work from
-opening an obsolete item. The initial handoff remains pinned until accepted so
-failed preparation does not pause the source or start an unintended replacement.
-
-### Download integrity and recovery
-
-New torrent downloads flush native disk writes and force a piece hash recheck
-before first entering seeding/completed state. A failed check leaves missing
-bytes in the queue to download again; a verification error leaves a failed
-record rather than promoting a byte-count-only completion. Byte counts alone no
-longer make an active download available as a finished local file.
-
-Before publishing a peer copy, the receiver looks for the torrent's metadata:
-first the download record's own `.torrent` bytes, then the info dictionary
-libtorrent keeps in the title folder's `.<infohash>.resume` state, and only
-then the network. With metadata it rechecks the receiving `.part` file against
-the selected torrent file; check failures retain the partial for retry and do
-not publish it. Without any (offline, never downloaded here) the copy is
-accepted on the pinned peer transfer contract and joins the library unverified,
-for the background audit to check later. Checking a `.part` restores the
-title folder's resume state afterwards so the partial never remaps the torrent.
-For multi-file v1 torrents, missing adjacent boundary-piece bytes can prevent
-full verification even when the selected file itself arrived intact.
-
-Reported local playback failures automatically check the selected file against
-its torrent pieces, including data in the middle and end. The error screen shows
-checking, then distinguishes valid data, confirmed damage, inconclusive and
-unavailable verification. Confirmed damage and inconclusive boundary pieces
-offer Recover missing pieces, which is safe either way: it keeps valid data and
-downloads only pieces that fail. Valid data retains playback retry without a
-redundant download; unavailable verification (no metadata locally or online, or
-an engine error) offers Retry verification. Multi-file boundary uncertainty is
-not labelled confirmed corruption. Leaving the screen discards late UI results.
-Recovery retains existing payload, replaces stale completion with a fresh queue
-record for the same torrent and file, and downloads missing pieces. The MP4
-and Matroska header checks remain only quick clues for fallback errors without
-a library entry. Checks and recovery use metadata already on the device first,
-so they work offline for anything downloaded here. Recovery and checks use the
-torrent's save folder (the title folder for episodes) and its relative file
-name, matching the original download and its resume state.
-
-Library entries record `verifiedAt` once a full check passes: when the queue
-finishes a download (it hashes before completing), when a peer copy is checked,
-or when a manual or playback check finds the file intact. The library audit
-(`lib/library/integrity_audit.dart`) checks the rest, one at a time and only
-while nothing plays, starting a minute after launch: downloads finished before
-verification existed and copies received unverified. Confirmed damage is
-recovered automatically; inconclusive or unavailable results are left until
-the next reconnection. Torrents still downloading are skipped so two native
-sessions never hash and write the same files. All checks are serialized.
-
-Users can also run the same check proactively through Verify download in the
-completed-download menu or the Downloads row's verify action. This includes
-completed peer copies. The adaptive verification dialog identifies the item,
-shows verification progress, and offers recovery only for confirmed damage or
-retry for unavailable verification. Closing the dialog discards late UI results;
-the underlying check still finishes and closes its native engine.
-
-Verification respects file mappings restored from resume data: renaming an
-already-mapped path to itself is skipped, since native storage can reject it
-with File exists. Unexpected verification failures log their stage and stack
-rather than being silently presented as connection failures. A failed full
-piece check plus a zeroed/truncated MP4 header or a missing Matroska EBML header
-confirms damage even when absent neighbouring files would otherwise make
-boundaries ambiguous. Native flushes and rechecks fail only after five minutes
-without any checking progress in the session, rather than after a fixed total,
-so very large files on slow disks can finish.

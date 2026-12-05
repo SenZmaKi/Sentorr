@@ -47,8 +47,9 @@ byte counts, upload total and history. Unfinished downloads are re-added on
 restart and libtorrent rechecks existing pieces; paused and finished ones stay
 out of the engine. No native fast-resume data is used.
 
-The queue survives navigation and desktop close-to-tray. It does not keep
-downloading after the process exits or provide an Android foreground service.
+The queue survives navigation and desktop close-to-tray. On Android,
+`lib/downloads/android/` manages a foreground service for active transfers.
+Process termination and OS background limits still require target-device checks.
 
 ## Library
 

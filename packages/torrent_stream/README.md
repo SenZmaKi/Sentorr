@@ -81,7 +81,7 @@ Place this widget in the player controls/overlay; the core remains player indepe
 
 ## Native prerequisite
 
-This package uses the published `libtorrent_dart` 1.1.0 release, which includes the verified piece-read APIs and matching native bridge binaries. The binding's build hook downloads the binary for the target platform automatically; a sibling checkout or dependency override is unnecessary.
+This package uses published `libtorrent_dart` with verified piece-read APIs and matching native bridge binaries; see `pubspec.yaml` for its version constraint. The binding's build hook downloads the binary for the target platform automatically; a sibling checkout or dependency override is unnecessary.
 
 Run `dart pub get`, `dart analyze`, and `dart test`. For native binding development, use its `docs/BUILD.md` and this package's `tool/build_native.py` with an explicit local `pubspec_overrides.yaml`. Remove that override to verify the published release.
 
@@ -95,14 +95,16 @@ DHT/tracker and local-service discovery remain enabled by default. Controlled lo
 
 The endpoint binds only loopback with an unpredictable path and ephemeral port. It supports single/suffix/open-ended ranges, HEAD, backpressure, bounded requests and cancellation. A read failure after HTTP headers aborts the socket; it never supplies unverified bytes, zeros or false EOF. The player observes HTTP read errors; transfer state reports fatal startup/native errors separately. Keep `close` in a `finally` path after failures. Abrupt process/worker termination can leave native jobs or temporary data; normal close provides the tested cleanup path.
 
-## MediaKit later
+## MediaKit integration
 
 The core endpoint means container-probe **bytes** are verified, not that ten seconds of video are playable. Sentorr's MediaKit adapter targets two seconds of initial playable cache, sixty seconds of forward cache and **sixty-second HTTP timeout** before opening. Its HTTP timeout should exceed the engine's piece wait. It then observes actual demuxer cache/cache pause and position progression.
 
 Mute, video/audio tracks, subtitles, playback pause, time-based seeking, buffering UI and player disposal belong to the consumer. The adapter calls `prepareSeek` before `Player.seek` and closes the engine after stopping player reads. This package never owns/disposes a player's object. See the [design](../../docs/Torrent/torrent-playback-engine.md) and [audit](../../tool/streaming_lab/FINAL_AUDIT.md).
 
-## Evidence
+## Verification
 
-On macOS: clean analysis; fourteen passing tests including a real seeded torrent, exact HTTP bytes, download pause, seed interruption/recovery, metadata/preparation cancellation, independent sessions preservation of caller/source files, paused state observers and unexpected worker exit. Tests run native files sequentially because their owner isolates differ; concurrency inside one owner is exercised explicitly. HTTP tests cover ranges and blocked-reader disconnect/seek cancellation.
-
-No Sentorr app wiring or MediaKit playback audit of this package has been performed. The lab's prior playback results validate the approach, not this extraction's player integration. Windows/Linux/mobile runtimes and packaging remain unverified.
+Run `dart test --concurrency=1` after `dart pub get` and `dart analyze`.
+Native tests use controlled seeds and exact byte comparisons, exercising ranges,
+shared ownership, pause/recovery, cancellation and cleanup. Check prerequisites
+and skips in the test output. Root application tests cover Sentorr's integration;
+the standalone labs retain their own recorded playback and platform limits.

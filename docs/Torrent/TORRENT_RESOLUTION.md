@@ -2,8 +2,8 @@
 
 `TorrentResolver` maps movie, season or episode intent to ranked torrent releases.
 It is available through `torrentResolverProvider` and uses the existing shared
-Dio transport and Pirate Bay, YTS and Bitsearch adapters. YTS supports movies
-with IMDb IDs; the other adapters support title searches.
+Dio transport and Pirate Bay, YTS, Bitsearch and genre-scoped Nyaa adapters.
+YTS supports movies with IMDb IDs; the other adapters support title searches.
 
 ```dart
 final result = await ref.read(torrentResolverProvider).resolve(
@@ -21,8 +21,10 @@ final candidate = result.best;
 Source adapters validate identity before ranking: title, explicit year,
 season/episode, language when requested, and provider-supplied IMDb identity.
 Unknown language does not satisfy a language restriction. Release names with
-ambiguous episode/season ranges and movie collections are rejected. Season and episode extraction uses published `anitomy_dart` 1.0.1 through a
-small Sentorr adapter. See the [parser evaluation](parser-evaluation.md).
+ambiguous episode ranges and movie collections are rejected. Explicit season
+ranges use the batch rules below. Season and episode extraction uses
+`anitomy_dart` through a small Sentorr adapter; dependency versions live in
+`pubspec.lock`. See [filename parsing](parser-evaluation.md).
 General video titles can be searched without IMDb IDs; arbitrary software,
 books and other non-video torrents are outside these source adapters' scope.
 
@@ -71,9 +73,8 @@ Failures are retained even alongside successful matches. Cancellation propagates
 as a Dio cancellation exception and prevents fallback. Unexpected programming
 errors propagate rather than being disguised as an empty search.
 
-This engine selects magnets. It does not download, verify codecs, select files
-inside torrents, or start playback. Integrating production playback remains a
-separate feature.
+The resolver selects releases. Metadata retrieval, file inspection and playback
+are owned by the [playback integration](torrent-playback-engine.md).
 
 Verification:
 
@@ -88,10 +89,6 @@ dart run tool/torrent_sources/resolve.dart 'Example Show' - 2 3 2020
 The live command performs metadata searches only and reports partial provider
 failures separately from candidates. Availability and layouts can change.
 
-On 2026-10-02 the live default probe resolved Big Buck Bunny to 13 candidates
-with no source failures. This verifies metadata discovery and ranking, not swarm
-connectivity or playback.
-
 ## App integration
 
 Play requests go through `playbackLaunchProvider` (`lib/player/launch.dart`)
@@ -101,9 +98,9 @@ for a series' first episode), maps it with `torrentQueryFor`, and resolves with
 fallback on). `TorrentMatch` (`lib/torrents/match.dart`) calls the best candidate
 exact only at the preferred resolution in a single file. Other or unknown quality
 and season packs are close matches, which always wait for the viewer. The chosen
-candidate is stored in `PlayerSession.torrents` by item ID. Playback still uses
-sample media until the streaming engine is connected, and later queue items are
-not resolved yet.
+candidate is stored in `PlayerSession.torrents` by item ID. The player consumes
+that release through the shared torrent engine; later queue items resolve on
+demand and can reuse next-episode preparation.
 
 ## Reporting and recovery
 
@@ -124,18 +121,7 @@ remain permissible; explicit conflicting years fail.
 
 Transport owns bounded HTTP 429 retry. Other provider failures are retained; no
 unlimited retry loops or automatic failed-swarm retries exist in this metadata
-engine. Playback and actual file inspection remain separate work.
-
-## Show validation
-
-`dart run tool/torrent_sources/show_probe.dart` runs six live cases and saves
-[the metadata report](show-live-validation.json). On 2026-10-02 it resolved
-Breaking Bad S01E01 (18 candidates), The Office S02E03 (3), Chernobyl S01E01
-(18), Doctor Who S00E01 (1), and English-filtered Breaking Bad S01E01 (1).
-Planet Earth S01 had no match after two forms, with identity/title/year/episode
-ambiguity and zero-seeder rejections recorded. No provider failures occurred.
-These checks establish metadata discovery and ranking, not peer connectivity or
-playback. Counts and source availability can change.
+engine. Playback owns actual file inspection and recovery.
 
 ## Episode and batch competition
 
@@ -171,9 +157,5 @@ videos cannot stand in for the requested episode. A missing file raises the
 existing playback error and leaves other candidates available for recovery.
 The UI identifies series batches separately and still asks before playing packs.
 
-Live metadata probe: `dart run tool/torrent_sources/batch_probe.dart`. On
-2026-10-02, Breaking Bad S02E03 yielded 29 candidates: six single episodes,
-nine season packs and fourteen series batches, without provider failures.
-The highest-ranked result was a complete S01-S05 batch. See
-[the captured report](batch-live-validation.json). This verifies discovery and
-ranking; no torrent files or media were fetched in the probe.
+For live show and batch checks, see the [probe tools](../../tool/torrent_sources/README.md).
+Their results establish metadata discovery and ranking, not playback.

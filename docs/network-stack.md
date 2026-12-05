@@ -52,28 +52,17 @@ cached entries. No application singleton or Flutter UI bootstrap is required.
   body-free GET/HEAD; it does not replay a partially transmitted POST. Disable
   HTTP/2 with `http2: false`. No benchmark or performance improvement is claimed.
 
-## Dependencies checked on 2026-10-02
-
-Published package metadata and `dart pub outdated` confirmed the latest
-compatible resolved versions: Dio 5.11.1, dio_cache_interceptor 4.0.7,
-http_cache_file_store 2.0.2, logging 1.3.0, crypto 3.0.7 and
-dio_http2_adapter 2.9.0. The adapter declares `http2: ^2.1.0`, so 2.3.1 is the
-latest compatible version; 3.1.0 is available but cannot be forced without
-changing the adapter. There is no HTTP/3 dependency.
-
-Primary sources: [Dio/HTTP2 adapter](https://pub.dev/packages/dio_http2_adapter),
-[Dio cache interceptor](https://pub.dev/packages/dio_cache_interceptor),
-[file cache store](https://pub.dev/packages/http_cache_file_store).
+Dependency constraints live in `pubspec.yaml`; `pubspec.lock` records resolved
+versions. Check those files when changing the transport.
 
 ## Verification
 
 ```sh
-dart analyze lib test tool/imdb
-dart test
+flutter analyze
+flutter test test/shared/net test/imdb
 ```
 
 Local HTTP-server tests verify cache body isolation, refresh/clear, persistent
 cache reopening, GraphQL failure rejection, safe logs, cancelled queues, bounded
 429 retry, cancellation during cooldown and HTTP/1 compatibility with HTTP/2
-preference enabled. Live catalog requests validate the production stack on this
-Mac; they do not establish behavior on every target platform or user network.
+preference enabled. Opt-in live catalog checks are documented in the [IMDb guide](IMDB/README.md).

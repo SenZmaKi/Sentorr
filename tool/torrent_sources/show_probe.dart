@@ -114,7 +114,9 @@ Future<void> main(List<String> args) async {
         '${result.attempts.length} attempts, ${result.failures.length} source failures',
       );
     }
-    final path = args.firstOrNull ?? 'docs/Torrent/show-live-validation.json';
+    final path =
+        args.firstOrNull ?? '.performance-profiles/torrent-sources/show.json';
+    await File(path).parent.create(recursive: true);
     await File(path).writeAsString(
       '${const JsonEncoder.withIndent('  ').convert({'checkedAt': DateTime.now().toUtc().toIso8601String(), 'scope': 'Metadata discovery, matching, ranking and diagnostics only', 'results': reports})}\n',
     );

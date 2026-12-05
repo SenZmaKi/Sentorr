@@ -1,27 +1,25 @@
 # Torrent sources
 
-Flutter search adapters and HTTP torrent metadata delivery. Search parsing was
-validated on 2026-10-02; metadata download routes were checked on 2026-10-05.
+Adapters live in `lib/torrents/sources/`. Built-in endpoints are fallbacks;
+the app resolves current endpoints through the verified
+[signed source directory](../../../source-directory/README.md).
 
-## Providers
-
-| Provider | Flutter | Live finding |
+| Provider | Adapter | Scope |
 | --- | --- | --- |
-| Pirate Bay | `PirateBaySource`, `https://apibay.org/q.php` | API responds with JSON and usable seeded releases. |
-| YTS (`yts.mx`) | `YtsSource`, `https://movies-api.accel.li/api/v2/list_movies.json` | Old host failed DNS here. `https://yts.gg/api/v2/list_movies.json` advertises the new base in `@meta.migration`; the new endpoint returns valid movie metadata. |
-| Bitsearch | `BitsearchSource`, `https://bitsearch.eu/search` | Replaces SolidTorrents: the old `solidtorrents.to/search` redirects here; the HTML structure has changed. |
-| RARGB (`rargb.to`) | Excluded | Old endpoint returned HTTP 403. Excluded at the user's request; no Flutter adapter or default requests. |
+| Pirate Bay | `PirateBaySource` | Movies and TV |
+| YTS | `YtsSource` | Movies with an IMDb ID |
+| Bitsearch | `BitsearchSource` | Movies and TV |
+| Nyaa | `NyaaSource` | Animation genre; see specialized sources below |
 
-These findings are observations from this machine, not an uptime guarantee.
-The retired Electron sources are available in Git history at commit `b18f176`.
+Provider availability and response layouts can change. Parser changes require
+an app release; endpoint changes can use the signed directory.
 
 ## Consumption
 
 Use `torrentRepositoryProvider` from `lib/torrents/providers.dart` in Flutter;
 it uses the bootstrap-owned `NetworkClient`. Non-UI callers can construct
 `TorrentRepository.defaults(dio)` or inject a list of `TorrentSource`s.
-Each adapter accepts an explicit endpoint override for tests/operator-managed
-endpoint changes; there is no speculative mirror discovery.
+Each adapter also accepts an endpoint override for tests and standalone callers.
 
 ```dart
 final result = await repository.search(
@@ -80,18 +78,17 @@ queries. Unsupported sources are skipped without issuing a request.
   HTTP metadata, including persisted download jobs. The magnet itself is not
   used for metadata acquisition. The shared HTTP/2 adapter decodes gzip before
   parsing source HTML or metadata, while avoiding double decoding after its
-  HTTP/1 fallback. [Live metadata checks](metadata-validation.json) record
-  matching native-parsed hashes for all four routes on 2026-10-05.
+  HTTP/1 fallback.
 - Deduplicate by normalized info hash across providers, retain the largest
   observed seeder count, then sort by seeders and hash for deterministic ties.
   Different releases at the same resolution remain available.
-- The Electron similarity function normalized `a` twice, effectively comparing
-  the requested title with itself. The new full-title comparison uses both
-  values, preserves Unicode letters/digits, and avoids token-subset matching.
+- Full-title comparison uses both requested and release titles, preserves
+  Unicode letters/digits, and avoids token-subset matching.
   Numeric/short titles and sequel numbers require exact identity. Known IMDb
   identity can permit an alternate title, but never bypasses season/episode,
   explicit year, or movie collection checks.
-- Movie collections and ambiguous multi-season/multi-episode ranges are rejected.
+- Movie collections and ambiguous episode ranges are rejected. Explicit
+  multi-season packs use the resolver's batch validation.
   Scene `SxxExxx` and `Season x Episode y` forms are supported. This is a focused
   movie/TV validator around Anitomy season/episode extraction. See the
   [parser evaluation](../parser-evaluation.md) for compatibility adaptations.
@@ -109,7 +106,7 @@ queries. Unsupported sources are skipped without issuing a request.
   uses the `html` package and never executes remote scripts.
 - Source adapters do not rank releases. The [resolution engine](../TORRENT_RESOLUTION.md)
   adds preference ranking, bounded fallback and diagnostics. File selection and
-  streaming validation remain separate work.
+  streaming validation belong to playback.
 
 ## Validation
 
@@ -139,9 +136,9 @@ dart run tool/torrent_sources/probe.dart 'The Office' tt0386676 1 - 2005
 Arguments: title, IMDb ID (`-` for absent), season, episode (`-` for a pack),
 optional year. The default uses Big Buck Bunny. A provider failure sets a
 nonzero process exit status; a valid zero-match search is still success.
-Recorded snapshots are in `live-validation.json`. Seeders/results change over
-time. Live checks validate metadata search and parsing, not peer availability,
-file contents, codec compatibility, or playback. No browser inspection was used.
+See the [probe tools](../../../tool/torrent_sources/README.md) for show and batch
+checks and report output. Live checks validate metadata search and parsing, not
+peer availability, file contents, codec compatibility or playback.
 
 ### Specialized sources
 

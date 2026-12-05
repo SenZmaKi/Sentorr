@@ -1,7 +1,7 @@
 # Downloads, streaming and following
 
-Status: agreed with the owner on 2 October 2026 and implemented in all five
-phases below; update this file when a decision changes.
+The app owns download policy; `packages/torrent_stream` owns native delivery.
+See the [queue API](README.md) and [integrity and recovery](integrity.md).
 
 ## One torrent engine
 
@@ -55,6 +55,11 @@ for anything but a smart pick, unwatched smart picks. The viewer's own downloads
 are never deleted: when that isn't enough they are asked to raise the budget, while
 series downloads become reviews and smart downloads pause as over budget.
 
+Streamed-only files in a season pack can share a physical folder with saved
+episodes. The per-file stream journal counts those files toward the cache
+budget and allows eviction without deleting saved downloads. Sharing a folder
+does not make streamed-only episodes permanent downloads.
+
 ## Settings
 
 - **Network** (shared by streams and downloads, one session): download and upload
@@ -83,13 +88,3 @@ series' new-episode notice.
 Checks run with the new-episode check (a minute after start, then every three
 hours) and at once when a series' switch or the settings default turns on.
 Code: `lib/following/auto_downloads.dart`, `lib/following/due_episodes.dart`.
-
-## Phases
-
-1. Engine: shared session, owners, wants, storage moves, streams on any torrent.
-   The player and download queue move onto it; the download isolate goes away.
-2. Library and playback: IMDb-keyed downloads, readable layout, local playback.
-3. UI: download button (progress ring) on episode rows, previews and the
-   title page; Downloads page.
-4. Settings: Network, Downloads and Following groups.
-5. Following: Follow button, per-series switches, auto-download and retention.

@@ -48,6 +48,5 @@ Use the hidden [player checks](../tool/player/README.md) and
 The codec and streaming labs are independent diagnostic packages, excluded from
 root analysis. Their findings do not establish all production playback paths.
 
-The [audit checklist](sanity-checks.md) and
-[repair report](audits/fixes-2026-10-22.md) distinguish historical findings,
-automated regression coverage and remaining live/device checks.
+Use the [verification checklist](sanity-checks.md) to choose failure cases and
+keep automated, native, live-service and physical-device evidence distinct.

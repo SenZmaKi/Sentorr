@@ -215,15 +215,14 @@ class DownloadQueue {
   Future<void> tick() {
     if (_disposed) return Future.value();
     if (_pendingTick case final pending?) return pending;
-    final run = _serial(_tick);
-    final whole = run.then((checks) => Future.wait(checks)).then((_) {});
-    _pendingTick = whole;
-    void clear() {
-      if (identical(_pendingTick, whole)) _pendingTick = null;
-    }
-
-    run.then((_) => clear(), onError: (Object _) => clear());
-    return whole;
+    late final Future<void> whole;
+    whole = _serial(_tick)
+        .whenComplete(() {
+          if (identical(_pendingTick, whole)) _pendingTick = null;
+        })
+        .then((checks) => Future.wait(checks))
+        .then((_) {});
+    return _pendingTick = whole;
   }
 
   /// Seeds when settings ask, then completes and lets the torrent go.

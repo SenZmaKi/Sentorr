@@ -647,11 +647,15 @@ void main() {
     torrents.releaseGate = Completer<void>();
     final first = queue.tick();
     await settle();
+    // The completion holds the command queue: at most one more run waits.
+    final second = queue.tick();
     for (var i = 0; i < 100; i++) {
-      expect(identical(queue.tick(), first), isTrue);
+      expect(identical(queue.tick(), second), isTrue);
     }
     torrents.releaseGate!.complete();
     await first;
+    await second;
+    expect(torrents.verifications, 1);
     expect(queue.items.single.status, DownloadStatus.completed);
   });
 }

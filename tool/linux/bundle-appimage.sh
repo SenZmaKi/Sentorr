@@ -51,7 +51,8 @@ for module in "$app_dir/usr/lib/gdk-pixbuf-2.0/2.10.0/loaders/"*.so; do
 done
 
 # linuxdeploy's default exclusion list assumes a desktop installation. Explicitly
-# deploy all resolved dependencies except glibc and the host graphics stack.
+# deploy all resolved dependencies except glibc, the C++ runtime and host graphics.
+# Host Mesa/LLVM drivers must use their matching libstdc++ and libgcc_s.
 # Scan every ELF, including native assets and helper processes, not just the app.
 while IFS= read -r -d '' file; do
   [[ $(od -An -tx1 -N4 "$file" | tr -d ' \n') == 7f454c46 ]] || continue
@@ -73,6 +74,7 @@ libraries=()
 while IFS= read -r library; do
   case "$(basename "$library")" in
     ld-linux*|libc.so.*|libm.so.*|libdl.so.*|libpthread.so.*|librt.so.*|libresolv.so.*|libutil.so.*|libanl.so.*|libnss_*.so.*) continue ;;
+    libstdc++.so.*|libgcc_s.so.*) continue ;;
     libGL.so.*|libGLES*.so.*|libEGL.so.*|libGLX.so.*|libGLdispatch.so.*|libOpenGL.so.*|libglapi.so.*|libgbm.so.*|libdrm*.so.*|libvulkan.so.*|libwayland-client.so.*|libX11*.so.*|libxcb.so.*) continue ;;
   esac
   # Files already in usr/lib are handled by --deploy-deps-only.

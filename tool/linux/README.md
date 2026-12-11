@@ -1,11 +1,11 @@
 # Linux AppImage packaging
 
 `bundle-appimage.sh APPDIR ARCHITECTURE` runs after the release workflow has
-assembled the Flutter bundle, AppRun, desktop file, icon and optional WPE runtime.
+assembled the Flutter bundle, AppRun, desktop file and icon.
 It supports `x86_64` and `aarch64` Linux builders.
 
-The script scans every ELF file, including Dart native assets and WPE helper
-processes. It rejects missing dependencies, then uses a version- and
+The script scans every ELF file, including Dart native assets and MediaKit
+plugins. It rejects missing dependencies, then uses a version- and
 checksum-pinned linuxdeploy to collect the resolved shared libraries and their
 copyright files. Explicit library inputs override desktop assumptions in
 linuxdeploy's default exclusion list, including mpv's audio dependencies.
@@ -16,10 +16,24 @@ modules (including TLS), GDK image loaders, MIME data and the hicolor theme inde
 These modules are copied before scanning, so their native dependencies are also
 collected. AppRun selects the bundled resources without forcing a display backend.
 
-The host still provides glibc and the graphics stack (X11/Wayland client libraries,
-OpenGL/EGL and GPU drivers). This fixes missing application dependencies; it does
-not lower the existing glibc requirement. The current native binaries require
-glibc 2.38, and the clean verification environment is Ubuntu 24.04.
+The host still provides glibc, the C++ runtime and the graphics stack (X11/Wayland
+client libraries, OpenGL/EGL and GPU drivers). Release builds and the clean
+verification environment use Ubuntu 22.04 (glibc 2.35). Building on that baseline
+also constrains the native plugins; copying newer binaries into an AppImage
+does not lower their ABI requirements.
+
+Keeping `libstdc++` and `libgcc_s` on the host lets newer Mesa/LLVM drivers use
+their matching runtime. Bundling Jammy's older C++ runtime can otherwise hide a
+newer host runtime and break EGL with a `GLIBCXX_3.4.32` version error.
+
+On Linux, MediaKit's video plugin links against the build OS's `libmpv`.
+`libmpv-dev` remains a build dependency, and the ELF scan bundles mpv and its
+resolved dependencies, including FFmpeg and audio libraries. MediaKit does not
+require adopting Senpwai's WPE SDK or Clang 18 toolchain: Sentorr uses Jammy's
+Clang and a pinned CMake 3.31.6. `build-essential` supplies Make and the C/C++
+compiler tools used by MediaKit's nested mimalloc build. This changes the Linux
+mpv/FFmpeg versions to Jammy's versions; real audio output and GPU playback
+still need validation on target hardware.
 
 ## Clean, offline startup check
 
@@ -40,12 +54,12 @@ docker run --rm --platform linux/amd64 --network none \
   -v "$PWD/tool/linux:/tools:ro" \
   -v "$PWD/squashfs-root:/app:ro" \
   -v "$PWD/build/appimage-smoke:/output" \
-  appimage-smoke /app APP_BINARY /output
+  appimage-smoke /app sentorr /output
 ```
 
-Replace `APP_BINARY` with `senpwai` or `sentorr`. Use a matching architecture for
-the image and AppImage; Docker's `--platform linux/amd64` can emulate x64 on an
-ARM Mac. Some AppImage runtime binaries cannot execute under that emulation;
+Use a matching architecture for the image and AppImage; Docker's
+`--platform linux/amd64` can emulate x64 on an ARM Mac. Some AppImage runtime
+binaries cannot execute under that emulation;
 extracting their SquashFS payload with `unsquashfs -o OFFSET` avoids that launcher
 limitation. The offset must be read from the artifact, not assumed constant.
 

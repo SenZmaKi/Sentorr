@@ -295,15 +295,17 @@ jobs:
             display_architecture: x86_64
             flutter_from_source: false
             flutter_architecture: x64
-            wpe_architecture: x86_64
             appimage_architecture: x86_64
           - runner: ubuntu-24.04-arm
             display_architecture: aarch64
             flutter_from_source: true
             flutter_architecture: arm64
-            wpe_architecture: aarch64
             appimage_architecture: aarch64
     runs-on: ${{ matrix.runner }}
+    container: ubuntu:22.04
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 90
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
@@ -312,6 +314,18 @@ jobs:
       APPIMAGE_ARCHITECTURE: ${{ matrix.appimage_architecture }}
       GH_TOKEN: ${{ github.token }}
     steps:
+      - name: Prepare Ubuntu 22.04 toolchain
+        run: |
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install --yes --no-install-recommends \
+            ca-certificates curl git jq unzip xz-utils python3-venv build-essential clang ninja-build file
+          python3 -m venv /opt/build-tools
+          /opt/build-tools/bin/pip install cmake==3.31.6 Pillow
+          echo /opt/build-tools/bin >> "$GITHUB_PATH"
+          test "$(getconf GNU_LIBC_VERSION)" = 'glibc 2.35'
+
       - name: Check out repository
         uses: actions/checkout@v7
 
@@ -333,23 +347,24 @@ jobs:
           echo "$flutter_root/bin" >> "$GITHUB_PATH"
           "$flutter_root/bin/flutter" --version
 
+      - name: Trust cached Flutter SDK in container
+        run: |
+          flutter_sdk="$(dirname "$(dirname "$(command -v flutter)")")"
+          git config --global --add safe.directory "$flutter_sdk"
+
       - name: Install Linux build dependencies
         shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends \
-            file clang cmake ninja-build glib-networking gsettings-desktop-schemas shared-mime-info hicolor-icon-theme \
+          apt-get update
+          apt-get install --yes --no-install-recommends \
+            file glib-networking gsettings-desktop-schemas shared-mime-info hicolor-icon-theme \
             libayatana-appindicator3-dev libgtk-3-dev libsecret-1-dev pkg-config libmpv-dev
 
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
       - name: Apply nightly branding
         if: needs.prepare.outputs.channel == 'nightly'
         run: |
-          python -m pip install Pillow
-          python tool/release/nightly_branding.py
+          python3 tool/release/nightly_branding.py
 
       - name: Install Flutter dependencies
         run: flutter pub get

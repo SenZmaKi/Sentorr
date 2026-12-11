@@ -10,7 +10,7 @@ export LD_LIBRARY_PATH="$app_dir/usr/bin/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH
 
 # Refuse a contaminated baseline that could hide missing application libraries.
 dpkg-query -W > "$output_dir/system-packages.txt"
-for library in libgtk-3.so.0 libsecret-1.so.0 libmpv.so.2 \
+for library in libgtk-3.so.0 libsecret-1.so.0 'libmpv.so.*' \
   libayatana-appindicator3.so.1 libWPEWebKit-2.0.so.1 libtorrent-rasterbar.so; do
   if find /usr/lib /usr/local/lib -name "$library" -print -quit | grep -q .; then
     echo "Unexpected application library in verification OS: $library" >&2

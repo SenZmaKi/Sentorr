@@ -517,18 +517,20 @@ final playbackEngineProvider = Provider.autoDispose<PlaybackEngine>((ref) {
     );
     final firstOpen = started.add(item.id);
     unawaited(
-      engine.open(
-        item,
-        requestKey: session?.request,
-        torrent: session?.torrents[item.id],
-        options: session?.options[item.id],
-        source: firstOpen && session?.starts.containsKey(item.id) == true
-            ? session?.source
-            : null,
-        start: firstOpen ? session?.starts[item.id] ?? resume : resume,
-      ).catchError((Object error, StackTrace stack) {
-        _log.warning('Could not open $item', error, stack);
-      }),
+      engine
+          .open(
+            item,
+            requestKey: session?.request,
+            torrent: session?.torrents[item.id],
+            options: session?.options[item.id],
+            source: firstOpen && session?.starts.containsKey(item.id) == true
+                ? session?.source
+                : null,
+            start: firstOpen ? session?.starts[item.id] ?? resume : resume,
+          )
+          .catchError((Object error, StackTrace stack) {
+            _log.warning('Could not open $item', error, stack);
+          }),
     );
   }, fireImmediately: true);
   return engine;

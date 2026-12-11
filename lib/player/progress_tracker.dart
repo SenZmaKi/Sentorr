@@ -118,9 +118,8 @@ class ProgressTracker {
         .catchError((Object error, StackTrace stack) {
           // Let the next flush retry it.
           if (identical(_item, item) && _saved == snapshot) _saved = null;
-          Logger(
-            'sentorr.player.progress',
-          ).warning('Could not save playback progress', error, stack);
+          Logger('sentorr.player.progress')
+              .warning('Could not save playback progress', error, stack);
         });
   }
 

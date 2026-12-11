@@ -97,15 +97,15 @@ class AutoDownloads {
   /// Starts telling the viewer about finished automatic downloads.
   void start() {
     // Turning downloads on, or keeping fewer episodes, applies at once.
-    _settings ??= _ref.listen(
-      settingsProvider.select((s) => s.following),
-      (before, now) {
-        if (before?.autoDownload != now.autoDownload ||
-            before?.keepEpisodes != now.keepEpisodes) {
-          unawaited(checkAll());
-        }
-      },
-    );
+    _settings ??= _ref.listen(settingsProvider.select((s) => s.following), (
+      before,
+      now,
+    ) {
+      if (before?.autoDownload != now.autoDownload ||
+          before?.keepEpisodes != now.keepEpisodes) {
+        unawaited(checkAll());
+      }
+    });
     _hold ??= _ref.listen(backgroundHoldProvider, (_, hold) {
       if (hold != null || !_missed) return;
       _missed = false;

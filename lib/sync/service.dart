@@ -126,11 +126,15 @@ class SyncService
   Future<void> setPairing(bool open) =>
       _discovery?.setPairing(open) ?? Future.value();
 
-  /// Trusts [device] from now on and syncs with it.
-  Future<void> addPaired(PairedDevice device) async {
-    await _ref.read(devicesProvider.notifier).add(device);
+  /// Trusts [device] from now on and syncs with it, unless [valid] fails
+  /// before it is saved. Whether it was paired.
+  Future<bool> addPaired(PairedDevice device, {bool Function()? valid}) async {
+    // Loaded first, so a certificate TLS refuses is never saved.
     server.trust(device.certificatePem);
+    final devices = _ref.read(devicesProvider.notifier);
+    if (!await devices.add(device, valid: valid)) return false;
     unawaited(_ref.read(peersProvider.notifier).syncWith(device.id));
+    return true;
   }
 
   /// Stops syncing with [id]; its certificate is refused from now on.

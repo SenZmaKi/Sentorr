@@ -118,8 +118,7 @@ class TorrentCache {
     final evicted = <_Entry>[];
     for (final e in entries.reversed) {
       if (held(e)) continue;
-      if (_pendingShared.contains(_sharedKey(e)) ||
-          oversized(e)) {
+      if (_pendingShared.contains(_sharedKey(e)) || oversized(e)) {
         evicted.add(e);
         if (!oversized(e)) total -= sizes[e]!;
       } else if (total > limit) {

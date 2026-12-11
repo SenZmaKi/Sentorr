@@ -34,8 +34,8 @@ Future<Uint8List?> localMetadata(Ref ref, LibraryEntry entry) async {
       );
     }
   }
+  final resume = resumeFileOf(entry);
   try {
-    final resume = resumeFileOf(entry);
     if (!await resume.exists()) return null;
     final data = metadataFromResume(await resume.readAsBytes(), entry.infoHash);
     if (data == null) {

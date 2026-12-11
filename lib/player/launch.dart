@@ -359,8 +359,7 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
       queue = await builder.resolve(request, cancel);
     } catch (error) {
       // Offline, a series can still start on what is downloaded.
-      final downloaded =
-          _cancelled(error) || cancel != _cancel || !ref.mounted
+      final downloaded = _cancelled(error) || cancel != _cancel || !ref.mounted
           ? null
           : downloadedQueue(ref, request);
       if (downloaded == null) rethrow;

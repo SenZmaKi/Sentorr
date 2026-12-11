@@ -57,17 +57,35 @@ class DevicesNotifier extends Notifier<DevicesState> {
     return _commit(DevicesState(state.identity.named(trimmed), state.paired));
   });
 
-  /// Saves [device], replacing an earlier pairing with it.
-  Future<void> add(PairedDevice device) => _serial(() {
-    _log.info('Paired with ${device.name} (${device.id})');
-    return _commit(
-      DevicesState(state.identity, [
+  /// Saves [device], replacing an earlier pairing with it, unless [valid]
+  /// fails before it is published. Whether it was added.
+  Future<bool> add(PairedDevice device, {bool Function()? valid}) async {
+    var added = false;
+    await _serial(() async {
+      bool current() => ref.mounted && (valid?.call() ?? true);
+      if (!current()) return;
+      final before = state;
+      await _repository.save(before.identity, [
+        for (final d in before.paired)
+          if (d.id != device.id) d,
+        device,
+      ]);
+      if (!current()) {
+        // Ended while saving: put the saved list back as it was.
+        _log.info('Pairing with ${device.name} ended while saving; undoing');
+        await _repository.save(state.identity, state.paired);
+        return;
+      }
+      _log.info('Paired with ${device.name} (${device.id})');
+      state = DevicesState(state.identity, [
         for (final d in state.paired)
           if (d.id != device.id) d,
         device,
-      ]),
-    );
-  });
+      ]);
+      added = true;
+    });
+    return added;
+  }
 
   Future<void> remove(String id) => _serial(() {
     _log.info('Unpaired $id');

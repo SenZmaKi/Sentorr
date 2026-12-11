@@ -108,6 +108,22 @@ String defaultDeviceName() {
 /// SHA-256 of a certificate's DER bytes, lowercase hex.
 String fingerprintOfDer(List<int> der) => sha256.convert(der).toString();
 
+/// Whether [pem] is a certificate TLS can load, not just base64 that
+/// happens to hash.
+bool isCertificatePem(String pem) {
+  if (pem.length > 16 << 10 || !pem.contains('-----BEGIN CERTIFICATE-----')) {
+    return false;
+  }
+  try {
+    fingerprintOfPem(pem);
+    SecurityContext(withTrustedRoots: false)
+        .setTrustedCertificatesBytes(utf8.encode(pem));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 String fingerprintOfPem(String pem) => fingerprintOfDer(
   base64.decode(
     pem

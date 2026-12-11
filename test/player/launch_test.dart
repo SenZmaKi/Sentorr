@@ -38,7 +38,8 @@ final _movie = fakeTitle(1);
 final _series = fakeTitle(2, series: true);
 
 class _HeldBuilder extends QueueBuilder {
-  _HeldBuilder() : super(FakeImdbRepository(), (_) async => throw StateError(''));
+  _HeldBuilder()
+    : super(FakeImdbRepository(), (_) async => throw StateError(''));
   final held = Completer<PlayQueue>();
   @override
   Future<PlayQueue> resolve(PlayRequest request, CancelToken cancel) =>
@@ -293,27 +294,30 @@ void main() {
     expect(failed.error, isA<StateError>());
   });
 
-  test('a cancelled launch\'s late queue never reaches the next launch', () async {
-    final builder = _HeldBuilder();
-    final container = _container(
-      FakeTorrentSource((_) async => [fakeRelease(1)]),
-      builder: builder,
-    );
-    final launch = container.read(playbackLaunchProvider.notifier);
-    launch.start(PlayTitle(_series));
-    await Future<void>.delayed(Duration.zero);
-    launch.cancel();
-    launch.start(PlayTitle(_movie));
-    final found = (await _settled(container))!;
-    builder.held.complete(
-      PlayQueue(
-        items: [PlaybackItem.episode(_series, _episode(1, 1))],
-        index: 0,
-        kind: QueueKind.episodes,
-      ),
-    );
-    await Future<void>.delayed(Duration.zero);
-    launch.play(found.match!.candidate);
-    expect(container.read(playerSessionProvider)!.current!.id, _movie.id);
-  });
+  test(
+    'a cancelled launch\'s late queue never reaches the next launch',
+    () async {
+      final builder = _HeldBuilder();
+      final container = _container(
+        FakeTorrentSource((_) async => [fakeRelease(1)]),
+        builder: builder,
+      );
+      final launch = container.read(playbackLaunchProvider.notifier);
+      launch.start(PlayTitle(_series));
+      await Future<void>.delayed(Duration.zero);
+      launch.cancel();
+      launch.start(PlayTitle(_movie));
+      final found = (await _settled(container))!;
+      builder.held.complete(
+        PlayQueue(
+          items: [PlaybackItem.episode(_series, _episode(1, 1))],
+          index: 0,
+          kind: QueueKind.episodes,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      launch.play(found.match!.candidate);
+      expect(container.read(playerSessionProvider)!.current!.id, _movie.id);
+    },
+  );
 }

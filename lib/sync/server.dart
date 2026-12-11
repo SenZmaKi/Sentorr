@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:logging/logging.dart';
 
@@ -300,7 +301,9 @@ class SyncServer {
         ? routes as BoundPairingRoutes
         : null;
     if (bound != null && !bound.acceptsPairing(step)) {
-      throw SyncRefusal(step == 'start' ? 'Not open for pairing' : 'Not pairing');
+      throw SyncRefusal(
+        step == 'start' ? 'Not open for pairing' : 'Not pairing',
+      );
     }
     if (_pairing >= _maxPairing) {
       throw const SyncRefusal('Busy', status: HttpStatus.serviceUnavailable);
@@ -344,8 +347,14 @@ class SyncServer {
 
   /// Slow senders are cut off: no single chunk gap may exceed the first
   /// value, nor the whole body the second.
-  static const _bodyRead = (idle: Duration(seconds: 30), total: Duration(minutes: 2));
-  static const _pairingRead = (idle: Duration(seconds: 10), total: Duration(seconds: 20));
+  static const _bodyRead = (
+    idle: Duration(seconds: 30),
+    total: Duration(minutes: 2),
+  );
+  static const _pairingRead = (
+    idle: Duration(seconds: 10),
+    total: Duration(seconds: 20),
+  );
 
   Future<Map<String, dynamic>> _body(
     HttpRequest request, {

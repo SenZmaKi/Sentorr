@@ -22,27 +22,6 @@ final offlineWarmupProvider = Provider<void>((ref) {
   final warmed = <String>{};
   var running = false, again = false;
 
-  Future<void> warm() async {
-    if (running) {
-      // Picked up once the current pass ends, against the latest library.
-      again = true;
-      return;
-    }
-    if (!ref.read(onlineProvider)) return;
-    running = true;
-    try {
-      do {
-        again = false;
-        await warmLibrary();
-      } while (again && ref.mounted && ref.read(onlineProvider));
-    } on Object catch (error) {
-      // Left unmarked, so the next change or reconnection tries again.
-      _log.info('Offline warm-up stopped', error);
-    } finally {
-      running = false;
-    }
-  }
-
   Future<void> warmLibrary() async {
     final shows = <String, ({ImdbTitle show, Set<int> seasons})>{};
     for (final e in ref.read(libraryProvider)) {
@@ -61,6 +40,27 @@ final offlineWarmupProvider = Provider<void>((ref) {
       if (!ref.mounted || !ref.read(onlineProvider)) return;
       await _warmTitle(ref, show, seasons);
       warmed.addAll(keys);
+    }
+  }
+
+  Future<void> warm() async {
+    if (running) {
+      // Picked up once the current pass ends, against the latest library.
+      again = true;
+      return;
+    }
+    if (!ref.read(onlineProvider)) return;
+    running = true;
+    try {
+      do {
+        again = false;
+        await warmLibrary();
+      } while (again && ref.mounted && ref.read(onlineProvider));
+    } on Object catch (error) {
+      // Left unmarked, so the next change or reconnection tries again.
+      _log.info('Offline warm-up stopped', error);
+    } finally {
+      running = false;
     }
   }
 

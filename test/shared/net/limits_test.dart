@@ -57,34 +57,37 @@ void main() {
     },
   );
 
-  test('answers the cache gives to failed requests release their permits', () async {
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    final network = NetworkClient(http2: false, perHost: 1);
-    server.listen((r) async {
-      r.response.write('cached');
-      await r.response.close();
-    });
-    final url = 'http://127.0.0.1:${server.port}/';
-    final options = Options(
-      extra: cachedRequest(CacheTier.catalogue, refresh: true),
-    );
-    try {
-      await network.dio.get<String>(
-        url,
-        options: Options(extra: cachedRequest(CacheTier.catalogue)),
+  test(
+    'answers the cache gives to failed requests release their permits',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final network = NetworkClient(http2: false, perHost: 1);
+      server.listen((r) async {
+        r.response.write('cached');
+        await r.response.close();
+      });
+      final url = 'http://127.0.0.1:${server.port}/';
+      final options = Options(
+        extra: cachedRequest(CacheTier.catalogue, refresh: true),
       );
-      await server.close(force: true);
-      for (var i = 0; i < 3; i++) {
-        final response = await network.dio
-            .get<String>(url, options: options)
-            .timeout(const Duration(seconds: 5));
-        expect(response.data, 'cached');
+      try {
+        await network.dio.get<String>(
+          url,
+          options: Options(extra: cachedRequest(CacheTier.catalogue)),
+        );
+        await server.close(force: true);
+        for (var i = 0; i < 3; i++) {
+          final response = await network.dio
+              .get<String>(url, options: options)
+              .timeout(const Duration(seconds: 5));
+          expect(response.data, 'cached');
+        }
+      } finally {
+        await network.close();
+        await server.close(force: true);
       }
-    } finally {
-      await network.close();
-      await server.close(force: true);
-    }
-  });
+    },
+  );
 
   test('429 retry happens once, and mutations are not replayed', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

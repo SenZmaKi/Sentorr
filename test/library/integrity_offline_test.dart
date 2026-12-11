@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:libtorrent_dart/libtorrent_dart.dart';
+import 'package:sentorr/app/services.dart';
 import 'package:sentorr/downloads/manager.dart';
 import 'package:sentorr/downloads/queue.dart';
 import 'package:sentorr/downloads/repository.dart';
@@ -13,6 +14,7 @@ import 'package:sentorr/library/integrity.dart';
 import 'package:sentorr/library/models.dart';
 import 'package:sentorr/library/notifier.dart';
 import 'package:sentorr/player/models.dart';
+import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/shared/net/online.dart';
 import 'package:sentorr/shared/persistence/json_file_store.dart';
 import 'package:sentorr/torrents/models.dart';
@@ -150,6 +152,7 @@ void main() {
           ...libraryOverrides([entry]),
           internetProbeProvider.overrideWithValue(() async => false),
           downloadQueueProvider.overrideWithValue(queue),
+          initialSettingsProvider.overrideWithValue(const AppSettings()),
         ],
       );
       try {

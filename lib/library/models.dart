@@ -203,7 +203,10 @@ TorrentRelease? releaseFromJson(Object? json) {
       .where((s) => s.name == json['source'])
       .firstOrNull;
   final name = json['name'], hash = json['infoHash'];
-  final magnet = Uri.tryParse(_string(json['magnet']) ?? '');
+  final magnet = switch (json['magnet']) {
+    String value => Uri.tryParse(value),
+    _ => null,
+  };
   if (source == null || name is! String || hash is! String || magnet == null) {
     return null;
   }

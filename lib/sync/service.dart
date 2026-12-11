@@ -49,6 +49,7 @@ class SyncService
     implements
         SyncRoutes,
         BufferedSyncRoutes,
+        BoundPairingRoutes,
         ContinuityRoutes,
         ContinuityCaptionRoutes {
   SyncService(this._ref);
@@ -145,6 +146,17 @@ class SyncService
     _ref.read(peersProvider.notifier).forget(id);
     await _ref.read(devicesProvider.notifier).remove(id);
   }
+
+  @override
+  bool acceptsPairing(String step) =>
+      _ref.read(pairingProvider.notifier).accepts(step);
+
+  @override
+  Future<Map<String, dynamic>> pairStep(
+    String step,
+    Map<String, dynamic> body,
+    DeviceAddress from,
+  ) => _ref.read(pairingProvider.notifier).hostStep(step, body, from);
 
   @override
   Future<Map<String, dynamic>> pairStart(Map<String, dynamic> body) =>

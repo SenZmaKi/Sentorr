@@ -1,12 +1,18 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sentorr/downloads/manager.dart';
+import 'package:sentorr/downloads/queue.dart';
+import 'package:sentorr/downloads/repository.dart';
 import 'package:sentorr/library/integrity.dart';
 import 'package:sentorr/library/models.dart';
 import 'package:sentorr/library/notifier.dart';
 import 'package:sentorr/player/models.dart';
+import 'package:sentorr/shared/persistence/json_file_store.dart';
 
+import '../support/fake_download_torrents.dart';
 import '../support/fake_imdb.dart';
 import '../support/fake_library.dart';
 import '../support/fake_torrents.dart';
@@ -66,6 +72,17 @@ void main() {
         final container = ProviderContainer(
           overrides: [
             ...libraryOverrides([entry]),
+            // Empty: no other session is downloading this torrent.
+            downloadQueueProvider.overrideWithValue(
+              DownloadQueue(
+                FakeTorrents(),
+                DownloadRepository(
+                  JsonFileStore(
+                    File('${Directory.systemTemp.path}/sentorr-unused.json'),
+                  ),
+                ),
+              ),
+            ),
             libraryIntegrityProvider.overrideWith(
               (ref) => integrity = FixtureIntegrity(
                 ref,

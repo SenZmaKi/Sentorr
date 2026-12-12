@@ -16,6 +16,7 @@ import '../notifications/notification_service.dart';
 import '../player/models.dart';
 import '../settings/models.dart';
 import '../settings/notifier.dart';
+import 'auto_download_retries.dart';
 import 'auto_download_reviews.dart';
 import 'due_episodes.dart';
 import 'models.dart';
@@ -44,6 +45,7 @@ class AutoDownloads {
   Future<void> _tail = Future.value();
   ProviderSubscription<BackgroundHold?>? _hold;
   ProviderSubscription<FollowingSettings>? _settings;
+  late final _retries = AutoDownloadRetries((id) => unawaited(check(id)));
 
   /// Whether a check was skipped while held, so it runs once released.
   bool _missed = false;
@@ -69,6 +71,9 @@ class AutoDownloads {
     _watch ??= _ref.listen(downloadsProvider, (_, next) {
       final items = next.value;
       if (items == null) return;
+      _retries.observe(_ref.read(libraryProvider), {
+        for (final d in items) d.id: d,
+      });
       for (final d in items) {
         if (d.status != DownloadStatus.completed || !_finished.add(d.id)) {
           continue;
@@ -116,7 +121,6 @@ class AutoDownloads {
 
   Future<void> _run(FollowedSeries series, {required bool refresh}) async {
     if (!_eligible(series.id)) return;
-    final library = _ref.read(libraryProvider.notifier);
     final reviews = _ref.read(autoDownloadReviewsProvider.notifier);
     final cancel = CancelToken();
     void checkIntent() {
@@ -142,8 +146,7 @@ class AutoDownloads {
           _ref.read(imdbRepositoryProvider),
           series,
           refresh: refresh,
-          skip: (item) =>
-              library.entry(item.id) != null || reviews.skipped(item.id),
+          skip: (item) => _kept(item.id) || reviews.skipped(item.id),
         );
       } catch (error, stack) {
         _log.warning('Could not list episodes of ${series.id}', error, stack);
@@ -153,7 +156,7 @@ class AutoDownloads {
       var queued = 0;
       for (final item in due) {
         if (!_eligible(series.id) || cancel.isCancelled) return;
-        if (library.entry(item.id) != null || reviews.skipped(item.id)) {
+        if (_kept(item.id) || reviews.skipped(item.id)) {
           continue;
         }
         try {
@@ -192,6 +195,18 @@ class AutoDownloads {
       settings.close();
       hold.close();
     }
+  }
+
+  /// Whether [id] is in the library and not a failed download to retry.
+  bool _kept(String id) {
+    final entry = _ref.read(libraryProvider.notifier).entry(id);
+    if (entry == null) return false;
+    final download = _ref
+        .read(downloadsProvider)
+        .value
+        ?.where((d) => d.id == entry.downloadId)
+        .firstOrNull;
+    return !_retries.due(entry, download);
   }
 
   bool _held() {
@@ -264,6 +279,7 @@ class AutoDownloads {
   }
 
   void dispose() {
+    _retries.dispose();
     _watch?.close();
     _hold?.close();
     _settings?.close();

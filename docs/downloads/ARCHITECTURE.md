@@ -83,7 +83,9 @@ reached, so only episodes airing after it was followed download. Only exact
 torrent matches download automatically; others wait under "Needs your choice"
 on the Downloads page until downloaded or dismissed (dismissals last until
 restart). A notification says when an episode is ready, replacing that
-series' new-episode notice.
+series' new-episode notice. An episode whose download fails is tried again
+after 30 minutes, doubling up to 12 hours, preferring another torrent
+(`lib/following/auto_download_retries.dart`).
 
 Checks run with the new-episode check (a minute after start, then every three
 hours) and at once when a series' switch or the settings default turns on.

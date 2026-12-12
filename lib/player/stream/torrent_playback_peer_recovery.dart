@@ -1,6 +1,18 @@
 part of 'torrent_playback.dart';
 
 extension _TorrentPlaybackPeerRecovery on TorrentPlayback {
+  /// This device's kept stream, looked up only once a device has failed so
+  /// discovery never waits on the cache.
+  Future<CachedPlayback?> _keptStream(PlaybackItem item) async {
+    try {
+      final found = await cached(item);
+      return found is CachedPlayback ? found : null;
+    } on Object catch (error) {
+      _log.info('No kept stream for $item: $error');
+      return null;
+    }
+  }
+
   void _watchPeer() {
     _peerPositions = _player.stream.position.listen((position) {
       if (status.value?.stage == StreamStage.streaming &&
@@ -205,9 +217,25 @@ extension _TorrentPlaybackPeerRecovery on TorrentPlayback {
         );
         _restorePeerCaptions(peer);
       } else {
-        final candidate = local is DownloadTorrent
-            ? local.torrent
-            : peer.torrent;
+        // This device's own bytes first: its download, then its kept stream.
+        final kept = local is DownloadTorrent
+            ? null
+            : peer.cached ?? await _keptStream(currentItem);
+        if (!current()) return;
+        final (candidate, fileIndex) = switch ((local, kept)) {
+          (DownloadTorrent(:final torrent, :final fileIndex), _) => (
+            torrent,
+            fileIndex,
+          ),
+          (_, CachedPlayback(:final torrent, :final fileIndex)) => (
+            torrent,
+            fileIndex,
+          ),
+          _ => (peer.torrent, peer.fileIndex),
+        };
+        if (kept != null) {
+          _log.info('Continuing $currentItem from its kept stream');
+        }
         final selected = candidate ?? (await find(currentItem, _cancel!)).best;
         if (!current()) return;
         if (selected == null) {
@@ -218,9 +246,8 @@ extension _TorrentPlaybackPeerRecovery on TorrentPlayback {
           currentItem,
           selected,
           resume: resume,
-          fileIndex: local is DownloadTorrent
-              ? local.fileIndex
-              : peer.fileIndex,
+          // A searched torrent's files are its own; choose by the item.
+          fileIndex: candidate == null ? null : fileIndex,
         );
       }
     } catch (error, stack) {

@@ -138,13 +138,15 @@ class SyncService
     return true;
   }
 
-  /// Stops syncing with [id]; its certificate is refused from now on.
+  /// Stops syncing with [id]; its certificate is refused from now on,
+  /// including while the change is saved.
   Future<void> unpair(String id) async {
     final device = _ref.read(devicesProvider).byId(id);
     if (device == null) return;
+    final removal = _ref.read(devicesProvider.notifier).remove(id);
     client.forget(device.fingerprint);
     _ref.read(peersProvider.notifier).forget(id);
-    await _ref.read(devicesProvider.notifier).remove(id);
+    await removal;
   }
 
   @override
@@ -199,7 +201,12 @@ class SyncService
     HttpRequest request,
     PairedDevice device,
     String itemId,
-  ) => _buffered.serve(request, itemId);
+  ) => _buffered.serve(
+    request,
+    itemId,
+    authorized: () =>
+        _ref.mounted && paired(device.fingerprint)?.id == device.id,
+  );
 
   @override
   Future<Map<String, dynamic>> continuity(PairedDevice device) async {

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:logging/logging.dart';
+
 import '../client.dart';
 import '../media_proxy.dart';
 import 'session.dart';
@@ -58,4 +60,32 @@ Future<void> receiveContinuity({
     throw const FormatException('Invalid handoff position');
   }
   await start(Duration(milliseconds: position));
+}
+
+/// The source's sidecar captions for [sessionId], or null when it cannot
+/// supply them: playback then moves without captions rather than not at all.
+Future<String?> receiveContinuityCaption({
+  required PeerClient client,
+  required PeerRoute route,
+  required String sessionId,
+}) async {
+  try {
+    final caption = await client.call(
+      route.address,
+      route.fingerprint,
+      '/v1/continuity/caption',
+      body: {'session': sessionId},
+    );
+    final data = caption['data'];
+    if (data is! String || data.length > 512 * 1024) {
+      throw const FormatException('Invalid caption transfer');
+    }
+    return data;
+  } on Object catch (error) {
+    Logger('sentorr.sync.continuity').info(
+      'Continuing the handoff without captions: the source could not supply '
+      'them ($error)',
+    );
+    return null;
+  }
 }

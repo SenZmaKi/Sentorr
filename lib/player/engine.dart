@@ -1,53 +1,32 @@
-import '../media/cached_media.dart';
-import '../media/finder.dart';
 import '../shared/cleanup.dart';
-import '../watching/next_episode.dart';
 import '../settings/streaming_settings.dart';
 import '../settings/playback_preferences.dart';
-import '../settings/notifier.dart';
 
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import 'package:torrent_stream/torrent_stream.dart';
 
-import '../library/playback.dart';
-import '../torrents/engine.dart';
 import '../torrents/resolution_models.dart';
-import '../following/notifier.dart';
-import '../lists/notifier.dart';
-import '../watching/notifier.dart';
 import 'models.dart';
-import 'continuity_presence.dart';
-import 'discord_presence.dart';
 import 'preview/controller.dart';
 import 'preview/availability.dart';
 import '../sync/shared_streams.dart';
-import 'next_warmup.dart';
-import '../torrents/match.dart';
 import 'cache_ranges.dart';
 import 'buffering.dart';
 import 'playback_event_feed.dart';
 import 'playback_events.dart';
-import 'preparation.dart';
 import 'stream/prepared_stream.dart';
 import 'hot_restart.dart';
 import 'lifecycle.dart';
-import 'progress_tracker.dart';
-import 'session.dart';
-import 'recovery.dart';
-import '../watching/models.dart';
 import 'stream/offline_source.dart';
 import 'stream/parked_stream.dart';
-import 'stream/session_config.dart';
-import 'stream/reusable_torrent.dart';
 import 'stream/torrent_playback.dart';
-import 'torrent_search.dart';
-import 'torrent_lookup.dart';
+
+export 'engine_provider.dart' show playbackEngineProvider;
 
 final _log = Logger('sentorr.player');
 
@@ -62,6 +41,7 @@ class PlaybackEngine {
     required MetadataFetcher fetchMetadata,
     PlayerLifecycle? lifecycle,
     OfflineLookup? offline,
+    CachedLookup? cached,
     PeerLookup? peerLookup,
     PlaybackDiscovery? discover,
     ParkedStreams? parked,
@@ -87,6 +67,7 @@ class PlaybackEngine {
       find: find,
       fetchMetadata: fetchMetadata,
       offline: offline,
+      cached: cached,
       peerLookup: peerLookup,
       discover: discover,
       parked: parked,
@@ -154,6 +135,7 @@ class PlaybackEngine {
   late final VideoController video = VideoController(player);
   String? _opened;
   Object? _openedRequest;
+  String? _openedTorrent;
   PeerFile? _openedSource;
   late final StreamSubscription<String> _errors;
   late final StreamSubscription<PlayerLog> _native;
@@ -171,8 +153,15 @@ class PlaybackEngine {
     PeerFile? source,
     Object? requestKey,
   }) async {
-    if (item.id == _opened && identical(requestKey, _openedRequest)) return;
+    final chosen = torrent?.release.infoHash.toLowerCase();
+    // The same request again, but with a newly chosen torrent, still opens.
+    if (item.id == _opened &&
+        identical(requestKey, _openedRequest) &&
+        chosen == _openedTorrent) {
+      return;
+    }
     _openedRequest = requestKey;
+    _openedTorrent = chosen;
     _openedSource = source;
     cacheRanges.invalidate();
     _opened = item.id;
@@ -184,6 +173,7 @@ class PlaybackEngine {
     await _restartReady;
     if (_disposal != null) return;
     await buffering.attach(player);
+    if (_disposal != null) return;
     buffering.reset();
     await streaming.play(
       item,
@@ -288,250 +278,3 @@ class PlaybackEngine {
 
 String _clock(Duration d) =>
     '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
-
-/// Lives while the player page is mounted and follows the session's current
-/// item, streaming the torrent chosen for it or the best one found.
-final playbackEngineProvider = Provider.autoDispose<PlaybackEngine>((ref) {
-  final engine = PlaybackEngine(
-    savePreferences: (change) {
-      unawaited(
-        ref
-            .read(settingsProvider.notifier)
-            .update(
-              (s) => s.copyWith(
-                streaming: s.streaming.copyWith(
-                  playback: change(s.streaming.playback),
-                ),
-              ),
-            )
-            .catchError((Object error, StackTrace stack) {
-              _log.warning('Could not save playback preferences', error, stack);
-            }),
-      );
-    },
-    bufferSettings: () => ref.read(settingsProvider).streaming,
-    lifecycle: ref.read(playerLifecycleProvider),
-    torrents: ref.read(torrentEngineProvider),
-    configFor: (release) => sessionConfigFor(ref, release),
-    find: (item, cancel) =>
-        ref.read(torrentSearchProvider)(item, cancel: cancel),
-    fetchMetadata: (release, cancel) => streamMetadataFor(ref, release, cancel),
-    offline: (item) => offlineSourceFor(ref, item),
-    peerLookup: ref.read(peerPlaybackProvider),
-    discover: (item, cancel) =>
-        ref.read(mediaFinderProvider).resolvePlayback(item, cancel),
-    parked: ref.read(parkedStreamsProvider),
-    prepared: ref.read(preparedStreamsProvider),
-    share: (stream) {
-      ref.read(sharedStreamsProvider.notifier).register(stream);
-      final session = stream.session;
-      final source = session.source;
-      final snapshot = session.engine.torrent(session.infoHash ?? '');
-      if (source is TorrentMetadataSource &&
-          snapshot != null &&
-          (snapshot.storage == TorrentStorage.cached ||
-              snapshot.storage == TorrentStorage.kept)) {
-        final release = stream.candidate.release;
-        unawaited(
-          ref
-              .read(torrentCacheProvider)
-              .remember(
-                stream.item.id,
-                snapshot.savePath,
-                ReusableTorrent.fromFile(
-                  release,
-                  stream.stream.file,
-                  item: stream.item,
-                ),
-                source.bytes,
-                shared: snapshot.storage == TorrentStorage.kept,
-              )
-              .then((_) => pinCachedPlayback(ref, stream, snapshot.savePath))
-              .catchError((Object error, StackTrace stack) {
-                _log.warning(
-                  'Could not remember the cached stream',
-                  error,
-                  stack,
-                );
-              }),
-        );
-      }
-    },
-  );
-  ref.listen(
-    settingsProvider.select(
-      (s) => (
-        s.streaming.playbackResumeBufferSeconds,
-        s.streaming.playerForwardBufferMiB,
-        s.streaming.playerBackwardBufferMiB,
-        s.streaming.downloadAheadMinutes,
-        s.streaming.limitDownloadAhead,
-      ),
-    ),
-    (_, _) => unawaited(
-      engine.streaming
-          .updateBufferSettings(ref.read(settingsProvider).streaming)
-          .catchError((Object error, StackTrace stack) {
-            _log.warning('Could not update playback buffers', error, stack);
-          }),
-    ),
-  );
-  registerContinuityPlayer(ref, engine);
-  registerDiscordPresence(ref, engine);
-  final recovery = ref.read(playbackRecoveryProvider);
-  var activeSession = ref.read(playerSessionProvider);
-  engine.streaming.canAutoplay = () => activeSession?.autoplay ?? true;
-  ref.listen(playerSessionProvider, (_, session) => activeSession = session);
-  Future<void> checkpoint() async {
-    final item = engine.streaming.item;
-    if (item == null ||
-        activeSession?.current?.id != item.id ||
-        engine.streaming.status.value?.stage != StreamStage.streaming) {
-      return;
-    }
-    await recovery.save(
-      engine.state.completed
-          ? null
-          : WatchEntry.of(
-              item,
-              position: engine.state.position,
-              duration: engine.state.duration,
-              release: engine.streaming.status.value?.torrent?.release,
-            ),
-    );
-  }
-
-  recovery.checkpoint = checkpoint;
-  var savedSecond = -1;
-  final recovering = engine.stream.position.listen((position) {
-    if (position.inSeconds == savedSecond) return;
-    savedSecond = position.inSeconds;
-    checkpoint().ignore();
-  });
-  final completed = engine.stream.completed.listen((done) {
-    if (done) checkpoint().ignore();
-  });
-  final history = ref.read(watchHistoryProvider.notifier);
-  final following = ref.read(followedSeriesProvider.notifier);
-  final lists = ref.read(watchListsProvider.notifier);
-  final nextEpisodes = ref.read(savedNextEpisodesProvider.notifier);
-  final progress = ProgressTracker(
-    engine.player,
-    // The stream's own item, not the session's: the session moves on
-    // before the player stops the previous one.
-    canRecord: (item) =>
-        engine.streaming.item?.id == item.id &&
-        engine.streaming.status.value?.stage == StreamStage.streaming,
-    // The stores log failed writes and the next save retries them.
-    save: (item, position, duration) async {
-      final historySave = history.record(
-        item,
-        position: position,
-        duration: duration,
-        release: engine.streaming.item?.id == item.id
-            ? engine.streaming.status.value?.torrent?.release
-            : null,
-      );
-      await Future.wait([
-        historySave,
-        following.record(item, position: position, duration: duration),
-        lists.record(item, position: position, duration: duration),
-      ]);
-      unawaited(nextEpisodes.prepare(item));
-    },
-  );
-  engine.onSeeked = progress.seeked;
-  final warmup = NextTorrentWarmup(
-    prepared: ref.read(preparedStreamsProvider),
-    available: (item) => offlineSourceFor(ref, item) != null,
-    find: (item, cancel) async {
-      final resolution = await ref.read(torrentSearchProvider)(
-        item,
-        cancel: cancel,
-      );
-      if (!ref.mounted || cancel.isCancelled) return null;
-      final match = TorrentMatch.of(
-        resolution,
-        torrentPreferencesFor(ref.read(settingsProvider).torrents),
-      );
-      return match?.exact == true ? match!.candidate : null;
-    },
-  );
-  ref.listen(playerSessionProvider.select((s) => s?.queue), (_, queue) {
-    warmup.update(
-      queue,
-      engine.state.position,
-      engine.state.duration,
-      playing: false,
-    );
-  });
-  final warming = engine.stream.position.listen((position) {
-    if (engine.streaming.status.value?.stage != StreamStage.streaming) return;
-    final queue = ref.read(playerSessionProvider)?.queue;
-    if (engine.streaming.item?.id != queue?.current.id) return;
-    warmup.update(
-      queue,
-      position,
-      engine.state.duration,
-      playing: engine.state.playing,
-    );
-  });
-  final warmingPlaying = engine.stream.playing.listen((playing) {
-    final queue = ref.read(playerSessionProvider)?.queue;
-    warmup.update(
-      queue,
-      engine.state.position,
-      engine.state.duration,
-      playing:
-          playing &&
-          engine.streaming.status.value?.stage == StreamStage.streaming,
-    );
-  });
-  engine.beforeDispose = () => cleanupAll([
-    checkpoint,
-    () {
-      if (recovery.checkpoint == checkpoint) recovery.checkpoint = null;
-    },
-    recovering.cancel,
-    completed.cancel,
-    warmup.dispose,
-    warming.cancel,
-    warmingPlaying.cancel,
-    progress.dispose,
-  ]);
-  ref.onDispose(engine.dispose);
-  final started = <String>{};
-  Object? openedRequest;
-  ref.listen(playerSessionProvider.select((s) => s?.current), (_, item) {
-    progress.item = item;
-    if (item == null) return;
-    lists.started(item);
-    final session = ref.read(playerSessionProvider);
-    if (!identical(openedRequest, session?.request)) {
-      openedRequest = session?.request;
-      started.clear();
-    }
-    final resume = history.resumePoint(
-      item.id,
-      settings: ref.read(settingsProvider).streaming,
-    );
-    final firstOpen = started.add(item.id);
-    unawaited(
-      engine
-          .open(
-            item,
-            requestKey: session?.request,
-            torrent: session?.torrents[item.id],
-            options: session?.options[item.id],
-            source: firstOpen && session?.starts.containsKey(item.id) == true
-                ? session?.source
-                : null,
-            start: firstOpen ? session?.starts[item.id] ?? resume : resume,
-          )
-          .catchError((Object error, StackTrace stack) {
-            _log.warning('Could not open $item', error, stack);
-          }),
-    );
-  }, fireImmediately: true);
-  return engine;
-});

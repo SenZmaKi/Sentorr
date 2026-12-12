@@ -111,6 +111,15 @@ void main() {
     expect(await JsonFileStore(file).read(), {'value': 19});
   });
 
+  test('invalid UTF-8 is recovered from the previous save', () async {
+    final file = File('${root.path}/torn.json');
+    final store = JsonFileStore(file);
+    await store.write({'value': 1});
+    await store.write({'value': 2});
+    await file.writeAsBytes([0x7b, 0xff, 0xfe]);
+    expect(await JsonFileStore(file).read(), {'value': 1});
+  });
+
   test('a corrupt file with no usable backup reads as empty', () async {
     final file = File('${root.path}/state.json');
     await file.writeAsString('{broken');

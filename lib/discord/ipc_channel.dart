@@ -96,7 +96,11 @@ class _PipeChannel implements IpcChannel {
   Future<Uint8List> read(int count) async {
     final out = BytesBuilder(copy: false);
     while (out.length < count) {
-      final chunk = await _file.read(count - out.length);
+      // As on sockets: a Discord that stops answering must not hold the
+      // presence queue forever.
+      final chunk = await _file
+          .read(count - out.length)
+          .timeout(const Duration(seconds: 10));
       if (chunk.isEmpty) {
         throw const FileSystemException('Discord disconnected');
       }

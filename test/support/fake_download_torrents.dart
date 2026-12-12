@@ -8,7 +8,11 @@ class FakeTorrent {
   final paused = <String>{};
   final wanted = <int>{};
   final renames = <int, String>{};
-  int done = 0, uploaded = 0;
+  int done = 0, uploaded = 0, received = 0;
+  TorrentTransferState state = TorrentTransferState.unknown;
+
+  /// Reported files; empty, like a snapshot before metadata, by default.
+  List<TorrentStreamFile> files = const [];
   bool streaming = false, deleted = false;
   String? error;
 }
@@ -39,6 +43,12 @@ class FakeTorrents implements DownloadTorrents {
   /// Holds every release until completed, like a busy engine.
   Completer<void>? releaseGate;
 
+  /// Releases throw, like an engine that cannot let a torrent go.
+  bool failRelease = false;
+
+  /// Where every torrent reports it saves.
+  String savePath = '/downloads';
+
   FakeTorrent operator [](String title) => byHash[title]!;
   bool running(String title) {
     final t = byHash[title];
@@ -53,12 +63,15 @@ class FakeTorrents implements DownloadTorrents {
       if (t.owners.isNotEmpty)
         TorrentSnapshot(
           infoHash: hash,
-          savePath: '/downloads',
+          savePath: savePath,
           storage: TorrentStorage.kept,
           owners: t.owners,
           pausedOwners: t.paused,
           fileBytes: [0, t.done],
           uploadedBytes: t.uploaded,
+          receivedBytes: t.received,
+          transferState: t.state,
+          files: t.files,
           error: t.error,
           streams: [
             if (t.streaming)
@@ -124,6 +137,7 @@ class FakeTorrents implements DownloadTorrents {
     bool deleteFiles = false,
   }) async {
     await releaseGate?.future;
+    if (failRelease) throw StateError('release failed');
     final t = byHash[infoHash]!;
     t.owners.remove(owner);
     t.paused.remove(owner);

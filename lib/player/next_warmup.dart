@@ -46,7 +46,16 @@ class NextTorrentWarmup {
   }) {
     final next = queue?.next;
     final key = next == null ? null : '${queue!.current.id}:${next.id}';
-    if (key != _key) _forget();
+    if (key != _key) {
+      // Moving onto the warmed item hands its stream over; anywhere else
+      // leaves it obsolete.
+      if (queue?.current.id != _warmedItem) {
+        _release();
+      } else {
+        _warmedItem = _warmedCandidate = null;
+      }
+      _forget();
+    }
     _remaining = null;
     if (_closed ||
         !playing ||
@@ -108,12 +117,21 @@ class NextTorrentWarmup {
     _log.info('Prewarming $next from ${candidate.release.name}');
   }
 
+  /// Clears the warmed stream unless something else replaced it since.
+  void _release() {
+    final warmed = _warmedItem;
+    if (warmed != null &&
+        identical(prepared.candidateFor(warmed), _warmedCandidate)) {
+      _log.info('Dropping prewarmed $warmed: the queue moved elsewhere');
+      prepared.clear();
+    }
+    _warmedItem = null;
+    _warmedCandidate = null;
+  }
+
   void dispose() {
     _closed = true;
     _cancel?.cancel();
-    if (_warmedItem != null &&
-        identical(prepared.candidateFor(_warmedItem!), _warmedCandidate)) {
-      prepared.clear();
-    }
+    _release();
   }
 }

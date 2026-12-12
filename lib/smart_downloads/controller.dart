@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../app/services.dart';
 import '../downloads/background_hold.dart';
 import '../downloads/manager.dart';
-import '../downloads/models.dart';
 import '../following/notifier.dart';
 import '../following/tracked.dart';
 import '../library/budget.dart';
@@ -18,34 +18,17 @@ import '../player/models.dart';
 import '../settings/models.dart';
 import '../settings/notifier.dart';
 import '../watching/notifier.dart';
+import 'backoff.dart';
 import 'candidates.dart';
 import 'dismissals.dart';
 import 'models.dart';
+import 'providers.dart';
 import 'reserve.dart';
+import 'upkeep.dart';
+
+export 'providers.dart';
 
 final _log = Logger('sentorr.smart_downloads');
-
-/// The reserve automatic downloads hold now.
-final smartReserveProvider = Provider<Reserve>((ref) {
-  final downloads = ref.watch(downloadsProvider).value ?? const [];
-  return reserveOf(
-    entries: ref.watch(libraryProvider),
-    downloads: {for (final d in downloads) d.id: d},
-    history: {for (final e in ref.watch(watchHistoryProvider)) e.id: e},
-    followed: {for (final s in ref.watch(followedSeriesProvider)) s.id: s},
-  );
-});
-
-final smartStatusProvider = NotifierProvider<SmartStatusNotifier, SmartStatus>(
-  SmartStatusNotifier.new,
-);
-
-class SmartStatusNotifier extends Notifier<SmartStatus> {
-  @override
-  SmartStatus build() => SmartStatus.off;
-
-  void set(SmartStatus status) => state = status;
-}
 
 final smartDownloadsProvider = Provider<SmartDownloads>((ref) {
   final smart = SmartDownloads(ref);
@@ -76,8 +59,12 @@ class SmartDownloads {
   Future<void>? _running;
   bool _again = false;
 
-  /// Items whose torrent search failed this session.
-  final _failed = <String>{};
+  /// The clock failed picks wait by.
+  @visibleForTesting
+  DateTime Function() now = DateTime.now;
+
+  /// Items whose download failed lately, tried again after a wait.
+  late final _failed = PickBackoff(now: () => now());
 
   void start() {
     if (_timers.isNotEmpty) return;
@@ -179,7 +166,7 @@ class SmartDownloads {
     final settings = _ref.read(settingsProvider).smart;
     if (!settings.enabled) {
       _status(SmartStatus.off);
-      return _dropUnfinished();
+      return dropUnfinishedSmartDownloads(_ref);
     }
     // Owned before the first await, so turning off mid-run cancels it.
     final cancel = _cancel = CancelToken();
@@ -187,7 +174,7 @@ class SmartDownloads {
     if (hold == BackgroundHold.playback) {
       return _status(SmartStatus.waitingForPlayback);
     }
-    await _evict();
+    await evictSmartDownloads(_ref, _failed);
     if (cancel.isCancelled) return;
     if (hold != null) {
       return _status(switch (hold) {
@@ -195,7 +182,7 @@ class SmartDownloads {
         _ => SmartStatus.waitingForWifi,
       });
     }
-    if (_viewerDownloading()) {
+    if (viewerDownloading(_ref)) {
       return _status(SmartStatus.waitingForDownloads);
     }
     if (_settled(_target)) return;
@@ -212,7 +199,7 @@ class SmartDownloads {
     };
     bool skip(PlaybackItem item) =>
         dismissed.contains(item.id) ||
-        _failed.contains(item.id) ||
+        _failed.waiting(item.id) ||
         !downloadable(_ref, item.id) ||
         _ref.read(libraryProvider.notifier).entry(item.id) != null ||
         isWatched(item, watched, followed);
@@ -237,12 +224,16 @@ class SmartDownloads {
               reason: pick.reason,
               cancel: cancel,
             );
+        _failed.succeeded(pick.item.id);
       } on DownloadBudgetFull {
         return _status(SmartStatus.overBudget);
       } catch (error) {
         if (cancel.isCancelled) return;
-        _log.info('Could not pick ${pick.item}: $error');
-        _failed.add(pick.item.id);
+        final wait = _failed.failed(pick.item.id);
+        _log.info(
+          'Could not pick ${pick.item}: $error; '
+          'trying it again in ${wait.inMinutes} minutes at the earliest',
+        );
       }
       if (_settled(_target)) return;
     }
@@ -271,46 +262,6 @@ class SmartDownloads {
       return true;
     }
     return false;
-  }
-
-  /// Whether any of the viewer's own downloads is unfinished.
-  bool _viewerDownloading() => _ref
-      .read(downloadQueueProvider)
-      .items
-      .any(
-        (d) =>
-            !d.job.background &&
-            !d.status.isTerminal &&
-            d.status != DownloadStatus.paused &&
-            !d.hasFinishedDownloading,
-      );
-
-  /// Deletes smart downloads that were watched or failed.
-  Future<void> _evict() async {
-    final reserve = _ref.read(smartReserveProvider);
-    for (final e in reserve.failed) {
-      _failed.add(e.id);
-    }
-    final gone = {...reserve.watched, ...reserve.failed}.map((e) => e.id);
-    if (gone.isEmpty) return;
-    _log.info('Evicting ${gone.length} watched or failed smart downloads');
-    await _ref.read(libraryProvider.notifier).removeAll(gone.toSet());
-  }
-
-  /// Turned off, unfinished smart downloads go; finished ones stay.
-  Future<void> _dropUnfinished() async {
-    final downloads = {
-      for (final d in _ref.read(downloadsProvider).value ?? const []) d.id: d,
-    };
-    final unfinished = {
-      for (final e in _ref.read(libraryProvider))
-        if (e.origin == LibraryOrigin.smart &&
-            offlineStateOf(e, downloads[e.downloadId]) is! Downloaded)
-          e.id,
-    };
-    if (unfinished.isEmpty) return;
-    _log.info('Dropping ${unfinished.length} unfinished smart downloads');
-    await _ref.read(libraryProvider.notifier).removeAll(unfinished);
   }
 
   void dispose() {

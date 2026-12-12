@@ -132,6 +132,14 @@ class _MutableAuth extends DriveAuth {
   }
 }
 
+class _FailingSignOut extends _MutableAuth {
+  @override
+  Future<void> disconnect() async {
+    signedIn = false;
+    throw StateError('keychain unavailable');
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test(
@@ -170,6 +178,26 @@ void main() {
       expect(remote.uploads, 1);
     },
   );
+
+  test('a failing sign-out still leaves the viewer disconnected', () async {
+    final auth = _FailingSignOut();
+    final device = ProviderContainer(
+      overrides: [
+        ...watchHistoryOverrides(),
+        ...watchListsOverrides(),
+        ...followedSeriesOverrides(),
+        initialSettingsProvider.overrideWithValue(const AppSettings()),
+        backupRemoteProvider.overrideWithValue(_Remote()),
+        driveAuthProvider.overrideWithValue(auth),
+      ],
+    );
+    addTearDown(device.dispose);
+    final notifier = device.read(backupProvider.notifier);
+    await notifier.connect();
+    expect(device.read(backupProvider).connected, isTrue);
+    await notifier.disconnect();
+    expect(device.read(backupProvider).connected, isFalse);
+  });
 
   test('pending sync cannot merge or upload after disconnect', () async {
     final remote = _Remote()

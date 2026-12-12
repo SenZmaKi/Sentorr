@@ -197,6 +197,66 @@ void main() {
     await budget.hold(item(4), 50, LibraryOrigin.manual);
   });
 
+  test('a cancelled hold waiting its turn neither deletes nor holds', () async {
+    final c = container(
+      [entry(1), entry(2, origin: LibraryOrigin.series)],
+      history: [watched(2)],
+      budget: 250,
+    );
+    final budget = c.read(downloadBudgetProvider);
+    final requests = c.read(budgetRequestsProvider.notifier);
+    final asking = budget.hold(item(3), 300, LibraryOrigin.manual);
+    await pumpEventQueue();
+    final cancel = CancelToken();
+    final queued = budget.hold(
+      item(4),
+      100,
+      LibraryOrigin.series,
+      cancel: cancel,
+    );
+    cancel.cancel('Season cancelled');
+    requests.answer(c.read(budgetRequestsProvider).single, raise: false);
+    await expectLater(asking, throwsA(isA<DownloadBudgetFull>()));
+    await expectLater(queued, throwsA(isA<DioException>()));
+    expect(ids(c), ['tt1', 'tt2'], reason: 'nothing deleted for it');
+    expect((await budget.usage()).used, 200, reason: 'no room held');
+  });
+
+  test('raising never lowers a budget raised meanwhile', () async {
+    final c = container([entry(1), entry(2)], budget: 250);
+    final raised = c
+        .read(downloadBudgetProvider)
+        .hold(item(3), 100, LibraryOrigin.manual);
+    await pumpEventQueue();
+    final asked = c.read(budgetRequestsProvider).single;
+    final bigger = DownloadBudget.raiseStep * 4;
+    await c
+        .read(settingsProvider.notifier)
+        .update(
+          (s) =>
+              s.copyWith(downloads: s.downloads.copyWith(budgetBytes: bigger)),
+        );
+    c.read(budgetRequestsProvider.notifier).answer(asked, raise: true);
+    await raised;
+    expect(c.read(settingsProvider).downloads.budgetBytes, bigger);
+  });
+
+  test('a withdrawn question ignores a late answer', () async {
+    final c = container([entry(1), entry(2)], budget: 250);
+    final cancel = CancelToken();
+    final held = c
+        .read(downloadBudgetProvider)
+        .hold(item(3), 100, LibraryOrigin.manual, cancel: cancel);
+    await pumpEventQueue();
+    final asked = c.read(budgetRequestsProvider).single;
+    cancel.cancel();
+    await expectLater(held, throwsA(isA<DioException>()));
+    final requests = c.read(budgetRequestsProvider.notifier);
+    expect(requests.pending(asked), false);
+    requests.answer(asked, raise: true);
+    expect(c.read(settingsProvider).downloads.budgetBytes, 250);
+  });
+
   test('lowering the budget deletes what may go to fit it', () async {
     final c = container(
       [
@@ -216,5 +276,35 @@ void main() {
     await pumpEventQueue();
     await c.read(downloadBudgetProvider).trim();
     expect(ids(c), ['tt1'], reason: 'watched first, then unwatched picks');
+  });
+
+  test('automatic downloads are not held up by an open question', () async {
+    final c = container([entry(1), entry(2)], budget: 250);
+    final budget = c.read(downloadBudgetProvider);
+    final asking = budget.hold(item(3), 100, LibraryOrigin.manual);
+    await pumpEventQueue();
+    expect(c.read(budgetRequestsProvider), hasLength(1));
+    await budget
+        .hold(item(4), 40, LibraryOrigin.series)
+        .timeout(const Duration(seconds: 2));
+    await expectLater(
+      budget
+          .hold(item(5), 40, LibraryOrigin.smart)
+          .timeout(const Duration(seconds: 2)),
+      throwsA(isA<DownloadBudgetFull>()),
+    );
+    final requests = c.read(budgetRequestsProvider.notifier);
+    requests.answer(c.read(budgetRequestsProvider).single, raise: false);
+    await expectLater(asking, throwsA(isA<DownloadBudgetFull>()));
+  });
+
+  test('an eviction leaves an entry that changed hands meanwhile', () async {
+    final c = container([entry(1, origin: LibraryOrigin.smart)]);
+    final library = c.read(libraryProvider.notifier);
+    final chosen = c.read(libraryProvider).single;
+    await library.update(chosen.owned(LibraryOrigin.manual));
+    await library.removeEntries([chosen], still: (now) => now.automatic);
+    expect(ids(c), ['tt1']);
+    expect(c.read(libraryProvider).single.origin, LibraryOrigin.manual);
   });
 }

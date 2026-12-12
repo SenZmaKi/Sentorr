@@ -16,6 +16,7 @@ import 'interceptors/network_failures.dart';
 import 'interceptors/rate_limit.dart';
 import 'interceptors/request_logging.dart';
 import 'request_cancellation_scope.dart';
+import 'response_size_limit.dart';
 import 'simulated_offline.dart';
 import 'size_limited_cache_store.dart';
 
@@ -101,13 +102,14 @@ Dio buildDio({
     ..maxConnectionsPerHost = perHost
     ..idleTimeout = const Duration(minutes: 3);
   if (http2) preferHttp2(dio);
+  dio.httpClientAdapter = ResponseSizeLimitAdapter(dio.httpClientAdapter);
   final concurrency = ConcurrencyInterceptor(perHost: perHost);
   dio.interceptors.addAll([
     // Errors and responses pass interceptors in order; the cache may
     // resolve a failure, so permits are released before it.
     concurrency.releaser,
     // Ahead of the cache, which may answer a failed request from disk.
-    if (onNetworkFailure != null) NetworkFailureInterceptor(onNetworkFailure),
+    NetworkFailureInterceptor(onNetworkFailure),
     const ScopedCancelTokenInterceptor(),
     CacheFreshnessInterceptor(store, ttls),
     CacheValidityGuard(),

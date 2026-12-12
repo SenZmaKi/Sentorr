@@ -10,65 +10,13 @@ import 'models.dart';
 import 'pairing_code.dart';
 import 'server.dart';
 import 'service.dart';
+import 'pairing_state.dart';
+
+export 'pairing_state.dart';
+
+part 'pairing_host.dart';
 
 final _log = Logger('sentorr.sync.pairing');
-
-sealed class PairingState {
-  const PairingState();
-}
-
-class PairingIdle extends PairingState {
-  const PairingIdle();
-}
-
-/// This device waits for another to pair with it.
-class PairingOpen extends PairingState {
-  const PairingOpen(this.closesAt);
-  final DateTime closesAt;
-}
-
-/// This device is contacting [name].
-class PairingConnecting extends PairingState {
-  const PairingConnecting(this.name);
-  final String name;
-}
-
-/// Both devices show [code]; the viewer checks they match.
-class PairingCompare extends PairingState {
-  const PairingCompare(this.code, this.peerName, {this.waiting = false});
-  final String code, peerName;
-
-  /// This device's viewer chose; the other's has not yet.
-  final bool waiting;
-}
-
-class PairingDone extends PairingState {
-  const PairingDone(this.peerName);
-  final String peerName;
-}
-
-class PairingFailed extends PairingState {
-  const PairingFailed(this.message);
-  final String message;
-}
-
-/// The joiner, as the host knows it mid-pairing.
-class _Joiner {
-  _Joiner(this.id, this.name, this.certificatePem, this.commitment, this.host);
-  final String id, name, certificatePem, commitment;
-
-  /// Where it called from; later steps from elsewhere are not its own.
-  final String host;
-  final nonce = pairingNonce();
-  final decision = Completer<bool>();
-  String? code;
-  bool confirming = false;
-}
-
-/// Ids and names a device would send; anything longer is not one.
-const _maxIdLength = 128, _maxNameLength = 200;
-bool _validLabel(Object? value, int max) =>
-    value is String && value.trim().isNotEmpty && value.length <= max;
 
 /// The host, as the joiner knows it mid-pairing.
 typedef _Host = ({DeviceAddress address, String id, String name, String pem});
@@ -79,20 +27,22 @@ final pairingProvider = NotifierProvider<PairingNotifier, PairingState>(
 
 /// Pairs this device with another: one opens for pairing, the other joins
 /// it, and both viewers confirm the same six digits.
-class PairingNotifier extends Notifier<PairingState> {
+class PairingNotifier extends Notifier<PairingState> with _PairingHost {
   /// How long pairing stays open, and how long each viewer has to choose.
   static const window = Duration(minutes: 5);
 
   /// How long a joiner may take between the steps before the host moves on.
   static const step = Duration(seconds: 30);
 
-  Timer? _openTimer, _stepTimer;
-  _Joiner? _joiner;
+  Timer? _openTimer;
+  @override
+  Timer? _stepTimer;
   _Host? _host;
   DateTime? _closesAt;
 
   /// Bumped whenever pairing restarts or ends, so a request still in flight
   /// from before cannot touch what came after.
+  @override
   int _session = 0;
 
   @override
@@ -104,6 +54,7 @@ class PairingNotifier extends Notifier<PairingState> {
     return const PairingIdle();
   }
 
+  @override
   DeviceIdentity get _me => ref.read(devicesProvider).identity;
 
   void _announce(bool open) =>
@@ -155,6 +106,7 @@ class PairingNotifier extends Notifier<PairingState> {
     _closesAt = null;
   }
 
+  @override
   void _fail(String message) {
     _log.info('Pairing failed: $message');
     _reset();
@@ -163,6 +115,7 @@ class PairingNotifier extends Notifier<PairingState> {
   }
 
   /// The host drops its joiner and waits for another, if there is time.
+  @override
   void _release(String why) {
     _log.info('Dropping joiner: $why');
     final closesAt = _closesAt;
@@ -285,164 +238,9 @@ class PairingNotifier extends Notifier<PairingState> {
     }
   }
 
-  // The host's side, called by the server.
-
-  /// Whether the server should read a [step] body at all.
-  bool accepts(String step) => switch (step) {
-    'start' => state is PairingOpen && _joiner == null,
-    'reveal' => _joiner != null,
-    // Answered even when over, so the joiner learns it was not accepted.
-    'confirm' => true,
-    _ => false,
-  };
-
-  /// [step] of pairing, from a joiner at [from].
-  Future<Map<String, dynamic>> hostStep(
-    String step,
-    Map<String, dynamic> body,
-    DeviceAddress from,
-  ) => switch (step) {
-    'start' => hostStart(body, from: from),
-    'reveal' => hostReveal(body, from: from),
-    'confirm' => hostConfirm(body, from),
-    _ => throw const SyncRefusal('Unknown', status: 404),
-  };
-
-  /// A step from somewhere other than the joiner that started.
-  void _checkSource(_Joiner joiner, DeviceAddress? from) {
-    if (from != null && from.host != joiner.host) {
-      _log.info(
-        'Ignoring a pairing step from ${from.host}; '
-        '${joiner.name} is pairing from ${joiner.host}',
-      );
-      throw const SyncRefusal('Not pairing');
-    }
-  }
-
-  Future<Map<String, dynamic>> hostStart(
-    Map<String, dynamic> body, {
-    DeviceAddress? from,
-  }) async {
-    if (state is! PairingOpen || _joiner != null) {
-      throw const SyncRefusal('Not open for pairing');
-    }
-    final id = body['id'], name = body['name'];
-    final pem = body['certificate'], commitment = body['commitment'];
-    if (id is! String ||
-        name is! String ||
-        pem is! String ||
-        commitment is! String ||
-        !_validLabel(id, _maxIdLength) ||
-        !_validLabel(name, _maxNameLength) ||
-        commitment.length > 128 ||
-        id == _me.id) {
-      throw const SyncRefusal('Bad request', status: 400);
-    }
-    if (!isCertificatePem(pem)) {
-      _log.info('Refused pairing from $name ($id): unreadable certificate');
-      throw const SyncRefusal('Bad certificate', status: 400);
-    }
-    _log.info('$name ($id) is pairing');
-    final joiner = _joiner = _Joiner(
-      id,
-      name,
-      pem,
-      commitment,
-      from?.host ?? '',
-    );
-    state = PairingConnecting(name);
-    // One joiner at a time; and one that goes quiet must not hold the slot.
-    // The announcement is left alone: restarting it mid-handshake makes
-    // other devices lose and re-find this one.
-    _stepTimer?.cancel();
-    _stepTimer = Timer(step, () {
-      if (_joiner == joiner && joiner.code == null) {
-        _release("$name didn't finish");
-      }
-    });
-    final me = _me;
-    return {
-      'id': me.id,
-      'name': me.name,
-      'certificate': me.certificatePem,
-      'nonce': joiner.nonce,
-    };
-  }
-
-  Future<Map<String, dynamic>> hostReveal(
-    Map<String, dynamic> body, {
-    DeviceAddress? from,
-  }) async {
-    final joiner = _joiner;
-    final nonce = body['nonce'];
-    if (joiner == null || joiner.code != null) {
-      throw const SyncRefusal('Not pairing');
-    }
-    _checkSource(joiner, from);
-    if (nonce is! String || pairingCommitment(nonce) != joiner.commitment) {
-      _release("${joiner.name}'s pairing didn't add up");
-      throw const SyncRefusal('Commitment mismatch');
-    }
-    final String code;
-    try {
-      code = pairingCode(
-        joinerFingerprint: fingerprintOfPem(joiner.certificatePem),
-        hostFingerprint: _me.fingerprint,
-        joinerNonce: nonce,
-        hostNonce: joiner.nonce,
-      );
-    } catch (_) {
-      _release("${joiner.name}'s certificate was unreadable");
-      throw const SyncRefusal('Bad certificate', status: 400);
-    }
-    joiner.code = code;
-    _stepTimer?.cancel();
-    _stepTimer = Timer(window, () => _fail('Pairing timed out'));
-    state = PairingCompare(code, joiner.name);
-    return const {};
-  }
-
-  Future<Map<String, dynamic>> hostConfirm(
-    Map<String, dynamic> body,
-    DeviceAddress from,
-  ) async {
-    final joiner = _joiner;
-    // Cancelled or timed out here first.
-    if (joiner == null || joiner.code == null) return {'accepted': false};
-    _checkSource(joiner, from);
-    // One answer per attempt; a repeat cannot pair it twice.
-    if (joiner.confirming) throw const SyncRefusal('Already confirming');
-    joiner.confirming = true;
-    if (body['accepted'] != true) {
-      _fail("The codes didn't match on ${joiner.name}");
-      return {'accepted': false};
-    }
-    final session = _session;
-    final accepted = await joiner.decision.future;
-    if (!accepted || _joiner != joiner || session != _session) {
-      return {'accepted': false};
-    }
-    try {
-      if (!await _paired(
-        PairedDevice(
-          id: joiner.id,
-          name: joiner.name,
-          certificatePem: joiner.certificatePem,
-          pairedAt: DateTime.now(),
-          address: from,
-        ),
-        session,
-      )) {
-        return {'accepted': false};
-      }
-    } catch (error) {
-      return {'accepted': false};
-    }
-    return {'accepted': true};
-  }
-
   /// Saves [device] as paired unless pairing ended meanwhile; a failure
   /// ends pairing and rethrows. Whether it was paired.
+  @override
   Future<bool> _paired(PairedDevice device, int session) async {
     final bool added;
     try {

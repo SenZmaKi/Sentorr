@@ -8,6 +8,7 @@ import 'package:logging/logging.dart';
 import '../../app/services.dart';
 import '../../torrents/models.dart';
 import '../persistence/json_file_store.dart';
+import '../net/response_size_limit.dart';
 import '../signed_envelope.dart';
 import 'models.dart';
 
@@ -68,6 +69,7 @@ class SourceDirectoryController extends Notifier<SourceDirectory> {
             cancelToken: _cancel,
             options: Options(
               responseType: ResponseType.plain,
+              extra: {maxResponseBytesKey: 1 << 20},
               headers: {
                 'Cache-Control': 'no-cache',
                 if (state.version > 0 &&
@@ -81,12 +83,19 @@ class SourceDirectoryController extends Notifier<SourceDirectory> {
       if (response.statusCode == 304) return;
       final directory = await _decode(response.data!);
       if (_disposed) return;
-      if (directory.version < state.version) {
+      // An expired cache loads as defaults, so the newest version seen is
+      // also kept beside the ETag; an older signed copy stays rejected.
+      final seen = previous?['version'];
+      final floor = seen is int && seen > state.version ? seen : state.version;
+      if (directory.version < floor) {
         throw const FormatException('Source directory rollback');
       }
       await JsonFileStore(paths.sourceDirectoryFile)
           .write(jsonDecode(response.data!) as Map<String, dynamic>);
-      await fetchState.write({'eTag': response.headers.value('etag')});
+      await fetchState.write({
+        'eTag': response.headers.value('etag'),
+        'version': directory.version,
+      });
       state = directory;
     } catch (error) {
       Logger('sentorr.source_directory')

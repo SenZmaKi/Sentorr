@@ -229,7 +229,7 @@ void main() {
     expect(c.read(planningProvider), isEmpty);
   });
 
-  test('a pack lacking an episode falls back to its own search', () async {
+  test('a pack lacking an episode is not searched again', () async {
     final pack = fakeCandidate(fakeRelease(9, pack: true));
     planner.missing = {'tt912'};
     final c = container();
@@ -246,6 +246,57 @@ void main() {
       ),
     );
     expect(planner.planned, ['tt911', 'tt913']);
-    expect(planner.given, [pack, pack, null, pack]);
+    // The planner falls back to a search itself; a second one would repeat it.
+    expect(planner.given, [pack, pack, pack]);
+  });
+
+  test(
+    'a budget refusal is not taken for a pack lacking the episode',
+    () async {
+      final pack = fakeCandidate(fakeRelease(9, pack: true));
+      planner.overBudget = {'tt912'};
+      final c = container();
+      await expectLater(
+        c.read(seasonDownloadsProvider.notifier).queue(_series, 1, [
+          for (final n in [1, 2]) (item: _item(n), torrent: pack),
+        ]),
+        throwsA(isA<SeasonDownloadException>()),
+      );
+      expect(planner.given, [pack, pack], reason: 'no search after a refusal');
+    },
+  );
+
+  test('picks confirmed while the season is queueing join it', () async {
+    final pack = fakeCandidate(fakeRelease(9, pack: true));
+    planner.gate = Completer<void>();
+    final seasons = container().read(seasonDownloadsProvider.notifier);
+    final first = seasons.queue(_series, 1, [(item: _item(1), torrent: pack)]);
+    await settle();
+    final second = seasons.queue(_series, 1, [(item: _item(2), torrent: pack)]);
+    planner.gate!.complete();
+    expect([for (final i in await first) i.id], ['tt911']);
+    expect([for (final i in await second) i.id], ['tt912']);
+    expect(planner.planned, ['tt911', 'tt912']);
+  });
+
+  test('episodes without dates count once a later one aired', () async {
+    ImdbEpisode undated(int n) => ImdbEpisode(
+      title: ImdbTitle(id: 'tt91$n', title: 'Episode $n'),
+      seasonNumber: 1,
+      episodeNumber: n,
+    );
+    final imdb = FakeImdbRepository(
+      episodes: {
+        'tt2/1': [
+          _episode(1, _past),
+          undated(2),
+          _episode(3, _past),
+          undated(4),
+          _episode(5, _future),
+        ],
+      },
+    );
+    final aired = await airedEpisodes(imdb, _series, 1);
+    expect([for (final i in aired) i.id], ['tt911', 'tt912', 'tt913']);
   });
 }

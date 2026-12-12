@@ -38,6 +38,20 @@ String networkCacheKey({
       .toString();
 }
 
+/// Set on a request that got no answer from the network, so a cached
+/// response to it can be told apart from a fresh hit.
+const networkFailedKey = 'sentorr.networkFailed';
+
+/// Whether [response] came from the cache rather than the network.
+bool isCachedResponse(Response<Object?> response) =>
+    response.extra[extraFromNetworkKey] == false;
+
+/// Whether [response] is a cached answer served because the network gave
+/// none, as offline; it may be older than its tier's freshness window.
+bool isOfflineFallback(Response<Object?> response) =>
+    isCachedResponse(response) &&
+    response.requestOptions.extra[networkFailedKey] == true;
+
 /// Marks a POST that only reads, so it may be retried after a 429.
 const readOnlyRequestKey = 'sentorr.readOnly';
 

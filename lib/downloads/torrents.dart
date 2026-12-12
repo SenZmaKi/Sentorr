@@ -1,5 +1,24 @@
 import 'package:torrent_stream/torrent_stream.dart';
 
+/// The engine did not let a download's torrent go, or not in time: its
+/// files may still be open, so they must not be deleted yet.
+class TorrentReleaseFailed implements Exception {
+  const TorrentReleaseFailed(this.owner, this.reason);
+  final String owner;
+  final String reason;
+
+  @override
+  String toString() => 'Could not release $owner: $reason';
+}
+
+/// A download cancelled while it waited for its turn to be queued.
+class EnqueueCancelled implements Exception {
+  const EnqueueCancelled();
+
+  @override
+  String toString() => 'Download cancelled before it was queued';
+}
+
 /// The torrent engine as the download queue uses it: kept torrents, held
 /// under each download's owner name.
 abstract interface class DownloadTorrents {

@@ -17,13 +17,18 @@ import '../support/fake_imdb.dart';
 
 class _Notifications extends NotificationService {
   final shown = <String>[];
+  var permitted = true;
 
   @override
-  Future<void> showNewEpisode({
+  Future<bool> showNewEpisode({
     required String seriesId,
     required String title,
     required String body,
-  }) async => shown.add('$seriesId $body');
+  }) async {
+    if (!permitted) return false;
+    shown.add('$seriesId $body');
+    return true;
+  }
 }
 
 /// Holds title details until [release] completes.
@@ -68,7 +73,8 @@ void main() {
     },
     episodes: {
       'tt1/1': [
-        for (final (n, days) in [(4, 7), (5, 0)])
+        // Out once its day has ended in US Pacific time.
+        for (final (n, days) in [(4, 7), (5, 2)])
           ImdbEpisode(
             title: ImdbTitle(id: 'tt91$n', title: 'Episode $n'),
             seasonNumber: 1,
@@ -134,5 +140,17 @@ void main() {
     slow.release.complete();
     await checking;
     expect(notifications.shown, isEmpty);
+  });
+
+  test('a notification not permitted is offered again later', () async {
+    final (c, notifications) = setUpWith(const AppSettings());
+    final alerts = c.read(releaseAlertsProvider);
+    notifications.permitted = false;
+    await alerts.check();
+    expect(c.read(followedSeriesProvider).single.notified, isNull);
+    notifications.permitted = true;
+    await alerts.check();
+    expect(notifications.shown, ['tt1 S1 E5 · Episode 5']);
+    expect(c.read(followedSeriesProvider).single.notified, 'tt915');
   });
 }

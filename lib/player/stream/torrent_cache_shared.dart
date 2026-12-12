@@ -12,7 +12,7 @@ extension _SharedTorrentCache on TorrentCache {
 
   Future<bool> _deleteEntry(_Entry e) async {
     if (!e.shared) {
-      await _delete(e.directory);
+      if (!await _delete(e.directory)) return false;
       _pendingShared.remove(_sharedKey(e));
       return true;
     }

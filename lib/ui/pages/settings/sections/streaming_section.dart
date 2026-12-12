@@ -177,7 +177,7 @@ class StreamingSection extends ConsumerWidget {
               title: 'Connection timeout',
               subtitle:
                   'How long to wait for a torrent\'s file list '
-                  'before giving up',
+                  'before giving up; applies to new streams',
               keywords: 'metadata magnet peers',
               trailing: NumberField(
                 value: s.metadataTimeoutSeconds,
@@ -194,7 +194,7 @@ class StreamingSection extends ConsumerWidget {
               title: 'Stall timeout',
               subtitle:
                   'How long playback waits on a piece before the '
-                  'torrent counts as failed',
+                  'torrent counts as failed; applies to new streams',
               keywords: 'piece buffering stuck frozen',
               trailing: NumberField(
                 value: s.pieceTimeoutSeconds,

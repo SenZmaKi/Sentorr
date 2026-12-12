@@ -1,4 +1,23 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
+
+final _log = Logger('sentorr.state_clock');
+
+/// The largest revision JSON carries exactly on every platform. Revisions
+/// beyond it, or negative, come only from corrupt or hostile state.
+const maxRevision = 9007199254740991; // 2^53 - 1
+
+bool isValidRevision(int revision) => revision >= 0 && revision <= maxRevision;
+
+/// A saved or received [record]'s revision: zero when it has none, null
+/// when it is out of range, so the record is skipped rather than merged
+/// with a revision that would win every comparison or pin the clock.
+int? revisionFromJson(Object? value, String record) {
+  if (value is! int) return 0;
+  if (isValidRevision(value)) return value;
+  _log.warning('Skipping $record with out-of-range revision $value');
+  return null;
+}
 
 final stateClockProvider = Provider<StateClock>((ref) => StateClock());
 
@@ -9,11 +28,19 @@ class StateClock {
   int get current => _latest;
   void observe(Iterable<int> revisions) {
     for (final revision in revisions) {
+      if (!isValidRevision(revision)) {
+        // One corrupt revision would otherwise pin or overflow the clock.
+        _log.warning('Ignoring out-of-range revision $revision');
+        continue;
+      }
       if (revision > _latest) _latest = revision;
     }
   }
 
-  int next() => ++_latest;
+  int next() {
+    if (_latest >= maxRevision) throw StateError('Revision clock exhausted');
+    return ++_latest;
+  }
 }
 
 /// Version-one state has no revision; preserve its historical time ordering
@@ -29,6 +56,7 @@ int compareRevision(int a, DateTime? at, int b, DateTime? bt) {
 Map<String, int> removalRevisionsFromJson(Object? json) => {
   if (json is List)
     for (final r in json)
-      if (r case {'key': final String key, 'revision': final int revision})
+      if (r case {'key': final String key, 'revision': final int revision}
+          when isValidRevision(revision))
         key: revision,
 };

@@ -34,26 +34,9 @@ part 'torrent_playback_lifecycle.dart';
 part 'torrent_playback_loading.dart';
 part 'torrent_playback_failures.dart';
 part 'torrent_playback_peer_recovery.dart';
+part 'torrent_playback_sources.dart';
 
 final _log = Logger('sentorr.player.stream');
-
-/// Finds the torrents for an item that arrived without one, e.g. the next
-/// episode in a queue, ranked best first.
-typedef TorrentFinder = Future<TorrentResolution> Function(
-  PlaybackItem item,
-  CancelToken cancel,
-);
-
-/// The engine settings for a session streaming [release], read as each
-/// session starts so changes apply to the next torrent.
-typedef SessionConfig = Future<TorrentStreamConfig> Function(
-  TorrentRelease release,
-);
-
-typedef MetadataFetcher = Future<Uint8List> Function(
-  TorrentRelease release,
-  CancelToken cancel,
-);
 
 /// One torrent session at a time, feeding [player]: resolve, open, pick the
 /// item's file, prepare it and hand its endpoint to MediaKit. Starting
@@ -69,10 +52,12 @@ class TorrentPlayback {
     required this.outputReady,
     required this.fetchMetadata,
     OfflineLookup? offline,
+    CachedLookup? cached,
     this.peerLookup,
     this.discover,
     this.peerRecoveryPolicy = const PeerRecoveryPolicy(),
     this.peerStallGrace = const Duration(seconds: 10),
+    this.stopTimeout = const Duration(seconds: 5),
     ParkedStreams? parked,
     this.prepared,
     this.share,
@@ -81,6 +66,7 @@ class TorrentPlayback {
     saveSelection,
   }) : parked = parked ?? ParkedStreams(),
        offline = offline ?? ((_) => null),
+       cached = cached ?? ((_) async => null),
        _player = player,
        _adapter = MediaKitTorrentAdapter(player, settings: bufferSettings) {
     audio = PlaybackAudio(
@@ -150,12 +136,16 @@ class TorrentPlayback {
 
   /// The item's download, played or shared before any search.
   final OfflineLookup offline;
+  final CachedLookup cached;
   final PeerLookup? peerLookup;
   final PlaybackDiscovery? discover;
   PeerFile? _peerFile;
   bool _pinnedSource = false;
   final PeerRecoveryPolicy peerRecoveryPolicy;
   final Duration peerStallGrace;
+
+  /// Bounds a stop held up by a hung native open, e.g. an unreachable peer.
+  final Duration stopTimeout;
   Object? _peerRecovery;
   PeerFile? _fallbackOrigin;
   Duration? _lastPosition, _peerSeekTarget;
@@ -241,139 +231,19 @@ class TorrentPlayback {
     _autoSwitches = 0;
     if (source == null &&
         await _resume(generation, item, torrent, options, start)) {
-      prepared?.clear();
+      // A newer play may already own the preparation; leave it be.
+      if (!_stale(generation)) prepared?.clear();
       return;
     }
     if (_stale(generation)) return;
-    OfflineSource? saved;
-    if (source == null &&
-        torrent == null &&
-        options == null &&
-        discover != null) {
-      status.value = const StreamStatus(stage: StreamStage.finding);
-      try {
-        final found = await discover!(item, _cancel!);
-        if (_stale(generation)) return;
-        saved = found.source;
-        options = found.torrents;
-      } catch (error, stack) {
-        if (!_stale(generation)) _fail(generation, item, null, error, stack);
-        return;
-      }
-    } else {
-      saved =
-          source ?? (torrent == null && options == null ? offline(item) : null);
-      if (source == null &&
-          torrent == null &&
-          options == null &&
-          (saved == null || saved is PeerFile) &&
-          peerLookup != null) {
-        saved = await peerLookup!(item, _failedPeers);
-        if (_stale(generation)) return;
-      }
-    }
-    if (saved is LocalFile && File(saved.path).existsSync()) {
-      try {
-        await _playLocal(
-          generation,
-          item,
-          Uri.file(saved.path),
-          start,
-          transfers: saved.transfers,
-        );
-      } catch (error, stack) {
-        _fail(generation, item, null, error, stack);
-      }
-      return;
-    }
-    if (saved is PeerFile) {
-      _peerFile = saved;
-      try {
-        await _playLocal(
-          generation,
-          item,
-          saved.url,
-          start,
-          peer: saved.deviceName,
-          buffered: saved.buffered,
-        );
-      } catch (error) {
-        _log.info('Peer open failed: $error');
-        if (!_stale(generation)) await _recoverPeer();
-      }
-      return;
-    }
-    if (saved is CachedPlayback) {
-      status.value = StreamStatus(
-        stage: StreamStage.connecting,
-        torrent: saved.torrent,
-      );
-      try {
-        await _stream(
-          generation,
-          item,
-          saved.torrent,
-          resume: start,
-          fileIndex: saved.fileIndex,
-        );
-      } catch (error, stack) {
-        _fail(generation, item, saved.torrent, error, stack);
-      }
-      return;
-    }
-    if (saved is DownloadTorrent) {
-      _log.info('Streaming $item from its download');
-      status.value = StreamStatus(
-        stage: StreamStage.connecting,
-        torrent: saved.torrent,
-      );
-      try {
-        await _stream(
-          generation,
-          item,
-          saved.torrent,
-          resume: start,
-          fileIndex: saved.fileIndex,
-        );
-      } catch (error, stack) {
-        _fail(generation, item, saved.torrent, error, stack);
-      }
-      return;
-    }
-    status.value = StreamStatus(
-      stage: torrent == null && options == null
-          ? StreamStage.finding
-          : StreamStage.connecting,
+    await _playFrom(
+      generation,
+      item,
       torrent: torrent,
       options: options,
+      start: start,
+      source: source,
     );
-    TorrentCandidate? candidate;
-    try {
-      final found =
-          options ??
-          (torrent == null && prepared?.candidateFor(item.id) == null
-              ? await find(item, _cancel!)
-              : null);
-      if (_stale(generation)) return;
-      candidate = torrent ?? prepared?.candidateFor(item.id) ?? found?.best;
-      if (candidate == null) {
-        throw const _Problem("Couldn't find a torrent for this.");
-      }
-      _update(generation, (s) => s.copyWith(options: found));
-      await _stream(generation, item, candidate, resume: start);
-    } catch (error, stack) {
-      // A torrent handed in without alternatives, e.g. one saved for
-      // resuming, falls back to a search.
-      if (torrent != null && options == null && !_stale(generation)) {
-        try {
-          final found = await find(item, _cancel!);
-          _update(generation, (s) => s.copyWith(options: found));
-        } on Object {
-          // Fail without alternatives.
-        }
-      }
-      _fail(generation, item, candidate, error, stack);
-    }
   }
 
   /// Streams the current item from [candidate] instead, the viewer's
@@ -382,21 +252,7 @@ class TorrentPlayback {
   Future<void> switchTo(
     TorrentCandidate candidate, {
     TorrentResolution? options,
-  }) {
-    final s = status.value;
-    final position = _player.state.position;
-    _log.info(
-      'Viewer switched ${_item ?? 'item'} to ${candidate.release.name}',
-    );
-    _autoSwitches = 0;
-    return _switch(
-      candidate,
-      options: options,
-      resume: s?.stage == StreamStage.streaming && position > Duration.zero
-          ? position
-          : null,
-    );
-  }
+  }) => _switchByViewer(candidate, options);
 
   Future<void> close() => _close();
   Future<void> park() => _park();
@@ -406,13 +262,7 @@ class TorrentPlayback {
 
   /// Engine-side swarm, piece and read-wait detail on the current torrent;
   /// null without one or when the engine cannot answer.
-  Future<Map<String, Object?>?> diagnose() async {
-    try {
-      return await _session?.diagnose();
-    } catch (_) {
-      return null;
-    }
-  }
+  Future<Map<String, Object?>?> diagnose() => _diagnose();
 
   Future<void> seek(Duration position) {
     _lastPosition = position;
@@ -440,54 +290,9 @@ class TorrentPlayback {
     status.dispose();
   }
 
-  Future<void> _switch(
-    TorrentCandidate candidate, {
-    TorrentResolution? options,
-    Duration? resume,
-  }) async {
-    _peerRecovery = null;
-    _fallbackOrigin = null;
-    final item = _item, previous = status.value;
-    if (item == null) return;
-    final generation = await _begin();
-    if (generation == null) return;
-    _peerFile = null;
-    _pinnedSource = false;
-    _start = resume ?? _start;
-    status.value = StreamStatus(
-      stage: StreamStage.connecting,
-      torrent: candidate,
-      options: options ?? previous?.options,
-      // A new list is a new search: nothing in it has failed yet.
-      failed: options == null ? previous?.failed ?? const {} : const {},
-    );
-    try {
-      await _stream(generation, item, candidate, resume: resume ?? _start);
-    } catch (error, stack) {
-      _fail(generation, item, candidate, error, stack);
-    }
-  }
-
   void _update(int generation, StreamStatus Function(StreamStatus s) change) {
     if (!_stale(generation)) status.value = change(status.value!);
   }
 
   bool _stale(int generation) => generation != _generation;
-}
-
-String _mib(int bytes) => '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MiB';
-
-class _Problem implements Exception {
-  const _Problem(this.message);
-  final String message;
-
-  @override
-  String toString() => message;
-}
-
-class _Unplayable implements Exception {
-  const _Unplayable();
-
-  @override
-  String toString() => 'The player could not decode the stream';
 }

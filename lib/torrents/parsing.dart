@@ -3,13 +3,10 @@ import 'diagnostics.dart';
 import 'release_metadata.dart';
 import 'batch_matching.dart';
 
+export 'links.dart';
 export 'magnet.dart';
 
 int? integer(Object? value) => int.tryParse('$value');
-
-/// HTTP metadata cache for APIBay and older saved releases without URLs.
-Uri torrentCacheUrl(String hash) =>
-    Uri.parse('https://itorrents.org/torrent/${hash.toUpperCase()}.torrent');
 
 int? parseSize(String text) {
   final m = RegExp(
@@ -81,8 +78,14 @@ TorrentRejection? releaseRejection(
   String name, {
   bool trustedIdentity = false,
 }) {
+  // Brackets usually hold groups and tags, but sometimes the episode.
   final clean = name
-      .replaceAll(RegExp(r'\[[^\]]*\]'), '')
+      .replaceAllMapped(
+        RegExp(r'\[([^\]]*)\]'),
+        (m) => _season.hasMatch(m[1]!.replaceAll(RegExp(r'[._]'), ' '))
+            ? ' ${m[1]} '
+            : '',
+      )
       .replaceAll(RegExp(r'[._]'), ' ')
       .trim();
   final seasons = _season.allMatches(clean).toList();
@@ -137,8 +140,12 @@ TorrentRejection? releaseRejection(
   }
   // Brackets often hold the year, e.g. "Dune [2021]"; keep their contents.
   final dated = name.replaceAll(RegExp(r'[._]'), ' ');
+  // A series' year sits by its title; one after the episode marker is
+  // usually the air date, e.g. "Show S05E01 2023".
+  final episodeAt = query.isSeries ? _season.firstMatch(dated)?.start : null;
   final years = RegExp(r'\b((?:19|20)\d{2})\b')
       .allMatches(dated)
+      .where((m) => episodeAt == null || m.start < episodeAt)
       .where(
         (m) => !_normalize(query.title).startsWith(
           _normalize(
@@ -179,6 +186,11 @@ TorrentRejection? releaseRejection(
             titleSimilarity(query.title, title) < .88)) {
       return TorrentRejection.titleMismatch;
     }
+    // A near title alone admits neighbours like "The Avenger" for "The
+    // Avengers"; a movie must then confirm its year too.
+    if (!exact && !query.isSeries && query.year != null && year == null) {
+      return TorrentRejection.titleMismatch;
+    }
   }
   if (query.languages.isNotEmpty) {
     // Keep bracketed language hints, but never count language words in titles.
@@ -202,7 +214,7 @@ TorrentRejection? releaseRejection(
           RegExp(r'\b(?:subs?|subtitles|subbed)\b\s*[:=-]?\s*\w+\b'),
           '',
         )
-        .replaceAll(RegExp(r'\b\w+\s+(?:subs?|subtitles|subbed)\b'), '');
+        .replaceAll(RegExp(r'\b\w+[\s-]+(?:subs?|subtitles|subbed)\b'), '');
     if (!query.languages.any(
       (language) => RegExp(
         '\\b(?:${languageTokens(language).map(RegExp.escape).join('|')})\\b',
@@ -273,14 +285,3 @@ List<String> languageTokens(String language) =>
       'it' => ['italian', 'ita', 'it'],
       _ => [normalizeLanguage(language)],
     };
-
-/// Resolve a provider's metadata link without accepting scripts or magnets.
-Uri? torrentHttpUrl(Object? value, Uri endpoint) {
-  if (value is! String || value.trim().isEmpty) return null;
-  final relative = Uri.tryParse(value.trim());
-  if (relative == null) return null;
-  final uri = endpoint.resolveUri(relative);
-  return (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty
-      ? uri
-      : null;
-}

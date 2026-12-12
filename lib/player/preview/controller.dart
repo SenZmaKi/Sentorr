@@ -2,8 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
+import 'package:logging/logging.dart';
 
 import 'extractor.dart';
+
+final _log = Logger('sentorr.player.preview');
 
 /// Serial, latest-request-wins extraction with a byte-bounded session cache.
 class PreviewController extends ValueNotifier<Uint8List?> {
@@ -33,6 +36,9 @@ class PreviewController extends ValueNotifier<Uint8List?> {
   final _misses = <(String, int), DateTime>{};
   Timer? _debounce;
   (String, int)? _wanted, _shown;
+
+  /// Failures log once per source; hovering retries them constantly.
+  String? _failedSource;
   bool _busy = false, _closed = false;
   int _bytes = 0, _requestSerial = 0;
   int attempts = 0, hits = 0, failures = 0;
@@ -70,7 +76,16 @@ class PreviewController extends ValueNotifier<Uint8List?> {
     if (key == null || (value != null && key.$1 != _shown?.$1)) {
       _clearImage();
     }
-    if (key == _wanted) return;
+    if (key == _wanted) {
+      // Retry a target an earlier run skipped, e.g. while playback buffered.
+      if (key != null &&
+          !_busy &&
+          _shown != key &&
+          !(_debounce?.isActive ?? false)) {
+        _debounce = Timer(const Duration(milliseconds: 180), _run);
+      }
+      return;
+    }
     _debounce?.cancel();
     _wanted = key;
     _requestSerial++;
@@ -168,6 +183,10 @@ class PreviewController extends ValueNotifier<Uint8List?> {
           .timeout(const Duration(seconds: 3));
     } catch (failure) {
       error = failure.runtimeType.toString();
+      if (_failedSource != key.$1) {
+        _failedSource = key.$1;
+        _log.info('Seek preview failed, retrying on later hovers: $failure');
+      }
       // Timeout invalidates the decoder before another request can use it.
       await _extractor.dispose();
     }

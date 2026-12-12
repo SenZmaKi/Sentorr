@@ -61,10 +61,11 @@ class UpdateState {
     int? totalBytes,
     String? error,
     bool clearError = false,
+    bool clearRelease = false,
   }) => UpdateState(
     phase: phase ?? this.phase,
-    release: release ?? this.release,
-    artifact: artifact ?? this.artifact,
+    release: clearRelease ? null : release ?? this.release,
+    artifact: clearRelease ? null : artifact ?? this.artifact,
     currentVersion: currentVersion ?? this.currentVersion,
     currentBuild: currentBuild ?? this.currentBuild,
     bytesReceived: bytesReceived ?? this.bytesReceived,

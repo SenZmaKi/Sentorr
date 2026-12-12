@@ -1,21 +1,26 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/app/services.dart';
+import 'package:sentorr/downloads/background_hold.dart';
 import 'package:sentorr/downloads/manager.dart';
 import 'package:sentorr/downloads/queue.dart';
 import 'package:sentorr/downloads/repository.dart';
 import 'package:sentorr/following/auto_downloads.dart';
 import 'package:sentorr/following/due_episodes.dart';
 import 'package:sentorr/imdb/models.dart';
+import 'package:sentorr/library/budget.dart';
 import 'package:sentorr/library/models.dart';
 import 'package:sentorr/library/notifier.dart';
 import 'package:sentorr/library/planner.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/settings/models.dart';
+import 'package:sentorr/settings/notifier.dart';
 import 'package:sentorr/shared/persistence/json_file_store.dart';
+import 'package:sentorr/torrents/resolution_models.dart';
 
 import '../support/fake_download_torrents.dart';
 import '../support/fake_following.dart';
@@ -65,6 +70,32 @@ class _LoopingImdb extends FakeImdbRepository {
     CancelToken? cancelToken,
   }) async => ImdbPage(items: const [], nextCursor: 'again');
 }
+
+/// Refuses every download while [full].
+class _BudgetPlanner extends FakePlanner {
+  bool full = true;
+
+  @override
+  Future<TorrentCandidate?> download(
+    PlaybackItem item, {
+    TorrentCandidate? torrent,
+    LibraryOrigin origin = LibraryOrigin.manual,
+    String? reason,
+    CancelToken? cancel,
+  }) async {
+    if (full) throw const DownloadBudgetFull();
+    return super.download(item, origin: origin, reason: reason, cancel: cancel);
+  }
+}
+
+class _Hold extends Notifier<BackgroundHold?> {
+  @override
+  BackgroundHold? build() => null;
+
+  void set(BackgroundHold? hold) => state = hold;
+}
+
+final _holdProvider = NotifierProvider<_Hold, BackgroundHold?>(_Hold.new);
 
 LibraryEntry _entry(int episode) => LibraryEntry(
   item: PlaybackItem(
@@ -119,6 +150,7 @@ void main() {
         ]),
         ...libraryOverrides(library),
         downloadPlannerProvider.overrideWithValue(planner),
+        backgroundHoldProvider.overrideWith((ref) => ref.watch(_holdProvider)),
         downloadQueueProvider.overrideWithValue(
           DownloadQueue(
             FakeTorrents(),
@@ -236,5 +268,48 @@ void main() {
       3,
     ]);
     expect(planner.planned, ['tt921', 'tt921']);
+  });
+
+  test('an episode with no room is tried again once there is', () async {
+    // The review kept it out of every later check, despite saying the
+    // next check would try again.
+    final full = _BudgetPlanner();
+    planner = full;
+    final c = container();
+    await c.read(autoDownloadsProvider).check('tt2');
+    expect(c.read(autoDownloadReviewsProvider).single.item.id, 'tt912');
+    full.full = false;
+    await c.read(autoDownloadsProvider).check('tt2');
+    expect(full.planned, ['tt912', 'tt913', 'tt921']);
+    expect(c.read(autoDownloadReviewsProvider), isEmpty);
+  });
+
+  test('a hold mid-check stops it, and it runs again once lifted', () async {
+    final c = container();
+    final gate = planner.gate = Completer<void>();
+    final checking = c.read(autoDownloadsProvider).check('tt2');
+    c.read(autoDownloadsProvider).start();
+    await Future<void>.delayed(Duration.zero);
+    c.read(_holdProvider.notifier).set(BackgroundHold.mobileData);
+    await Future<void>.delayed(Duration.zero);
+    gate.complete();
+    await checking;
+    expect(planner.planned, isEmpty);
+    planner.gate = null;
+    c.read(_holdProvider.notifier).set(null);
+    await Future<void>.delayed(Duration.zero);
+    // Queued behind the run the lift started, so both are done after it.
+    await c.read(autoDownloadsProvider).checkAll();
+    expect(planner.planned, hasLength(6), reason: 'the lift ran a check');
+  });
+
+  test('turning the default on checks at once', () async {
+    final c = container(own: null);
+    c.read(autoDownloadsProvider).start();
+    c.read(settingsProvider.notifier).state = const AppSettings(
+      following: FollowingSettings(autoDownload: AutoDownload.all),
+    );
+    await pumpEventQueue();
+    expect(planner.planned, ['tt912', 'tt913', 'tt921']);
   });
 }

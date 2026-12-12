@@ -1,10 +1,14 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
+import 'package:logging/logging.dart';
 
 import 'models.dart';
 import 'update_repository.dart';
+
+final _log = Logger('sentorr.updates');
 
 /// Sentorr's queue owns torrent pieces; HTTP update artifacts use its network
 /// owner instead. A verified artifact survives restarts without redownloading.
@@ -24,25 +28,46 @@ class UpdateTransfer {
       try {
         await verifyArtifact(file, artifact);
         return file;
-      } catch (_) {
+      } catch (error) {
+        _log.info('Discarding an update file that fails verification: $error');
         await file.delete();
       }
     }
     final part = repository.partialArtifactFile(artifact);
     await file.parent.create(recursive: true);
-    await dio.download(
-      artifact.url.toString(),
-      part.path,
-      cancelToken: cancelToken,
-      options: Options(headers: {'Cache-Control': 'no-cache'}),
-      onReceiveProgress: (received, total) {
-        if (received > artifact.sizeBytes) {
-          cancelToken.cancel('Update exceeds signed size');
-        }
-        onProgress(received, artifact.sizeBytes);
-      },
-    );
-    await verifyArtifact(part, artifact);
+    // Its own token, so an oversized body is not mistaken for the viewer
+    // cancelling.
+    final transfer = CancelToken();
+    var oversized = false;
+    unawaited(cancelToken.whenCancel.then((e) => transfer.cancel(e.message)));
+    try {
+      await dio.download(
+        artifact.url.toString(),
+        part.path,
+        cancelToken: transfer,
+        options: Options(headers: {'Cache-Control': 'no-cache'}),
+        onReceiveProgress: (received, total) {
+          if (received > artifact.sizeBytes && !oversized) {
+            oversized = true;
+            transfer.cancel('Update exceeds signed size');
+          }
+          onProgress(received, artifact.sizeBytes);
+        },
+      );
+    } on DioException catch (error) {
+      if (oversized && CancelToken.isCancel(error)) {
+        throw FormatException(
+          'Update exceeds its signed size of ${artifact.sizeBytes} bytes',
+        );
+      }
+      rethrow;
+    }
+    try {
+      await verifyArtifact(part, artifact);
+    } catch (_) {
+      if (await part.exists()) await part.delete();
+      rethrow;
+    }
     return part.rename(file.path);
   }
 }

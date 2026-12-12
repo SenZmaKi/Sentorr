@@ -41,6 +41,9 @@ class QueueBuilder {
   QueueBuilder(this._imdb, this._details);
 
   static const _maxEpisodes = 100;
+
+  /// How far a long season is paged to find a requested later episode.
+  static const _maxListing = 1000;
   static const _maxRecommendations = 6;
 
   final ImdbRepository _imdb;
@@ -113,7 +116,7 @@ class QueueBuilder {
     CancelToken cancel, {
     required PlaybackItem? startAt,
   }) async {
-    final items = await _episodes(series, season, cancel);
+    final items = await _episodes(series, season, cancel, find: startAt?.id);
     var index = startAt == null
         ? 0
         : items.indexWhere((item) => item.id == startAt.id);
@@ -134,8 +137,9 @@ class QueueBuilder {
   Future<List<PlaybackItem>> _episodes(
     ImdbTitle series,
     int season,
-    CancelToken cancel,
-  ) async {
+    CancelToken cancel, {
+    String? find,
+  }) async {
     final items = <PlaybackItem>[];
     String? cursor;
     do {
@@ -148,7 +152,13 @@ class QueueBuilder {
       );
       items.addAll(page.items.map((e) => _episode(series, e, season)));
       cursor = page.nextCursor;
-    } while (cursor != null && items.length < _maxEpisodes);
+    } while (cursor != null &&
+        (items.length < _maxEpisodes ||
+            // Keep paging for the requested episode, so the queue continues
+            // after it rather than restarting the season.
+            (find != null &&
+                items.length < _maxListing &&
+                !items.any((item) => item.id == find))));
     return items;
   }
 

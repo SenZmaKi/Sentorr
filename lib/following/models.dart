@@ -1,4 +1,5 @@
 import '../imdb/models.dart';
+import '../shared/state_clock.dart';
 import '../player/models.dart';
 import '../watching/models.dart';
 import '../watching/title_codec.dart';
@@ -249,6 +250,20 @@ class FollowedSeries {
         at == null) {
       return null;
     }
+    final revision = revisionFromJson(json['revision'], 'followed series');
+    final notifyRevision = revisionFromJson(
+      json['notifyRevision'],
+      'followed series notification',
+    );
+    final notifiedRevision = revisionFromJson(
+      json['notifiedRevision'],
+      'followed series notification',
+    );
+    if (revision == null ||
+        notifyRevision == null ||
+        notifiedRevision == null) {
+      return null;
+    }
     return FollowedSeries(
       series: series,
       reached: (season: season, episode: episode),
@@ -269,13 +284,9 @@ class FollowedSeries {
               entry.value,
             ),
       },
-      revision: json['revision'] is int ? json['revision'] as int : 0,
-      notifyRevision: json['notifyRevision'] is int
-          ? json['notifyRevision'] as int
-          : 0,
-      notifiedRevision: json['notifiedRevision'] is int
-          ? json['notifiedRevision'] as int
-          : 0,
+      revision: revision,
+      notifyRevision: notifyRevision,
+      notifiedRevision: notifiedRevision,
       versions: [
         if (json['versions'] case final List versions)
           for (final v in versions)

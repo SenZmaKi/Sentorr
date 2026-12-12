@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/sync/client.dart';
+import 'package:sentorr/sync/file_response.dart';
 import 'package:sentorr/sync/file_version.dart';
 import 'package:sentorr/sync/identity.dart';
 import 'package:sentorr/sync/models.dart';
@@ -78,6 +79,44 @@ class Routes implements SyncRoutes {
 }
 
 void main() {
+  test('unpairing mid-stream cuts a finished file off', () async {
+    final root = await Directory.systemTemp.createTemp('sentorr-cut-media-');
+    final file = await File('${root.path}/movie.mkv')
+        .writeAsBytes(List.filled(4 << 20, 7));
+    var checks = 0;
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      try {
+        await sendFile(
+          request,
+          file,
+          version: (_) => 'v',
+          // Paired for the first chunks only.
+          authorized: () => checks++ < 3,
+        );
+      } catch (_) {}
+    });
+    final client = HttpClient();
+    try {
+      final response = await (await client.get(
+        '127.0.0.1',
+        server.port,
+        '/',
+      )).close();
+      var received = 0;
+      await response
+          .listen((chunk) => received += chunk.length)
+          .asFuture<void>()
+          .catchError((Object _) {})
+          .timeout(const Duration(seconds: 5));
+      expect(received, lessThan(4 << 20));
+    } finally {
+      client.close(force: true);
+      await server.close(force: true);
+      await root.delete(recursive: true);
+    }
+  });
+
   for (final duringStat in [false, true]) {
     test(
       'unpairing during file lookup revokes the request (stat: $duringStat)',

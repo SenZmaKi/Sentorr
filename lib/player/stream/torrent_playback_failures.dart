@@ -80,7 +80,12 @@ extension _TorrentPlaybackFailures on TorrentPlayback {
         error is TorrentStreamException &&
         (error.code == TorrentStreamErrorCode.workerExited ||
             engine.failure != null);
-    final next = candidate == null || engineFailed
+    // Every torrent saves to the same disk: another would fail the same way.
+    final storageFailed = _storageFailure(error);
+    if (storageFailed) {
+      _log.warning('Not switching torrents for $item: storage failed: $error');
+    }
+    final next = candidate == null || engineFailed || storageFailed
         ? null
         : s.options?.candidates
               .where((c) => !failed.contains(c.release.infoHash))
@@ -113,8 +118,19 @@ extension _TorrentPlaybackFailures on TorrentPlayback {
       (error is TorrentStreamException &&
           error.code == TorrentStreamErrorCode.cancelled);
 
+  static bool _storageFailure(Object error) =>
+      error is _StorageFailure ||
+      (error is FileSystemException &&
+          // ERROR_HANDLE_DISK_FULL / ERROR_DISK_FULL on Windows, else ENOSPC.
+          (Platform.isWindows ? const {39, 112} : const {28}).contains(
+            error.osError?.errorCode,
+          ));
+
   String _describe(Object error) => switch (error) {
     _Problem(:final message) => message,
+    _StorageFailure(:final reason) => "Couldn't save the video: $reason",
+    FileSystemException() when _storageFailure(error) =>
+      "Couldn't save the video: the disk is full.",
     _Unplayable() =>
       "This video couldn't be played. It may be in a format this device "
           'does not support.',
@@ -125,4 +141,30 @@ extension _TorrentPlaybackFailures on TorrentPlayback {
     TorrentStreamException() => "The torrent couldn't be streamed.",
     _ => "Couldn't start this video. Check your connection.",
   };
+}
+
+String _mib(int bytes) => '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MiB';
+
+class _Problem implements Exception {
+  const _Problem(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class _Unplayable implements Exception {
+  const _Unplayable();
+
+  @override
+  String toString() => 'The player could not decode the stream';
+}
+
+/// The torrent's storage failed, e.g. a full disk.
+class _StorageFailure implements Exception {
+  const _StorageFailure(this.reason);
+  final String reason;
+
+  @override
+  String toString() => "Couldn't save the video: $reason";
 }

@@ -43,4 +43,20 @@ void main() {
       );
     },
   );
+
+  test('a short signature is a format error', () async {
+    final key = base64.encode(
+      (await (await Ed25519().newKeyPair()).extractPublicKey()).bytes,
+    );
+    await expectLater(
+      decodeSignedJsonEnvelope(
+        jsonEncode({
+          'payload': base64UrlEncode(utf8.encode('{}')),
+          'signature': base64.encode([1, 2, 3]),
+        }),
+        publicKeyBase64: key,
+      ),
+      throwsFormatException,
+    );
+  });
 }

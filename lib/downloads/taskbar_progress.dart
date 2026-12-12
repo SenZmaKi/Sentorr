@@ -71,6 +71,8 @@ class TaskbarProgress {
   void _serial(Future<void> Function() task) {
     _tail = _tail.then((_) => task()).catchError((Object error) {
       _log.warning('Could not update taskbar progress', error);
+      // Shown again on the next change rather than skipped as unchanged.
+      _shown = null;
     });
   }
 

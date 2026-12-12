@@ -17,11 +17,16 @@ extension DownloadAttachments on DownloadQueue {
       String? hash;
       try {
         final job = _item(id).job;
-        hash = await torrents.add(
-          job.source,
-          owner: attempt.owner,
-          directory: job.destinationDirectory,
-        );
+        attempt.adding = true;
+        try {
+          hash = await torrents.add(
+            job.source,
+            owner: attempt.owner,
+            directory: job.destinationDirectory,
+          );
+        } finally {
+          attempt.adding = false;
+        }
         attempt.hash = hash;
         if (!current()) return;
         final accepted = await _serial(() async {
@@ -96,8 +101,10 @@ extension DownloadAttachments on DownloadQueue {
         });
       } finally {
         if (!identical(_attempts[id], attempt) || _disposed) {
-          await _releaseAttempt(attempt);
+          // Logged there; a cancel waiting on this retries it.
+          await _releaseHeld(attempt).catchError((Object _) {});
         }
+        attempt.settled.complete();
       }
     }());
   }

@@ -10,6 +10,8 @@ import 'ipc_channel.dart';
 
 final _log = Logger('sentorr.discord');
 
+const _maxFrame = 1 << 20;
+
 /// Frame opcodes of Discord's local RPC protocol.
 enum _Op { handshake, frame, close, ping, pong }
 
@@ -93,6 +95,11 @@ class DiscordIpc {
       final header = ByteData.sublistView(await _channel.read(8));
       final op = header.getUint32(0, Endian.little);
       final length = header.getUint32(4, Endian.little);
+      // Replies are small JSON; anything larger means the stream is out of
+      // step, and reading it would buffer without bound.
+      if (length > _maxFrame) {
+        throw DiscordIpcException('Frame of $length bytes refused');
+      }
       final body = utf8.decode(await _channel.read(length));
       final payload = (jsonDecode(body) as Map).cast<String, Object?>();
       if (op == _Op.ping.index) {

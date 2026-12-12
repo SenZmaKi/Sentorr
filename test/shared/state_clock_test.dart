@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/following/repository.dart';
 import 'package:sentorr/shared/persistence/json_file_store.dart';
+import 'package:sentorr/shared/state_clock.dart';
 import 'package:sentorr/watching/repository.dart';
 
 void main() {
@@ -48,4 +49,19 @@ void main() {
       expect(emptyFollow.clock, 300);
     },
   );
+
+  test('out-of-range revisions cannot pin or overflow the clock', () {
+    final clock = StateClock()..observe([5, -1, maxRevision + 1, 1 << 62]);
+    expect(clock.current, 5);
+    expect(clock.next(), 6);
+    expect(
+      removalRevisionsFromJson([
+        {'key': 'a', 'revision': 3},
+        {'key': 'b', 'revision': -4},
+        {'key': 'c', 'revision': 1 << 62},
+      ]),
+      {'a': 3},
+    );
+    expect((StateClock()..observe([maxRevision])).next, throwsStateError);
+  });
 }

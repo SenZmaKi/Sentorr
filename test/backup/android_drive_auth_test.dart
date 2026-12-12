@@ -130,4 +130,21 @@ void main() {
     expect(auth.connected, isFalse);
     expect(calls.last.method, 'forget');
   });
+
+  test('native forget and restore failures do not escape', () async {
+    handler = (call) async => switch (call.method) {
+      'authorize' => 'native-token',
+      _ => throw PlatformException(code: 'broken'),
+    };
+    expect(await auth.restore(), isFalse);
+    await auth.connect();
+    auth.dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (request, handler) =>
+            handler.resolve(Response(requestOptions: request, statusCode: 200)),
+      ),
+    );
+    await auth.disconnect();
+    expect(auth.connected, isFalse);
+  });
 }

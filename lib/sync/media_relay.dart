@@ -1,8 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:logging/logging.dart';
+
 import 'client.dart';
 import 'file_response.dart' show parseRange, unsatisfiable;
+
+final _log = Logger('sentorr.sync.relay');
 
 /// Retries a broken peer read from the first byte not yet forwarded. A file
 /// version/hash remains bound by [headers]; range totals are checked on resume.
@@ -50,8 +54,18 @@ class ResumableMediaRelay {
               status: response.statusCode,
             );
           }
+          // The proxy path holds its token; the item is its last segment.
+          _log.info(
+            'Peer refused ${request.uri.pathSegments.lastOrNull}: '
+            'HTTP ${response.statusCode}',
+          );
           request.response.statusCode = response.statusCode;
           request.response.contentLength = response.contentLength;
+          // A 416 names the length the player should have asked within.
+          if (response.headers.value(HttpHeaders.contentRangeHeader)
+              case final range?) {
+            request.response.headers.set(HttpHeaders.contentRangeHeader, range);
+          }
           await cancelled.wait(request.response.addStream(response));
           attempt.complete();
           await request.response.close();

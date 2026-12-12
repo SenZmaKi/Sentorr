@@ -165,6 +165,9 @@ class BackupNotifier extends Notifier<BackupState> {
     });
   }
 
+  /// Stops scheduled backups, e.g. as the app shuts down.
+  void stop() => _coordinator.dispose();
+
   Future<void> disconnect() async {
     final generation = ++_generation;
     _coordinator.stopRepeating();

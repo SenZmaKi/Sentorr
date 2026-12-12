@@ -8,8 +8,17 @@ class _DownloadAttempt {
   String? hash;
   bool deleteFiles = false;
 
-  /// The disk check in flight, which later ticks join instead of repeating.
+  /// The disk check in flight; later ticks leave it be instead of repeating.
   Future<void>? verification;
+
+  /// Whether the engine add is still in flight, its hash unknown.
+  bool adding = false;
+
+  /// Completes once preparation has let go of anything it added.
+  final settled = Completer<void>();
+
+  /// Set once the engine let go of this owner, so a retry does not repeat it.
+  bool released = false;
 }
 
 extension DownloadEngineOperations on DownloadQueue {
@@ -18,6 +27,11 @@ extension DownloadEngineOperations on DownloadQueue {
     final failure = torrents.failure;
     if (failure != null) {
       var changed = false;
+      if (_items.any(
+        (i) => !i.status.isTerminal && i.status != DownloadStatus.paused,
+      )) {
+        _log.warning('Torrent engine failed; stopping downloads: $failure');
+      }
       for (final item in _items.toList()) {
         if (item.status.isTerminal || item.status == DownloadStatus.paused) {
           continue;
@@ -47,12 +61,12 @@ extension DownloadEngineOperations on DownloadQueue {
         continue;
       }
       if (refetchingShared(previous, torrent)) {
-        _log.info(
+        _log.warning(
           '${_name(previous)} stopped sharing: its files are missing or '
           'damaged on disk',
         );
         await _release(previous);
-        _replace(_afterFailure(previous, 'Files missing on disk'));
+        _replace(_lostShare(previous, torrent));
         changed = true;
         continue;
       }
@@ -63,13 +77,13 @@ extension DownloadEngineOperations on DownloadQueue {
       );
       if (next.isDone && previous.status != DownloadStatus.paused) {
         if (next.seedingStartedAt == null) {
+          // Only the tick that starts a disk check waits for it.
           final attempt = _attempts[id]!;
-          checks.add(
-            attempt.verification ??= _verifyCompletion(
-              next,
-              attempt,
-            ).whenComplete(() => attempt.verification = null),
-          );
+          if (attempt.verification == null) {
+            final check = _verifyCompletion(next, attempt);
+            attempt.verification = check;
+            checks.add(check.whenComplete(() => attempt.verification = null));
+          }
         } else {
           next = await _finish(next);
         }
@@ -101,7 +115,13 @@ extension DownloadEngineOperations on DownloadQueue {
     List<int>? bytes;
     Object? failure;
     try {
-      bytes = await torrents.verify(item.infoHash!);
+      final hash = item.infoHash!;
+      // One check hashes the whole torrent: a season pack's episodes share it.
+      bytes = await (_hashChecks[hash] ??= torrents.verify(hash).whenComplete(
+        () {
+          _hashChecks.remove(hash);
+        },
+      ));
     } catch (error, stack) {
       _log.warning('Download verification failed', error, stack);
       failure = error;
@@ -135,6 +155,11 @@ extension DownloadEngineOperations on DownloadQueue {
         );
         if (next.isDone && next.status != DownloadStatus.paused) {
           next = await _finish(next);
+        } else if (!next.isDone) {
+          _log.warning(
+            '${_name(next)} failed its disk check; downloading '
+            '${next.totalBytes - next.downloadedBytes} missing bytes again',
+          );
         }
         _replace(next);
       }
@@ -164,6 +189,27 @@ extension DownloadEngineOperations on DownloadQueue {
     return item.withStatus(DownloadStatus.failed, error: error);
   }
 
+  /// [item] after sharing found its files gone: failed with the bytes the
+  /// check found, so retrying downloads the rest rather than sharing again.
+  DownloadItem _lostShare(DownloadItem item, TorrentSnapshot torrent) =>
+      DownloadItem(
+        id: item.id,
+        job: item.job,
+        status: DownloadStatus.failed,
+        infoHash: item.infoHash,
+        uploadedBytes: item.uploadedBytes,
+        error: 'Downloaded files are missing or damaged on disk',
+        files: [
+          for (final f in item.files)
+            DownloadFileProgress(
+              f.index,
+              f.path,
+              f.totalBytes,
+              torrent.bytesOf(f.index).clamp(0, f.totalBytes),
+            ),
+        ],
+      );
+
   void _hold(DownloadItem item, {required bool running}) {
     final hash = item.infoHash;
     final attempt = _attempts[item.id];
@@ -184,29 +230,5 @@ extension DownloadEngineOperations on DownloadQueue {
         e,
       );
     });
-  }
-
-  Future<void> _release(DownloadItem item, {bool deleteFiles = false}) async {
-    _attached.remove(item.id);
-    _running.remove(item.id);
-    final attempt = _attempts.remove(item.id);
-    if (attempt == null) return;
-    await _releaseAttempt(attempt, deleteFiles: deleteFiles);
-  }
-
-  Future<void> _releaseAttempt(
-    _DownloadAttempt attempt, {
-    bool deleteFiles = false,
-  }) async {
-    attempt.deleteFiles |= deleteFiles;
-    final hash = attempt.hash;
-    if (hash == null) return;
-    try {
-      await torrents
-          .release(hash, attempt.owner, deleteFiles: attempt.deleteFiles)
-          .timeout(const Duration(seconds: 5));
-    } catch (error) {
-      _log.warning('Could not release ${attempt.owner}', error);
-    }
   }
 }

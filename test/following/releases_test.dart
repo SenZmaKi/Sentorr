@@ -143,4 +143,20 @@ void main() {
       false,
     );
   });
+
+  test('an air date counts once its day ends in US Pacific time', () {
+    const date = ImdbDate(year: 2026, month: 12, day: 13);
+    final aired = airDate(date)!;
+    // Midnight of the 14th in Kiribati (UTC+14) is still the 13th in the
+    // US, before the episode airs there.
+    expect(aired.isAfter(DateTime.utc(2026, 12, 13, 10)), isTrue);
+    // The 13th has ended in Los Angeles.
+    expect(aired, DateTime.utc(2026, 12, 14, 8));
+    expect(airDate(const ImdbDate(year: 2026, month: 12)), isNull);
+    // Month and year ends roll over.
+    expect(
+      airDate(const ImdbDate(year: 2026, month: 12, day: 31)),
+      DateTime.utc(2027, 1, 1, 8),
+    );
+  });
 }

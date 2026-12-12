@@ -189,6 +189,33 @@ void main() {
       expect(failed.copyWith(clearError: true).error, isNull);
     });
   });
+
+  test('a check that finds nothing clears the previous candidate', () {
+    final artifact = UpdateArtifact(
+      platform: 'android',
+      architecture: 'arm64',
+      url: Uri.parse('https://github.com/file.apk'),
+      fileName: 'file.apk',
+      sizeBytes: 1,
+      sha256: 'a' * 64,
+    );
+    final state = UpdateState(
+      phase: UpdatePhase.available,
+      release: AppRelease(
+        version: Version.parse('2.0.0'),
+        build: 1,
+        channel: 'stable',
+        mandatory: false,
+        notes: '',
+        artifacts: [artifact],
+      ),
+      artifact: artifact,
+    );
+    expect(state.copyWith(phase: UpdatePhase.idle).release, isNotNull);
+    final cleared = state.copyWith(phase: UpdatePhase.idle, clearRelease: true);
+    expect(cleared.release, isNull);
+    expect(cleared.artifact, isNull);
+  });
 }
 
 Map<String, dynamic> _artifactJson({

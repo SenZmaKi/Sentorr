@@ -176,7 +176,10 @@ class LibraryEntry {
       reason: _string(json['reason']),
       verifiedAt: DateTime.tryParse(_string(json['verifiedAt']) ?? '')
           ?.toLocal(),
-      bytes: _int(json['bytes']),
+      bytes: switch (_int(json['bytes'])) {
+        final bytes? when bytes > 0 => bytes,
+        _ => null,
+      },
     );
   }
 }

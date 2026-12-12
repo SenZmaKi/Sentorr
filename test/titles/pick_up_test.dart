@@ -343,4 +343,32 @@ void main() {
     expect(pick.item, isNull);
     expect(pick.season, 2);
   });
+
+  test(
+    'a saved caught-up of a running series sees a newly aired episode',
+    () async {
+      final repository = MemoryWatchHistory();
+      repository.nextEpisodes[nextEpisodeKey(_series.id, 2, 3)] = null;
+      final c = ProviderContainer(
+        overrides: [
+          ...watchListsOverrides(),
+          imdbRepositoryProvider.overrideWithValue(
+            FakeImdbRepository(
+              seasons: {
+                'tt2': [1, 2],
+              },
+              episodes: {
+                'tt2/2': [_episode(1), _episode(2), _episode(3), _episode(4)],
+              },
+            ),
+          ),
+          ...watchHistoryOverrides([_watching(3, progress: 1)], repository),
+          ...followedSeriesOverrides([_followed(3, 1)]),
+        ],
+      );
+      addTearDown(c.dispose);
+      final pick = await c.read(pickUpProvider(_series.id).future);
+      expect(pick!.item!.episode, 4);
+    },
+  );
 }

@@ -10,8 +10,8 @@ import '../watching/notifier.dart';
 import 'latest_episode.dart';
 import 'models.dart';
 import 'repository.dart';
+import 'marking.dart';
 import 'snapshot.dart';
-import 'season_watch.dart';
 
 final _log = Logger('sentorr.following');
 
@@ -149,102 +149,48 @@ class FollowedSeriesNotifier extends Notifier<List<FollowedSeries>> {
   /// elsewhere. Never moves an ordinary record back; one followed from its
   /// page takes [through] as where the viewer really is.
   Future<void> markWatched(ImdbTitle series, EpisodeNumber through) {
-    final known = _series.where((s) => s.id == series.id).firstOrNull;
-    if (known != null && !known.manual && known.seen(through)) {
-      return Future.value();
-    }
+    final next = markedWatched(
+      _find(series.id),
+      series,
+      through,
+      DateTime.now(),
+      _clock.next,
+    );
+    if (next == null) return Future.value();
     _log.info(
       'Marked ${series.title} (${series.id}) watched through '
       'S${through.season}E${through.episode}',
     );
-    final now = DateTime.now();
-    if (known != null && known.seasonWatches[through.season]?.through != null) {
-      final revision = _clock.next();
-      final restored = known
-          .copyWith(
-            watchedAt: now,
-            revision: revision,
-            seasonWatches: {
-              ...known.seasonWatches,
-              through.season: SeasonWatch(null, revision, now),
-            },
-          )
-          .watched(through, 1, now, revision: revision);
-      return _commit([restored, ..._without(series.id)]);
-    }
-    final next = known == null
-        ? FollowedSeries(
-            series: series,
-            reached: through,
-            progress: 1,
-            watchedAt: now,
-            revision: _clock.next(),
-          )
-        : known.manual
-        ? known.copyWith(
-            reached: through,
-            progress: 1,
-            watchedAt: now,
-            manual: false,
-            revision: _clock.next(),
-          )
-        : known.watched(through, 1, now, revision: _clock.next());
     return _commit([next, ..._without(series.id)]);
   }
 
   /// Marks the whole series seen, cancelling explicit season resets for sync.
   Future<void> markAllWatched(ImdbTitle series, EpisodeNumber? through) {
-    final known = _series.where((s) => s.id == series.id).firstOrNull;
-    if (through == null && known == null) return Future.value();
-    final now = DateTime.now();
-    final revision = _clock.next();
-    final next =
-        (known ??
-                FollowedSeries(
-                  series: series,
-                  reached: through!,
-                  progress: 1,
-                  watchedAt: now,
-                ))
-            .copyWith(
-              reached:
-                  through == null ||
-                      (known != null &&
-                          !known.manual &&
-                          compareEpisodes(known.reached, through) > 0)
-                  ? null
-                  : through,
-              progress: 1,
-              manual: false,
-              watchedAt: now,
-              revision: revision,
-              seasonWatches: {
-                if (known != null)
-                  for (final season in known.seasonWatches.keys)
-                    season: SeasonWatch(null, revision, now),
-              },
-            );
+    final next = markedAllWatched(
+      _find(series.id),
+      series,
+      through,
+      DateTime.now(),
+      _clock.next,
+    );
+    if (next == null) return Future.value();
     return _commit([next, ..._without(series.id)]);
   }
 
   /// Clears only [season], retaining the furthest episode and other seasons.
   Future<void> unmarkSeason(String seriesId, int season) {
-    final known = _series.where((s) => s.id == seriesId).firstOrNull;
-    if (known == null || known.manual || known.reached.season < season) {
-      return Future.value();
-    }
-    final now = DateTime.now();
-    final revision = _clock.next();
-    final next = known.copyWith(
-      watchedAt: now,
-      revision: revision,
-      seasonWatches: {
-        ...known.seasonWatches,
-        season: SeasonWatch(0, revision, now),
-      },
+    final next = unmarkedSeason(
+      _find(seriesId),
+      season,
+      DateTime.now(),
+      _clock.next,
     );
+    if (next == null) return Future.value();
     return _commit([next, ..._without(seriesId)]);
   }
+
+  FollowedSeries? _find(String seriesId) =>
+      _series.where((s) => s.id == seriesId).firstOrNull;
 
   Future<void> setNotify(String seriesId, bool on) => _change(
     seriesId,

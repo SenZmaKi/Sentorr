@@ -5,6 +5,7 @@ import '../shared/cleanup.dart';
 
 import 'package:bonsoir/bonsoir.dart';
 import 'package:logging/logging.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'identity.dart';
 import 'models.dart';
@@ -29,6 +30,10 @@ class LocalDiscovery {
 
   /// Service names to device ids, since a lost service carries only its name.
   final _names = <String, String>{};
+
+  /// The service name each nearby device was last resolved under, so losing
+  /// an older name (e.g. after a rename) keeps the newer resolution.
+  final _current = <String, String>{};
   BonsoirBroadcast? _broadcast;
   BonsoirDiscovery? _discovery;
   StreamSubscription<BonsoirDiscoveryEvent>? _events;
@@ -43,8 +48,9 @@ class LocalDiscovery {
     try {
       final discovery = _discovery = BonsoirDiscovery(type: _type);
       await discovery.initialize();
+      if (_stopped) return;
       _events = discovery.eventStream?.listen(
-        (e) => _onEvent(discovery, e),
+        (e) => onEvent(e, discovery),
         onError: (Object error) => _log.warning('Discovery failed', error),
       );
       await discovery.start();
@@ -97,12 +103,13 @@ class LocalDiscovery {
     }
   }
 
-  void _onEvent(BonsoirDiscovery discovery, BonsoirDiscoveryEvent event) {
+  @visibleForTesting
+  void onEvent(BonsoirDiscoveryEvent event, [BonsoirDiscovery? discovery]) {
     if (_stopped) return;
     switch (event) {
       case BonsoirDiscoveryServiceFoundEvent(:final service):
       case BonsoirDiscoveryServiceUpdatedEvent(:final service):
-        if (service.attributes['id'] != identity.id) {
+        if (discovery != null && service.attributes['id'] != identity.id) {
           service.resolve(discovery.serviceResolver);
         }
       case BonsoirDiscoveryServiceResolvedEvent(:final service):
@@ -110,6 +117,7 @@ class LocalDiscovery {
         final host = _pickHost(service.hostAddresses);
         if (id == null || id == identity.id || host == null) return;
         _names[service.name] = id;
+        _current[id] = service.name;
         _nearby[id] = NearbyDevice(
           id: id,
           name:
@@ -124,7 +132,9 @@ class LocalDiscovery {
         onChanged?.call(nearby);
       case BonsoirDiscoveryServiceLostEvent(:final service):
         final id = _names.remove(service.name);
-        if (id != null && _nearby.remove(id) != null) onChanged?.call(nearby);
+        if (id == null || _current[id] != service.name) return;
+        _current.remove(id);
+        if (_nearby.remove(id) != null) onChanged?.call(nearby);
       default:
     }
   }

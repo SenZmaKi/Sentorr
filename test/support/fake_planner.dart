@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:sentorr/library/budget.dart';
 import 'package:sentorr/library/models.dart';
 import 'package:sentorr/library/planner.dart';
 import 'package:sentorr/player/models.dart';
@@ -16,6 +17,9 @@ class FakePlanner implements DownloadPlanner {
   final planned = <String>[];
   final origins = <LibraryOrigin>[];
   Set<String> missing = {};
+
+  /// Ids that don't fit the download budget.
+  Set<String> overBudget = {};
 
   /// Torrents each download was given, null when it searched.
   final given = <TorrentCandidate?>[];
@@ -46,6 +50,7 @@ class FakePlanner implements DownloadPlanner {
     if (cancel?.isCancelled ?? false) throw cancel!.cancelError!;
     origins.add(origin);
     given.add(torrent);
+    if (overBudget.contains(item.id)) throw const DownloadBudgetFull();
     if (missing.contains(item.id)) {
       throw const DownloadPlanException('No exact torrent match to download.');
     }

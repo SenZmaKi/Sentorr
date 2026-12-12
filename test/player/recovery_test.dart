@@ -75,4 +75,16 @@ void main() {
       );
     },
   );
+
+  test(
+    'a malformed checkpoint is ignored instead of failing startup',
+    () async {
+      await recovery.store.file.writeAsString(
+        '{"version":1,"active":{"title":{"id":"tt1","title":"T"},'
+        '"positionMs":1,"durationMs":2,"updatedAt":5,"season":"x"}}',
+      );
+      final restarted = PlaybackRecovery(JsonFileStore(recovery.store.file));
+      expect(await restarted.load(), isNull);
+    },
+  );
 }

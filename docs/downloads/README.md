@@ -38,8 +38,8 @@ returns a job to its queue position. `reorder(id, newIndex)` uses the final
 zero-based position. `cancel` preserves files unless `deleteFiles: true`.
 Completion and failure release slots and holds. Failed jobs retry with
 `resume`. `clearHistory` removes terminal records, preserving files. Seeding
-can be disabled (default), indefinite, or limited by both ratio and time, with
-its own slots. Bandwidth, connections and discovery are engine settings,
+can be disabled, indefinite, or limited by both ratio and time (the default:
+ratio 2 and 24 hours), with its own slots. Bandwidth, connections and discovery are engine settings,
 shared with streaming.
 
 Queue state lives in `state/downloads.json`: job, info hash, status, seed start,

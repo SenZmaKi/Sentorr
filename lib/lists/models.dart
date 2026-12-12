@@ -1,4 +1,5 @@
 import '../imdb/models.dart';
+import '../shared/state_clock.dart';
 import '../watching/title_codec.dart';
 
 /// Where a movie or series stands with the viewer. Playing something moves
@@ -57,11 +58,13 @@ class ListEntry {
     final status = WatchStatus.byName(json['status']);
     if (title == null || at == null) return null;
     if (status == null && json['status'] != null) return null;
+    final revision = revisionFromJson(json['revision'], 'list entry');
+    if (revision == null) return null;
     return ListEntry(
       title: title,
       status: status,
       updatedAt: at.toLocal(),
-      revision: json['revision'] is int ? json['revision'] as int : 0,
+      revision: revision,
       rewatches: json['rewatches'] is int ? json['rewatches'] as int : 0,
     );
   }

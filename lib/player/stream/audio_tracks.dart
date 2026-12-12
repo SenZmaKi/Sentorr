@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
 
 import '../track_labels.dart';
@@ -95,7 +96,10 @@ class PlaybackAudio {
       if (generation != _generation || _applied != track.id) return;
       try {
         await player.setAudioTrack(track);
-      } on Object {
+      } on Object catch (error) {
+        Logger('sentorr.player.tracks').info(
+          'Could not select audio ${track.id} (${track.language}): $error',
+        );
         if (generation == _generation && _applied == track.id) {
           _applied = null;
         }

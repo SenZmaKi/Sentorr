@@ -1,12 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:path/path.dart' as p;
 import 'package:torrent_stream/torrent_stream.dart';
 
 import '../track_labels.dart';
 import '../../settings/playback_preferences.dart';
+
+final _log = Logger('sentorr.player.subtitles');
 
 class SubtitleDownload {
   const SubtitleDownload(
@@ -142,19 +145,25 @@ class PlaybackSubtitles extends ChangeNotifier {
 
     _updates = session.engine.states.listen(
       observe,
-      onError: (Object _) {
-        if (generation == _generation) _failDownloads();
+      onError: (Object error) {
+        if (generation != _generation) return;
+        _log.info('Subtitle downloads stopped: $error');
+        _failDownloads();
       },
     );
     final snapshot = session.engine.torrent(session.infoHash!);
     if (snapshot != null) observe([snapshot]);
+    // Fetched, not wanted: in a shared download folder they stay the
+    // stream's to evict rather than becoming the viewer's saved files.
     unawaited(
       session.engine
-          .want(session.infoHash!, session.owner, {
+          .fetch(session.infoHash!, session.owner, {
             for (final f in sidecars) f.index,
           })
-          .catchError((Object _) {
-            if (generation == _generation) _failDownloads();
+          .catchError((Object error) {
+            if (generation != _generation) return;
+            _log.info('Could not request subtitle files: $error');
+            _failDownloads();
           }),
     );
   }
@@ -355,8 +364,11 @@ class PlaybackSubtitles extends ChangeNotifier {
           }
         }
         notifyListeners();
-      } on Object {
+      } on Object catch (error) {
         if (generation != _generation || _applied != key) return;
+        _log.info(
+          'Could not show subtitles ${track.title ?? track.id}: $error',
+        );
         _applied = null;
         if (sidecar != null) {
           files = [

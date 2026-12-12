@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:sentorr/downloads/models.dart';
 import 'package:sentorr/downloads/queue.dart';
 import 'package:sentorr/downloads/repository.dart';
+import 'package:sentorr/downloads/torrents.dart';
 import 'package:sentorr/shared/persistence/json_file_store.dart';
 import 'package:test/test.dart';
 import 'package:torrent_stream/torrent_stream.dart';
@@ -163,11 +164,17 @@ void main() {
     () async {
       torrents.addGate = Completer<void>();
       final id = await enqueue();
-      await queue.cancel(id, deleteFiles: true);
+      // Not let go in time: reported, so nothing deletes files still open.
+      await expectLater(
+        queue.cancel(id, deleteFiles: true),
+        throwsA(isA<TorrentReleaseFailed>()),
+      );
       torrents.addGate!.complete();
       await settle();
       expect(torrents['a'].owners, isEmpty);
       expect(torrents['a'].deleted, isTrue);
+      // Released once the add returned, so cancelling again succeeds.
+      await queue.cancel(id);
       expect(torrents.metadataCalls, isEmpty);
       expect(queue.items.single.status, DownloadStatus.cancelled);
     },

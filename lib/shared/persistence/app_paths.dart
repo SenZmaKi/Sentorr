@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:logging/logging.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
@@ -101,7 +102,10 @@ class AppPaths {
       // The macOS sandbox hands out a link to the real folder; name that.
       if (folder == null || !await folder.exists()) return folder;
       return Directory(await folder.resolveSymbolicLinks());
-    } catch (_) {
+    } catch (error) {
+      Logger(
+        'sentorr.paths',
+      ).warning('No system downloads folder; downloading into app data', error);
       return null;
     }
   }

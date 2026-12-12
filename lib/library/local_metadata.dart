@@ -35,6 +35,10 @@ Future<Uint8List?> localMetadata(Ref ref, LibraryEntry entry) async {
     }
   }
   final resume = resumeFileOf(entry);
+  if (resume == null) {
+    _log.info('No resume state for invalid info hash ${entry.infoHash}');
+    return null;
+  }
   try {
     if (!await resume.exists()) return null;
     final data = metadataFromResume(await resume.readAsBytes(), entry.infoHash);
@@ -48,6 +52,12 @@ Future<Uint8List?> localMetadata(Ref ref, LibraryEntry entry) async {
   }
 }
 
-/// Where the torrent engine keeps [entry]'s torrent's resume state.
-File resumeFileOf(LibraryEntry entry) =>
-    File(p.join(entry.saveDirectory, '.${entry.infoHash}.resume'));
+/// A v1, v2 or base32 info hash: anything else, e.g. from a paired device,
+/// must not become part of a file name.
+final _hash = RegExp(r'^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64}|[A-Za-z2-7]{32})$');
+
+/// Where the torrent engine keeps [entry]'s torrent's resume state; null
+/// when its info hash is not one, so it cannot name a path.
+File? resumeFileOf(LibraryEntry entry) => _hash.hasMatch(entry.infoHash)
+    ? File(p.join(entry.saveDirectory, '.${entry.infoHash}.resume'))
+    : null;

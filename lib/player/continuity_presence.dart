@@ -1,7 +1,10 @@
-import 'dart:math';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'track_selection.dart';
@@ -142,18 +145,18 @@ void registerContinuityPlayer(Ref ref, PlaybackEngine engine) {
     final track = captions.embeddedTrack;
     String? data;
     if (captions.selected?.path case final path?) {
-      final file = File(path);
-      if (await file.length() <= 512 * 1024) data = await file.readAsString();
+      data = await readHandoffCaption(File(path));
     } else if (track?.data == true) {
       data = track!.id;
     } else if (track?.uri == true) {
       final uri = Uri.tryParse(track!.id);
       if (uri != null && (uri.scheme == 'file' || uri.scheme.isEmpty)) {
-        final file = uri.scheme == 'file' ? File.fromUri(uri) : File(track.id);
-        if (await file.length() <= 512 * 1024) data = await file.readAsString();
+        data = await readHandoffCaption(
+          uri.scheme == 'file' ? File.fromUri(uri) : File(track.id),
+        );
       }
     }
-    if (data != null && data.length > 512 * 1024) return null;
+    if (data != null && data.length > _captionLimit) return null;
     if ((await snapshot())?.id != session) {
       throw const SyncRefusal('Playback has changed');
     }
@@ -180,4 +183,24 @@ void registerContinuityPlayer(Ref ref, PlaybackEngine engine) {
       host.caption = null;
     }
   });
+}
+
+const _captionLimit = 512 * 1024;
+
+/// Null when the file is gone, unreadable or too large to hand off. Subtitle
+/// files are often not UTF-8, so undecodable bytes are replaced, not fatal.
+@visibleForTesting
+Future<String?> readHandoffCaption(File file) async {
+  final log = Logger('sentorr.continuity');
+  try {
+    final size = await file.length();
+    if (size > _captionLimit) {
+      log.info('Not handing off captions: $size bytes is over the limit');
+      return null;
+    }
+    return utf8.decode(await file.readAsBytes(), allowMalformed: true);
+  } on FileSystemException catch (error) {
+    log.info('Not handing off captions: ${error.message} (${error.path})');
+    return null;
+  }
 }

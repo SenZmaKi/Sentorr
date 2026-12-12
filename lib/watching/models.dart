@@ -1,4 +1,5 @@
 import '../imdb/models.dart';
+import '../shared/state_clock.dart';
 import '../library/models.dart';
 import '../player/models.dart';
 import '../torrents/models.dart';
@@ -95,6 +96,8 @@ class WatchEntry {
     if (title == null || position is! int || duration is! int || at == null) {
       return null;
     }
+    final revision = revisionFromJson(json['revision'], 'watch entry');
+    if (revision == null) return null;
     return WatchEntry(
       title: title,
       series: titleFromJson(json['series']),
@@ -104,7 +107,7 @@ class WatchEntry {
       duration: Duration(milliseconds: duration),
       updatedAt: at.toLocal(),
       release: releaseFromJson(json['release']),
-      revision: json['revision'] is int ? json['revision'] as int : 0,
+      revision: revision,
     );
   }
 }

@@ -59,4 +59,16 @@ void main() {
     expect(reads, 1);
     expect(diagnostics.values, isEmpty);
   });
+
+  test('a failing engine readout still publishes native values', () async {
+    final diagnostics = PlaybackDiagnostics(
+      (_) async => '1',
+      engine: () async => throw StateError('session closed'),
+    );
+    await Future<void>.delayed(Duration.zero);
+    await diagnostics.sample();
+    expect(diagnostics.values['video-codec'], '1');
+    expect(diagnostics.torrent, isNull);
+    diagnostics.dispose();
+  });
 }

@@ -88,4 +88,48 @@ void main() {
       expect(container.read(sourceDirectoryProvider).version, 2);
     },
   );
+
+  test('an expired cache does not reopen older signed directories', () async {
+    final root = await Directory.systemTemp.createTemp('sentorr-directory-');
+    final paths = await AppPaths.initialize(rootDirectory: root);
+    await paths.sourceDirectoryFetchStateFile.writeAsString(
+      jsonEncode({'eTag': 'v5', 'version': 5}),
+    );
+    final network = NetworkClient(http2: false, logging: false);
+    network.dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (o, h) => h.resolve(
+          Response(
+            requestOptions: o,
+            statusCode: 200,
+            data: jsonEncode({'version': 3}),
+          ),
+        ),
+      ),
+    );
+    final container = ProviderContainer(
+      overrides: [
+        appPathsProvider.overrideWithValue(paths),
+        networkClientProvider.overrideWithValue(network),
+        sourceDirectoryProvider.overrideWith(
+          () => SourceDirectoryController(
+            decode: (envelope) async => SourceDirectory(
+              (jsonDecode(envelope) as Map)['version'] as int,
+              DateTime.now().add(const Duration(days: 1)),
+              SourceDirectory.defaults().endpoints,
+            ),
+          ),
+        ),
+      ],
+    );
+    addTearDown(() async {
+      container.dispose();
+      await network.close();
+      await root.delete(recursive: true);
+    });
+    final controller = container.read(sourceDirectoryProvider.notifier);
+    await controller.initialize();
+    await controller.waitForRefresh();
+    expect(container.read(sourceDirectoryProvider).version, 0);
+  });
 }

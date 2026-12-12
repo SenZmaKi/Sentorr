@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:pub_semver/pub_semver.dart';
 
 import 'restore.dart';
 
@@ -25,6 +25,12 @@ const _channel = String.fromEnvironment(
   'UPDATE_CHANNEL',
   defaultValue: 'stable',
 );
+const _channels = _channel == 'nightly'
+    ? {'nightly'}
+    : _channel == 'prerelease'
+    ? {'stable', 'prerelease'}
+    : {'stable'};
+final _log = Logger('sentorr.updates');
 
 class UpdateController extends Notifier<UpdateState> {
   final _mac = const MacOsUpdateBridge();
@@ -82,11 +88,7 @@ class UpdateController extends Notifier<UpdateState> {
         ),
         currentVersion: info.version,
         currentBuild: state.currentBuild,
-        channels: _channel == 'nightly'
-            ? const {'nightly'}
-            : _channel == 'prerelease'
-            ? const {'stable', 'prerelease'}
-            : const {'stable'},
+        channels: _channels,
       );
       if (_disposed) return;
       if (restored != null) {
@@ -99,7 +101,8 @@ class UpdateController extends Notifier<UpdateState> {
       }
       await _repository.clearPrepared();
       await check(userInitiated: false);
-    } catch (error) {
+    } catch (error, stack) {
+      _log.warning('Update setup failed', error, stack);
       if (!_disposed) {
         state = state.copyWith(
           phase: UpdatePhase.failed,
@@ -118,6 +121,14 @@ class UpdateController extends Notifier<UpdateState> {
         await _mac.check();
         return;
       }
+      if (state.currentVersion.isEmpty) {
+        // A check from the UI can beat initialize() to the version.
+        final info = await PackageInfo.fromPlatform();
+        state = state.copyWith(
+          currentVersion: info.version,
+          currentBuild: int.tryParse(info.buildNumber) ?? 0,
+        );
+      }
       final manifest = await UpdateManifestRepository(
         paths: ref.read(appPathsProvider),
         dio: ref.read(networkClientProvider).dio,
@@ -126,23 +137,34 @@ class UpdateController extends Notifier<UpdateState> {
       final candidate = manifest.latestCompatible(
         currentVersion: state.currentVersion,
         currentBuild: state.currentBuild,
-        channels: _channel == 'nightly'
-            ? const {'nightly'}
-            : _channel == 'prerelease'
-            ? const {'stable', 'prerelease'}
-            : const {'stable'},
+        channels: _channels,
       );
+      if (candidate == null) {
+        _log.fine('No newer $_channels release than ${state.currentVersion}');
+      } else {
+        _log.info(
+          'Update ${candidate.release.displayVersion} '
+          '(${candidate.release.channel}) is available',
+        );
+      }
+      // A pulled release must not linger for retry() to download.
       state = state.copyWith(
         phase: candidate == null ? UpdatePhase.idle : UpdatePhase.available,
         release: candidate?.release,
         artifact: candidate?.artifact,
+        clearRelease: candidate == null,
         clearError: true,
       );
       if (candidate != null &&
           ref.read(settingsProvider).updates.automaticallyDownload) {
         Future.microtask(download);
       }
-    } catch (error) {
+    } catch (error, stack) {
+      _log.warning(
+        'Update check failed (${userInitiated ? 'manual' : 'automatic'})',
+        error,
+        stack,
+      );
       if (!_disposed) {
         state = state.copyWith(
           phase: userInitiated ? UpdatePhase.failed : UpdatePhase.idle,
@@ -193,8 +215,14 @@ class UpdateController extends Notifier<UpdateState> {
           platformPrepared: false,
         ),
       );
+      _log.info('Update ${release.displayVersion} downloaded and verified');
       state = state.copyWith(phase: UpdatePhase.ready);
-    } catch (error) {
+    } catch (error, stack) {
+      if (error is DioException && CancelToken.isCancel(error)) {
+        _log.info('Update download cancelled');
+      } else {
+        _log.warning('Update download failed', error, stack);
+      }
       if (!_disposed) {
         state = state.copyWith(
           phase: (error is DioException && CancelToken.isCancel(error))
@@ -238,8 +266,10 @@ class UpdateController extends Notifier<UpdateState> {
       if (disposition == UpdateInstallDisposition.externalInstallerOpened) {
         state = state.copyWith(phase: UpdatePhase.ready);
       }
+      _log.info('Update installer handed off: ${disposition.name}');
       return disposition;
-    } catch (error) {
+    } catch (error, stack) {
+      _log.warning('Update install failed', error, stack);
       state = state.copyWith(
         phase: UpdatePhase.failed,
         error: error.toString(),
@@ -261,27 +291,6 @@ class UpdateController extends Notifier<UpdateState> {
 
   void _macEvent(Map<String, Object?> event) {
     if (_disposed) return;
-    final phase = UpdatePhase.values.firstWhere(
-      (p) => p.name == event['phase'],
-      orElse: () => UpdatePhase.idle,
-    );
-    final version = event['version'] as String?;
-    state = state.copyWith(
-      phase: phase,
-      release: version == null
-          ? null
-          : AppRelease(
-              version: Version.parse(version),
-              build: int.tryParse(event['build'].toString()) ?? 0,
-              channel: _channel,
-              mandatory: false,
-              notes: event['notes'] as String? ?? '',
-              artifacts: const [],
-            ),
-      bytesReceived: (event['bytesReceived'] as num?)?.toInt() ?? 0,
-      totalBytes: (event['totalBytes'] as num?)?.toInt() ?? 0,
-      error: event['error'] as String?,
-      clearError: event['error'] == null,
-    );
+    state = applyMacUpdateEvent(state, event, channel: _channel);
   }
 }

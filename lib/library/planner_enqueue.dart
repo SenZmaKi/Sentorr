@@ -78,11 +78,7 @@ extension _EnqueueDownload on DownloadPlanner {
               : "This torrent doesn't contain a playable video.",
         );
       }
-      final layout = layoutFor(
-        item,
-        _ref.read(downloadsDirectoryProvider),
-        file.path,
-      );
+      final layout = layoutFor(item, _rootFor(release), file.path);
       if (storage == TorrentStorage.cached &&
           p.equals(
             p.normalize(p.absolute(directory!)),
@@ -93,13 +89,19 @@ extension _EnqueueDownload on DownloadPlanner {
         );
       }
       final budget = _ref.read(downloadBudgetProvider);
-      await budget.hold(item, file.length, origin, cancel: cancel);
       final String id;
       try {
+        // Waiting behind another download's budget question stops on
+        // cancel; room held as it does is released below.
+        await whilePlanning(
+          budget.hold(item, file.length, origin, cancel: cancel),
+          cancel,
+        );
         cancel?.throwIfCancellationRequested();
         id = await _ref
             .read(downloadQueueProvider)
             .enqueue(
+              cancelled: () => cancel?.isCancelled ?? false,
               TorrentDownloadJob(
                 title: item.label,
                 batchId: item.series == null || item.season == null
@@ -112,6 +114,11 @@ extension _EnqueueDownload on DownloadPlanner {
                 renamedFiles: {file.index: layout.name},
                 background: origin != LibraryOrigin.manual,
               ),
+            )
+            // Cancelled while the queue was busy: report it as cancelled.
+            .catchError(
+              (Object _) => throw cancel!.cancelError!,
+              test: (error) => error is EnqueueCancelled,
             );
         await _ref
             .read(libraryProvider.notifier)
@@ -159,4 +166,38 @@ extension _EnqueueDownload on DownloadPlanner {
       await engine.release(hash, planner);
     }
   }
+
+  String _rootFor(TorrentRelease release) => saveRootFor(
+    release,
+    root: _ref.read(downloadsDirectoryProvider),
+    library: _ref.read(libraryProvider),
+    downloads: _ref.read(downloadQueueProvider).items,
+  );
+}
+
+/// The Downloads folder [release] is saved under: the one its active
+/// download of another file uses, since a torrent has one save folder,
+/// else [root]. Changing the folder mid-pack keeps the pack whole.
+String saveRootFor(
+  TorrentRelease release, {
+  required String root,
+  required List<LibraryEntry> library,
+  required List<DownloadItem> downloads,
+}) {
+  final hash = release.infoHash.toLowerCase();
+  final byId = {for (final d in downloads) d.id: d};
+  for (final entry in library) {
+    if (entry.infoHash.toLowerCase() != hash) continue;
+    final download = byId[entry.downloadId];
+    if (download == null || download.status.isTerminal) continue;
+    final existing = p.dirname(entry.saveDirectory);
+    if (!p.equals(existing, root)) {
+      _log.info(
+        'Saving ${release.name} to $existing, where its download already '
+        'is, rather than $root',
+      );
+    }
+    return existing;
+  }
+  return root;
 }

@@ -145,6 +145,26 @@ class EngineCore {
     publish();
   }
 
+  Future<void> fetch(String hash, String owner, Set<int> files) async {
+    final entry = _entry(hash);
+    await entry.lifetime.wait(entry.ready.future);
+    if (files.any((i) => i < 0 || i >= entry.files.length)) {
+      throw ArgumentError('Unknown file index');
+    }
+    final holder = entry.owners[owner] ?? (throw StateError('Not an owner'));
+    holder.sidecars
+      ..clear()
+      ..addAll(files);
+    if (entry.storage == TorrentStorage.kept) {
+      for (final index in files) {
+        if (entry.owners.values.any((o) => o.wanted.contains(index))) continue;
+        await entry.streamFiles.record(index, entry.files[index].path);
+      }
+    }
+    await entry.applyWanted((ready) => waitUntil(entry.lifetime, ready));
+    publish();
+  }
+
   Future<void> pause(String hash, String owner, bool paused) async {
     final entry = _entry(hash);
     final holder = entry.owners[owner] ?? (throw StateError('Not an owner'));

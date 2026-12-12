@@ -47,6 +47,39 @@ void main() {
     expect(await container.read(fetch.future), 2);
   });
 
+  test('providers that recovered on their own are not reloaded', () async {
+    var reachable = false;
+    var calls = 0;
+    final reloader = ReconnectReloader();
+    final fetch = FutureProvider<int>((ref) async {
+      calls++;
+      if (!reachable) throw _unanswered;
+      return calls;
+    });
+    final container = ProviderContainer(
+      observers: [reloader],
+      retry: (_, _) => null,
+      overrides: [
+        internetProbeProvider.overrideWithValue(() async => reachable),
+      ],
+    );
+    addTearDown(container.dispose);
+    reloader.attach(container);
+    container.listen(fetch, (_, _) {});
+    await container.read(onlineProvider.notifier).check();
+    await expectLater(container.read(fetch.future), throwsA(anything));
+    reachable = true;
+    container.invalidate(fetch);
+    expect(await container.read(fetch.future), 2);
+
+    expect(container.read(onlineProvider), isFalse);
+    await container.read(onlineProvider.notifier).check();
+    await Future<void>.delayed(Duration.zero);
+    expect(container.read(onlineProvider), isTrue);
+    expect(await container.read(fetch.future), 2);
+    expect(calls, 2);
+  });
+
   test('renditions list the other sizes of an image, nearest first', () {
     const url = 'https://m.media-amazon.com/images/M/a._V1_QL75_UX720_.jpg';
     final others = imdbImageRenditions(url);

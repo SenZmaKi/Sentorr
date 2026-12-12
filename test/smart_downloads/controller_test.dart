@@ -16,6 +16,7 @@ import 'package:sentorr/player/models.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/settings/notifier.dart';
 import 'package:sentorr/shared/persistence/json_file_store.dart';
+import 'package:sentorr/smart_downloads/backoff.dart';
 import 'package:sentorr/smart_downloads/controller.dart';
 import 'package:sentorr/smart_downloads/dismissals.dart';
 import 'package:sentorr/smart_downloads/models.dart';
@@ -260,5 +261,42 @@ void main() {
         .update((s) => s.copyWith(smart: s.smart.copyWith(enabled: false)));
     await c.read(smartDownloadsProvider).refill();
     expect(planner.planned, ['tt11']);
+  });
+
+  test('a failed pick is tried again on a later run after a wait', () async {
+    final c = container(target: 90);
+    final smart = c.read(smartDownloadsProvider);
+    var clock = DateTime(2026);
+    smart.now = () => clock;
+    planner.missing = {'tt11'};
+    await smart.refill();
+    expect(smartIds(c), ['tt12'], reason: 'the next pick stands in');
+    await smart.clear();
+    // Still waiting: not searched again on the very next run.
+    planner.missing = {};
+    await smart.refill();
+    expect(smartIds(c), ['tt12']);
+    expect(planner.planned, ['tt12', 'tt12']);
+    await smart.clear();
+    clock = clock.add(PickBackoff.first);
+    await smart.refill();
+    expect(smartIds(c), ['tt11'], reason: 'retried once the wait is over');
+  });
+
+  test('backoff waits longer after each failure, up to a cap', () {
+    var clock = DateTime(2026);
+    final backoff = PickBackoff(now: () => clock);
+    expect(backoff.waiting('a'), isFalse);
+    expect(backoff.failed('a'), PickBackoff.first);
+    expect(backoff.waiting('a'), isTrue);
+    expect(backoff.failed('a'), PickBackoff.first * 2);
+    for (var i = 0; i < 20; i++) {
+      backoff.failed('a');
+    }
+    expect(backoff.failed('a'), PickBackoff.longest);
+    clock = clock.add(PickBackoff.longest);
+    expect(backoff.waiting('a'), isFalse);
+    backoff.succeeded('a');
+    expect(backoff.failed('a'), PickBackoff.first);
   });
 }

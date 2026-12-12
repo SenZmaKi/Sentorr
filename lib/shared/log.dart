@@ -72,7 +72,9 @@ Future<void> configureFileLogging(Directory logsDirectory) async {
     }
     _logWriter = _AsyncLogWriter(file: file, initialSize: fileSize);
     if (kDebugMode) debugPrint('Log file: ${file.path}');
-  } catch (_) {
+  } catch (error) {
+    // The file log is unusable; stdout/logcat still carry every record.
+    debugPrint('File logging disabled: $error');
     _logWriter = null;
   }
 }
@@ -135,11 +137,12 @@ class _AsyncLogWriter {
         await file.writeAsBytes(batch.takeBytes(), mode: FileMode.append);
         _fileSize += batchLength;
       }
-    } catch (_) {
+    } catch (error) {
       // Logging must never break app startup or network requests. Disable a
       // failed writer so a burst of logs cannot repeatedly hit a bad path.
       _pending.clear();
       _disabled = true;
+      debugPrint('File logging stopped: $error');
     } finally {
       _isDraining = false;
       final idle = _idleCompleter;

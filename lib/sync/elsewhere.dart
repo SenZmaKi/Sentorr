@@ -42,14 +42,21 @@ class Elsewhere {
   bool operator ==(Object other) =>
       other is Elsewhere &&
       other.deviceId == deviceId &&
+      other.device == device &&
       other.item.id == item.id &&
       other.download?.transfer == download?.transfer &&
       other._percent == _percent &&
       other._file == _file;
 
   @override
-  int get hashCode =>
-      Object.hash(deviceId, item.id, download?.transfer, _percent, _file);
+  int get hashCode => Object.hash(
+    deviceId,
+    device,
+    item.id,
+    download?.transfer,
+    _percent,
+    _file,
+  );
 
   /// What identifies the finished file a copy or playback asks for.
   Object? get _file => switch (media) {

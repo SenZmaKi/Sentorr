@@ -59,12 +59,14 @@ class MediaFinder {
       () async =>
           peers ? await _ref.read(peerPlaybackProvider)(item, excluded) : null,
     );
+    late final cached = _optional(
+      () => _ref.read(cachedPlaybackProvider)(item),
+    );
     return SourceLookup(
       local: () => _optional(() async {
         final local = offlineSourceFor(_ref, item);
         if (local != null && local is! PeerFile) return local;
-        final cached = await _ref.read(cachedPlaybackProvider)(item);
-        if (cached == null) return null;
+        if (await cached == null) return null;
         // A paired device's finished file beats a partial stream cache.
         if (await peer case PeerFile(buffered: false)) {
           _log.info('${item.id}: a paired device has it; skipping the cache');

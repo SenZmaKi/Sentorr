@@ -166,6 +166,9 @@ class TorrentSearchResult {
   /// A failed source is distinct from a successful search with no matches.
   final List<SourceFailure> failures;
   final List<SourceSearchDiagnostics> diagnostics;
+
+  /// Some source answered from an old cached search while offline.
+  bool get stale => diagnostics.any((d) => d.stale);
 }
 
 enum SourceSearchStatus { succeeded, failed, unsupported }
@@ -177,9 +180,14 @@ class SourceSearchDiagnostics {
     this.acceptedCount = 0,
     Map<TorrentRejection, int> rejected = const {},
     this.failure,
+    this.stale = false,
   }) : rejected = Map.unmodifiable(rejected);
   final TorrentSourceId source;
   final SourceSearchStatus status;
+
+  /// Answered from a cached search, possibly old, because the source was
+  /// unreachable.
+  final bool stale;
   final int acceptedCount;
   final Map<TorrentRejection, int> rejected;
   final SourceFailure? failure;

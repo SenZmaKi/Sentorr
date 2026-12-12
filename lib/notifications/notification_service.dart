@@ -154,14 +154,16 @@ class NotificationService {
     return granted ?? true;
   }
 
-  Future<void> showNewEpisode({
+  /// Whether the notification was shown; false when not permitted, so the
+  /// caller can tell the viewer again later.
+  Future<bool> showNewEpisode({
     required String seriesId,
     required String title,
     required String body,
   }) async {
     if (!await requestPermission()) {
       _log.info('Skipped notification for $seriesId: not permitted');
-      return;
+      return false;
     }
     _log.info('Showing notification for $seriesId: $body');
     await _plugin.show(
@@ -183,6 +185,7 @@ class NotificationService {
       ),
       payload: SeriesTarget(seriesId).payload,
     );
+    return true;
   }
 
   /// A download or season finished or failed; [key] replaces an earlier

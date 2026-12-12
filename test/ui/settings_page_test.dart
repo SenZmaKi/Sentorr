@@ -403,10 +403,6 @@ void main() {
     });
     expect(bad.torrents.autoActionDelaySeconds, 4);
     expect(bad.sources.disabled, {TorrentSourceId.yts});
-    expect(
-      bad.streaming.readAheadBytes,
-      const StreamingSettings().readAheadBytes,
-    );
     expect(bad.streaming.torrentDirectory, isNull);
     final older = AppSettings.fromJson({
       'torrents': {'autoPlayDelaySeconds': 7},

@@ -98,7 +98,9 @@ class MediaProxy {
           response.statusCode = HttpStatus.badGateway;
           await response.close();
         } catch (_) {
-          // A seek can close the player socket before headers are written.
+          // Bytes already went out: only dropping the connection tells the
+          // player the read failed, rather than leaving it waiting.
+          _abort(response);
         }
       }
     } catch (error) {
@@ -109,15 +111,20 @@ class MediaProxy {
       } else {
         _log.info('Peer media read failed: $error');
       }
-      try {
-        (await response.detachSocket(writeHeaders: false)).destroy();
-      } catch (_) {
-        // Already gone.
-      }
+      _abort(response);
     } finally {
       cancellation.cancel();
     }
   }
 
   Future<void> close() async => _server?.close(force: true);
+}
+
+/// Destroys the player's connection, whether or not headers were sent.
+void _abort(HttpResponse response) {
+  try {
+    response.deadline = Duration.zero;
+  } catch (_) {
+    // Already gone.
+  }
 }

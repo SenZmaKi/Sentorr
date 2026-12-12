@@ -49,12 +49,21 @@ final moreLikeSeedProvider = Provider<ImdbTitle?>((ref) {
 final moreLikeProvider = FutureProvider<List<ImdbTitle>>((ref) async {
   final seed = ref.watch(moreLikeSeedProvider);
   if (seed == null) return const [];
+  // Watching something new leaves it out of the row; the repeat request is
+  // answered from the HTTP cache.
+  final known = ref
+      .watch(
+        _watchedProvider.select(
+          (l) => ([for (final t in l) t.id]..sort()).join(','),
+        ),
+      )
+      .split(',')
+      .toSet();
   final cancel = CancelToken();
   ref.onDispose(cancel.cancel);
   final page = await ref
       .watch(imdbRepositoryProvider)
       .getRecommendations(seed.id, limit: 24, cancelToken: cancel);
-  final known = {for (final t in ref.read(_watchedProvider)) t.id};
   return [
     for (final t in page.items)
       if (!known.contains(t.id)) t,

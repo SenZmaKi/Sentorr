@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../imdb/models.dart';
 import '../settings/notifier.dart';
+import '../settings/playback_preferences.dart';
 import '../sync/continuity/session.dart';
 import 'engine.dart';
 import 'session.dart';
@@ -27,7 +29,44 @@ class ContinuityPlayback {
       ref.read(playerSessionProvider)?.current?.id == _itemId &&
       (_generation == null || _engine?.streaming.generation == _generation);
 
+  /// Applies the source device's volume, speed and tracks, and puts back
+  /// this device's own if the handoff fails before playback moves here.
   Future<void> prepare(ContinuitySession session, PeerFile source) async {
+    final settings = session.settings;
+    final notifier = ref.read(settingsProvider.notifier);
+    final previous = ref.read(settingsProvider).streaming.playback;
+    PlaybackPreferences? applied;
+    try {
+      await _prepare(session, source, (playback) => applied = playback);
+    } catch (_) {
+      // Unless the viewer changed them since.
+      if (settings != null &&
+          applied != null &&
+          ref.mounted &&
+          identical(ref.read(settingsProvider).streaming.playback, applied)) {
+        await notifier
+            .update(
+              (s) => s.copyWith(
+                streaming: s.streaming.copyWith(playback: previous),
+              ),
+            )
+            .catchError((Object error, StackTrace stack) {
+              Logger('sentorr.continuity').warning(
+                'Could not restore playback settings after a failed handoff',
+                error,
+                stack,
+              );
+            });
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _prepare(
+    ContinuitySession session,
+    PeerFile source,
+    void Function(PlaybackPreferences) applied,
+  ) async {
     if (ref.read(playerSessionProvider) != null) {
       throw StateError('Close the current player before continuing here.');
     }
@@ -55,6 +94,7 @@ class ContinuityPlayback {
               ),
             ),
           );
+      if (ref.mounted) applied(ref.read(settingsProvider).streaming.playback);
       if (!ref.mounted || ref.read(playerSessionProvider) != null) {
         throw StateError('Handoff cancelled');
       }

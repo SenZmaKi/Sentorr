@@ -52,7 +52,8 @@ void main() {
     'a paired device\'s finished file wins over a partial stream cache',
     () async {
       final peer = PeerFile(Uri.parse('http://127.0.0.1/t/d/tt1'), 'Phone');
-      expect(await _resolve(peer), same(peer));
+      final found = await _resolve(peer) as PeerFile;
+      expect(found.url, peer.url);
     },
   );
 

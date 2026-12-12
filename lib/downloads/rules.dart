@@ -7,7 +7,9 @@ import 'package:torrent_stream/torrent_stream.dart';
 import 'models.dart';
 
 /// [job]'s files by index: its selection, or every non-padding file.
-/// Throws when the selection or renames name files the torrent lacks.
+/// Throws when the selection or renames name files the torrent lacks, or a
+/// rename names a file outside the selection: renames apply to the whole
+/// shared torrent, so they may only move this job's own files.
 Map<int, TorrentStreamFile> chooseFiles(
   TorrentDownloadJob job,
   List<TorrentStreamFile> files,
@@ -21,7 +23,9 @@ Map<int, TorrentStreamFile> chooseFiles(
       : job.selectedFileIndices;
   if (indices.isEmpty ||
       indices.any((i) => byIndex[i] == null || byIndex[i]!.isPadFile) ||
-      job.renamedFiles.keys.any((i) => byIndex[i] == null)) {
+      job.renamedFiles.keys.any(
+        (i) => byIndex[i] == null || !indices.contains(i),
+      )) {
     throw ArgumentError('Invalid torrent file selection');
   }
   return {for (final i in indices) i: byIndex[i]!};

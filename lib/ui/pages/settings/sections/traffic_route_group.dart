@@ -39,7 +39,10 @@ class TrafficRouteGroup extends ConsumerWidget {
         SettingsTile(
           icon: Icons.vpn_lock_outlined,
           title: 'VPN interface',
-          subtitle: n.networkInterface == null
+          subtitle: n.interfaceUnreadable
+              ? 'The saved interface was unreadable; torrents are blocked '
+                    'until you choose one'
+              : n.networkInterface == null
               ? 'Torrents use any connection'
               : 'Torrents stop while ${n.networkInterface} is down',
           keywords: 'vpn interface bind kill switch leak network adapter',
@@ -55,7 +58,10 @@ class TrafficRouteGroup extends ConsumerWidget {
         SettingsTile(
           icon: Icons.shield_outlined,
           title: 'Proxy',
-          subtitle: proxy.enabled
+          subtitle: proxy.unreadable
+              ? 'The saved proxy type was unreadable; torrents are blocked '
+                    'until you choose one'
+              : proxy.enabled
               ? 'Torrents stop while the proxy is unreachable'
               : 'Connect to peers directly',
           keywords: 'proxy socks socks5 socks4 http vpn',
@@ -155,6 +161,9 @@ class _DevicePicker extends ConsumerWidget {
           options: options,
           labelOf: (name) {
             if (name == null) return 'Any';
+            if (name == NetworkSettings.unreadableInterface) {
+              return 'Unreadable';
+            }
             final device = byName[name];
             return device == null ? '$name (down)' : name;
           },

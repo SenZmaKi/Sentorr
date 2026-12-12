@@ -207,6 +207,55 @@ void main() {
     expect(loaded.series?.canHaveEpisodes, isTrue);
   });
 
+  test('a record with a mistyped field is skipped, not the history', () async {
+    final dir = await Directory.systemTemp.createTemp('sentorr-history-');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = JsonFileStore(File('${dir.path}/history.json'));
+    final good = WatchEntry.of(
+      _episode(3),
+      position: const Duration(minutes: 7),
+      duration: _hour,
+    ).toJson();
+    final bad = {...good, 'season': '1'};
+    await store.write({
+      'version': 2,
+      'nextEpisodes': {'tt2/1/3': bad, 'tt2/1/4': null},
+      'caughtUpAt': {'tt2/1/4': DateTime.now().toUtc().toIso8601String()},
+      'entries': [bad, good],
+    });
+    final repository = WatchHistoryRepository(store);
+    final loaded = await repository.load();
+    expect(loaded.single.id, 'tt23');
+    expect(repository.nextEpisodes.containsKey('tt2/1/3'), isFalse);
+    expect(repository.nextEpisodes.containsKey('tt2/1/4'), isTrue);
+  });
+
+  test('a caught-up next episode is checked again after a while', () async {
+    final dir = await Directory.systemTemp.createTemp('sentorr-history-');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = JsonFileStore(File('${dir.path}/history.json'));
+    final old = DateTime.now().subtract(
+      WatchHistoryRepository.caughtUpExpiry + const Duration(hours: 1),
+    );
+    await store.write({
+      'version': 2,
+      'nextEpisodes': {'tt2/1/8': null, 'tt2/1/9': null, 'tt3/1/1': null},
+      'caughtUpAt': {
+        'tt2/1/8': old.toUtc().toIso8601String(),
+        'tt2/1/9': DateTime.now().toUtc().toIso8601String(),
+      },
+      'entries': <Object>[],
+    });
+    final repository = WatchHistoryRepository(store);
+    await repository.load();
+    // Stale and legacy (untimed) results are dropped; a fresh one stays.
+    expect(repository.nextEpisodes.keys, ['tt2/1/9']);
+    await repository.save(const []);
+    final reopened = WatchHistoryRepository(store);
+    await reopened.load();
+    expect(reopened.nextEpisodes.keys, ['tt2/1/9']);
+  });
+
   test(
     'a later episode blocks earlier ones, including newer rewatches',
     () async {

@@ -111,4 +111,16 @@ void main() {
     discord.send(2, {'code': 4000, 'message': 'Invalid Client ID'});
     expect(await connecting, isNull);
   }, skip: Platform.isWindows);
+
+  test('an oversized frame gives no connection', () async {
+    final frames = StreamIterator(discord.received.stream);
+    final connecting = DiscordIpc.connect('123', paths: [path]);
+    await frames.moveNext();
+    final header = ByteData(8)
+      ..setUint32(0, 1, Endian.little)
+      ..setUint32(4, 0xFFFFFFF0, Endian.little);
+    discord._socket!.add(header.buffer.asUint8List());
+    // Refused at once rather than after the read timeout.
+    expect(await connecting.timeout(const Duration(seconds: 2)), isNull);
+  }, skip: Platform.isWindows);
 }

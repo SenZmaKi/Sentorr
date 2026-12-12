@@ -72,6 +72,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
       !PictureInPicture.instance.systemControls;
 
   bool _canAutoplay() =>
+      !ref.read(sleepTimerProvider.notifier).holdsAutoplay &&
       (!_recoveryPaused ||
           ref.read(playerSessionProvider)?.autoplay != false) &&
       (!_pauseOnFocusLoss ||

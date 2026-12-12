@@ -229,4 +229,29 @@ void main() {
       controller.dispose();
     },
   );
+
+  testWidgets('a target skipped while playback was busy is retried', (
+    tester,
+  ) async {
+    final extractor = FakeExtractor();
+    var allowed = false;
+    final controller = PreviewController(
+      source: () => 'local',
+      allowed: () => allowed,
+      extractor: extractor,
+    );
+    controller.request(const Duration(seconds: 10));
+    await tester.pump(const Duration(milliseconds: 181));
+    expect(extractor.calls, isEmpty);
+    allowed = true;
+    controller.request(const Duration(seconds: 11));
+    await tester.pump(const Duration(milliseconds: 181));
+    expect(extractor.calls, hasLength(1));
+    extractor.pending.last.complete(Uint8List.fromList([1]));
+    await tester.pump();
+    controller.request(const Duration(seconds: 12));
+    await tester.pump(const Duration(milliseconds: 181));
+    expect(extractor.calls, hasLength(1));
+    controller.dispose();
+  });
 }

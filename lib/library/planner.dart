@@ -11,6 +11,7 @@ import 'package:torrent_stream/torrent_stream.dart';
 import '../downloads/manager.dart';
 import '../downloads/models.dart';
 import '../downloads/queue.dart';
+import '../downloads/torrents.dart';
 import '../player/models.dart';
 import '../player/stream/file_choice.dart';
 import '../player/stream/session_config.dart';
@@ -20,6 +21,7 @@ import '../player/torrent_search.dart';
 import '../settings/notifier.dart';
 import '../torrents/engine.dart';
 import '../torrents/match.dart';
+import '../torrents/models.dart';
 import '../player/torrent_lookup.dart';
 import '../torrents/resolution_models.dart';
 import '../torrents/providers.dart';
@@ -122,28 +124,34 @@ class DownloadPlanner {
   }) async {
     final library = _ref.read(libraryProvider.notifier);
     final planning = _ref.read(planningProvider.notifier);
-    // On its way from a paired device.
-    if (_ref.read(copyingProvider).containsKey(item.id)) return null;
-    final known = library.entry(item.id);
-    // A failed download's torrent is not the first choice of its retry.
-    final avoid = <String>{};
-    if (known != null) {
-      if (offlineStateOf(known, _download(known.downloadId))
-          case DownloadFailed()) {
-        avoid.add(known.release.infoHash);
-        await library.remove(item.id);
-      } else {
-        return null;
-      }
-    }
-    if (_ref.read(planningProvider).contains(item.id)) return null;
-    // Nobody to ask: a copy over the network beats a torrent.
-    final automatic = origin != LibraryOrigin.manual;
-    if (automatic && _ref.read(peerCopyProvider)(item, origin, reason)) {
+    // On its way from a paired device, or being prepared already.
+    if (_ref.read(copyingProvider).containsKey(item.id) ||
+        _ref.read(planningProvider).contains(item.id)) {
       return null;
     }
+    final known = library.entry(item.id);
+    if (known != null &&
+        offlineStateOf(known, _download(known.downloadId)) is! DownloadFailed) {
+      return null;
+    }
+    // Reserved before the first await, so a second retry backs off.
     planning.start(item.id);
     try {
+      // A failed download's torrent is not the first choice of its retry.
+      final avoid = <String>{};
+      if (known != null) {
+        avoid.add(known.release.infoHash);
+        await library.remove(item.id);
+      }
+      // Nobody to ask: a copy over the network beats a torrent.
+      if (origin != LibraryOrigin.manual) {
+        // Copies are offered only for items not being prepared; nothing
+        // awaits between, so the reservation holds.
+        planning.end(item.id);
+        final copied = _ref.read(peerCopyProvider)(item, origin, reason);
+        planning.start(item.id);
+        if (copied) return null;
+      }
       if (reuse != null) {
         final source = reuse.torrent;
         final candidate = TorrentCandidate(

@@ -42,7 +42,14 @@ class PeerRecoveryPolicy {
       index++;
       final remaining = budget - clock.elapsed;
       if (remaining <= Duration.zero) break;
-      await wait(delay < remaining ? delay : remaining);
+      try {
+        // The wait also releases the failed attempt, which can hang behind
+        // a stuck native open; it spends the same budget.
+        await wait(delay < remaining ? delay : remaining).timeout(remaining);
+      } on TimeoutException {
+        _log.info('Peer recovery gave up: releasing the last attempt hung');
+        return false;
+      }
     }
     return false;
   }

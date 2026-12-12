@@ -41,7 +41,7 @@ extension _TorrentPlaybackLifecycle on TorrentPlayback {
     _transfer = null;
     await audio.reset();
     await subtitles.reset();
-    await _cleanup.run([_player.stop, if (transfer != null) transfer.cancel]);
+    await _cleanup.run([_stopPlayer, if (transfer != null) transfer.cancel]);
     try {
       await session.setTransferPaused(true);
       _log.info('Parked ${candidate.release.name}');
@@ -107,6 +107,22 @@ extension _TorrentPlaybackLifecycle on TorrentPlayback {
     }
   }
 
+  Future<Map<String, Object?>?> _diagnose() async {
+    try {
+      return await _session?.diagnose();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _stopPlayer() => _player.stop().timeout(
+    stopTimeout,
+    onTimeout: () => _log.warning(
+      'Player stop did not finish in ${stopTimeout.inSeconds}s; '
+      'abandoning it so playback can continue',
+    ),
+  );
+
   /// Supersedes whatever was starting or playing; null if superseded in
   /// turn while the old session closed.
   Future<int?> _begin() async {
@@ -140,7 +156,7 @@ extension _TorrentPlaybackLifecycle on TorrentPlayback {
         // Stop reads before invalidating the endpoint; still release all
         // resources if a stop or subscription cancellation fails.
         () => subtitlesReady,
-        _player.stop,
+        _stopPlayer,
         if (transfer != null) transfer.cancel,
         if (session != null) session.close,
         if (pending != null) pending.close,

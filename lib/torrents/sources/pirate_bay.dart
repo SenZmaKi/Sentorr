@@ -77,15 +77,15 @@ class PirateBaySource implements DiagnosticTorrentSource {
         onRejected(TorrentRejection.noSeeders);
         continue;
       }
-      final imdb = row['imdb'];
+      // Unknown identities arrive as "", null or "0"; only a real ID attests.
+      final imdb =
+          row['imdb'] is String &&
+              RegExp(r'^tt\d+$').hasMatch(row['imdb'] as String)
+          ? row['imdb'] as String
+          : null;
       final knownIdentity =
-          imdb is String &&
-          imdb.isNotEmpty &&
-          (imdb == query.imdbId || imdb == query.episodeImdbId);
-      if (imdb is String &&
-          imdb.isNotEmpty &&
-          query.imdbId != null &&
-          !knownIdentity) {
+          imdb != null && (imdb == query.imdbId || imdb == query.episodeImdbId);
+      if (imdb != null && query.imdbId != null && !knownIdentity) {
         onRejected(TorrentRejection.identityMismatch);
         continue;
       }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 import 'package:torrent_stream/torrent_stream.dart';
 
 import 'trackers.dart';
@@ -34,7 +35,13 @@ final torrentEngineProvider = Provider<TorrentEngine>((ref) {
   ref.listen(
     settingsProvider.select((s) => s.network),
     (_, _) => unawaited(
-      engine.configure(engineSettingsOf(ref.read(settingsProvider))),
+      engine
+          .configure(engineSettingsOf(ref.read(settingsProvider)))
+          .catchError(
+            (Object error, StackTrace stack) =>
+                Logger('sentorr.torrents.engine')
+                    .warning('Network settings were not applied', error, stack),
+          ),
     ),
   );
   ref.onDispose(() => unawaited(engine.close()));

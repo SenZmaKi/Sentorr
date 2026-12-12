@@ -171,7 +171,7 @@ class PeerDownload {
       item: item,
       transfer: transfer,
       progress: progress.toDouble().clamp(0, 1),
-      size: json['size'] as int? ?? 0,
+      size: json['size'] is int ? json['size'] as int : 0,
     );
   }
 }
@@ -218,7 +218,7 @@ class PeerLibrary {
       if (list is List) ...list.map(read).nonNulls,
     ];
     return PeerLibrary(
-      revision: json['revision'] as String?,
+      revision: json['revision'] is String ? json['revision'] as String : null,
       media: all(json['media'], PeerMedia.fromJson),
       downloads: all(json['downloads'], PeerDownload.fromJson),
       streams: all(json['streams'], PeerMedia.fromJson)
@@ -247,7 +247,7 @@ PlaybackItem? _itemFromJson(Map<String, dynamic> json) {
   return PlaybackItem(
     title: title,
     series: titleFromJson(json['series']),
-    season: json['season'] as int?,
-    episode: json['episode'] as int?,
+    season: json['season'] is int ? json['season'] as int : null,
+    episode: json['episode'] is int ? json['episode'] as int : null,
   );
 }

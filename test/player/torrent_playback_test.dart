@@ -108,6 +108,30 @@ void main() {
   );
 
   test(
+    'a storage error such as a full disk fails the stream with its reason',
+    () async {
+      await playback.play(item, torrent: first);
+      expect(playback.status.value!.stage, StreamStage.streaming);
+      final hash = first.release.infoHash;
+      final snapshot = TorrentSnapshot(
+        infoHash: hash,
+        savePath: Directory.systemTemp.path,
+        storage: TorrentStorage.cached,
+        error: 'No space left on device',
+      );
+      engine.snapshots[hash] = snapshot;
+      engine.updates.add([snapshot]);
+      await settlePlayback();
+      expect(playback.status.value!.stage, isNot(StreamStage.streaming));
+      expect(
+        playback.status.value!.problem,
+        contains('No space left on device'),
+      );
+      expect(engine.released, isNotEmpty);
+    },
+  );
+
+  test(
     'failed peer advances to another peer then falls back to torrent',
     () async {
       final a = PeerFile(Uri.parse('http://127.0.0.1/a'), 'A');

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/settings/repository.dart';
+import 'package:sentorr/torrents/engine.dart';
 import 'package:sentorr/shared/persistence/credential_store.dart';
 import 'package:sentorr/shared/persistence/json_file_store.dart';
 import 'package:torrent_stream/torrent_stream.dart';
@@ -52,15 +53,49 @@ void main() {
     expect(n.proxy.password, 'secret');
   });
 
-  test('older and malformed settings fall back to a direct route', () {
+  test('blank and missing routes connect directly', () {
     final n = NetworkSettings.fromJson({
-      'proxy': {'kind': 'tor', 'port': 70000},
+      'proxy': {'port': 70000},
       'networkInterface': '  ',
     });
     expect(n.proxy.enabled, isFalse);
     expect(n.proxy.port, 1080);
     expect(n.networkInterface, isNull);
+    expect(n.routeUnreadable, isFalse);
     expect(const NetworkSettings().proxy.enabled, isFalse);
+  });
+
+  test('an unreadable proxy kind keeps torrents off until one is chosen', () {
+    final n = NetworkSettings.fromJson({
+      'proxy': {'kind': 'tor', 'host': 'proxy.example'},
+    });
+    expect(n.routeUnreadable, isTrue);
+    expect(n.proxy.unreadable, isTrue);
+    // Never a direct route: the engine gets a proxy that cannot resolve.
+    final engine = engineSettingsOf(AppSettings(network: n));
+    expect(engine.proxy.kind, isNot(TorrentProxyKind.none));
+    expect(engine.proxy.host, endsWith('.invalid'));
+    // Saved back as found, so the next launch stays closed too.
+    final saved = NetworkSettings.fromJson(n.toJson());
+    expect(saved.proxy.unreadable, isTrue);
+    expect((n.toJson()['proxy'] as Map)['kind'], 'tor');
+    // Saving credentials elsewhere does not settle it; choosing a kind does.
+    expect(n.proxy.copyWith(password: '').unreadable, isTrue);
+    final chosen = n.proxy.copyWith(kind: TorrentProxyKind.none);
+    expect(chosen.unreadable, isFalse);
+    expect(chosen.engine.kind, TorrentProxyKind.none);
+  });
+
+  test('an unreadable interface binds to none until one is chosen', () {
+    final n = NetworkSettings.fromJson({'networkInterface': 42});
+    expect(n.interfaceUnreadable, isTrue);
+    expect(
+      engineSettingsOf(AppSettings(network: n)).networkInterface,
+      NetworkSettings.unreadableInterface,
+    );
+    expect(NetworkSettings.fromJson(n.toJson()).interfaceUnreadable, isTrue);
+    expect(n.copyWith(anyInterface: true).routeUnreadable, isFalse);
+    expect(n.copyWith(networkInterface: 'wg0').networkInterface, 'wg0');
   });
 
   test('any interface clears the binding', () {

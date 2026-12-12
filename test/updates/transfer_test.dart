@@ -1,6 +1,12 @@
 import 'dart:io';
 
+import 'dart:typed_data';
+
 import 'package:crypto/crypto.dart';
+import 'package:dio/dio.dart';
+import 'package:pub_semver/pub_semver.dart';
+import 'package:sentorr/shared/persistence/app_paths.dart';
+import 'package:sentorr/updates/update_repository.dart';
 import 'package:sentorr/updates/models.dart';
 import 'package:sentorr/updates/transfer.dart';
 import 'package:test/test.dart';
@@ -30,6 +36,56 @@ void main() {
     await file.writeAsBytes([1, 2, 3, 5]);
     await expectLater(verifyArtifact(file, artifact), throwsFormatException);
   });
+  test('an oversized download fails instead of looking cancelled', () async {
+    final (transfer, artifact, repository) = await _transfer(
+      List.filled(64, 7),
+      [1, 2, 3, 4],
+    );
+    final cancel = CancelToken();
+    await expectLater(
+      transfer.download(
+        _release(artifact),
+        artifact,
+        cancelToken: cancel,
+        onProgress: (_, _) {},
+      ),
+      throwsFormatException,
+    );
+    expect(cancel.isCancelled, isFalse);
+    expect(await repository.artifactFile(artifact).exists(), isFalse);
+  });
+
+  test('a download that fails verification leaves no partial file', () async {
+    final (transfer, artifact, repository) = await _transfer(
+      [1, 2, 3, 5],
+      [1, 2, 3, 4],
+    );
+    await expectLater(
+      transfer.download(
+        _release(artifact),
+        artifact,
+        cancelToken: CancelToken(),
+        onProgress: (_, _) {},
+      ),
+      throwsFormatException,
+    );
+    expect(await repository.partialArtifactFile(artifact).exists(), isFalse);
+  });
+
+  test('a verified download lands at the artifact path', () async {
+    final (transfer, artifact, repository) = await _transfer(
+      [1, 2, 3, 4],
+      [1, 2, 3, 4],
+    );
+    final file = await transfer.download(
+      _release(artifact),
+      artifact,
+      cancelToken: CancelToken(),
+      onProgress: (_, _) {},
+    );
+    expect(file.path, repository.artifactFile(artifact).path);
+  });
+
   test('signed artifact metadata cannot escape its download directory', () {
     for (final name in ['../app.apk', r'..\app.apk']) {
       expect(
@@ -46,3 +102,53 @@ void main() {
     }
   });
 }
+
+class _Bytes implements HttpClientAdapter {
+  _Bytes(this.bytes);
+  final List<int> bytes;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async => ResponseBody(
+    Stream.fromIterable([
+      for (final b in bytes) Uint8List.fromList([b]),
+    ]),
+    200,
+  );
+
+  @override
+  void close({bool force = false}) {}
+}
+
+Future<(UpdateTransfer, UpdateArtifact, UpdateRepository)> _transfer(
+  List<int> served,
+  List<int> signed,
+) async {
+  final root = await Directory.systemTemp.createTemp('sentorr-transfer-');
+  addTearDown(() => root.delete(recursive: true));
+  final paths = await AppPaths.initialize(rootDirectory: root);
+  final repository = UpdateRepository(paths: paths);
+  final artifact = UpdateArtifact(
+    platform: 'android',
+    architecture: 'arm64',
+    url: Uri.parse('https://github.com/SenZmaKi/Sentorr/update.apk'),
+    fileName: 'update.apk',
+    sizeBytes: signed.length,
+    sha256: sha256.convert(signed).toString(),
+  );
+  final dio = Dio()..httpClientAdapter = _Bytes(served);
+  addTearDown(dio.close);
+  return (UpdateTransfer(dio, repository), artifact, repository);
+}
+
+AppRelease _release(UpdateArtifact artifact) => AppRelease(
+  version: Version.parse('9.0.0'),
+  build: 1,
+  channel: 'stable',
+  mandatory: false,
+  notes: '',
+  artifacts: [artifact],
+);

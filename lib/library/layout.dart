@@ -41,10 +41,15 @@ String safeName(String name) {
   final cleaned = name
       .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1F]'), ' ')
       .replaceAll(RegExp(r'\s+'), ' ')
-      .trim()
+      .trim();
+  final short = (cleaned.length > 120 ? cleaned.substring(0, 120) : cleaned)
       .replaceAll(RegExp(r'[. ]+$'), '');
-  final short = cleaned.length > 120
-      ? cleaned.substring(0, 120).trim()
-      : cleaned;
-  return short.isEmpty ? 'Untitled' : short;
+  if (short.isEmpty) return 'Untitled';
+  // Windows device names can't name a file or folder, whatever follows.
+  return _reserved.hasMatch(short) ? '_$short' : short;
 }
+
+final _reserved = RegExp(
+  r'^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$',
+  caseSensitive: false,
+);

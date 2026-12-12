@@ -11,6 +11,8 @@ import 'package:sentorr/player/models.dart';
 import 'package:sentorr/shared/net/net.dart';
 import 'package:sentorr/sync/copies.dart';
 import 'package:sentorr/sync/peers.dart';
+import 'package:sentorr/torrents/metadata_fetcher.dart';
+import 'package:sentorr/torrents/providers.dart';
 import 'package:sentorr/torrents/models.dart';
 
 import '../sync/harness.dart';
@@ -84,6 +86,12 @@ void main() {
               '${root.path}/receive',
             ),
             networkClientProvider.overrideWithValue(network),
+            torrentMetadataProvider.overrideWith(
+              (ref) => TorrentMetadataFetcher(
+                ref.watch(networkClientProvider).dio,
+                allowPrivateNetworks: true,
+              ),
+            ),
           ],
         );
         await pair(source, receiver);

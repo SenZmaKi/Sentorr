@@ -81,6 +81,8 @@ extension _TorrentPlaybackLoading on TorrentPlayback {
         if (_stale(generation)) return;
         _session = held.session;
         _pendingPreparation = null;
+        await pending.claimed();
+        if (_stale(generation)) return;
         _served = held.stream;
         _candidate = candidate;
         _watchTransfer(generation, held.session);
@@ -186,7 +188,12 @@ extension _TorrentPlaybackLoading on TorrentPlayback {
           );
         }
       }
-      if (transfer.phase == TorrentStreamPhase.failed && !_stale(generation)) {
+      // libtorrent stops a torrent on a storage error such as a full disk;
+      // the session's state does not carry it, so reads would only time out.
+      final storageError = engine.torrent(session.infoHash ?? '')?.error;
+      if ((transfer.phase == TorrentStreamPhase.failed ||
+              storageError != null) &&
+          !_stale(generation)) {
         final item = _item;
         if (item != null) {
           _fail(
@@ -194,7 +201,9 @@ extension _TorrentPlaybackLoading on TorrentPlayback {
             item,
             _candidate,
             transfer.failure ??
-                const _Problem('The torrent stopped unexpectedly.'),
+                (storageError == null
+                    ? const _Problem('The torrent stopped unexpectedly.')
+                    : _StorageFailure(storageError)),
             null,
           );
         }
@@ -236,6 +245,7 @@ extension _TorrentPlaybackLoading on TorrentPlayback {
         stream,
         start: start,
         isCurrent: () => !_stale(generation),
+        pieceTimeout: session.config.pieceTimeout,
         canAutoplay: () =>
             (_peerRecovery == null || _peerDesiredPlaying) && canAutoplay(),
       );

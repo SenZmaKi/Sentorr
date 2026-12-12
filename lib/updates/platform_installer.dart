@@ -138,7 +138,14 @@ class LinuxUpdateInstaller extends UpdatePlatformInstaller {
     await parent.create(recursive: true);
     if (await replacement.exists()) await replacement.delete();
     await artifact.copy(replacement.path);
-    await Process.run('chmod', ['755', replacement.path]);
+    final chmod = await Process.run('chmod', ['755', replacement.path]);
+    if (chmod.exitCode != 0) {
+      await replacement.delete();
+      throw FileSystemException(
+        'Could not make the update executable: ${chmod.stderr}',
+        replacement.path,
+      );
+    }
     if (await backup.exists()) await backup.delete();
     await appImage.copy(backup.path);
     await replacement.rename(appImage.path);

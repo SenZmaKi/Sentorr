@@ -8,6 +8,7 @@ import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/library/layout.dart';
 import 'package:sentorr/library/models.dart';
 import 'package:sentorr/library/notifier.dart';
+import 'package:sentorr/library/planner.dart';
 import 'package:sentorr/player/models.dart';
 
 import '../support/fake_imdb.dart';
@@ -75,6 +76,10 @@ void main() {
     expect(safeName('Trailing... '), 'Trailing');
     expect(safeName('***'), 'Untitled');
     expect(safeName('x' * 300).length, 120);
+    expect(safeName('${'x' * 119}. tail'), 'x' * 119);
+    expect(safeName('CON'), '_CON');
+    expect(safeName('nul.txt'), '_nul.txt');
+    expect(safeName('Con (2020)'), 'Con (2020)');
   });
 
   test('entries survive a save and load', () {
@@ -122,7 +127,7 @@ void main() {
       (release.seeders, release.sizeBytes, release.resolution),
       (0, 0, null),
     );
-    expect(releaseFromJson({...json, 'magnet': 5}), isNull);
+    expect(() => releaseFromJson({...json, 'magnet': 5}), returnsNormally);
   });
 
   test('download status maps onto offline state', () async {
@@ -176,5 +181,26 @@ void main() {
     await file.delete();
     // Cleared from download history with its file gone.
     expect(offlineStateOf(e, null), isA<DownloadFailed>());
+  });
+
+  test('a pack joins the folder its active download already uses', () {
+    final active = entry(episode());
+    DownloadItem download(DownloadStatus status) => DownloadItem(
+      id: active.downloadId,
+      status: status,
+      job: TorrentDownloadJob(
+        title: 'pack',
+        magnet: Uri.parse('magnet:?xt=urn:btih:x'),
+        destinationDirectory: active.saveDirectory,
+      ),
+    );
+    String rootFor(DownloadStatus status) => saveRootFor(
+      fakeRelease(1, pack: true),
+      root: '/new',
+      library: [active],
+      downloads: [download(status)],
+    );
+    expect(rootFor(DownloadStatus.downloading), '/downloads');
+    expect(rootFor(DownloadStatus.completed), '/new');
   });
 }

@@ -16,6 +16,7 @@ class StatsRecording {
     Map<String, Object?>? session,
     DateTime? startedAt,
     this.preRoll = const Duration(minutes: 2),
+    this.maxSamples = 6 * 60 * 60,
   }) : session = {...?session},
        startedAt = startedAt ?? DateTime.now();
 
@@ -26,6 +27,10 @@ class StatsRecording {
   /// How much of the event log before [startedAt] to include: what led up
   /// to pressing record.
   final Duration preRoll;
+
+  /// A recording left running stops here (six hours at one sample a second)
+  /// rather than growing without bound.
+  final int maxSamples;
 
   /// Sent somewhere, or saved on closing; nothing is lost if dropped now.
   bool exported = false;
@@ -61,6 +66,7 @@ class StatsRecording {
       }
     }
     _samples.add((t: t, segment: _segments.length - 1, metrics: {...metrics}));
+    if (_samples.length >= maxSamples) stop(at: at);
   }
 
   void stop({DateTime? at}) => stoppedAt ??= at ?? DateTime.now();

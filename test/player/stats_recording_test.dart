@@ -116,4 +116,14 @@ void main() {
     final recording = StatsRecording()..stop();
     expect(jsonDecode(recording.toJson())['samples'], isEmpty);
   });
+
+  test('a recording left running stops at its sample limit', () {
+    final r = StatsRecording(startedAt: start, maxSamples: 3);
+    for (var i = 0; i < 5; i++) {
+      r.add({'fps': 24}, at: at(i));
+    }
+    expect(r.length, 3);
+    expect(r.stopped, isTrue);
+    expect(r.stoppedAt, at(2));
+  });
 }

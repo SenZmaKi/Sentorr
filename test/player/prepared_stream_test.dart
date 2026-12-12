@@ -26,6 +26,19 @@ class _SlowEngine extends FakeStreamingEngine {
   }
 }
 
+class _GatedReleaseEngine extends FakeStreamingEngine {
+  Completer<void>? releaseGate;
+  @override
+  Future<void> release(
+    String infoHash,
+    String owner, {
+    bool deleteFiles = false,
+  }) async {
+    await releaseGate?.future;
+    return super.release(infoHash, owner, deleteFiles: deleteFiles);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final item = PlaybackItem(
@@ -83,6 +96,49 @@ void main() {
       }
     },
   );
+
+  test('only a preparation playback takes is recorded as watched', () async {
+    final engine = FakeStreamingEngine();
+    final native = FakePlayback();
+    final player = Player(platformPlayer: native);
+    final claimed = <String>[];
+    final prepared = PreparedStreams(
+      create: (item, candidate) => PendingStream(
+        item: item,
+        candidate: candidate,
+        engine: engine,
+        configFor: config,
+        fetchMetadata: (_, _) async => Uint8List.fromList([100, 101]),
+        onClaim: (release, _) async => claimed.add(release.infoHash),
+      ),
+    );
+    final playback = TorrentPlayback(
+      player: player,
+      engine: engine,
+      prepared: prepared,
+      configFor: config,
+      fetchMetadata: (_, _) async => Uint8List.fromList([100, 101]),
+      find: (_, _) async => throw StateError('must reuse candidate'),
+      outputReady: () async {},
+    );
+    try {
+      prepared.start(item, candidate);
+      await settlePlayback();
+      prepared.clear();
+      await settlePlayback();
+      expect(claimed, isEmpty);
+      prepared.start(item, candidate);
+      await settlePlayback();
+      await playback.play(item);
+      expect(claimed, [candidate.release.infoHash]);
+    } finally {
+      prepared.clear();
+      await playback.close();
+      playback.dispose();
+      await player.dispose();
+      await engine.updates.close();
+    }
+  });
 
   test(
     'cancel during native metadata closes its owner and cannot revive',
@@ -176,4 +232,70 @@ void main() {
     prepared.clear();
     await engine.updates.close();
   });
+
+  test(
+    'a superseded parked resume leaves the newer play its preparation',
+    () async {
+      final engine = _GatedReleaseEngine();
+      final native = FakePlayback();
+      final player = Player(platformPlayer: native);
+      final next = PlaybackItem(
+        title: ImdbTitle(id: 'tt2', title: 'Next film'),
+      );
+      final second = TorrentCandidate(
+        release: fakeRelease(2),
+        score: 1,
+        qualityScore: 1,
+        availabilityScore: 1,
+        sizeScore: 1,
+        requiresFileSelection: false,
+      );
+      final prepared = PreparedStreams(
+        create: (item, candidate) => PendingStream(
+          item: item,
+          candidate: candidate,
+          engine: engine,
+          configFor: config,
+          fetchMetadata: (_, _) async => Uint8List.fromList([100, 101]),
+        ),
+      );
+      final playback = TorrentPlayback(
+        player: player,
+        engine: engine,
+        prepared: prepared,
+        configFor: config,
+        fetchMetadata: (_, _) async => Uint8List.fromList([100, 101]),
+        find: (_, _) async => throw StateError('no search expected'),
+        outputReady: () async {},
+      );
+      try {
+        await playback.play(item, torrent: candidate);
+        await playback.park();
+        prepared.start(next, second);
+        await settlePlayback();
+        engine.resumeGate = Completer<void>();
+        final resuming = playback.play(item);
+        await settlePlayback();
+        // The newer play's release of the parked session is still running
+        // when the superseded resume finishes.
+        engine.releaseGate = Completer<void>();
+        final playing = playback.play(next, torrent: second);
+        await settlePlayback();
+        engine.resumeGate!.complete();
+        await resuming;
+        engine.releaseGate!.complete();
+        await playing;
+        // Parked first plus the preparation, which playback reused.
+        expect(engine.sources, hasLength(2));
+        expect(playback.status.value!.torrent, second);
+        expect(playback.status.value!.stage, StreamStage.streaming);
+      } finally {
+        prepared.clear();
+        await playback.close();
+        playback.dispose();
+        await player.dispose();
+        await engine.updates.close();
+      }
+    },
+  );
 }

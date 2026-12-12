@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
@@ -15,7 +15,9 @@ import '../library/notifier.dart';
 import '../player/models.dart';
 import '../shared/errors/error_reports.dart';
 import 'client.dart';
+import 'copy_files.dart';
 import 'copy_offer.dart';
+import 'copy_transfer.dart';
 import 'devices.dart';
 import 'peers.dart';
 import 'service.dart';
@@ -33,6 +35,9 @@ class PeerCopies {
 
   Future<void> _tail = Future.value();
   final _attempts = <String, PeerRequest>{};
+
+  /// Withdraws an attempt's wait for download budget room when cancelled.
+  final _budgetCancels = Expando<CancelToken>();
 
   /// How long the source may send nothing before the copy fails; its
   /// partial file stays, so trying again resumes it.
@@ -82,8 +87,9 @@ class PeerCopies {
     final root = _ref.read(downloadsDirectoryProvider);
     for (final copy in offer.copies) {
       final media = copy.media;
-      if (_attempts.containsKey(media.id)) {
-        _log.info('Already copying ${media.item}');
+      // The offer may have waited on a prompt while it started downloading.
+      if (_attempts.containsKey(media.id) || !downloadable(_ref, media.id)) {
+        _log.info('Not copying ${media.item}: already here or on its way');
         continue;
       }
       final layout = layoutFor(media.item, root, media.name);
@@ -104,6 +110,7 @@ class PeerCopies {
       _log.info('Copying ${media.item} from ${copy.deviceName}');
       final attempt = PeerRequest();
       _attempts[entry.id] = attempt;
+      _budgetCancels[attempt] = CancelToken();
       // A copy that fails unexpectedly must not stall the copies after it.
       _tail = _tail
           .then((_) => _copy(copy, entry, attempt))
@@ -120,7 +127,10 @@ class PeerCopies {
     if (copy == null) return;
     _log.info('Cancelled copying ${copy.entry.item}');
     _ref.read(copyingProvider.notifier).end(itemId);
-    _attempts.remove(itemId)?.cancel();
+    if (_attempts.remove(itemId) case final attempt?) {
+      attempt.cancel();
+      _budgetCancels[attempt]?.cancel();
+    }
     // Cleanup shares the copy queue so it cannot delete a replacement's files.
     _tail = _tail
         .then((_) => _deletePartial(copy.entry))
@@ -148,131 +158,38 @@ class PeerCopies {
     final id = entry.id;
     if (!_wanted(id, attempt)) return;
     final partial = File(_partial(entry));
+    final metadata = File('${partial.path}.json');
+    var shown = DateTime.now();
     try {
-      await _ref.read(downloadBudgetProvider).fit(entry);
+      await _ref
+          .read(downloadBudgetProvider)
+          .fit(entry, cancel: _budgetCancels[attempt]);
       if (!_wanted(id, attempt)) return;
       final route = _ref.read(peersProvider.notifier).route(copy.deviceId);
       if (route == null) {
         throw PeerException("${copy.deviceName} can't be reached");
       }
-      await partial.parent.create(recursive: true);
-      final buffered = copy.media.bufferedBytes != null;
-      final version = buffered
-          ? copy.media.bufferedVersion
-          : copy.media.version;
-      if (version == null) {
-        throw const PeerException('Update the source device before copying');
-      }
-      final metadata = File('${partial.path}.json');
-      final identity = jsonEncode([
-        copy.deviceId,
-        version,
-        copy.media.size,
-        copy.media.release.infoHash,
-        copy.media.fileIndex,
-      ]);
-      final same =
-          await metadata.exists() && await metadata.readAsString() == identity;
-      if (!same && await partial.exists()) await partial.delete();
-      var have = same && await partial.exists() ? await partial.length() : 0;
-      await metadata.writeAsString(identity, flush: true);
-      if (have >= copy.media.size) have = 0;
-      final response = await attempt.wait(
-        _ref
-            .read(syncServiceProvider)
-            .client
-            .open(
-              route.address,
-              route.fingerprint,
-              '/v1/${buffered ? 'buffered' : 'media'}/$id',
-              cancellation: attempt,
-              headers: {
-                HttpHeaders.ifMatchHeader: '"$version"',
-                if (buffered) 'x-sentorr-torrent': copy.media.release.infoHash,
-                if (have > 0) HttpHeaders.rangeHeader: 'bytes=$have-',
-              },
-            )
-            .timeout(stallTimeout),
+      final transferred = await transferPeerCopy(
+        _ref.read(syncServiceProvider).client,
+        route,
+        copy,
+        partial,
+        attempt: attempt,
+        stall: stallTimeout,
+        wanted: () => _wanted(id, attempt),
+        paired: () =>
+            _ref
+                .read(peersProvider.notifier)
+                .route(copy.deviceId)
+                ?.fingerprint ==
+            route.fingerprint,
+        progress: (have) {
+          if (DateTime.now().difference(shown) <= _tick) return;
+          shown = DateTime.now();
+          _progress(entry, copy, have / copy.media.size, attempt);
+        },
       );
-      if (!_wanted(id, attempt)) {
-        await response.listen((_) {}).cancel();
-        return;
-      }
-      if (response.statusCode == HttpStatus.ok) {
-        have = 0;
-      } else if (response.statusCode != HttpStatus.partialContent) {
-        await response.drain<void>();
-        throw PeerException(
-          "${copy.deviceName} doesn't have it any more",
-          status: response.statusCode,
-        );
-      }
-      final expectedRange =
-          'bytes $have-${copy.media.size - 1}/${copy.media.size}';
-      if (response.headers.value(HttpHeaders.etagHeader) != '"$version"' ||
-          (response.statusCode == HttpStatus.partialContent &&
-              response.headers.value(HttpHeaders.contentRangeHeader) !=
-                  expectedRange)) {
-        await response.drain<void>();
-        throw const PeerException('The source file changed; refresh and retry');
-      }
-      final sink = partial.openWrite(
-        mode: have > 0 ? FileMode.append : FileMode.write,
-      );
-      var shown = DateTime.now();
-      try {
-        await for (final chunk in response.timeout(stallTimeout)) {
-          if (!_wanted(id, attempt)) break;
-          sink.add(chunk);
-          have += chunk.length;
-          if (DateTime.now().difference(shown) > _tick) {
-            shown = DateTime.now();
-            _progress(entry, copy, have / copy.media.size, attempt);
-          }
-        }
-      } finally {
-        await sink.close();
-      }
-      if (!_wanted(id, attempt)) {
-        if (await partial.exists()) await partial.delete();
-        if (await metadata.exists()) await metadata.delete();
-        return;
-      }
-      if (have != copy.media.size) {
-        throw PeerException('The copy from ${copy.deviceName} stopped early');
-      }
-      // A replacement between the server's precondition check and opening
-      // the stream must not publish a partial assembled from different files.
-      if (_ref.read(peersProvider.notifier).route(copy.deviceId)?.fingerprint !=
-          route.fingerprint) {
-        throw const PeerException('The source device is no longer paired');
-      }
-      final verified = await attempt.wait(
-        _ref
-            .read(syncServiceProvider)
-            .client
-            .open(
-              route.address,
-              route.fingerprint,
-              '/v1/${buffered ? 'buffered' : 'media'}/$id',
-              method: 'HEAD',
-              cancellation: attempt,
-              headers: {
-                HttpHeaders.ifMatchHeader: '"$version"',
-                if (buffered) 'x-sentorr-torrent': copy.media.release.infoHash,
-              },
-            )
-            .timeout(stallTimeout),
-      );
-      final unchanged =
-          verified.statusCode == HttpStatus.ok &&
-          verified.headers.value(HttpHeaders.etagHeader) == '"$version"';
-      await verified.drain<void>();
-      if (!unchanged) {
-        await partial.delete();
-        if (await metadata.exists()) await metadata.delete();
-        throw const PeerException('The source file changed during copying');
-      }
+      if (!transferred) return;
       if (!_wanted(id, attempt)) return;
       // Without the torrent's details here or online, the copy joins
       // unchecked and the library audit checks it once they can be had.
@@ -284,15 +201,7 @@ class PeerCopies {
       final verifiedAt = data == null ? null : DateTime.now();
       if (!_wanted(id, attempt)) return;
       final target = File(entry.path);
-      try {
-        await partial.rename(entry.path);
-      } on FileSystemException {
-        // Windows will not rename over a file; only then is the old one
-        // removed, so a failed rename elsewhere keeps it.
-        if (!await target.exists()) rethrow;
-        await target.delete();
-        await partial.rename(entry.path);
-      }
+      await publishCopy(partial, entry.path);
       if (await metadata.exists()) await metadata.delete();
       if (!_wanted(id, attempt)) {
         if (await target.exists()) await target.delete();

@@ -35,8 +35,18 @@ class NetworkSettings {
   final ProxySettings proxy;
 
   /// The device all torrent traffic is bound to, usually a VPN's, e.g.
-  /// `utun4` or `wg0`. Null uses any.
+  /// `utun4` or `wg0`. Null uses any. [unreadableInterface] when the saved
+  /// one could not be read, so nothing connects until one is chosen.
   final String? networkInterface;
+
+  /// A device name that never exists: bound to it, torrents stay offline
+  /// rather than leave through an interface the viewer did not choose.
+  static const unreadableInterface = 'sentorr-unread';
+
+  bool get interfaceUnreadable => networkInterface == unreadableInterface;
+
+  /// Torrent traffic is held back until the viewer picks the route again.
+  bool get routeUnreadable => interfaceUnreadable || proxy.unreadable;
 
   NetworkSettings copyWith({
     int? downloadLimitBytesPerSecond,
@@ -97,8 +107,12 @@ class NetworkSettings {
       proxy: ProxySettings.fromJson(jsonObject(json['proxy'])),
       networkInterface: switch (json['networkInterface']) {
         final String name when name.trim().isNotEmpty => name.trim(),
-        null || '' => null,
-        final other => _unrouted('network interface', other),
+        null || String() => null,
+        final other => _unrouted(
+          'network interface',
+          other,
+          unreadableInterface,
+        ),
       },
     );
   }
@@ -126,22 +140,38 @@ class ProxySettings {
     this.port = 1080,
     this.username = '',
     this.password = '',
+    this.unreadableKind,
   });
 
   final TorrentProxyKind kind;
+
+  /// The saved kind this version cannot read, e.g. from a newer version.
+  /// Kept and saved back, and torrents are held back until a kind is
+  /// chosen: going direct could expose a viewer who relies on the proxy.
+  final Object? unreadableKind;
+
+  bool get unreadable => unreadableKind != null;
   final String host;
   final int port;
   final String username, password;
 
   bool get enabled => kind != TorrentProxyKind.none;
 
-  TorrentProxy get engine => TorrentProxy(
-    kind: kind,
-    host: host,
-    port: port,
-    username: username,
-    password: password,
-  );
+  /// An unreadable kind routes through a proxy that can never resolve
+  /// (RFC 2606 `.invalid`), so connections fail rather than go direct.
+  TorrentProxy get engine => unreadable
+      ? const TorrentProxy(
+          kind: TorrentProxyKind.socks5,
+          host: 'unreadable-proxy.invalid',
+          port: 1,
+        )
+      : TorrentProxy(
+          kind: kind,
+          host: host,
+          port: port,
+          username: username,
+          password: password,
+        );
 
   ProxySettings copyWith({
     TorrentProxyKind? kind,
@@ -155,19 +185,22 @@ class ProxySettings {
     port: port ?? this.port,
     username: username ?? this.username,
     password: password ?? this.password,
+    // Choosing a kind settles what could not be read.
+    unreadableKind: kind == null ? unreadableKind : null,
   );
 
   factory ProxySettings.fromJson(Map<String, dynamic> json) {
     const d = ProxySettings();
     String text(Object? value) => value is String ? value : '';
+    final saved = json['kind'];
+    final kind = saved == null
+        ? d.kind
+        : TorrentProxyKind.values.where((v) => v.name == saved).firstOrNull;
     return ProxySettings(
-      kind: switch (json['kind']) {
-        null => d.kind,
-        final kind =>
-          TorrentProxyKind.values.where((v) => v.name == kind).firstOrNull ??
-              _unrouted('proxy kind', kind) ??
-              d.kind,
-      },
+      kind: kind ?? d.kind,
+      unreadableKind: kind == null
+          ? _unrouted('proxy kind', saved, saved)
+          : null,
       host: text(json['host']).trim(),
       port: jsonInt(json['port'], d.port, min: 1, max: 65535),
       username: text(json['username']),
@@ -176,7 +209,7 @@ class ProxySettings {
   }
 
   Map<String, dynamic> toJson() => {
-    'kind': kind.name,
+    'kind': unreadableKind ?? kind.name,
     'host': host,
     'port': port,
     'username': username,
@@ -184,9 +217,12 @@ class ProxySettings {
   };
 }
 
-/// Torrents then connect directly, which a viewer relying on a proxy or VPN
-/// must be able to find in the log.
-Null _unrouted(String what, Object? value) {
-  _log.warning('Unreadable saved $what "$value"; torrents connect directly');
-  return null;
+/// Fails closed: a viewer relying on a proxy or VPN must not silently go
+/// direct, so torrents stay offline until the route is chosen again.
+T _unrouted<T>(String what, Object? value, T blocked) {
+  _log.warning(
+    'Unreadable saved $what "$value"; torrents stay offline until it is '
+    'chosen again in settings',
+  );
+  return blocked;
 }

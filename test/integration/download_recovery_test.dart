@@ -24,6 +24,8 @@ import 'package:sentorr/shared/net/net.dart';
 import 'package:sentorr/shared/net/online.dart';
 import 'package:sentorr/shared/persistence/app_paths.dart';
 import 'package:sentorr/torrents/engine.dart';
+import 'package:sentorr/torrents/metadata_fetcher.dart';
+import 'package:sentorr/torrents/providers.dart';
 import 'package:sentorr/torrents/models.dart';
 import 'package:sentorr/ui/pages/player/recover_download.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
@@ -56,6 +58,7 @@ void main() {
       late File target;
       late PlaybackItem item;
       var metadataRequests = 0, resumed = 0;
+      Future<void> Function()? realAsync;
       final errors = <String>[];
       StreamSubscription<String>? errorSub;
       StreamSubscription<LogRecord>? logs;
@@ -156,6 +159,12 @@ void main() {
             ),
             initialSettingsProvider.overrideWithValue(const AppSettings()),
             networkClientProvider.overrideWithValue(network),
+            torrentMetadataProvider.overrideWith(
+              (ref) => TorrentMetadataFetcher(
+                ref.watch(networkClientProvider).dio,
+                allowPrivateNetworks: true,
+              ),
+            ),
             internetProbeProvider.overrideWithValue(() async => true),
             torrentEngineProvider.overrideWithValue(engine),
             ...libraryOverrides([entry]),
@@ -208,11 +217,11 @@ void main() {
                               entry: entry,
                               onReady: () {
                                 resumed++;
-                                unawaited(
-                                  playback.play(
-                                    item,
-                                    start: const Duration(seconds: 3),
-                                  ),
+                                // Native opens start real timers; run them
+                                // outside the test's fake clock.
+                                realAsync = () => playback.play(
+                                  item,
+                                  start: const Duration(seconds: 3),
                                 );
                               },
                               onBack: () {},
@@ -243,9 +252,12 @@ void main() {
                 'Timed out: $step; metadata=$metadataRequests; stage=${playback.status.value?.stage}; text=${find.byType(Text).evaluate().map((e) => (e.widget as Text).data)}; errors=$errors; downloads=${container.read(downloadQueueProvider).items.map((d) => '${d.status}: ${d.error}')}',
               );
             }
-            await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 50)),
-            );
+            await tester.runAsync(() async {
+              final action = realAsync;
+              realAsync = null;
+              if (action != null) unawaited(action());
+              await Future<void>.delayed(const Duration(milliseconds: 50));
+            });
             await tester.pump(const Duration(milliseconds: 50));
           }
           print('PASS $step');

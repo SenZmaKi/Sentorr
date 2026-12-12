@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sentorr/torrents/cancel_link.dart';
 import 'package:sentorr/torrents/metadata_fetcher.dart';
 import 'package:sentorr/torrents/models.dart';
 import 'package:sentorr/torrents/parsing.dart';
@@ -26,6 +28,7 @@ void main() {
   );
   final requested = <Uri>[];
   late ResponseBody Function(RequestOptions) response;
+  late Map<String, String> resolved;
   setUp(() {
     requested.clear();
     dio = Dio()
@@ -33,13 +36,25 @@ void main() {
         InterceptorsWrapper(
           onRequest: (o, h) {
             requested.add(o.uri);
+            final body = response(o);
             h.resolve(
-              Response(requestOptions: o, statusCode: 200, data: response(o)),
+              Response(
+                requestOptions: o,
+                statusCode: body.statusCode,
+                headers: Headers.fromMap(body.headers),
+                data: body,
+              ),
             );
           },
         ),
       );
-    fetcher = TorrentMetadataFetcher(dio);
+    resolved = {};
+    fetcher = TorrentMetadataFetcher(
+      dio,
+      lookup: (host) async => [
+        InternetAddress(resolved[host] ?? '93.184.216.34'),
+      ],
+    );
   });
   tearDown(() => dio.close(force: true));
 
@@ -118,6 +133,17 @@ void main() {
     }
   });
 
+  test('a body cut off mid-transfer falls back to the next mirror', () async {
+    response = (o) => o.uri.host == 'provider.test'
+        ? ResponseBody(
+            Stream<Uint8List>.error(const HttpException('Connection closed')),
+            200,
+          )
+        : ResponseBody.fromString('d4:infodee', 200);
+    expect(await fetcher.fetch(release, CancelToken()), 'd4:infodee'.codeUnits);
+    expect(requested.map((u) => u.host), ['provider.test', 'itorrents.org']);
+  });
+
   test('limits streamed bytes without relying on Content-Length', () async {
     response = (_) => ResponseBody(
       Stream.value(Uint8List(TorrentMetadataFetcher.maxBytes + 1)..[0] = 100),
@@ -141,5 +167,49 @@ void main() {
     await rejected.timeout(const Duration(seconds: 2));
     expect(requested, hasLength(1));
     await stream.close();
+  });
+
+  test('a provider name resolving to a private address is refused', () async {
+    resolved['provider.test'] = '192.168.1.10';
+    response = (_) => ResponseBody.fromString('d4:infodee', 200);
+    expect(await fetcher.fetch(release, CancelToken()), 'd4:infodee'.codeUnits);
+    // Only the public cache mirror was contacted.
+    expect(requested.map((u) => u.host), ['itorrents.org']);
+  });
+
+  test('redirects are followed only to public addresses', () async {
+    resolved['internal.test'] = '10.0.0.2';
+    response = (o) => switch (o.uri.host) {
+      'provider.test' => ResponseBody.fromString(
+        '',
+        302,
+        headers: {
+          'location': ['https://internal.test/x.torrent'],
+        },
+      ),
+      'itorrents.org' => ResponseBody.fromString(
+        '',
+        301,
+        headers: {
+          'location': ['https://cdn.test/x.torrent'],
+        },
+      ),
+      _ => ResponseBody.fromString('d4:infodee', 200),
+    };
+    expect(await fetcher.fetch(release, CancelToken()), 'd4:infodee'.codeUnits);
+    expect(requested.map((u) => u.host), [
+      'provider.test',
+      'itorrents.org',
+      'cdn.test',
+    ]);
+  });
+
+  test('a detached cancel link lets go of its finished request', () async {
+    final parent = CancelToken(), request = CancelToken();
+    final link = linkCancel(parent)..attach(request);
+    link.detach();
+    parent.cancel('late');
+    await Future<void>.delayed(Duration.zero);
+    expect(request.isCancelled, isFalse);
   });
 }

@@ -21,6 +21,8 @@ import 'package:sentorr/player/torrent_search.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/shared/persistence/app_paths.dart';
 import 'package:sentorr/torrents/engine.dart';
+import 'package:sentorr/torrents/metadata_fetcher.dart';
+import 'package:sentorr/torrents/providers.dart';
 import 'package:sentorr/torrents/models.dart';
 import 'package:sentorr/shared/net/net.dart';
 import 'package:sentorr/torrents/resolution_models.dart';
@@ -139,6 +141,12 @@ void _plannerTest(String mode) {
           initialSettingsProvider.overrideWithValue(const AppSettings()),
           torrentEngineProvider.overrideWithValue(engine),
           networkClientProvider.overrideWithValue(network),
+          torrentMetadataProvider.overrideWith(
+            (ref) => TorrentMetadataFetcher(
+              ref.watch(networkClientProvider).dio,
+              allowPrivateNetworks: true,
+            ),
+          ),
           torrentSearchProvider.overrideWithValue((
             item, {
             title,

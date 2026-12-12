@@ -17,6 +17,7 @@ import 'peer_status.dart';
 
 import 'peer_requests.dart';
 import 'peer_source.dart';
+import 'server.dart';
 import 'service.dart';
 import 'shared_library.dart';
 import 'state_exchange.dart';
@@ -186,13 +187,14 @@ class PeersNotifier extends Notifier<Map<String, PeerStatus>> {
   ) async {
     final epoch = _requests.epoch(from.id);
     bool valid() => _valid(from.id, epoch, from.fingerprint);
-    if (!valid()) throw StateError('Device is no longer paired');
+    const unpaired = SyncRefusal('Device is no longer paired', status: 403);
+    if (!valid()) throw unpaired;
     _requests.invalidateLibrary(from.id);
     final version = _requests.libraryVersion(from.id);
     final exchange = SyncExchange.decode(body);
     final incomingLibrary = exchange.library;
     await mergePeerState(ref, exchange.state, valid);
-    if (!valid()) throw StateError('Device is no longer paired');
+    if (!valid()) throw unpaired;
     if (version == _requests.libraryVersion(from.id) &&
         body['library'] != null) {
       _set(
@@ -206,7 +208,7 @@ class PeersNotifier extends Notifier<Map<String, PeerStatus>> {
       );
     }
     final payload = await localSyncPayload(ref);
-    if (!valid()) throw StateError('Device is no longer paired');
+    if (!valid()) throw unpaired;
     return payload;
   }
 

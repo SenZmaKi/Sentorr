@@ -22,8 +22,9 @@ class SeasonWatch {
     final updated = value['updatedAt'], through = value['through'];
     final at = updated is String ? DateTime.tryParse(updated) : null;
     if (at == null || (through != null && through is! int)) return null;
-    final revision = value['revision'];
-    return SeasonWatch(through as int?, revision is int ? revision : 0, at);
+    final revision = revisionFromJson(value['revision'], 'season watch');
+    if (revision == null) return null;
+    return SeasonWatch(through as int?, revision, at);
   }
 }
 

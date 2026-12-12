@@ -62,6 +62,8 @@ class SavedNextEpisodes extends Notifier<Map<String, WatchEntry?>> {
               duration: next.runtime ?? Duration.zero,
             );
       repository.nextEpisodes[key] = saved;
+      // Freshly confirmed; see WatchHistoryRepository.caughtUpExpiry.
+      if (saved == null) repository.caughtUpAt[key] = DateTime.now();
       // Bound cached metadata independently of watch history.
       while (repository.nextEpisodes.length > _metadataCapacity) {
         repository.nextEpisodes.remove(repository.nextEpisodes.keys.first);

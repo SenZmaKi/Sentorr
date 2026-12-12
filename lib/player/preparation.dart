@@ -10,9 +10,10 @@ final preparedStreamsProvider = Provider<PreparedStreams>((ref) {
       item: item,
       candidate: candidate,
       engine: ref.read(torrentEngineProvider),
-      configFor: (release) => sessionConfigFor(ref, release),
+      configFor: (release) => sessionConfigFor(ref, release, prepared: true),
       fetchMetadata: (release, cancel) =>
           streamMetadataFor(ref, release, cancel),
+      onClaim: (release, config) => claimPreparedConfig(ref, release, config),
     ),
   );
   ref.onDispose(prepared.clear);

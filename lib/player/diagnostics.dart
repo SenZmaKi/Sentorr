@@ -131,7 +131,13 @@ class PlaybackDiagnostics extends ChangeNotifier {
           next[key] = 'Unavailable';
         }
       }
-      final torrent = await engine?.call();
+      Map<String, Object?>? torrent;
+      try {
+        torrent = await engine?.call();
+      } catch (_) {
+        // Same as an unavailable native property: shown as missing.
+        torrent = null;
+      }
       if (!_closed && identity == source?.call()) {
         values = next;
         this.torrent = torrent;

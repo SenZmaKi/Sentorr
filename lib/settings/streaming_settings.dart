@@ -14,7 +14,6 @@ class StreamingSettings {
     this.subtitleLanguage = '',
     this.audioLanguage = '',
     this.showRemainingTime = false,
-    this.readAheadBytes = 16 * _mb,
     this.downloadAheadMinutes = 10,
     this.limitDownloadAhead = true,
     this.playbackResumeBufferSeconds = 2,
@@ -53,10 +52,6 @@ class StreamingSettings {
 
   static const defaultTorrentBudgetBytes = 10 * _gb;
 
-  /// Legacy byte setting retained for older settings files. Playback now
-  /// uses [downloadAheadMinutes].
-  final int readAheadBytes;
-
   final int downloadAheadMinutes;
   final bool limitDownloadAhead;
 
@@ -84,7 +79,6 @@ class StreamingSettings {
     String? subtitleLanguage,
     String? audioLanguage,
     bool? showRemainingTime,
-    int? readAheadBytes,
     int? downloadAheadMinutes,
     bool? limitDownloadAhead,
     int? playbackResumeBufferSeconds,
@@ -103,7 +97,6 @@ class StreamingSettings {
     subtitleLanguage: subtitleLanguage ?? this.subtitleLanguage,
     audioLanguage: audioLanguage ?? this.audioLanguage,
     showRemainingTime: showRemainingTime ?? this.showRemainingTime,
-    readAheadBytes: readAheadBytes ?? this.readAheadBytes,
     downloadAheadMinutes: downloadAheadMinutes ?? this.downloadAheadMinutes,
     limitDownloadAhead: limitDownloadAhead ?? this.limitDownloadAhead,
     playbackResumeBufferSeconds:
@@ -145,7 +138,6 @@ class StreamingSettings {
       limitDownloadAhead: json['limitDownloadAhead'] is bool
           ? json['limitDownloadAhead'] as bool
           : true,
-      readAheadBytes: jsonInt(json['readAheadBytes'], d.readAheadBytes, min: 1),
       playbackResumeBufferSeconds: jsonInt(
         json['playbackResumeBufferSeconds'],
         d.playbackResumeBufferSeconds,
@@ -190,7 +182,6 @@ class StreamingSettings {
     'subtitleLanguage': subtitleLanguage,
     'audioLanguage': audioLanguage,
     'showRemainingTime': showRemainingTime,
-    'readAheadBytes': readAheadBytes,
     'downloadAheadMinutes': downloadAheadMinutes,
     'limitDownloadAhead': limitDownloadAhead,
     'playbackResumeBufferSeconds': playbackResumeBufferSeconds,

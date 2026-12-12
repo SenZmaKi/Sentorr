@@ -3,9 +3,14 @@ import 'dart:typed_data';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
 
+import '../hot_restart.dart';
+
 import 'seek_frame_gate.dart';
+
+final _log = Logger('sentorr.player.preview');
 
 /// One paused decoder, independent of the visible player's position and tracks.
 enum PreviewSeekMode { exact, keyframe }
@@ -24,9 +29,14 @@ class PreviewExtractor {
     framePosition = null;
     timings = {'cold': _source != source, 'mode': mode.name, 'phase': 'open'};
     final total = Stopwatch()..start();
-    final player = _player ??= Player(
-      configuration: const PlayerConfiguration(bufferSize: 1024 * 1024),
-    );
+    var player = _player;
+    if (player == null) {
+      player = _player = Player(
+        configuration: const PlayerConfiguration(bufferSize: 1024 * 1024),
+      );
+      // Its mpv callback must be detached before a debug hot restart too.
+      _restartReady = _hotRestart(PlayerHotRestart.register, player);
+    }
     final native = player.platform as NativePlayer;
     await native.getProperty('idle-active');
     final gate = _gate ??= SeekFrameGate(native);
@@ -147,13 +157,27 @@ class PreviewExtractor {
     return null;
   }
 
+  Future<void>? _restartReady;
+
+  static Future<void> _hotRestart(
+    Future<void> Function(Player) call,
+    Player player,
+  ) => call(player).catchError((Object error) {
+    _log.fine('Preview hot-restart hook unavailable: $error');
+  });
+
   Future<void> dispose() async {
     final player = _player;
+    final restartReady = _restartReady;
     _player = null;
+    _restartReady = null;
     _source = null;
     _width = _height = null;
     _gate?.dispose();
     _gate = null;
-    await player?.dispose();
+    if (player == null) return;
+    await restartReady;
+    await _hotRestart(PlayerHotRestart.unregister, player);
+    await player.dispose();
   }
 }

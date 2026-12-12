@@ -42,6 +42,7 @@ import '../library/download_alerts.dart';
 import '../library/integrity_audit.dart';
 import '../library/notifier.dart';
 import '../library/planner.dart';
+import '../library/queue_reconciliation.dart';
 import '../library/playback.dart';
 import '../library/repository.dart';
 import '../notifications/notification_service.dart';
@@ -83,6 +84,7 @@ import '../ui/shared/window_manager.dart';
 import '../ui/shared/player_view.dart';
 import '../watching/notifier.dart';
 import '../watching/repository.dart';
+import 'background_services.dart';
 import 'services.dart';
 
 class AppRuntime with WidgetsBindingObserver {
@@ -313,6 +315,17 @@ class AppRuntime with WidgetsBindingObserver {
       await container
           .read(downloadQueueProvider)
           .initialize(container.read(settingsProvider).downloads.queue);
+      // Before anything queues: an interrupted queueing leaves downloads
+      // the library does not know.
+      try {
+        await container.read(queueReconciliationProvider).run();
+      } on Object catch (error, stack) {
+        log.warning(
+          'Could not reconcile downloads with the library',
+          error,
+          stack,
+        );
+      }
       container.read(downloadAlertsProvider).start();
       if (Platform.isAndroid) {
         container
@@ -421,6 +434,8 @@ class AppRuntime with WidgetsBindingObserver {
     await cleanupAll([
       tray.dispose,
       if (supportsWindowCustomization) window.hide,
+      // Before the queue, engine and network they would use go.
+      () => stopBackgroundServices(container),
       flush,
       () => container.read(playerLifecycleProvider).dispose(),
       () => container.read(playbackRecoveryProvider).flush(),
@@ -460,6 +475,7 @@ class AppRuntime with WidgetsBindingObserver {
     // A failing stage must not leave the process running without saving.
     await cleanupAll([
       () => container.read(downloadAlertsProvider).shown,
+      () => stopBackgroundServices(container),
       flush,
       () => container.read(downloadQueueProvider).dispose(),
       () => container

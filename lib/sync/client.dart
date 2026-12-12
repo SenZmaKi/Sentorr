@@ -1,63 +1,14 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'compatibility.dart';
 import 'identity.dart';
 import 'models.dart';
+import 'peer_http.dart';
+import 'peer_request.dart';
 import 'server.dart';
 
-/// A request another device refused or could not answer.
-class PeerException implements Exception {
-  const PeerException(this.message, {this.status});
-  final String message;
-  final int? status;
-
-  @override
-  String toString() => message;
-}
-
-/// Owns one cancellable media operation, without closing other peer traffic.
-class PeerRequest {
-  final _cancelled = Completer<void>();
-  final _clients = <HttpClient>{};
-  final _release = <HttpClient, void Function(bool)>{};
-  bool get isCancelled => _cancelled.isCompleted;
-  void bind(HttpClient client, {void Function(bool)? release}) {
-    _clients.add(client);
-    if (release != null) _release[client] = release;
-    if (isCancelled) client.close(force: true);
-  }
-
-  void cancel() {
-    if (!isCancelled) _cancelled.complete();
-    for (final client in _clients) {
-      client.close(force: true);
-      _release.remove(client)?.call(false);
-    }
-    _clients.clear();
-  }
-
-  /// Return a fully consumed media connection to its per-peer idle pool.
-  void complete() {
-    for (final client in _clients) {
-      final release = _release.remove(client);
-      if (release != null) {
-        release(true);
-      } else {
-        client.close();
-      }
-    }
-    _clients.clear();
-  }
-
-  Future<T> wait<T>(Future<T> operation) => Future.any([
-    operation,
-    _cancelled.future.then<T>(
-      (_) => throw const PeerException('Request cancelled'),
-    ),
-  ]);
-}
+export 'peer_request.dart';
 
 /// Talks to other devices' [SyncServer]s. Paired devices are pinned to
 /// their certificate and see this device's; pairing trusts nothing yet and
@@ -91,15 +42,22 @@ class PeerClient {
     Map<String, String> headers = const {},
     Duration timeout = const Duration(seconds: 20),
   }) async {
-    final response = await open(
-      to,
-      fingerprint,
-      path,
-      body: body,
-      headers: headers,
-    ).timeout(timeout);
-    return _decode(response).timeout(timeout);
+    final sent = TimedRequests();
+    try {
+      // Carried by the zone, so [open] keeps its signature for subclasses.
+      final response = await withTimedRequests(
+        sent,
+        () => open(to, fingerprint, path, body: body, headers: headers),
+      ).timeout(timeout);
+      return await decodePeerJson(response).timeout(timeout);
+    } on TimeoutException {
+      // Stop the request itself, so a late write cannot still land.
+      _abort(sent);
+      rethrow;
+    }
   }
+
+  static void _abort(TimedRequests sent) => sent.abort();
 
   /// The raw response, for media; [headers] are sent as given.
   Future<HttpClientResponse> open(
@@ -149,7 +107,7 @@ class PeerClient {
     };
     // Probe every operation: a peer may have restarted into another build.
     // In particular, never POST user state to a legacy server before probing.
-    final hello = await _send(
+    final hello = await sendPeerRequest(
       client,
       to,
       '/v1/hello',
@@ -161,12 +119,14 @@ class PeerClient {
       await hello.drain<void>();
       throw const PeerException(compatibilityMessage, status: 426);
     }
-    final declaration = await _decode(hello)
-        .timeout(const Duration(seconds: 10));
+    final declaration = await decodePeerJson(
+      hello,
+      limit: 64 << 10,
+    ).timeout(const Duration(seconds: 10));
     if (!compatibility.accepts(declaration)) {
       throw const PeerException(compatibilityMessage, status: 426);
     }
-    final response = await _send(
+    final response = await sendPeerRequest(
       client,
       to,
       path,
@@ -200,63 +160,30 @@ class PeerClient {
             _presented = fingerprintOfDer(certificate.der);
             return true;
           };
-    final response = await _send(client, to, '/v1/pair/$step', body, 'POST', {
-      syncPortHeader: '${port()}',
-    }).timeout(timeout);
-    final presented = response.certificate == null
-        ? _presented
-        : fingerprintOfDer(response.certificate!.der);
-    final json = await _decode(response).timeout(timeout);
+    final sent = TimedRequests();
+    final HttpClientResponse response;
+    final Map<String, dynamic> json;
+    final String? presented;
+    try {
+      response = await sendPeerRequest(
+        client,
+        to,
+        '/v1/pair/$step',
+        body,
+        'POST',
+        {syncPortHeader: '${port()}'},
+        sent,
+      ).timeout(timeout);
+      presented = response.certificate == null
+          ? _presented
+          : fingerprintOfDer(response.certificate!.der);
+      json = await decodePeerJson(response, limit: 64 << 10).timeout(timeout);
+    } on TimeoutException {
+      _abort(sent);
+      rethrow;
+    }
     if (presented == null) throw const PeerException('No certificate');
     return (body: json, fingerprint: presented);
-  }
-
-  Future<HttpClientResponse> _send(
-    HttpClient client,
-    DeviceAddress to,
-    String path,
-    Map<String, dynamic>? body,
-    String method,
-    Map<String, String> headers,
-  ) async {
-    final uri = Uri(scheme: 'https', host: to.host, port: to.port, path: path);
-    try {
-      final request = await client.openUrl(method, uri);
-      headers.forEach(request.headers.set);
-      if (body != null) {
-        request.headers.contentType = ContentType.json;
-        request.write(jsonEncode(body));
-      }
-      return await request.close();
-    } on SocketException catch (error) {
-      throw PeerException("Couldn't reach the device (${error.message})");
-    } on HttpException {
-      // A server drops a certificate it does not trust mid-handshake.
-      throw const PeerException(
-        'The device closed the connection; it may no longer be paired',
-      );
-    } on HandshakeException {
-      throw const PeerException(
-        "The device's identity did not match, or it no longer trusts this one",
-      );
-    }
-  }
-
-  Future<Map<String, dynamic>> _decode(HttpClientResponse response) async {
-    final text = await response.transform(utf8.decoder).join();
-    final json = text.isEmpty ? null : jsonDecode(text);
-    if (response.statusCode >= 400) {
-      throw PeerException(
-        json is Map && json['error'] is String
-            ? json['error'] as String
-            : 'The device answered ${response.statusCode}',
-        status: response.statusCode,
-      );
-    }
-    if (json is! Map<String, dynamic>) {
-      throw const PeerException('The device sent something unexpected');
-    }
-    return json;
   }
 
   /// Forgets [fingerprint]'s connections, e.g. once unpaired.

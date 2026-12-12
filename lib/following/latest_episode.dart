@@ -22,6 +22,9 @@ class SeriesUpdate {
   final ImdbTitle series;
   final int season;
   final ImdbEpisode episode;
+
+  /// The calendar days listed, as local dates; see [airDate] for whether
+  /// an episode is out.
   final DateTime aired;
   final DateTime? premiered;
   final ImdbEpisode? premiere;
@@ -39,7 +42,15 @@ class SeriesUpdate {
   };
 }
 
-DateTime? airDate(ImdbDate? date) => date?.dateTime;
+/// The moment an episode dated [date] counts as aired, the same for every
+/// viewer: once that day has ended in US Pacific time (its standard UTC−8,
+/// the latest US broadcast zone). Counting from local midnight would show
+/// viewers far ahead of US time episodes before they air. Null undated.
+DateTime? airDate(ImdbDate? date) {
+  final (year, month, day) = (date?.year, date?.month, date?.day);
+  if (year == null || month == null || day == null) return null;
+  return DateTime.utc(year, month, day + 1, 8);
+}
 
 /// The newest aired episode of [seriesId]. Walks back from the newest
 /// season, since an announced season can be listed before any of its
@@ -64,7 +75,8 @@ Future<SeriesUpdate?> latestEpisode(
     final page = await episodes(season);
     final aired = [
       for (final e in page.items)
-        if (airDate(e.releaseDate) case final date? when !date.isAfter(today))
+        if ((airDate(e.releaseDate), e.releaseDate?.dateTime)
+            case (final aired?, final date?) when !aired.isAfter(today))
           (e, date),
     ];
     if (aired.isEmpty) continue;
@@ -78,7 +90,7 @@ Future<SeriesUpdate?> latestEpisode(
       episode: episode,
       aired: date,
       seasonEpisodes: page.total ?? page.items.length,
-      premiered: airDate(premiere?.releaseDate),
+      premiered: premiere?.releaseDate?.dateTime,
       premiere: premiere,
       previousSeasonFinale: premiere == null
           ? null

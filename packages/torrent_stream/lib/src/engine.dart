@@ -189,6 +189,18 @@ class TorrentEngine {
     });
   }
 
+  /// Files [owner] wants downloaded in full alongside its stream, e.g.
+  /// subtitles, replacing its earlier choice. Unlike [want] they stay the
+  /// stream's: in a kept folder they are journaled for eviction, never
+  /// claimed as the viewer's saved files.
+  Future<void> fetch(String infoHash, String owner, Set<int> files) async {
+    await _command('fetch', {
+      'hash': infoHash,
+      'owner': owner,
+      'files': Set<int>.of(files),
+    });
+  }
+
   /// The torrent pauses only while every owner pauses it.
   Future<void> setPaused(String infoHash, String owner, bool paused) async {
     await _command('pause', {

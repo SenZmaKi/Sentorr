@@ -87,14 +87,15 @@ void main() {
 
   test('mpv waits longer than the stall timeout the engine uses', () {
     for (final seconds in [5, 45, 60, 600]) {
-      final settings = StreamingSettings(pieceTimeoutSeconds: seconds);
       expect(
-        MediaKitTorrentAdapter.networkTimeoutFor(settings),
+        MediaKitTorrentAdapter.networkTimeoutFor(Duration(seconds: seconds)),
         greaterThan(seconds),
       );
     }
     expect(
-      MediaKitTorrentAdapter.networkTimeoutFor(const StreamingSettings()),
+      MediaKitTorrentAdapter.networkTimeoutFor(
+        Duration(seconds: const StreamingSettings().pieceTimeoutSeconds),
+      ),
       MediaKitTorrentAdapter.httpTimeoutSeconds,
     );
   });

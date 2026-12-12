@@ -42,6 +42,9 @@ class DevicesNotifier extends Notifier<DevicesState> {
   late DevicesRepository _repository;
   Future<void> _pending = Future.value();
 
+  /// Unpaired before their removal was saved; never published again.
+  final _removed = <String>{};
+
   @override
   DevicesState build() {
     _repository = ref.watch(devicesRepositoryProvider);
@@ -76,6 +79,7 @@ class DevicesNotifier extends Notifier<DevicesState> {
         await _repository.save(state.identity, state.paired);
         return;
       }
+      _removed.remove(device.id);
       _log.info('Paired with ${device.name} (${device.id})');
       state = DevicesState(state.identity, [
         for (final d in state.paired)
@@ -87,15 +91,26 @@ class DevicesNotifier extends Notifier<DevicesState> {
     return added;
   }
 
-  Future<void> remove(String id) => _serial(() {
+  /// Revokes [id] at once, before its removal is saved, so nothing it
+  /// sends meanwhile is still accepted.
+  Future<void> remove(String id) {
     _log.info('Unpaired $id');
-    return _commit(
-      DevicesState(state.identity, [
+    _removed.add(id);
+    if (ref.mounted) {
+      state = DevicesState(state.identity, [
         for (final d in state.paired)
           if (d.id != id) d,
-      ]),
-    );
-  });
+      ]);
+    }
+    return _serial(() async {
+      try {
+        await _commit(DevicesState(state.identity, state.paired));
+      } catch (error) {
+        _log.warning("Couldn't save unpairing $id; it stays revoked", error);
+        rethrow;
+      }
+    });
+  }
 
   /// Changes [id]'s record; nothing when it is not paired or unchanged.
   Future<void> update(String id, PairedDevice Function(PairedDevice) change) =>
@@ -123,6 +138,11 @@ class DevicesNotifier extends Notifier<DevicesState> {
 
   Future<void> _commit(DevicesState next) async {
     await _repository.save(next.identity, next.paired);
-    if (ref.mounted) state = next;
+    if (!ref.mounted) return;
+    // Something unpaired while this saved stays unpaired.
+    state = DevicesState(next.identity, [
+      for (final d in next.paired)
+        if (!_removed.contains(d.id)) d,
+    ]);
   }
 }

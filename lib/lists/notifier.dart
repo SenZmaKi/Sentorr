@@ -62,10 +62,22 @@ class WatchListsNotifier extends Notifier<List<ListEntry>> {
   Future<void> set(ImdbTitle title, WatchStatus? status) async {
     final intent = _intents.update(title.id, (n) => n + 1, ifAbsent: () => 1);
     if (status == WatchStatus.completed && title.canHaveEpisodes == true) {
-      final through = await completedThrough(
-        ref.read(imdbRepositoryProvider),
-        title.id,
-      );
+      final EpisodeNumber? through;
+      try {
+        through = await completedThrough(
+          ref.read(imdbRepositoryProvider),
+          title.id,
+        );
+      } catch (error, stack) {
+        // Menus call this unawaited; the list stays as it was.
+        _log.warning(
+          'Could not complete ${title.title} (${title.id}): its aired '
+          'episodes are unknown',
+          error,
+          stack,
+        );
+        return;
+      }
       if (!ref.mounted || _intents[title.id] != intent) return;
       await ref
           .read(followedSeriesProvider.notifier)

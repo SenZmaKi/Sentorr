@@ -147,20 +147,13 @@ class ContinuityTransfer extends Notifier<AsyncValue<void>> {
           if (source == null) {
             throw StateError('Device streaming is unavailable');
           }
-          String? captionData;
-          if (session.settings?.item.subtitle?.file == true) {
-            final caption = await service.client.call(
-              route.address,
-              route.fingerprint,
-              '/v1/continuity/caption',
-              body: {'session': session.id},
-            );
-            final data = caption['data'];
-            if (data is! String || data.length > 512 * 1024) {
-              throw const FormatException('Invalid caption transfer');
-            }
-            captionData = data;
-          }
+          final captionData = session.settings?.item.subtitle?.file == true
+              ? await receiveContinuityCaption(
+                  client: service.client,
+                  route: route,
+                  sessionId: session.id,
+                )
+              : null;
           preparing = true;
           await playback.prepare(
             session,

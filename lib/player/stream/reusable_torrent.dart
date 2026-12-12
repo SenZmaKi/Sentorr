@@ -46,6 +46,7 @@ class ReusableTorrent {
       return null;
     }
     final title = titleFromJson(json['title']);
+    final season = json['season'], episode = json['episode'];
     return ReusableTorrent(
       release,
       index,
@@ -57,8 +58,8 @@ class ReusableTorrent {
           : PlaybackItem(
               title: title,
               series: titleFromJson(json['series']),
-              season: json['season'] as int?,
-              episode: json['episode'] as int?,
+              season: season is int ? season : null,
+              episode: episode is int ? episode : null,
             ),
     );
   }

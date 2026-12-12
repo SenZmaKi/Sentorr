@@ -24,8 +24,8 @@ class MediaKitTorrentAdapter {
 
   /// The engine's piece wait is the viewer's stall timeout (up to minutes),
   /// so mpv waits at least that long plus a margin for the reply.
-  static int networkTimeoutFor(StreamingSettings s) =>
-      max(httpTimeoutSeconds, s.pieceTimeoutSeconds + 15);
+  static int networkTimeoutFor(Duration pieceTimeout) =>
+      max(httpTimeoutSeconds, pieceTimeout.inSeconds + 15);
 
   /// Plays [stream] from [start], or its beginning.
   Future<void> open(
@@ -33,8 +33,10 @@ class MediaKitTorrentAdapter {
     Duration? start,
     required bool Function() isCurrent,
     bool Function()? canAutoplay,
+    Duration? pieceTimeout,
   }) async {
-    await configure();
+    // A claimed or parked session keeps the timeout it was opened with.
+    await configure(pieceTimeout: pieceTimeout);
     if (!isCurrent()) return;
     await player.open(
       Media(stream.uri.toString(), start: start),
@@ -80,13 +82,17 @@ class MediaKitTorrentAdapter {
     }
   }
 
-  Future<void> configure({bool streaming = true}) async {
+  Future<void> configure({
+    bool streaming = true,
+    Duration? pieceTimeout,
+  }) async {
     final native = player.platform;
     if (native is! NativePlayer) return;
     final s = settings?.call() ?? const StreamingSettings();
+    final wait = pieceTimeout ?? Duration(seconds: s.pieceTimeoutSeconds);
     for (final MapEntry(:key, :value) in {
       if (streaming) ...{
-        'network-timeout': '${networkTimeoutFor(s)}',
+        'network-timeout': '${networkTimeoutFor(wait)}',
         'cache': 'yes',
         'cache-secs': '$forwardSeconds',
         'cache-pause': 'yes',

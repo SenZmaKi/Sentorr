@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../following/auto_downloads.dart';
 import '../../../../settings/models.dart';
 import '../../../../settings/notifier.dart';
 import '../settings_controls.dart';
@@ -47,13 +46,8 @@ class AutoDownloadGroup extends ConsumerWidget {
               AutoDownload.all => 'Every series',
             },
             semanticLabel: 'Download new episodes',
-            onChanged: (m) async {
-              // The check reads the settings, so only once they are saved.
-              await edit((f) => f.copyWith(autoDownload: m));
-              if (m != AutoDownload.off) {
-                await ref.read(autoDownloadsProvider).checkAll();
-              }
-            },
+            // Auto-downloads check again on their own as this changes.
+            onChanged: (m) => edit((f) => f.copyWith(autoDownload: m)),
           ),
         ),
         SettingsTile(

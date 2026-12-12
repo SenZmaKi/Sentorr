@@ -7,6 +7,7 @@ import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/player/queue_builder.dart';
 import 'package:sentorr/player/session.dart';
+import 'package:sentorr/player/stream/offline_source.dart';
 
 import '../support/fake_imdb.dart';
 import '../support/fake_library.dart';
@@ -139,4 +140,17 @@ void main() {
       expect(session.queue!.items, hasLength(1));
     },
   );
+
+  test('a chosen peer copy reaches its item without a start position', () {
+    final peer = PeerFile(Uri.parse('http://127.0.0.1:1/f'), 'Laptop');
+    session.play(PlayTitle(series), queue: initial, source: peer);
+    final opened = container.read(playerSessionProvider)!;
+    expect(opened.sourceFor(initial.current.id), same(peer));
+    expect(opened.sourceFor(items[0].id), isNull);
+    session.previous();
+    expect(
+      container.read(playerSessionProvider)!.sourceFor(initial.current.id),
+      same(peer),
+    );
+  });
 }

@@ -44,6 +44,7 @@ class PeerFile extends OfflineSource {
     this.available,
     this.torrent,
     this.fileIndex,
+    this.cached,
   });
 
   /// Loopback; the proxy behind it reaches the device.
@@ -56,9 +57,26 @@ class PeerFile extends OfflineSource {
   final TorrentCandidate? torrent;
   final int? fileIndex;
 
+  /// This device's kept stream of the item, passed over for the device's
+  /// finished file; recovery continues from it before any torrent.
+  final CachedPlayback? cached;
+
   /// Transient handoff sidecar, retained with this source for peer retries.
   final String? captionData, captionTitle;
   final bool? captionsEnabled;
+
+  PeerFile withCached(CachedPlayback? cached) => PeerFile(
+    url,
+    deviceName,
+    buffered: buffered,
+    available: available,
+    torrent: torrent,
+    fileIndex: fileIndex,
+    cached: cached,
+    captionData: captionData,
+    captionTitle: captionTitle,
+    captionsEnabled: captionsEnabled,
+  );
 
   PeerFile withCaption({String? data, String? title, bool? enabled}) =>
       PeerFile(
@@ -68,6 +86,7 @@ class PeerFile extends OfflineSource {
         available: available,
         torrent: torrent,
         fileIndex: fileIndex,
+        cached: cached,
         captionData: data,
         captionTitle: title,
         captionsEnabled: enabled,
@@ -75,6 +94,9 @@ class PeerFile extends OfflineSource {
 }
 
 typedef OfflineLookup = OfflineSource? Function(PlaybackItem item);
+
+/// This device's kept stream of an item, if any.
+typedef CachedLookup = Future<OfflineSource?> Function(PlaybackItem item);
 
 /// Refreshes and verifies a peer offer, excluding sources already tried.
 typedef PeerLookup = Future<PeerFile?> Function(

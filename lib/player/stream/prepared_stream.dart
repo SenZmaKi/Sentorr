@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:logging/logging.dart';
 import 'package:torrent_stream/torrent_stream.dart';
 
 import '../../torrents/models.dart';
@@ -9,6 +10,8 @@ import '../../torrents/resolution_models.dart';
 import '../models.dart';
 import 'file_choice.dart';
 import 'parked_stream.dart';
+
+final _log = Logger('sentorr.player.stream');
 
 /// A countdown's preparation, whose session can be handed to the player even
 /// before metadata is ready. It never opens or creates a media player.
@@ -20,6 +23,7 @@ class PendingStream {
     required Future<TorrentStreamConfig> Function(TorrentRelease) configFor,
     required Future<Uint8List> Function(TorrentRelease, CancelToken)
     fetchMetadata,
+    this.onClaim,
   }) {
     ready = _prepare(engine, configFor, fetchMetadata);
     unawaited(ready.then<void>((_) {}, onError: (Object _) {}));
@@ -30,6 +34,21 @@ class PendingStream {
   late final Future<ParkedStream> ready;
   TorrentStreamSession? _session;
   Future<void>? _closed;
+
+  /// Runs once playback takes the session, e.g. to mark its kept torrent
+  /// watched: a preparation that never plays must not displace others.
+  final Future<void> Function(TorrentRelease, TorrentStreamConfig)? onClaim;
+
+  /// Playback took the session; failures leave playback unaffected.
+  Future<void> claimed() async {
+    final session = _session;
+    if (session == null || onClaim == null) return;
+    try {
+      await onClaim!(candidate.release, session.config);
+    } on Object catch (error, stack) {
+      _log.warning('Could not record the prepared torrent', error, stack);
+    }
+  }
 
   Future<ParkedStream> _prepare(
     TorrentEngine engine,
@@ -89,7 +108,10 @@ class PendingStream {
   Future<void> close() {
     cancel.cancel();
     return _closed ??=
-        _session?.close().catchError((Object _) {}) ?? Future.value();
+        _session?.close().catchError((Object error) {
+          _log.warning('Could not close a prepared torrent', error);
+        }) ??
+        Future.value();
   }
 }
 
@@ -119,8 +141,17 @@ class PreparedStreams {
     unawaited(
       pending.ready.then<void>(
         (_) {},
-        onError: (Object _) {
-          if (identical(_pending, pending)) clear();
+        onError: (Object error) {
+          if (!identical(_pending, pending)) return;
+          if (!(error is DioException && CancelToken.isCancel(error)) &&
+              !(error is TorrentStreamException &&
+                  error.code == TorrentStreamErrorCode.cancelled)) {
+            _log.info(
+              'Preparing ${candidate.release.name} failed; '
+              'playback will start it afresh: $error',
+            );
+          }
+          clear();
         },
       ),
     );

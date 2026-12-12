@@ -11,6 +11,9 @@ class FakePlayback extends PlatformPlayer {
   bool failOpen = false, failStop = false;
   void Function()? onOpen, onStop;
 
+  /// Holds stop, as a native stop queued behind a hung open does.
+  Completer<void>? stopGate;
+
   void emitError(String message) => errorController.add(message);
   void emitPlaying(bool playing) => playingController.add(playing);
   void emitPosition(Duration position) => positionController.add(position);
@@ -26,6 +29,7 @@ class FakePlayback extends PlatformPlayer {
   @override
   Future<void> stop() async {
     onStop?.call();
+    await stopGate?.future;
     if (failStop) throw StateError('stop failed');
     state = state.copyWith(playing: false, position: Duration.zero);
   }
@@ -53,8 +57,9 @@ class FakeStreamingEngine implements TorrentEngine {
   Stream<List<TorrentSnapshot>> get states => updates.stream;
   @override
   TorrentStreamException? get failure => null;
+  final snapshots = <String, TorrentSnapshot>{};
   @override
-  TorrentSnapshot? torrent(String infoHash) => null;
+  TorrentSnapshot? torrent(String infoHash) => snapshots[infoHash];
 
   @override
   Future<String> add(

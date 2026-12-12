@@ -57,6 +57,32 @@ void main() {
     expect(exists(_hash(4)), isTrue);
   });
 
+  test('an unplayed preparation goes before what was watched', () async {
+    for (final n in [1, 2]) {
+      await cache.use(root.path, _hash(n));
+      await download(_hash(n));
+    }
+    expect(await cache.reserve(root.path, _hash(3)), _hash(3));
+    await download(_hash(3));
+    expect(exists(_hash(1)), isTrue);
+    await cache.trim();
+    expect(exists(_hash(3)), isFalse);
+    expect(exists(_hash(1)), isTrue);
+    expect(exists(_hash(2)), isTrue);
+  });
+
+  test('a claimed preparation counts as watched', () async {
+    for (final n in [1, 2]) {
+      await cache.use(root.path, _hash(n));
+      await download(_hash(n));
+    }
+    await cache.reserve(root.path, _hash(3));
+    await download(_hash(3));
+    await cache.use(root.path, _hash(3));
+    expect(exists(_hash(1)), isFalse);
+    expect(exists(_hash(3)), isTrue);
+  });
+
   test(
     'a zero budget uses a temporary folder and clears what was kept',
     () async {
@@ -194,6 +220,32 @@ void main() {
       expect(exists(_hash(1)), isFalse);
     });
 
+    test('keeps its folder when the budget drops to zero', () async {
+      await watched.use(root.path, _hash(1));
+      await download(_hash(1));
+      live.add(_hash(1));
+      budget = 0;
+      expect(await watched.use(root.path, _hash(1)), isNull);
+      expect(exists(_hash(1)), isTrue);
+      live.clear();
+      await watched.trim();
+      expect(exists(_hash(1)), isFalse);
+    });
+
+    test('keeps a temporary folder a session saves into on clear', () async {
+      final temporary = '${TorrentCache.temporaryPrefix}live';
+      await download(temporary);
+      await download('${TorrentCache.temporaryPrefix}old');
+      final clearing = TorrentCache(
+        cache.index,
+        budget: () => budget,
+        inUse: (dir) => dir == '${root.path}/$temporary',
+      );
+      await clearing.clear([root.path]);
+      expect(exists(temporary), isTrue);
+      expect(exists('${TorrentCache.temporaryPrefix}old'), isFalse);
+    });
+
     test('survives a clear and goes once it closes', () async {
       for (final n in [1, 2]) {
         await watched.use(root.path, _hash(n));
@@ -208,4 +260,52 @@ void main() {
       expect(exists(_hash(2)), isFalse);
     });
   });
+
+  test('a malformed record skips only itself', () async {
+    await cache.index.write({
+      'entries': [
+        {'hash': _hash(1), 'root': root.path, 'usedAt': 123},
+        {
+          'hash': _hash(2),
+          'root': root.path,
+          'usedAt': DateTime.now().toUtc().toIso8601String(),
+          'items': {
+            'tt2': {
+              'release': {
+                'source': TorrentSourceId.bitsearch.name,
+                'name': 'Movie',
+                'infoHash': _hash(2),
+                'magnet': 'magnet:?xt=urn:btih:${_hash(2)}',
+              },
+              'index': 0,
+              'path': 'video.mkv',
+              'size': 100,
+              'title': {'id': 'tt2', 'title': 'Movie'},
+              'season': 'one',
+            },
+          },
+        },
+      ],
+    });
+    await download(_hash(2));
+    expect(await cache.directoryFor(_hash(2)), '${root.path}/${_hash(2)}');
+    expect(await cache.use(root.path, _hash(3)), _hash(3));
+  });
+
+  test(
+    'a folder that cannot be removed stays counted for a later trim',
+    () async {
+      await cache.use(root.path, _hash(1));
+      await download(_hash(1), bytes: 300);
+      final locked = Directory('${root.path}/${_hash(1)}');
+      await Process.run('chmod', ['a-w', locked.path]);
+      addTearDown(() => Process.run('chmod', ['u+w', locked.path]));
+      await cache.trim();
+      expect(await cache.directoryFor(_hash(1)), locked.path);
+      await Process.run('chmod', ['u+w', locked.path]);
+      await cache.trim();
+      expect(exists(_hash(1)), isFalse);
+    },
+    skip: Platform.isWindows ? 'Uses POSIX permissions' : false,
+  );
 }

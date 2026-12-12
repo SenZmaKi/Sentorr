@@ -101,7 +101,13 @@ extension EngineStorage on EngineCore {
     entry.storage = storage;
     if (promoted) {
       final wanted = {for (final owner in entry.owners.values) ...owner.wanted};
-      for (final index in entry.materialized.difference(wanted)) {
+      final sidecars = {
+        for (final owner in entry.owners.values) ...owner.sidecars,
+      };
+      for (final index in {
+        ...entry.materialized,
+        ...sidecars,
+      }.difference(wanted)) {
         await entry.streamFiles.record(
           index,
           entry.files[index].path,

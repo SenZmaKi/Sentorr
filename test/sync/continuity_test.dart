@@ -364,6 +364,24 @@ void main() {
       },
     );
 
+    test('missing captions leave the handoff to go on without them', () async {
+      final route = phone.read(peersProvider.notifier).route(idOf(host))!;
+      final client = phone.read(syncServiceProvider).client;
+      Future<String?> fetch() => receiveContinuityCaption(
+        client: client,
+        route: route,
+        sessionId: 'session-1',
+      );
+      hosting.caption = (_) async => null;
+      expect(await fetch(), isNull);
+      hosting.caption = (_) async => throw const FileSystemException('gone');
+      expect(await fetch(), isNull);
+      hosting.caption = (_) async => 'x' * (512 * 1024 + 1);
+      expect(await fetch(), isNull);
+      hosting.caption = (_) async => 'Hi';
+      expect(await fetch(), 'Hi');
+    });
+
     test(
       'presence appears, dismisses per session, and clears when offline',
       () async {

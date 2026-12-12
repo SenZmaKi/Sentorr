@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
+import 'package:logging/logging.dart';
 
 import '../cache_tiers.dart';
 
@@ -41,8 +42,13 @@ class CacheFreshnessInterceptor extends Interceptor {
             cache.copyWith(policy: CachePolicy.refresh).toExtra(),
           );
         }
-      } catch (_) {
-        // An unreadable entry is replaced by the next response.
+      } catch (error) {
+        // The cache may then answer with an entry of unknown age; the next
+        // response replaces it.
+        Logger('sentorr.net.cache').info(
+          'Could not check cached ${options.uri.host}${options.uri.path} age',
+          error,
+        );
       }
     }
     handler.next(options);

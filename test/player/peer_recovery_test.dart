@@ -264,6 +264,25 @@ void main() {
   );
 
   test(
+    'a hung release between attempts still ends within the budget',
+    () async {
+      final clock = Stopwatch()..start();
+      final recovered =
+          await const PeerRecoveryPolicy(
+            budget: Duration(milliseconds: 80),
+            attemptTimeout: Duration(milliseconds: 20),
+            delays: [Duration(milliseconds: 1)],
+          ).run(
+            attempt: (_) async => false,
+            current: () => true,
+            wait: (_) => Completer<void>().future,
+          );
+      expect(recovered, false);
+      expect(clock.elapsed, lessThan(const Duration(seconds: 1)));
+    },
+  );
+
+  test(
     'watchdog detects silent stalls but ignores pauses and resets on progress',
     () async {
       var position = Duration.zero;

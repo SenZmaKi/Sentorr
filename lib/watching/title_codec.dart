@@ -31,8 +31,9 @@ ImdbTitle? titleFromJson(Object? json) {
     poster: poster is Map<String, dynamic> && poster['url'] is String
         ? ImdbImage(
             url: poster['url'] as String,
-            width: poster['width'] as int?,
-            height: poster['height'] as int?,
+            // Artwork size is optional; a bad one drops it, not the title.
+            width: poster['width'] is int ? poster['width'] as int : null,
+            height: poster['height'] is int ? poster['height'] as int : null,
           )
         : null,
     releaseYear: json['releaseYear'] as int?,

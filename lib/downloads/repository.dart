@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:logging/logging.dart';
 
@@ -75,12 +76,23 @@ class DownloadRepository {
     return items;
   }
 
+  /// Keeps a copy of what was read. The store may have recovered it from
+  /// its backup after moving a corrupt primary aside.
   Future<void> _preserve() async {
+    final log = Logger('sentorr.downloads');
     final preserved =
         '${store.file.path}.${DateTime.now().microsecondsSinceEpoch}.rejected';
-    await store.file.copy(preserved);
-    Logger('sentorr.downloads')
-        .warning('Preserved damaged queue at $preserved');
+    try {
+      for (final source in [store.file, store.backup]) {
+        if (!await source.exists()) continue;
+        await source.copy(preserved);
+        log.warning('Preserved damaged queue at $preserved');
+        return;
+      }
+      log.warning('Damaged queue had no file left to preserve');
+    } on FileSystemException catch (error) {
+      log.warning('Could not preserve the damaged queue', error);
+    }
   }
 
   DownloadItem _decode(Map<String, dynamic> json) {

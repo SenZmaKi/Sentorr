@@ -23,7 +23,7 @@ class CaptionPlayer extends FakePlayback {
 class CaptionEngine extends FakeStreamingEngine {
   Set<int> wanted = {};
   @override
-  Future<void> want(String infoHash, String owner, Set<int> files) async {
+  Future<void> fetch(String infoHash, String owner, Set<int> files) async {
     wanted = files;
   }
 }

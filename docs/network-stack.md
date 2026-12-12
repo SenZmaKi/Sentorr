@@ -40,6 +40,12 @@ cached entries. No application singleton or Flutter UI bootstrap is required.
   responses with `errors` are not cached, even when HTTP status is 200. No stale
   error/network fallback is enabled. Cache hits are subject to the operation's
   maximum age.
+- `isCachedResponse`/`isOfflineFallback` (`cache.dart`) tell a fresh hit from
+  a cached answer served because the network gave none, which may be stale.
+- A request extra `maxResponseBytesKey` caps the decoded body; larger
+  responses fail with a `ResponseTooLarge` cause instead of buffering.
+- Host permits are released ahead of the cache, since a cached answer to a
+  failed request skips the later error handlers.
 - One HTTP 429 retry for GET/HEAD or explicitly marked replayable read POSTs.
   Honor Retry-After seconds/date values up to 30 seconds; longer values surface
   the original error. CancelToken cancels the wait. Mutation/stream requests,

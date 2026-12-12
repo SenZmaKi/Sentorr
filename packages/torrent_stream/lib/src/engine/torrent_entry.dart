@@ -9,6 +9,7 @@ import '../models.dart';
 import 'cancellation.dart';
 import 'file_ranges.dart';
 import 'piece_scheduler.dart';
+import 'readable_bytes.dart';
 import 'stream_host.dart';
 import 'stream_files.dart';
 
@@ -16,7 +17,11 @@ import 'stream_files.dart';
 const wantedPriority = 4;
 
 class TorrentOwner {
+  /// Files claimed in full, e.g. by a download.
   final wanted = <int>{};
+
+  /// Files fetched in full for a stream, e.g. its subtitles; not claimed.
+  final sidecars = <int>{};
   bool paused = false;
 }
 
@@ -62,7 +67,7 @@ class TorrentEntry {
 
   Set<int> get wanted => {
     for (final o in owners.values)
-      if (!o.paused) ...o.wanted,
+      if (!o.paused) ...{...o.wanted, ...o.sidecars},
   };
 
   /// Paused only when every owner paused it, so a stream always runs.
@@ -199,7 +204,14 @@ class TorrentEntry {
   TorrentSnapshot snapshot() {
     final status = _status = handle.getStatus();
     // piece_granularity: count only hash-verified pieces, not partial blocks.
-    if (files.isNotEmpty) _fileBytes = handle.getFileProgress(flags: 1);
+    final verified = files.isEmpty
+        ? _fileBytes
+        : handle.getFileProgress(flags: 1);
+    // Published progress waits for disk writes, so a file reported complete,
+    // e.g. a subtitle, reads whole; streams track verification themselves.
+    if (files.isNotEmpty) {
+      _fileBytes = readableFileBytes(handle, files, verified);
+    }
     List<int>? pieces;
     if (streams.isNotEmpty && _bulkAvailable) {
       // Compatibility with the hosted 1.1.2 package until the bulk API ships.
@@ -216,13 +228,13 @@ class TorrentEntry {
     }
     for (final stream in streams.values) {
       if (stream.indexMedia) {
-        stream.indexing.refresh(_fileBytes[stream.file.index]);
+        stream.indexing.refresh(verified[stream.file.index]);
       }
       stream.availability.update(
         offset: stream.file.offset,
         length: stream.file.size,
         pieceLength: handle.pieceLength,
-        verifiedBytes: _fileBytes[stream.file.index],
+        verifiedBytes: verified[stream.file.index],
         checking: status.state == 1 || status.state == 7,
         havePiece: handle.havePiece,
         pieces: pieces,

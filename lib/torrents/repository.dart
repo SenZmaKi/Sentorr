@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:logging/logging.dart';
 
+import '../shared/net/response_size_limit.dart';
 import 'models.dart';
 import 'diagnostics.dart';
 import 'sources/bitsearch.dart';
@@ -31,8 +32,17 @@ class TorrentRepository {
     TorrentQuery query, {
     CancelToken? cancelToken,
   }) async {
-    await beforeSearch?.call();
-    if (cancelToken?.isCancelled ?? false) throw cancelToken!.cancelError!;
+    void checkCancelled() {
+      if (cancelToken?.isCancelled ?? false) throw cancelToken!.cancelError!;
+    }
+
+    checkCancelled();
+    // A superseded search stops waiting; the shared refresh carries on.
+    // Always yields once, so a lookup that already found a local or paired
+    // copy cancels before any source is contacted.
+    final refresh = beforeSearch?.call() ?? Future<void>.value();
+    await Future.any([refresh, ?cancelToken?.whenCancel]);
+    checkCancelled();
     final clock = Stopwatch()..start();
     final batches = await Future.wait(
       sources.map((source) async {
@@ -49,21 +59,29 @@ class TorrentRepository {
           );
         }
         final rejected = <TorrentRejection, int>{};
+        final freshness = SourceFreshness();
         SourceFailure? failure;
         try {
-          final releases = source is DiagnosticTorrentSource
-              ? await source.searchWithDiagnostics(
-                  query,
-                  cancelToken: cancelToken,
-                  onRejected: (reason) =>
-                      rejected.update(reason, (n) => n + 1, ifAbsent: () => 1),
-                )
-              : await source.search(query, cancelToken: cancelToken);
+          final releases = await trackFreshness(
+            freshness,
+            () => source is DiagnosticTorrentSource
+                ? source.searchWithDiagnostics(
+                    query,
+                    cancelToken: cancelToken,
+                    onRejected: (reason) => rejected.update(
+                      reason,
+                      (n) => n + 1,
+                      ifAbsent: () => 1,
+                    ),
+                  )
+                : source.search(query, cancelToken: cancelToken),
+          );
           // Rejection reasons explain missing releases in field logs.
           _log.info(
             '${source.id.name}: ${releases.length} accepted'
             '${rejected.isEmpty ? '' : ', rejected ${describeRejections(rejected)}'} '
-            'for "${query.searchText}"',
+            'for "${query.searchText}"'
+            '${freshness.stale ? ' (stale results cached before going offline)' : ''}',
           );
           return TorrentSearchResult(
             releases,
@@ -74,6 +92,7 @@ class TorrentRepository {
                 status: SourceSearchStatus.succeeded,
                 acceptedCount: releases.length,
                 rejected: rejected,
+                stale: freshness.stale,
               ),
             ],
           );
@@ -81,7 +100,9 @@ class TorrentRepository {
           if (CancelToken.isCancel(error)) rethrow;
           failure = SourceFailure(
             source.id,
-            error.response == null
+            error.error is ResponseTooLarge
+                ? '${error.error}'
+                : error.response == null
                 ? 'Network ${error.type.name}'
                 : 'HTTP ${error.response!.statusCode}',
             searchText: query.searchText,

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:logging/logging.dart';
+import 'package:torrent_stream/torrent_stream.dart';
 
 import 'models.dart';
 import 'repository.dart';
@@ -10,6 +11,8 @@ import 'torrents.dart';
 part 'batches.dart';
 part 'attachments.dart';
 part 'engine_operations.dart';
+part 'releases.dart';
+part 'slots.dart';
 
 final _log = Logger('sentorr.downloads');
 
@@ -52,6 +55,18 @@ class DownloadQueue {
   Future<void> _tail = Future.value();
   int _sequence = 0;
   bool _disposed = false;
+
+  /// Set once the saved queue loads; until then nothing may overwrite it.
+  bool _restored = false;
+
+  /// Owner releases still in flight, so a repeated cancel waits on them too.
+  final _releases = <String, Future<void>>{};
+
+  /// Attempts whose release failed or timed out, retried by the next cancel.
+  final _unreleased = <String, _DownloadAttempt>{};
+
+  /// Disk checks in flight by info hash.
+  final _hashChecks = <String, Future<List<int>>>{};
   Future<void>? _shutdown;
   Future<void>? _pendingTick;
 
@@ -62,6 +77,7 @@ class DownloadQueue {
     initial.validate();
     settings = initial;
     _items.addAll(await repository.load());
+    _restored = true;
     _reindex();
     for (final item in _items.toList()) {
       if (item.status != DownloadStatus.preparing) continue;
@@ -80,7 +96,18 @@ class DownloadQueue {
     _log.info('Restored ${_items.length} downloads');
   });
 
-  Future<String> enqueue(TorrentDownloadJob job) => _serial(() async {
+  /// Queues [job]. [cancelled] is asked once the queue gets to it, after
+  /// any commands ahead: when true nothing is queued and it throws
+  /// [EnqueueCancelled].
+  Future<String> enqueue(
+    TorrentDownloadJob job, {
+    bool Function()? cancelled,
+  }) => _serial(() async {
+    if (!_restored) throw StateError('Download queue not restored');
+    if (cancelled?.call() ?? false) {
+      _log.info('Not queueing ${job.title}: cancelled while waiting');
+      throw const EnqueueCancelled();
+    }
     final id = '${DateTime.now().microsecondsSinceEpoch}-${_sequence++}';
     if (repository.cancelledBatches.contains(job.batchId)) {
       throw StateError('Season download cancelled');
@@ -137,20 +164,27 @@ class DownloadQueue {
   /// Keeps files unless [deleteFiles]; a stream of the torrent keeps
   /// running until it closes. The download reads as cancelled at once;
   /// the returned future also waits for the engine to let the torrent go,
-  /// without holding up other commands meanwhile.
+  /// without holding up other commands meanwhile, and throws
+  /// [TorrentReleaseFailed] when it did not: its files may still be open.
+  /// Cancelling again retries the release.
   Future<void> cancel(String id, {bool deleteFiles = false}) async {
     // Wrapped, since an async closure would await a returned future.
     final released = await _serial<List<Future<void>>>(() async {
       final item = _item(id);
-      if (item.status.isTerminal) return const [];
+      if (item.status.isTerminal) {
+        if (_releases[id] == null) unawaited(_retryRelease(id));
+        return [?_releases[id]];
+      }
       _log.info(
         'Cancelled ${_name(item)}${deleteFiles ? ', deleting its files' : ''}',
       );
       _replace(item.withStatus(DownloadStatus.cancelled));
-      final release = _release(item, deleteFiles: deleteFiles);
+      unawaited(_release(item, deleteFiles: deleteFiles));
+      // Taken now: it may settle, and leave the map, while this saves.
+      final release = _releases[id];
       _reconcile();
       await _commit();
-      return [release];
+      return [?release];
     });
     await Future.wait(released);
   }
@@ -225,80 +259,6 @@ class DownloadQueue {
     return _pendingTick = whole;
   }
 
-  /// Seeds when settings ask, then completes and lets the torrent go.
-  Future<DownloadItem> _finish(DownloadItem item) async {
-    final started = item.seedingStartedAt ?? DateTime.now();
-    final done = seedingDone(item, settings, started);
-    if (!done) {
-      return item.copyWith(
-        status: item.seedingStartedAt == null
-            ? DownloadStatus.seeding
-            : item.status,
-        seedingStartedAt: started,
-      );
-    }
-    await _release(item);
-    return item
-        .copyWith(seedingStartedAt: started)
-        .withStatus(DownloadStatus.completed);
-  }
-
-  /// Gives queue slots in order, the viewer's downloads before background
-  /// ones; a download being watched always runs, and while an active
-  /// stream needs more bytes the others can wait. Background downloads
-  /// also wait while held or while any of the viewer's are unfinished.
-  void _reconcile() {
-    final watched = {
-      for (final t in torrents.torrents)
-        if (t.streams.any(
-          (s) =>
-              !t.pausedOwners.contains(s.owner) &&
-              t.bytesOf(s.file.index) < s.file.length,
-        ))
-          t.infoHash,
-    };
-    final yieldToPlayback = settings.pauseWhileStreaming && watched.isNotEmpty;
-    var downloads = settings.maxActiveDownloads;
-    var seeds = settings.maxActiveSeeds;
-    var background = maxActiveBackground;
-    final foregroundPending = _items.any(
-      (i) =>
-          !i.job.background &&
-          !i.status.isTerminal &&
-          i.status != DownloadStatus.paused &&
-          !i.hasFinishedDownloading,
-    );
-    final backgroundWaits = _backgroundHold != null || foregroundPending;
-    final ordered = [
-      ..._items.where((i) => !i.job.background),
-      ..._items.where((i) => i.job.background),
-    ];
-    for (final item in ordered) {
-      if (!_attached.contains(item.id) ||
-          item.status.isTerminal ||
-          item.status == DownloadStatus.paused) {
-        if (_attached.contains(item.id)) _hold(item, running: false);
-        continue;
-      }
-      final isSeed = item.seedingStartedAt != null;
-      final isWatched = watched.contains(item.infoHash);
-      final waits =
-          item.job.background &&
-          (_backgroundHold != null ||
-              (!isSeed && (backgroundWaits || background-- <= 0)));
-      var allowed = !waits && (isSeed ? seeds-- > 0 : downloads-- > 0);
-      if (yieldToPlayback && !isWatched) allowed = false;
-      if (isWatched) allowed = true;
-      _hold(item, running: allowed);
-      final status = !allowed
-          ? DownloadStatus.queued
-          : isSeed
-          ? DownloadStatus.seeding
-          : DownloadStatus.downloading;
-      if (item.status != status) _replace(item.withStatus(status));
-    }
-  }
-
   int _index(String id) {
     final n = _indices[id];
     if (n == null) throw ArgumentError('Unknown download: $id');
@@ -337,10 +297,16 @@ class DownloadQueue {
 
   Future<void> _commit() async {
     _publish();
+    await _save();
+  }
+
+  /// A queue whose restoration failed keeps the saved file untouched.
+  Future<void> _save() async {
+    if (!_restored) return;
     await repository.save(items);
   }
 
-  Future<void> flush() => _serial(() => repository.save(items));
+  Future<void> flush() => _serial(_save);
 
   Future<T> _serial<T>(Future<T> Function() task) {
     if (_disposed) return Future.error(StateError('Download queue disposed'));
@@ -361,10 +327,13 @@ class DownloadQueue {
     _attempts.clear();
     _attached.clear();
     _running.clear();
+    _uploadBefore.clear();
     await Future.wait([
-      for (final attempt in attempts) _releaseAttempt(attempt),
+      // Each failure is logged; shutdown carries on.
+      for (final attempt in attempts)
+        _releaseAttempt(attempt).catchError((Object _) {}),
     ]);
-    await repository.save(items);
+    await _save();
     // A paused UI subscription cannot deliver done until it resumes or is
     // cancelled. Bootstrap disposes those subscribers after closing the queue,
     // so waiting for them here would deadlock application shutdown.

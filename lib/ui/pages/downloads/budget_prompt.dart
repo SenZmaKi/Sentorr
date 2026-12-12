@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -45,22 +47,33 @@ class _BudgetRequestHostState extends ConsumerState<BudgetRequestHost> {
     );
     _open = false;
     if (!mounted) return;
-    // Answering moves the next request up, which the listener shows.
     ref
         .read(budgetRequestsProvider.notifier)
         .answer(request, raise: raise ?? false);
+    // The next may have moved up while this one was open, e.g. this one
+    // was withdrawn; the listener only sees changes.
+    final next = ref.read(budgetRequestsProvider).firstOrNull;
+    if (next != null && !_open) unawaited(_show(next));
   }
 
   @override
   Widget build(BuildContext context) => widget.child;
 }
 
-class _BudgetPrompt extends StatelessWidget {
+class _BudgetPrompt extends ConsumerWidget {
   const _BudgetPrompt(this.request);
   final BudgetRequest request;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Withdrawn, e.g. its season was cancelled: nothing left to answer.
+    ref.listen(budgetRequestsProvider, (_, all) {
+      // Only while showing: closing, the sheet's route is no longer current.
+      if (!all.contains(request) &&
+          (ModalRoute.of(context)?.isCurrent ?? false)) {
+        Navigator.pop(context);
+      }
+    });
     final c = context.colors;
     final r = request;
     return SingleChildScrollView(

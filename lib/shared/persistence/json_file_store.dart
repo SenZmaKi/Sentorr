@@ -26,16 +26,21 @@ class JsonFileStore {
   Future<Map<String, dynamic>?> read() async {
     await _tail;
     try {
-      if (await file.exists()) return _decode(await file.readAsString());
+      if (await file.exists()) return _decode(await file.readAsBytes());
     } on FormatException catch (error, stack) {
-      await file.rename(
-        '${file.path}.${DateTime.now().microsecondsSinceEpoch}.corrupt',
-      );
-      _log.warning('Preserved corrupt ${file.path}', error, stack);
+      _log.warning('Corrupt ${file.path}', error, stack);
+      try {
+        await file.rename(
+          '${file.path}.${DateTime.now().microsecondsSinceEpoch}.corrupt',
+        );
+      } on FileSystemException catch (error) {
+        // Still recover from the backup; the next save replaces the file.
+        _log.warning('Could not preserve corrupt ${file.path}', error);
+      }
     }
     try {
       if (!await backup.exists()) return null;
-      final value = _decode(await backup.readAsString());
+      final value = _decode(await backup.readAsBytes());
       _log.info('Recovered ${file.path} from its backup');
       return value;
     } on FormatException catch (error, stack) {
@@ -44,8 +49,10 @@ class JsonFileStore {
     }
   }
 
-  static Map<String, dynamic> _decode(String contents) {
-    final value = jsonDecode(contents);
+  /// Invalid UTF-8, as a torn write can leave, is a [FormatException]
+  /// here; `readAsString` would report it as a [FileSystemException].
+  static Map<String, dynamic> _decode(List<int> bytes) {
+    final value = jsonDecode(utf8.decode(bytes));
     if (value is! Map<String, dynamic>) {
       throw const FormatException('Expected a JSON object');
     }

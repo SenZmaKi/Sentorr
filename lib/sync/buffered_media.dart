@@ -1,8 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:logging/logging.dart';
+
 import 'server.dart';
 import 'shared_streams.dart';
+
+final _log = Logger('sentorr.sync.buffered');
 
 /// Relay through the verified torrent byte server, never sparse filesystem reads.
 class BufferedMedia {
@@ -15,7 +19,14 @@ class BufferedMedia {
   final _clients = <HttpClient>{};
   bool _closed = false;
 
-  Future<void> serve(HttpRequest request, String itemId) async {
+  /// Relays [itemId]'s verified bytes while [authorized] holds; unpairing
+  /// mid-stream cuts the response off.
+  Future<void> serve(
+    HttpRequest request,
+    String itemId, {
+    bool Function()? authorized,
+  }) async {
+    bool allowed() => authorized?.call() ?? true;
     if (_closed) throw const SyncRefusal('Gone', status: 404);
     final hash = request.headers.value('x-sentorr-torrent');
     if (hash == null || !RegExp(r'^[a-fA-F0-9]{40}$').hasMatch(hash)) {
@@ -36,6 +47,18 @@ class BufferedMedia {
     final version = '"${_versions[key]}"';
     final expected = request.headers.value(HttpHeaders.ifMatchHeader);
     if (expected != null && expected != version) {
+      // Another file of the same torrent offered for the item: a new lease
+      // serves it, while readers of the old one finish.
+      final current = lookup(itemId);
+      if (identical(_leases[key], active) &&
+          current?.candidate.release.infoHash.toLowerCase() ==
+              hash.toLowerCase() &&
+          '"${current?.offer.bufferedVersion}"' == expected) {
+        _log.info('Reopening buffered $itemId for its newly offered file');
+        _retire(key, active);
+        return serve(request, itemId, authorized: authorized);
+      }
+      _log.info('Refused buffered $itemId: the offer changed (HTTP 412)');
       active.acquire();
       active.release(() => _expire(key, active!));
       request.response.statusCode = HttpStatus.preconditionFailed;
@@ -52,14 +75,26 @@ class BufferedMedia {
       ),
     );
     try {
-      final uri = await held.ready.catchError((Object error) {
+      final opened = held.ready.catchError((Object error) {
         if (identical(_leases[key], held)) {
           _leases.remove(key);
           _versions.remove(key);
         }
         throw error;
       });
+      // A reader that left (a seek) stops holding the lease while it opens.
+      final uri = await Future.any([
+        opened,
+        request.response.done.then<Uri>(
+          (_) => throw const SyncRefusal('Reader left', status: 499),
+          onError: (Object _) =>
+              throw const SyncRefusal('Reader left', status: 499),
+        ),
+      ]);
       if (_closed) throw const SyncRefusal('Gone', status: 404);
+      if (!allowed()) {
+        throw const SyncRefusal('Not paired with this device', status: 403);
+      }
       final upstream = await client.openUrl(request.method, uri);
       final range = request.headers.value(HttpHeaders.rangeHeader);
       if (range != null) upstream.headers.set(HttpHeaders.rangeHeader, range);
@@ -77,20 +112,39 @@ class BufferedMedia {
       response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
       response.headers.set(HttpHeaders.etagHeader, version);
       response.contentLength = incoming.contentLength;
-      await response.addStream(incoming);
+      // An error in the relayed body drops the connection mid-response.
+      await response.addStream(
+        incoming.map((chunk) {
+          if (allowed()) return chunk;
+          _log.info('Stopped streaming $itemId: the device was unpaired');
+          throw const SyncRefusal('Not paired with this device', status: 403);
+        }),
+      );
       await response.close();
     } finally {
       client.close(force: true);
       _clients.remove(client);
       held.release(() => _expire(key, held));
+      // Retired for a newer file: nothing more will read through it.
+      if (!identical(_leases[key], held) && held.idle && !held.closed) {
+        unawaited(held.close());
+      }
     }
   }
 
   void _expire(String key, BufferedStreamLease lease) {
-    if (!identical(_leases[key], lease)) return;
+    if (identical(_leases[key], lease)) {
+      _leases.remove(key);
+      _versions.remove(key);
+    }
+    // A retired lease closes once its last reader is done.
+    if (!lease.closed) unawaited(lease.close());
+  }
+
+  void _retire(String key, BufferedStreamLease lease) {
     _leases.remove(key);
     _versions.remove(key);
-    unawaited(lease.close());
+    if (lease.idle) unawaited(lease.close());
   }
 
   Future<BufferedStreamLease> _open(

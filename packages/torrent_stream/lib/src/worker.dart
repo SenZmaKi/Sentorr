@@ -81,6 +81,8 @@ Future<Object?> _run(
       return core.diagnose(hash(), message['stream'] as int?);
     case 'want':
       await core.want(hash(), owner(), (message['files'] as Set).cast<int>());
+    case 'fetch':
+      await core.fetch(hash(), owner(), (message['files'] as Set).cast<int>());
     case 'pause':
       await core.pause(hash(), owner(), message['paused'] as bool);
     case 'rename':

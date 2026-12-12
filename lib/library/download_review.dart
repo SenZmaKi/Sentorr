@@ -41,6 +41,8 @@ class DownloadReviews extends Notifier<List<DownloadReview>> {
     ref.onDispose(() {
       for (final run in _runs.values) {
         run.cancel.cancel();
+        // Callers stop waiting, as on cancel.
+        if (!run.done.isCompleted) run.done.complete(const []);
       }
     });
     return const [];
@@ -135,19 +137,24 @@ class DownloadReviews extends Notifier<List<DownloadReview>> {
     _close(run);
     _log.info('Confirmed ${picks.length} downloads');
     try {
+      // What was queued, not all that was confirmed: an item may be on its
+      // way already, or a season cancelled meanwhile.
+      final queued = <PlaybackItem>[];
       if (r.isSeason) {
         await ref
             .read(downloadQueueProvider)
             .startBatch('${r.series!.id}:season:${r.season}');
-        await ref
-            .read(seasonDownloadsProvider.notifier)
-            .queue(r.series!, r.season!, picks);
+        queued.addAll(
+          await ref
+              .read(seasonDownloadsProvider.notifier)
+              .queue(r.series!, r.season!, picks),
+        );
       } else {
         final planner = ref.read(downloadPlannerProvider);
         final failed = <PlaybackItem, Object>{};
         for (final pick in picks) {
           try {
-            await queuePick(planner, pick);
+            if (await queuePick(planner, pick) != null) queued.add(pick.item);
           } catch (error) {
             _log.info('Could not queue ${pick.item}: $error');
             failed[pick.item] = error;
@@ -158,7 +165,7 @@ class DownloadReviews extends Notifier<List<DownloadReview>> {
           throw SeasonDownloadException(failed, picks.length);
         }
       }
-      run.done.complete([for (final p in picks) p.item]);
+      run.done.complete(queued);
     } catch (error, stack) {
       run.done.completeError(error, stack);
     }

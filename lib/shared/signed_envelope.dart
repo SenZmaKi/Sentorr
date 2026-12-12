@@ -23,6 +23,11 @@ Future<Map<String, dynamic>> decodeSignedJsonEnvelope(
     base64Url.normalize(envelope['payload'] as String),
   );
   final signatureBytes = base64.decode(envelope['signature'] as String);
+  // Ed25519 throws a StateError for other lengths; callers expect a
+  // FormatException for any untrusted envelope.
+  if (signatureBytes.length != 64) {
+    throw const FormatException('Invalid signed JSON signature.');
+  }
   final publicKeyBytes = base64.decode(publicKeyBase64);
   final verified = await Ed25519().verify(
     payload,

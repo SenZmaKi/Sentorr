@@ -1,6 +1,12 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
+import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
+import 'package:sentorr/shared/net/cache.dart';
+import 'package:sentorr/shared/net/response_size_limit.dart';
 import 'package:sentorr/torrents/models.dart';
 import 'package:sentorr/torrents/parsing.dart';
 import 'package:sentorr/torrents/repository.dart';
@@ -183,6 +189,26 @@ void main() {
     },
   );
   test(
+    'Pirate Bay unknown IMDb sentinels do not reject a matching name',
+    () async {
+      final query = TorrentQuery(title: movie.title, imdbId: 'tt1254207');
+      payload = [
+        {...pirate(), 'imdb': '0'},
+      ];
+      expect(await PirateBaySource(dio).search(query), hasLength(1));
+    },
+  );
+  test('a superseded search stops waiting for the directory refresh', () async {
+    final token = CancelToken();
+    final pending = TorrentRepository(
+      [PirateBaySource(dio)],
+      beforeSearch: () => Completer<void>().future,
+    ).search(movie, cancelToken: token);
+    final rejected = expectLater(pending, throwsA(isA<DioException>()));
+    token.cancel('superseded');
+    await rejected.timeout(const Duration(seconds: 2));
+  });
+  test(
     'search text is encoded as a parameter rather than interpolated URL',
     () async {
       await PirateBaySource(dio).search(TorrentQuery(title: 'A & B # C'));
@@ -227,6 +253,58 @@ void main() {
       expect(requests.single.uri.host, 'movies-api.accel.li');
     },
   );
+  test('YTS keeps an IMDb match whose year differs from IMDb\'s', () async {
+    payload = {
+      'status': 'ok',
+      'data': {
+        'movies': [
+          {
+            'imdb_code': 'tt1254207',
+            'title': 'Big Buck Bunny',
+            'year': 2007,
+            'language': 'en',
+            'torrents': [
+              {'hash': hash, 'seeds': 2, 'size_bytes': 100, 'quality': '720p'},
+            ],
+          },
+        ],
+      },
+    };
+    final releases = await YtsSource(
+      dio,
+    ).search(TorrentQuery(title: movie.title, imdbId: 'tt1254207', year: 2008));
+    expect(releases.single.infoHash, hash);
+  });
+  test('source searches cap response size', () async {
+    await PirateBaySource(dio).search(movie);
+    expect(
+      requests.single.extra[maxResponseBytesKey],
+      SourceClient.maxResponseBytes,
+    );
+  });
+  test('a stale offline cache answer is reported as stale', () async {
+    dio.interceptors.clear();
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (o, h) {
+          o.extra[networkFailedKey] = true;
+          h.resolve(
+            Response(
+              requestOptions: o,
+              statusCode: 200,
+              data: '[${jsonEncode(pirate())}]',
+              extra: {extraFromNetworkKey: false},
+            ),
+          );
+        },
+      ),
+    );
+    final result = await TorrentRepository([PirateBaySource(dio)])
+        .search(movie);
+    expect(result.releases, hasLength(1));
+    expect(result.diagnostics.single.stale, isTrue);
+    expect(result.stale, isTrue);
+  });
   test('YTS skips unsupported intent without HTTP requests', () async {
     expect(
       await YtsSource(dio)

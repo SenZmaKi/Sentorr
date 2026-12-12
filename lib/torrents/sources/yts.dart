@@ -43,16 +43,10 @@ class YtsSource implements DiagnosticTorrentSource {
         endpoint,
       ).replace(queryParameters: {'query_term': query.imdbId!, 'limit': '50'}),
       cancelToken: cancelToken,
-      isResult: (body) =>
-          body is Map && body['status'] == 'ok' && body['data'] is Map,
+      isResult: (body) => _movies(body) != null,
     );
-    if (json is! Map || json['status'] != 'ok' || json['data'] is! Map) {
-      throw const SourceException('Unexpected YTS response');
-    }
-    final data = json['data'] as Map;
-    final movies = data['movies'];
-    if (movies == null && integer(data['movie_count']) == 0) return [];
-    if (movies is! List) throw const SourceException('Missing YTS movies');
+    final movies = _movies(json);
+    if (movies == null) throw const SourceException('Unexpected YTS response');
     final results = <TorrentRelease>[];
     for (final movie in movies) {
       if (movie is! Map) {
@@ -63,10 +57,8 @@ class YtsSource implements DiagnosticTorrentSource {
         onRejected(TorrentRejection.identityMismatch);
         continue;
       }
-      if (query.year != null && integer(movie['year']) != query.year) {
-        onRejected(TorrentRejection.yearMismatch);
-        continue;
-      }
+      // The IMDb ID is the identity: YTS and IMDb can disagree on the year,
+      // e.g. a festival premiere against the release.
       if (query.languages.isNotEmpty &&
           !query.languages.any(
             (l) =>
@@ -115,4 +107,15 @@ class YtsSource implements DiagnosticTorrentSource {
     }
     return results;
   }
+}
+
+/// The movies of a well-formed YTS answer, empty for an explicit zero
+/// count. Caching uses the same check, so a broken answer is not replayed.
+List<Object?>? _movies(Object? json) {
+  if (json is! Map || json['status'] != 'ok') return null;
+  final data = json['data'];
+  if (data is! Map) return null;
+  final movies = data['movies'];
+  if (movies is List) return movies;
+  return movies == null && integer(data['movie_count']) == 0 ? const [] : null;
 }

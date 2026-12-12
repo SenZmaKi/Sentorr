@@ -43,7 +43,15 @@ while nothing plays, starting a minute after launch: downloads finished before
 verification existed and copies received unverified. Confirmed damage is
 recovered automatically; inconclusive or unavailable results are left until
 the next reconnection. Torrents still downloading are skipped so two native
-sessions never hash and write the same files. All checks are serialized.
+sessions never hash and write the same files; a manual or playback check of
+one is refused as unavailable until its download finishes or is paused. All
+checks are serialized, and recovery re-confirms the library still holds the
+same file before replacing its download.
+
+Verification sessions only hash local data: DHT, local discovery, UPnP and
+NAT-PMP stay off and they listen on loopback, while any tracker their torrent
+announces to goes through the viewer's proxy and network interface. Resume
+files are only named from valid info hashes, never a peer-supplied string.
 
 Users can also run the same check proactively through Verify download in the
 completed-download menu or the Downloads row's verify action. This includes

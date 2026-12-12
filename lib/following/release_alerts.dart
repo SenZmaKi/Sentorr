@@ -108,7 +108,7 @@ class ReleaseAlerts {
         !shouldNotify(followed, update)) {
       return false;
     }
-    await _ref
+    final shown = await _ref
         .read(notificationServiceProvider)
         .showNewEpisode(
           seriesId: followed.id,
@@ -117,6 +117,8 @@ class ReleaseAlerts {
               ? 'S${n!.season} E${n.episode} · ${update.episode.title.title}'
               : 'Season ${update.season} is out: ${n!.episode} episodes',
         );
+    // Not permitted: left unmarked so it is offered again once allowed.
+    if (!shown) return false;
     await _ref
         .read(followedSeriesProvider.notifier)
         .markNotified(followed.id, update.episode.title.id);

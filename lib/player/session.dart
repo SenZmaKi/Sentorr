@@ -26,10 +26,17 @@ class PlayerSession {
     this.torrents = const {},
     this.options = const {},
     this.source,
+    this.sourceItem,
   });
 
   final PlayRequest request;
+
+  /// The copy chosen for [sourceItem], played on its first open only.
   final PeerFile? source;
+  final String? sourceItem;
+
+  /// The chosen copy when [itemId] is the item it was chosen for.
+  PeerFile? sourceFor(String itemId) => itemId == sourceItem ? source : null;
 
   /// Recovery prepares media paused until the viewer presses Play.
   final bool autoplay;
@@ -64,6 +71,7 @@ class PlayerSession {
   }) => PlayerSession(
     request: request,
     source: source,
+    sourceItem: sourceItem,
     autoplay: autoplay ?? this.autoplay,
     starts: starts,
     queue: queue ?? this.queue,
@@ -123,7 +131,8 @@ class PlayerSessionNotifier extends Notifier<PlayerSession?> {
     );
     state = PlayerSession(
       request: request,
-      source: source,
+      source: first == null ? null : source,
+      sourceItem: source == null ? null : first?.current.id,
       autoplay: autoplay,
       starts: {if (first != null && start != null) first.current.id: start},
       queue: first,

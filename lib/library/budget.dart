@@ -1,12 +1,11 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:math';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../downloads/manager.dart';
-import '../downloads/models.dart';
 import '../following/notifier.dart';
 import '../player/models.dart';
 import '../player/session.dart';
@@ -14,43 +13,19 @@ import '../settings/notifier.dart';
 import '../smart_downloads/reserve.dart';
 import '../watching/notifier.dart';
 import 'budget_requests.dart';
+import 'budget_usage.dart';
+import 'file_use.dart';
 import 'models.dart';
 import 'notifier.dart';
-import 'planner.dart';
 import 'planning_cancel.dart';
 
 export 'budget_requests.dart';
+export 'budget_usage.dart';
 
 final _log = Logger('sentorr.library.budget');
 
 /// A download or copy, or room held for one being queued, and its size.
 typedef _Space = (LibraryEntry?, int);
-
-/// No room left in the download budget, and nothing could be deleted, or
-/// the viewer kept the budget as it was.
-class DownloadBudgetFull extends DownloadPlanException {
-  const DownloadBudgetFull()
-    : super('Not enough room left in the space for downloads.');
-}
-
-/// Space downloads and copies take, by who asked for them.
-class BudgetUsage {
-  const BudgetUsage({
-    required this.yours,
-    required this.automatic,
-    required this.budget,
-  });
-
-  /// What the viewer downloaded or copied, which only they delete.
-  final int yours;
-
-  /// Series and smart downloads, which make room by deleting watched ones.
-  final int automatic;
-  final int budget;
-
-  int get used => yours + automatic;
-  int get free => budget - used;
-}
 
 final downloadBudgetProvider = Provider<DownloadBudget>((ref) {
   final budget = DownloadBudget(ref);
@@ -69,6 +44,12 @@ final budgetUsageProvider = FutureProvider.autoDispose<BudgetUsage>((ref) {
   // Which copies run, not how far along they are.
   ref.watch(copyingProvider.select((c) => c.keys.join(' ')));
   ref.watch(settingsProvider.select((s) => s.downloads.budgetBytes));
+  // Sizes learned from metadata, for entries saved without one.
+  ref.watch(
+    downloadsProvider.select(
+      (all) => all.value?.map((d) => '${d.id}:${d.totalBytes}').join(' '),
+    ),
+  );
   return ref.watch(downloadBudgetProvider).usage();
 });
 
@@ -83,7 +64,7 @@ class DownloadBudget {
 
   /// Room held for items being queued, until their library entry counts.
   final _held = <String, int>{};
-  Future<void> _tail = Future.value();
+  Future<void> _tail = Future.value(), _askTail = Future.value();
 
   /// Budgets suggested when raising one, rounded up to this.
   static const raiseStep = 5 * 1024 * 1024 * 1024;
@@ -102,35 +83,62 @@ class DownloadBudget {
   /// it by deleting what may be deleted; when that is not enough asks the
   /// viewer to raise the budget for their own downloads, and throws
   /// [DownloadBudgetFull] when they don't or nobody asked for it. A
-  /// [cancel] withdraws the question and throws its cancellation.
+  /// [cancel] withdraws the question and throws its cancellation. Other
+  /// downloads' checks go on while the viewer is asked; only the viewer's
+  /// own wait, so they are asked one at a time.
   Future<void> hold(
     PlaybackItem item,
     int bytes,
     LibraryOrigin origin, {
     CancelToken? cancel,
-  }) => _serial(() async {
-    cancel?.throwIfCancellationRequested();
-    final sizes = await _sizes(except: item.id);
-    final used = sizes.fold(0, (sum, s) => sum + s.$2);
-    final short = used + bytes - _budget;
-    if (short > 0) {
-      final freed = _choose(sizes, short, origin: origin);
-      if (freed != null) {
-        await _delete(freed, 'make room for $item');
-      } else if (origin != LibraryOrigin.manual ||
-          !await _raise(item, bytes, used, cancel)) {
+  }) async {
+    var asked = false;
+    while (true) {
+      final request = await _serial(() async {
         cancel?.throwIfCancellationRequested();
+        final sizes = await _sizes(except: item.id);
+        final used = sizes.fold(0, (sum, s) => sum + s.$2);
+        final short = used + bytes - _budget;
+        if (short > 0) {
+          final freed = _choose(sizes, short, origin: origin);
+          if (freed != null) {
+            // Nothing is deleted for a download that won't come.
+            cancel?.throwIfCancellationRequested();
+            await _delete(freed, 'make room for $item');
+          } else if (origin != LibraryOrigin.manual || asked) {
+            // Raised once already: someone else took the room meanwhile.
+            _log.info('No room for $item in the download budget');
+            throw const DownloadBudgetFull();
+          } else {
+            return _request(item, bytes, used);
+          }
+        }
+        // Its planner already stopped waiting; held room would never return.
+        cancel?.throwIfCancellationRequested();
+        _held[item.id] = bytes;
+        return null;
+      });
+      if (request == null) return;
+      // Null when the budget changed while an earlier question was open:
+      // this one may fit now, so it is checked again before asking.
+      final raised = await _asking(
+        () async =>
+            _budget == request.budget ? await _raise(request, cancel) : null,
+      );
+      cancel?.throwIfCancellationRequested();
+      if (raised == null) continue;
+      asked = true;
+      if (!raised) {
         _log.info('No room for $item in the download budget');
         throw const DownloadBudgetFull();
       }
     }
-    _held[item.id] = bytes;
-  });
+  }
 
   /// Makes room for [entry], already counted as it is on its way, e.g. a
   /// copy; throws as [hold] does.
-  Future<void> fit(LibraryEntry entry) async {
-    await hold(entry.item, entry.bytes ?? 0, entry.origin);
+  Future<void> fit(LibraryEntry entry, {CancelToken? cancel}) async {
+    await hold(entry.item, entry.bytes ?? 0, entry.origin, cancel: cancel);
     release(entry.id);
   }
 
@@ -149,22 +157,21 @@ class DownloadBudget {
     await _delete(freed, 'fit a lowered budget');
   });
 
-  Future<bool> _raise(
-    PlaybackItem item,
-    int bytes,
-    int used,
-    CancelToken? cancel,
-  ) async {
+  BudgetRequest _request(PlaybackItem item, int bytes, int used) {
     final needed = used + bytes;
-    final suggested = (needed + raiseStep - 1) ~/ raiseStep * raiseStep;
-    final requests = _ref.read(budgetRequestsProvider.notifier);
-    final request = BudgetRequest(
+    return BudgetRequest(
       item: item,
       bytes: bytes,
       used: used,
       budget: _budget,
-      suggested: suggested,
+      suggested: (needed + raiseStep - 1) ~/ raiseStep * raiseStep,
     );
+  }
+
+  Future<bool> _raise(BudgetRequest request, CancelToken? cancel) async {
+    cancel?.throwIfCancellationRequested();
+    final requests = _ref.read(budgetRequestsProvider.notifier);
+    final item = request.item, suggested = request.suggested;
     final answer = requests.ask(request);
     // A cancelled download stops waiting on the viewer, and frees the
     // budget for everything queued behind it.
@@ -172,11 +179,14 @@ class DownloadBudget {
     final raise = await answer;
     if (!raise || (cancel?.isCancelled ?? false)) return false;
     _log.info('Raising the download budget to $suggested for $item');
+    // The viewer may have raised it further while asked; never lower it.
     await _ref
         .read(settingsProvider.notifier)
         .update(
           (s) => s.copyWith(
-            downloads: s.downloads.copyWith(budgetBytes: suggested),
+            downloads: s.downloads.copyWith(
+              budgetBytes: max(s.downloads.budgetBytes, suggested),
+            ),
           ),
         );
     return true;
@@ -215,7 +225,8 @@ class DownloadBudget {
         if (e != null &&
             e.automatic &&
             e.id != playing &&
-            !copying.containsKey(e.id))
+            !copying.containsKey(e.id) &&
+            fileInUse(_ref, e) == null)
           e,
     ]..sort((a, b) => a.addedAt.compareTo(b.addedAt));
     final watched = [
@@ -230,12 +241,26 @@ class DownloadBudget {
     ];
   }
 
+  /// Deletes [entries] unless, by the time each goes, it was replaced,
+  /// became the viewer's own or started playing or copying.
   Future<void> _delete(List<LibraryEntry> entries, String why) async {
     if (entries.isEmpty) return;
     _log.info('Deleting ${entries.length} automatic downloads to $why');
-    await _ref.read(libraryProvider.notifier).removeAll({
-      for (final e in entries) e.id,
-    });
+    final origins = {for (final e in entries) e.id: e.origin};
+    await _ref
+        .read(libraryProvider.notifier)
+        .removeEntries(
+          entries,
+          still: (now) {
+            final kept =
+                !now.automatic ||
+                now.origin != origins[now.id] ||
+                _ref.read(playerSessionProvider)?.current?.id == now.id ||
+                _ref.read(copyingProvider).containsKey(now.id);
+            if (kept) _log.info('Keeping ${now.item}: it changed meanwhile');
+            return !kept;
+          },
+        );
   }
 
   /// Every download and copy with the space it takes, and room held for
@@ -250,30 +275,22 @@ class DownloadBudget {
     }..remove(except);
     return [
       for (final e in entries.values)
-        (e, await _size(e, downloads[e.downloadId])),
+        (e, await entrySize(e, downloads[e.downloadId])),
       for (final MapEntry(key: id, value: bytes) in _held.entries)
         if (id != except && !entries.containsKey(id)) (null, bytes),
     ];
   }
 
-  static Future<int> _size(LibraryEntry entry, DownloadItem? download) async {
-    if (entry.bytes case final bytes?) return bytes;
-    final file = download?.files
-        .where((f) => f.index == entry.fileIndex)
-        .firstOrNull;
-    if (file != null && file.totalBytes > 0) return file.totalBytes;
-    try {
-      final saved = File(entry.path);
-      if (await saved.exists()) return await saved.length();
-    } on FileSystemException {
-      // Unreadable files take no room we can count.
-    }
-    return 0;
-  }
-
   Future<T> _serial<T>(Future<T> Function() task) {
     final result = _tail.then((_) => task());
     _tail = result.then((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  /// Questions to the viewer, one at a time, apart from [_serial].
+  Future<T> _asking<T>(Future<T> Function() task) {
+    final result = _askTail.then((_) => task());
+    _askTail = result.then((_) {}, onError: (Object _) {});
     return result;
   }
 }

@@ -128,7 +128,7 @@ void main() {
               'tt1/4': [
                 _episode(4, 1, ago(20)),
                 _episode(4, 7, ago(3)),
-                _episode(4, 8, ago(1)),
+                _episode(4, 8, ago(2)),
               ],
             },
           ),
@@ -174,11 +174,12 @@ void main() {
           'tt4': [1, 2],
         },
         episodes: {
-          'tt1/1': [_episode(1, 4, ago(9)), _episode(1, 5, ago(2))],
-          'tt2/1': [_episode(1, 4, ago(9)), _episode(1, 5, ago(2))],
+          'tt1/1': [_episode(1, 4, ago(9)), _episode(1, 5, ago(3))],
+          'tt2/1': [_episode(1, 4, ago(9)), _episode(1, 5, ago(3))],
           'tt3/1': [_episode(1, 2, ago(300))],
           'tt4/1': [_episode(1, 1, ago(90)), _episode(1, 2, ago(83))],
-          'tt4/2': [_episode(2, 1, ago(1))],
+          // Episodes count from the day after their date, so none is today's.
+          'tt4/2': [_episode(2, 1, ago(2))],
         },
       ),
       [

@@ -81,6 +81,17 @@ void main() {
     addTearDown(container.dispose);
   });
 
+  test(
+    'completing a series whose episodes cannot load changes nothing',
+    () async {
+      // The fake IMDb knows nothing about it, as when offline.
+      final unknown = _ended(12);
+      await lists().set(unknown, WatchStatus.completed);
+      expect(status(unknown.id), isNull);
+      expect(repository.saved, isEmpty);
+    },
+  );
+
   test('playing past a sample marks the movie or series watching', () async {
     await lists().set(_series, WatchStatus.dropped);
     lists().started(PlaybackItem(title: _movie));

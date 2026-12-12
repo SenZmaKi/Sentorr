@@ -1,8 +1,25 @@
 import 'dart:io';
 
+import 'package:logging/logging.dart';
+
+import 'served_files.dart';
+
+final _log = Logger('sentorr.sync.files');
+
 /// Sends [file] in answer to [request], honouring a single byte range so
-/// the player on the other device can seek.
+/// the player on the other device can seek, while [authorized] holds.
 Future<void> sendFile(
+  HttpRequest request,
+  File file, {
+  required String Function(FileStat stat) version,
+  bool Function()? authorized,
+  ServedFiles? served,
+}) => (served ?? ServedFiles.shared).during(
+  file.path,
+  () => _send(request, file, version: version, authorized: authorized),
+);
+
+Future<void> _send(
   HttpRequest request,
   File file, {
   required String Function(FileStat stat) version,
@@ -17,6 +34,7 @@ Future<void> sendFile(
   final etag = '"${version(stat)}"';
   final expected = request.headers.value(HttpHeaders.ifMatchHeader);
   if (expected != null && expected != etag) {
+    _log.info('Refused ${request.uri.path}: the file changed (HTTP 412)');
     response.statusCode = HttpStatus.preconditionFailed;
     return response.close();
   }
@@ -30,6 +48,7 @@ Future<void> sendFile(
       ? parseRange(request.headers.value(HttpHeaders.rangeHeader), length)
       : null;
   if (range == unsatisfiable) {
+    _log.info('Refused ${request.uri.path}: range outside $length bytes');
     response
       ..statusCode = HttpStatus.requestedRangeNotSatisfiable
       ..headers.set(HttpHeaders.contentRangeHeader, 'bytes */$length')
@@ -47,7 +66,13 @@ Future<void> sendFile(
       );
   }
   if (request.method == 'GET' && length > 0) {
-    await response.addStream(file.openRead(start, end + 1));
+    // Unpairing mid-stream drops the connection short of its length.
+    await response.addStream(
+      file.openRead(start, end + 1).map((chunk) {
+        if (authorized == null || authorized()) return chunk;
+        throw const HttpException('Device unpaired mid-stream');
+      }),
+    );
   }
   await response.close();
 }
@@ -62,6 +87,11 @@ const unsatisfiable = (start: -1, end: -1);
   if (match == null) return null;
   final first = int.tryParse(match[1]!), last = int.tryParse(match[2]!);
   if (first == null && last == null) return null;
+  // Too large to read is not the same as left out.
+  if ((first == null && match[1]!.isNotEmpty) ||
+      (last == null && match[2]!.isNotEmpty)) {
+    return null;
+  }
   if (first == null) {
     if (last == 0 || length == 0) return unsatisfiable;
     return (start: length - last!.clamp(0, length), end: length - 1);

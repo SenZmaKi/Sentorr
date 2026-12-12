@@ -2,14 +2,17 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
-import 'package:path/path.dart' as p;
 
 import '../app/services.dart';
 import '../downloads/manager.dart';
 import '../downloads/models.dart';
 import '../settings/notifier.dart';
+import 'deferred_removals.dart';
+import 'file_use.dart';
+import 'library_files.dart';
 import 'models.dart';
 import 'repository.dart';
+import 'torrent_guard.dart';
 
 final _log = Logger('sentorr.library');
 
@@ -35,10 +38,16 @@ final libraryProvider = NotifierProvider<LibraryNotifier, List<LibraryEntry>>(
 
 class LibraryNotifier extends Notifier<List<LibraryEntry>> {
   late LibraryRepository _repository;
+  late DeferredRemovals _deferred;
 
   @override
   List<LibraryEntry> build() {
     _repository = ref.watch(libraryRepositoryProvider);
+    _deferred = DeferredRemovals(
+      (entry, still) => removeEntries([entry], still: still),
+      inUse: (entry) => fileInUse(ref, entry),
+    );
+    ref.onDispose(_deferred.dispose);
     return ref.watch(initialLibraryProvider);
   }
 
@@ -62,73 +71,74 @@ class LibraryNotifier extends Notifier<List<LibraryEntry>> {
 
   /// Stops downloads and deletes files once the engine releases each torrent.
   /// Forgets each entry only after cleanup succeeds, retaining failures to retry.
-  Future<void> removeAll(Set<String> ids) async {
-    final gone = [
-      for (final e in state)
-        if (ids.contains(e.id)) e,
-    ];
-    if (gone.isEmpty) return;
+  Future<void> removeAll(Set<String> ids) => removeEntries([
+    for (final e in state)
+      if (ids.contains(e.id)) e,
+  ]);
+
+  /// [removeAll] for [entries] as they were: one replaced meanwhile, or no
+  /// longer [still] wanted gone as it now is, stays. A file something
+  /// still reads is deleted once it stops.
+  Future<void> removeEntries(
+    Iterable<LibraryEntry> entries, {
+    bool Function(LibraryEntry current)? still,
+  }) async {
     final queue = ref.read(downloadQueueProvider);
+    final guard = ref.read(torrentGuardProvider);
     // One file that can't go, e.g. open elsewhere, doesn't keep the rest.
     (Object, StackTrace)? failure;
+    bool current(LibraryEntry entry) {
+      final now = this.entry(entry.id);
+      return entry.sameFile(now) && (still?.call(now!) ?? true);
+    }
+
     // Items can share resume state and folders; clean them up in order.
-    for (final entry in gone) {
-      _log.info('Removing ${entry.item} and ${entry.path}');
+    for (final entry in entries.toList()) {
+      // Replaced or kept while earlier ones were removed: it stays.
+      if (!current(entry)) continue;
+      if (fileInUse(ref, entry) case final reason?) {
+        _deferred.defer(entry, reason, still: still);
+        continue;
+      }
       try {
-        // Cleared from download history, the queue no longer knows it.
-        if (queue.items.any((d) => d.id == entry.downloadId)) {
-          await queue.cancel(entry.downloadId);
-        }
-        await _delete(entry);
+        // Waits for an integrity check hashing these files, if one is.
+        final removed = await guard.delete(entry.infoHash, () async {
+          if (!current(entry)) return false;
+          _log.info('Removing ${entry.item} and ${entry.path}');
+          // Cleared from download history, the queue no longer knows it.
+          // Throws when the engine may still hold the file.
+          if (queue.items.any((d) => d.id == entry.downloadId)) {
+            await queue.cancel(entry.downloadId);
+          }
+          await deleteLibraryFile(
+            entry,
+            others: state,
+            root: ref.read(downloadsDirectoryProvider),
+          );
+          return true;
+        });
+        if (!removed) continue;
       } catch (error, stack) {
         _log.warning('Could not remove ${entry.item}; kept to retry', error);
         failure ??= (error, stack);
         continue;
       }
-      await _commit([...state.where((e) => e.id != entry.id)]);
+      await _commit([...state.where((e) => !e.sameFile(entry))]);
     }
     if (failure case (final error, final stack)) {
       Error.throwWithStackTrace(error, stack);
     }
   }
 
+  /// Deletes files left for later that nothing reads any more; a timer
+  /// does this while any wait.
+  Future<void> removeDeferred() => _deferred.check();
+
   /// Queues [id]'s failed or paused download again.
   Future<void> retry(String id) async {
     final entry = this.entry(id);
     if (entry != null) {
       await ref.read(downloadQueueProvider).resume(entry.downloadId);
-    }
-  }
-
-  Future<void> _delete(LibraryEntry entry) async {
-    final file = File(entry.path);
-    try {
-      if (await file.exists()) await file.delete();
-      final directory = entry.item.series == null
-          ? file.parent.path
-          : file.parent.parent.path;
-      // Resume state belongs to the torrent, so other episodes still need it.
-      if (!state.any(
-        (other) =>
-            other.id != entry.id &&
-            other.infoHash == entry.infoHash &&
-            p.isWithin(directory, other.path),
-      )) {
-        final resume = File(p.join(directory, '.${entry.infoHash}.resume'));
-        if (await resume.exists()) await resume.delete();
-      }
-      // Season and title folders go once nothing else is in them.
-      var folder = file.parent;
-      final root = p.normalize(ref.read(downloadsDirectoryProvider));
-      while (p.isWithin(root, folder.path) &&
-          await folder.exists() &&
-          await folder.list().isEmpty) {
-        await folder.delete();
-        folder = folder.parent;
-      }
-    } on FileSystemException {
-      _log.warning('Could not delete ${entry.path}');
-      rethrow;
     }
   }
 

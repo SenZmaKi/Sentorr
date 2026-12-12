@@ -11,7 +11,9 @@ import '../support/fake_torrents.dart';
 
 class _Preparation extends PreparedStreams {
   _Preparation() : super(create: (_, _) => throw StateError('unused'));
-  int calls = 0;
+  int calls = 0, clears = 0;
+  PlaybackItem? _item;
+  TorrentCandidate? _candidate;
   @override
   void start(
     PlaybackItem item,
@@ -19,6 +21,19 @@ class _Preparation extends PreparedStreams {
     Duration lifetime = const Duration(minutes: 1),
   }) {
     calls++;
+    _item = item;
+    _candidate = candidate;
+  }
+
+  @override
+  TorrentCandidate? candidateFor(String itemId) =>
+      _item?.id == itemId ? _candidate : null;
+
+  @override
+  void clear() {
+    clears++;
+    _item = null;
+    _candidate = null;
   }
 }
 
@@ -195,4 +210,34 @@ void main() {
     expect(searches, 0);
     warmup.dispose();
   });
+
+  for (final (target, cleared) in [(1, false), (2, true)]) {
+    test('moving to item ${target + 1} after warming item 2 '
+        '${cleared ? 'drops' : 'keeps'} the warmed stream', () async {
+      final prepared = _Preparation();
+      final warmup = NextTorrentWarmup(
+        prepared: prepared,
+        available: (_) => false,
+        find: (_, _) async => candidate,
+      );
+      warmup.update(
+        queue,
+        const Duration(minutes: 9),
+        const Duration(minutes: 10),
+        playing: true,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(prepared.calls, 1);
+      warmup.update(
+        queue.at(target),
+        Duration.zero,
+        const Duration(minutes: 10),
+        playing: false,
+      );
+      expect(prepared.clears, cleared ? 1 : 0);
+      warmup.dispose();
+      // Disposing never clears a stream already handed over or dropped.
+      expect(prepared.clears, cleared ? 1 : 0);
+    });
+  }
 }

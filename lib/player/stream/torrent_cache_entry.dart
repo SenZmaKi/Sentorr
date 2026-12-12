@@ -21,7 +21,8 @@ class _Entry {
   static _Entry? fromJson(Object? json) {
     if (json is! Map<String, dynamic>) return null;
     final hash = json['hash'], root = json['root'];
-    final at = DateTime.tryParse(json['usedAt'] as String? ?? '');
+    final usedAt = json['usedAt'];
+    final at = usedAt is String ? DateTime.tryParse(usedAt) : null;
     if (hash is! String || root is! String || at == null) return null;
     // Only plain hash names, so a bad index can never point at other files.
     if (!RegExp(r'^([0-9a-f]{40}|[0-9a-f]{64})$').hasMatch(hash)) return null;
@@ -33,11 +34,20 @@ class _Entry {
     return _Entry(hash, root, at, {
       if (items is Map<String, dynamic>)
         for (final entry in items.entries)
-          if (ReusableTorrent.fromJson(entry.value, itemId: entry.key)
-              case final torrent?)
+          if (_item(entry.key, entry.value) case final torrent?)
             if (torrent.release.infoHash.toLowerCase() == hash)
               entry.key: torrent,
     }, sharedDirectory: shared as String?);
+  }
+
+  /// A malformed item drops only that item, keeping the folder accounted.
+  static ReusableTorrent? _item(String id, Object? json) {
+    try {
+      return ReusableTorrent.fromJson(json, itemId: id);
+    } on Object catch (error) {
+      _log.warning('Skipping a malformed kept torrent item $id: $error');
+      return null;
+    }
   }
 
   Map<String, dynamic> toJson() => {

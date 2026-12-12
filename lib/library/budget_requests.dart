@@ -66,7 +66,13 @@ class BudgetRequests extends Notifier<List<BudgetRequest>> {
     return answer.future;
   }
 
+  /// Whether [request] still waits on the viewer, not answered or withdrawn.
+  bool pending(BudgetRequest request) => _answers.containsKey(request);
+
+  /// Ignored once [request] is no longer [pending], e.g. a sheet left open
+  /// after its download was cancelled.
   void answer(BudgetRequest request, {required bool raise}) {
+    if (!pending(request)) return;
     if (_season(request.item) case final season? when !raise) {
       _declined[season] = DateTime.now();
     }

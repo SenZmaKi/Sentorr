@@ -83,6 +83,13 @@ middle gets a single 1-in-a-million guess per attempt. Pairing closes after
 one attempt, a mismatch, or the timeout. If discovery is blocked, the host
 shows its address and the joiner can type it in.
 
+Pairing callers are not authenticated yet, so the host binds the reveal and
+confirmation to the address that started, accepts one confirmation per
+attempt, refuses a certificate TLS cannot load, and reads at most 64 KiB per
+step within 20 s, four steps at a time, refusing a start before reading its
+body while pairing is closed. A pairing that ends while its save is in
+progress is undone rather than trusted.
+
 ## Trust and transport
 
 - Each device has a self-signed P-256 certificate. Dart's TLS rejects Ed25519
@@ -92,7 +99,12 @@ shows its address and the joiner can type it in.
   own certificate. The server only completes handshakes with certificates it
   was told to trust, and still checks on every request that the device is
   paired. Unpairing removes that check, which is why unpairing a device
-  immediately cuts it off.
+  immediately cuts it off. The removal takes effect in memory before it is saved, and
+  an edit saving meanwhile cannot bring the device back. Paired records whose
+  certificate no longer loads are skipped on startup.
+- Requests that time out are aborted, so a late write never reaches the
+  peer, and JSON replies are capped (32 MiB; 64 KiB for hello and pairing).
+  Exchanges with a revision outside 0..2^53 are refused before merging.
 - The server listens on port 47615 when it's free (otherwise any port) and on
   every interface. Callers send `x-sentorr-port`, so the host learns where to
   call back.
@@ -179,7 +191,9 @@ For active playback the host attaches a separate torrent session owner to its
 existing engine. For a dormant cache it restores the torrent from retained
 metadata and resume data. Both relay the engine's verified byte server. A cache
 lease defers eviction and manual clearing of files until the remote session
-closes. Offers disappear immediately when cleared; existing readers can finish.
+closes. Offers disappear immediately when cleared; existing readers can finish. Unpairing cuts off finished-file and buffered responses mid-stream. When the
+item's offer moves to another file of the same torrent, a new owner serves it
+and the old one closes after its readers.
 Buffered copies bind If-Match and ETag to torrent hash, file index and length,
 including the final verification request. They retain resumable partial files.
 The copy prompt explains that missing pieces are fetched on the source device. Missing ranges are downloaded normally;
@@ -241,7 +255,10 @@ versions must be updated before copying. When the file is complete it is renamed
 joins the library as a normal entry (`downloadId: copy:<device>:<item>`, with
 the peer's release and file index). Deleting it is the same as deleting any
 download. Cancelling a copy, or cancelling its season, deletes the partial
-file. A failure keeps the partial file so the next attempt resumes it.
+file. A failure keeps the partial file so the next attempt resumes it. A source
+that sends nothing for two minutes, or more bytes than the offer's size, fails
+the copy so the queue moves on. An offer accepted after the item arrived or
+started downloading here is skipped.
 
 ## Platforms
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import 'engine.dart';
 
@@ -18,6 +19,14 @@ class SleepTimer {
   final bool endOfItem;
 }
 
+/// What the timer pauses, and whether it plays again; the open player's.
+typedef SleepTarget = ({Future<void> Function() pause, Stream<bool> playing});
+
+final sleepTargetProvider = Provider.autoDispose<SleepTarget>((ref) {
+  final player = ref.watch(playbackEngineProvider).player;
+  return (pause: player.pause, playing: player.stream.playing);
+});
+
 /// Pauses playback when the timer runs out. Lives with the player page.
 final sleepTimerProvider =
     NotifierProvider.autoDispose<SleepTimerNotifier, SleepTimer?>(
@@ -26,10 +35,19 @@ final sleepTimerProvider =
 
 class SleepTimerNotifier extends Notifier<SleepTimer?> {
   Timer? _timer;
+  StreamSubscription<bool>? _resumed;
+  bool _holding = false;
+
+  /// After the timer ran out, until the viewer presses Play: an item that
+  /// finishes loading meanwhile, e.g. the next episode, stays paused.
+  bool get holdsAutoplay => _holding;
 
   @override
   SleepTimer? build() {
-    ref.onDispose(() => _timer?.cancel());
+    ref.onDispose(() {
+      _timer?.cancel();
+      _resumed?.cancel();
+    });
     return null;
   }
 
@@ -59,6 +77,27 @@ class SleepTimerNotifier extends Notifier<SleepTimer?> {
 
   void _expire() {
     state = null;
-    ref.read(playbackEngineProvider).player.pause();
+    _holding = true;
+    final log = Logger('sentorr.player.sleep');
+    log.info('Sleep timer ran out; pausing until Play is pressed');
+    final target = ref.read(sleepTargetProvider);
+    unawaited(
+      target
+          .pause()
+          .catchError(
+            (Object error, StackTrace stack) =>
+                log.warning('Sleep timer could not pause', error, stack),
+          )
+          .whenComplete(() {
+            if (!ref.mounted || !_holding) return;
+            // Only playing after the pause took hold is the viewer's own.
+            _resumed?.cancel();
+            _resumed = target.playing.where((playing) => playing).listen((_) {
+              _holding = false;
+              _resumed?.cancel();
+              _resumed = null;
+            });
+          }),
+    );
   }
 }

@@ -10,6 +10,7 @@ import 'package:sentorr/sync/identity.dart';
 import 'package:sentorr/sync/models.dart';
 import 'package:sentorr/sync/payload.dart';
 import 'package:sentorr/sync/peers.dart';
+import 'package:sentorr/sync/server.dart';
 import 'package:sentorr/sync/service.dart';
 import 'package:sentorr/sync/shared_library.dart';
 import 'package:sentorr/watching/models.dart';
@@ -240,7 +241,10 @@ void main() {
 
   test('unpair rejects a previously authenticated incoming request', () async {
     await container.read(syncServiceProvider).unpair(peer.id);
-    await expectLater(peers.answer(peer, _payload(item: 1)), throwsStateError);
+    await expectLater(
+      peers.answer(peer, _payload(item: 1)),
+      throwsA(isA<SyncRefusal>()),
+    );
     expect(container.read(watchHistoryProvider), isEmpty);
   });
 
@@ -256,7 +260,7 @@ void main() {
       await history.entered.future;
       await container.read(syncServiceProvider).unpair(peer.id);
       history.release.complete();
-      await expectLater(answer, throwsStateError);
+      await expectLater(answer, throwsA(isA<SyncRefusal>()));
       expect(container.read(followedSeriesProvider), isEmpty);
       expect(container.read(peersProvider), isEmpty);
     },

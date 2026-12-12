@@ -171,7 +171,7 @@ class DownloadForegroundService {
       if (!_running) return;
       _running = false;
       _log.info('Downloads finished; stopping the foreground service');
-      await FlutterForegroundTask.stopService();
+      await _stop();
       final exit = _exit;
       if (exit != null &&
           WidgetsBinding.instance.lifecycleState ==
@@ -182,6 +182,7 @@ class DownloadForegroundService {
       return;
     }
     if (_blocked || (_running && _same(summary, _shown))) return;
+    // Forgotten again on failure so the next render retries.
     _shown = summary;
     final buttons = [
       if (_updating)
@@ -212,6 +213,7 @@ class DownloadForegroundService {
       );
       if (result case ServiceRequestFailure(:final error)) {
         _log.warning('Could not update the download notification', error);
+        _shown = null;
         _running = await FlutterForegroundTask.isRunningService;
       }
       return;
@@ -228,11 +230,20 @@ class DownloadForegroundService {
     );
     if (result case ServiceRequestFailure(:final error)) {
       _log.warning('Could not start the download foreground service', error);
+      _shown = null;
       _blocked = true;
       return;
     }
     _running = true;
     _log.info('Started the download foreground service');
+  }
+
+  Future<void> _stop() async {
+    final result = await FlutterForegroundTask.stopService();
+    if (result case ServiceRequestFailure(:final error)) {
+      _log.warning('Could not stop the download foreground service', error);
+      _running = await FlutterForegroundTask.isRunningService;
+    }
   }
 
   /// Android 13 hides the notification, not the service, without consent.
@@ -306,7 +317,14 @@ class DownloadForegroundService {
     _changes = null;
     _lifecycle?.dispose();
     FlutterForegroundTask.removeTaskDataCallback(_onTaskData);
-    _serial(() => _show(null));
+    // Stops even while an update downloads, which rendering would show.
+    _serial(() async {
+      _shown = null;
+      if (!_running) return;
+      _running = false;
+      _log.info('Stopping the download foreground service');
+      await _stop();
+    });
     await _tail;
   }
 }

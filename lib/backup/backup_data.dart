@@ -17,6 +17,7 @@ class BackupData {
       watch: state.watch,
       following: state.following,
       lists: state.lists,
+      dismissals: state.dismissals,
     );
   }
 
@@ -27,6 +28,7 @@ class BackupData {
           watch: bundle.watch,
           following: bundle.following,
           lists: bundle.lists,
+          dismissals: bundle.dismissals,
         ),
         valid: valid,
       );

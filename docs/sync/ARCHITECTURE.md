@@ -49,6 +49,11 @@ their timestamp ordering until updated.
   and media duration. Drive pulls at launch, on every resume and at the configured
   interval; backgrounding pushes dirty state. Immutable Drive snapshots preserve
   concurrent writers before compacting the snapshots each writer observed.
+- **Smart download dismissals.** Titles removed from smart downloads, so no
+  device picks them again. `DismissalsSnapshot.merge`
+  (`lib/smart_downloads/dismissals.dart`) is a union keeping the newest 500.
+  The field is optional in both the sync payload and the backup, so older
+  versions ignore it.
 - **Stays on each device:** `autoDownload`, settings and the download library.
 
 A sync is one round trip: `POST /v1/sync` carries this device's state and its

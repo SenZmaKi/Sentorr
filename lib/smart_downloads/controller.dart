@@ -68,6 +68,9 @@ class SmartDownloads {
 
   void start() {
     if (_timers.isNotEmpty) return;
+    // Loaded now, so paired devices and backups get them before any run;
+    // a failure is tried again, and logged, by the first run.
+    _ref.read(smartDismissalsProvider).load().ignore();
     _subscriptions
       ..add(
         _ref.listen<SmartDownloadSettings>(

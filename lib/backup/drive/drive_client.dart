@@ -71,6 +71,7 @@ class DriveBackupClient implements BackupRemote {
                   watch: merged.watch.merge(bundle.watch),
                   following: merged.following.merge(bundle.following),
                   lists: merged.lists.merge(bundle.lists),
+                  dismissals: merged.dismissals.merge(bundle.dismissals),
                 );
         }
       } on DioException catch (error) {

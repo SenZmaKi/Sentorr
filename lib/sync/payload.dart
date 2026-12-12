@@ -8,25 +8,32 @@ import '../following/snapshot.dart';
 import '../lists/snapshot.dart';
 import '../library/models.dart';
 import '../player/models.dart';
+import '../smart_downloads/dismissals.dart';
 import '../torrents/models.dart';
 import '../watching/title_codec.dart';
 
 /// What two devices exchange to match: the watch history in the backup
-/// format, the followed series and the watch lists.
+/// format, the followed series, the watch lists and smart download
+/// dismissals.
 class SyncPayload {
   const SyncPayload({
     required this.watch,
     required this.following,
     this.lists = const ListsSnapshot([]),
+    this.dismissals = const DismissalsSnapshot(),
   });
   final WatchSnapshot watch;
   final FollowedSnapshot following;
   final ListsSnapshot lists;
 
+  /// Optional, so devices from before it was shared ignore it.
+  final DismissalsSnapshot dismissals;
+
   Map<String, dynamic> toJson() => {
     'watch': WatchBackup.encode(watch),
     'following': following.toJson(),
     'lists': lists.toJson(),
+    'dismissals': dismissals.toJson(),
   };
 
   /// Throws [BackupException] for a history this version cannot read.
@@ -34,6 +41,7 @@ class SyncPayload {
     watch: WatchBackup.decode(json['watch'] as String? ?? ''),
     following: FollowedSnapshot.fromJson(json['following']),
     lists: ListsSnapshot.fromJson(json['lists']),
+    dismissals: DismissalsSnapshot.fromJson(json['dismissals']),
   );
 }
 

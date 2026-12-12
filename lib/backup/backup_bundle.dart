@@ -3,22 +3,28 @@ import 'dart:convert';
 import '../following/snapshot.dart';
 import '../lists/snapshot.dart';
 import '../shared/state_formats.dart';
+import '../smart_downloads/dismissals.dart';
 import 'watch_backup.dart';
 import 'backup_validation.dart';
 
 /// What a backup keeps so that, on another device, the viewer picks up where
-/// they left off: watch history, followed series and watch lists.
-/// Preferences stay per device, and downloaded files are not in it.
+/// they left off: watch history, followed series, watch lists and what
+/// they removed from smart downloads. Preferences stay per device, and
+/// downloaded files are not in it.
 class BackupBundle {
   const BackupBundle({
     required this.watch,
     required this.following,
     this.lists = const ListsSnapshot([]),
+    this.dismissals = const DismissalsSnapshot(),
   });
 
   final WatchSnapshot watch;
   final FollowedSnapshot following;
   final ListsSnapshot lists;
+
+  /// Optional, so older apps restore the rest and ignore it.
+  final DismissalsSnapshot dismissals;
 
   static const _format = 'sentorr-backup';
   static const _version = 3;
@@ -27,6 +33,7 @@ class BackupBundle {
   bool matches(BackupBundle other) =>
       watch.matches(other.watch) &&
       lists.matches(other.lists) &&
+      dismissals.matches(other.dismissals) &&
       _shared(following) == _shared(other.following);
 
   /// Followed series as devices share them: each keeps its own choice of
@@ -44,7 +51,7 @@ class BackupBundle {
   }
 
   String encode({DateTime? at}) =>
-      '${const JsonEncoder.withIndent('  ').convert({'format': _format, 'version': _version, 'formats': StateFormats.versions, 'exportedAt': (at ?? DateTime.now()).toUtc().toIso8601String(), 'watch': WatchBackup.json(watch), 'following': following.toJson(), 'lists': lists.toJson()})}\n';
+      '${const JsonEncoder.withIndent('  ').convert({'format': _format, 'version': _version, 'formats': StateFormats.versions, 'exportedAt': (at ?? DateTime.now()).toUtc().toIso8601String(), 'watch': WatchBackup.json(watch), 'following': following.toJson(), 'lists': lists.toJson(), 'dismissals': dismissals.toJson()})}\n';
 
   /// Throws [BackupException] when [source] is not a Sentorr backup. A
   /// history-only file from before backups held more still reads.
@@ -89,6 +96,7 @@ class BackupBundle {
       watch: WatchBackup.fromJson(json['watch']),
       following: FollowedSnapshot.fromJson(json['following']),
       lists: ListsSnapshot.fromJson(json['lists']),
+      dismissals: DismissalsSnapshot.fromJson(json['dismissals']),
     );
   }
 

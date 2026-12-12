@@ -10,6 +10,7 @@ import '../../../shared/title_format.dart';
 import '../settings_controls.dart';
 import '../settings_group.dart';
 import 'cache_freshness_group.dart';
+import 'reset_settings.dart';
 
 class _Usage {
   const _Usage(this.images, this.http);
@@ -161,22 +162,12 @@ class _StorageSectionState extends ConsumerState<StorageSection> {
                   icon: Icons.restart_alt_rounded,
                   title: 'Reset settings',
                   subtitle:
-                      'Every setting except the theme. Progress, lists and '
-                      'downloads stay',
+                      'Every setting except the theme and download space. '
+                      'Progress, lists and downloads stay',
                   keywords: 'defaults factory restore',
                   trailing: SButton.destructive(
                     label: 'Reset',
-                    onPressed: () async {
-                      final ok = await confirm(
-                        context,
-                        title: 'Reset settings?',
-                        message:
-                            'Every setting except the theme returns '
-                            'to its default.',
-                        confirmLabel: 'Reset',
-                      );
-                      if (ok) await ref.read(settingsProvider.notifier).reset();
-                    },
+                    onPressed: () => confirmResetSettings(context, ref),
                   ),
                 ),
               ],

@@ -57,7 +57,7 @@ class SmartDownloads {
   Timer? _debounce;
   CancelToken? _cancel;
   Future<void>? _running;
-  bool _again = false;
+  bool _again = false, _paused = false;
 
   /// The clock failed picks wait by.
   @visibleForTesting
@@ -109,6 +109,7 @@ class SmartDownloads {
   /// Evicts what was watched and tops the reserve up. One run at a time;
   /// asked during one, another follows it.
   Future<void> refill() {
+    if (_paused) return Future.value();
     if (_running case final running?) {
       _again = true;
       return running;
@@ -137,6 +138,21 @@ class SmartDownloads {
     final queue = _ref.read(downloadQueueProvider);
     if (queue.items.any((d) => d.id == entry.downloadId)) {
       await queue.promote(entry.downloadId);
+    }
+  }
+
+  /// Runs [action] with no run going and none starting meanwhile, e.g.
+  /// to hand every smart download to the viewer before turning them off.
+  Future<T> paused<T>(Future<T> Function() action) async {
+    _paused = true;
+    _cancel?.cancel();
+    try {
+      // A pick being queued lands first, so [action] sees it.
+      await _running;
+      return await action();
+    } finally {
+      _paused = false;
+      _soon(Duration.zero);
     }
   }
 

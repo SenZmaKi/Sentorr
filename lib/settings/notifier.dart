@@ -80,9 +80,16 @@ class SettingsNotifier extends Notifier<AppSettings> {
   }
 
   /// Restores the defaults, keeping the theme, which is easy to see and
-  /// cosmetic.
-  Future<void> reset() =>
-      update((current) => AppSettings(themeMode: current.themeMode));
+  /// cosmetic, and the download budget, which a smaller default would meet
+  /// by deleting downloads.
+  Future<void> reset() => update(
+    (current) => AppSettings(
+      themeMode: current.themeMode,
+      downloads: DownloadPreferences(
+        budgetBytes: current.downloads.budgetBytes,
+      ),
+    ),
+  );
 
   Future<void> get flushed => _tail;
 

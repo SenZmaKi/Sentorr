@@ -27,8 +27,9 @@ Start with the root [README](../README.md#building-from-source) for builds,
 - [Linux packaging](../tool/linux/README.md), [release signing](signing-keys.md),
   [nightly releases](nightly-releases.md) and [Android Drive OAuth](android-drive-oauth.md).
 - [macOS native playback](playback/MACOS_NATIVE_PLAYBACK.md).
+- [Feature gaps](feature-gaps.md) against common streaming apps.
 
 Keep docs about current contracts, decisions and repeatable procedures. Tool
 usage belongs beside the tool; generated reports stay outside maintained docs.
-Completed audits, old benchmarks and feature inventories are available in Git
-history. Tests and source own exact behavior and configuration defaults.
+Completed audits and old benchmarks are available in Git history. Tests and
+source own exact behavior and configuration defaults.

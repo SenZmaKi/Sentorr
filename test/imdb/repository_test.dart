@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:sentorr/imdb/models.dart';
+import 'package:sentorr/imdb/queries.dart';
 import 'package:sentorr/imdb/repository.dart';
 import 'package:test/test.dart';
 
@@ -246,5 +247,45 @@ void main() {
     final titles = await repository.suggestTitles(' Matrix & Friends ');
     expect(titles.map((t) => t.id), ['tt0133093']);
     expect(request.path, endsWith('matrix%20%26%20friends.json'));
+  });
+
+  test('person details map profile facts and a dated filmography', () async {
+    payload = evidence('person-details');
+    final person = await repository.getPerson('nm0000138', photoLimit: 3);
+    expect(person.name, 'Leonardo DiCaprio');
+    expect(person.birthDate?.dateTime, DateTime(1974, 11, 11));
+    expect(person.deathDate, isNull);
+    expect(person.height, '6′ (1.83 m)');
+    expect(person.professions, contains('Actor'));
+    expect(person.prestigiousAward?.name, 'Oscar');
+    expect(person.awardWins, 126);
+    expect(person.knownFor, hasLength(3));
+    expect(person.images, hasLength(3));
+    // Newest first by start year, IMDb's order kept within a year.
+    expect(person.credits.map((c) => '${c.title.title}/${c.categoryId}'), [
+      'The Wolf of Wall Street/actor',
+      'The Wolf of Wall Street/producer',
+      'Inception/actor',
+      'Titanic/actor',
+      // Dated by their own episodes, not the 1985 premiere; IMDb's order
+      // holds within 1991.
+      'Growing Pains/actor',
+      'Critters 3/actor',
+      'Parenthood/actor',
+    ]);
+    final series = person.credits[4];
+    expect(series.episodeCount, 23);
+    expect(series.episodeYears, (1991, 1992));
+    expect(series.year, 1991);
+    expect(series.characters, ['Luke Brower']);
+    expect(person.credits.first.episodeCount, isNull);
+    expect(person.credits[1].jobs, isNotEmpty);
+    final variables = (request.data as Map)['variables'] as Map;
+    expect(variables['categories'], personCreditCategories);
+  });
+
+  test('person IDs are checked before any request', () {
+    expect(() => repository.getPerson('tt0133093'), throwsArgumentError);
+    expect(calls, 0);
   });
 }

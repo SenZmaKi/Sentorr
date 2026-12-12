@@ -48,7 +48,7 @@ class TitleShelfLayout {
       layout.pick(compact: 280, medium: 300, expanded: 320, large: 360);
 }
 
-class CastShelf extends StatelessWidget {
+class CastShelf extends ConsumerWidget {
   const CastShelf({super.key, required this.cast, required this.layout});
 
   /// Null while details load: headshot skeletons hold the row.
@@ -56,7 +56,7 @@ class CastShelf extends StatelessWidget {
   final TitleShelfLayout layout;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final a = layout.avatar;
     final cast = this.cast;
     return Shelf(
@@ -77,6 +77,7 @@ class CastShelf extends StatelessWidget {
           name: c.person.name,
           image: c.person.image,
           role: c.characters.isEmpty ? null : c.characters.join(' / '),
+          onTap: () => ref.openPerson(c.person),
         );
       },
     );

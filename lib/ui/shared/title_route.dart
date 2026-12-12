@@ -2,9 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../imdb/models.dart';
 
+/// A page opened over the current destination: a title or a person.
+sealed class OpenRoute {
+  const OpenRoute();
+}
+
 /// One open title page. [season] preselects a series season, e.g. when it
 /// was opened from one of its episodes.
-class TitleRoute {
+class TitleRoute extends OpenRoute {
   const TitleRoute(this.title, {this.season, this.episodeId});
 
   final ImdbTitle title;
@@ -14,24 +19,40 @@ class TitleRoute {
   final String? episodeId;
 }
 
-/// Title pages opened over the current destination, most recent last.
-/// Opening a recommendation stacks it; Back returns to the one before.
-final titleRoutesProvider =
-    NotifierProvider<TitleRoutesNotifier, List<TitleRoute>>(
-      TitleRoutesNotifier.new,
+/// One open person page, from what a credit already knows about them so
+/// the page can show their name and face before their profile arrives.
+class PersonRoute extends OpenRoute {
+  const PersonRoute(this.person);
+
+  final ImdbPerson person;
+}
+
+/// Pages opened over the current destination, most recent last. Opening a
+/// recommendation or a cast member stacks it; Back returns to the one
+/// before.
+final openRoutesProvider =
+    NotifierProvider<OpenRoutesNotifier, List<OpenRoute>>(
+      OpenRoutesNotifier.new,
     );
 
-class TitleRoutesNotifier extends Notifier<List<TitleRoute>> {
+class OpenRoutesNotifier extends Notifier<List<OpenRoute>> {
   @override
-  List<TitleRoute> build() => const [];
+  List<OpenRoute> build() => const [];
 
   void open(ImdbTitle title, {int? season, String? episodeId}) {
-    if (state.lastOrNull?.title.id == title.id &&
-        season == null &&
-        episodeId == null) {
+    if (state.lastOrNull case TitleRoute(title: ImdbTitle(:final id))
+        when id == title.id && season == null && episodeId == null) {
       return;
     }
     state = [...state, TitleRoute(title, season: season, episodeId: episodeId)];
+  }
+
+  void openPerson(ImdbPerson person) {
+    if (state.lastOrNull case PersonRoute(person: ImdbPerson(:final id))
+        when id == person.id) {
+      return;
+    }
+    state = [...state, PersonRoute(person)];
   }
 
   void back() {
@@ -45,6 +66,9 @@ class TitleRoutesNotifier extends Notifier<List<TitleRoute>> {
 
 extension OpenTitle on WidgetRef {
   void openTitle(ImdbTitle title, {int? season, String? episodeId}) =>
-      read(titleRoutesProvider.notifier)
+      read(openRoutesProvider.notifier)
           .open(title, season: season, episodeId: episodeId);
+
+  void openPerson(ImdbPerson person) =>
+      read(openRoutesProvider.notifier).openPerson(person);
 }

@@ -47,3 +47,13 @@ final titleReviewsProvider =
           );
       return page.items;
     });
+
+/// One person's profile and filmography, for their page.
+final personDetailsProvider = FutureProvider.autoDispose
+    .family<ImdbPersonDetails, String>((ref, id) async {
+      final cancel = CancelToken();
+      ref.onDispose(cancel.cancel);
+      return ref
+          .watch(imdbRepositoryProvider)
+          .getPerson(id, cancelToken: cancel);
+    });

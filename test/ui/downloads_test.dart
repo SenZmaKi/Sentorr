@@ -255,10 +255,13 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(container.read(titleRoutesProvider).single.title.id, _series.id);
-    expect(container.read(titleRoutesProvider).single.season, 1);
     expect(
-      container.read(titleRoutesProvider).single.episodeId,
+      (container.read(openRoutesProvider).single as TitleRoute).title.id,
+      _series.id,
+    );
+    expect((container.read(openRoutesProvider).single as TitleRoute).season, 1);
+    expect(
+      (container.read(openRoutesProvider).single as TitleRoute).episodeId,
       _episode(1).id,
     );
     expect(browses, 1);

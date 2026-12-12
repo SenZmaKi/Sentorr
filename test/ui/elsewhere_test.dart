@@ -225,12 +225,12 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(DownloadButton)),
     );
-    container.read(titleRoutesProvider.notifier).open(_series);
+    container.read(openRoutesProvider.notifier).open(_series);
     await tester.tap(find.byTooltip('Downloading on Laptop · 42%'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Show in Downloads'));
     await tester.pumpAndSettle();
-    expect(container.read(titleRoutesProvider), isEmpty);
+    expect(container.read(openRoutesProvider), isEmpty);
     expect(container.read(appDestinationProvider), AppDestination.downloads);
   });
 

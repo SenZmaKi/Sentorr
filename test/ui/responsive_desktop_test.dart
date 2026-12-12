@@ -36,6 +36,7 @@ import 'package:sentorr/ui/pages/search/search_page.dart';
 import 'package:sentorr/ui/pages/settings/settings_nav.dart';
 import 'package:sentorr/ui/pages/settings/settings_page.dart';
 import 'package:sentorr/ui/pages/title/cast_column.dart';
+import 'package:sentorr/ui/pages/person/person_page.dart';
 import 'package:sentorr/ui/pages/title/title_page.dart';
 import 'package:sentorr/ui/shared/layout/adaptive.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
@@ -143,6 +144,7 @@ Future<ProviderContainer> _pumpShell(
               AppDestination.settings: SettingsPage(),
             },
             titlePage: (route) => TitlePage(route: route),
+            personPage: (route) => PersonPage(route: route),
           ),
         ),
       ),
@@ -235,7 +237,7 @@ void main() {
           expect(tester.takeException(), isNull, reason: d.label);
         }
         container
-            .read(titleRoutesProvider.notifier)
+            .read(openRoutesProvider.notifier)
             .open(fakeTitle(2, series: true));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'title page');
@@ -267,7 +269,7 @@ void main() {
   ) async {
     final container = await _pumpShell(tester, _named('desktop'));
     container
-        .read(titleRoutesProvider.notifier)
+        .read(openRoutesProvider.notifier)
         .open(fakeTitle(2, series: true));
     await tester.pumpAndSettle();
     expect(find.byType(CastColumn), findsOneWidget);
@@ -277,7 +279,7 @@ void main() {
   testWidgets('laptop title pages keep the cast as a row', (tester) async {
     final container = await _pumpShell(tester, _named('laptop'));
     container
-        .read(titleRoutesProvider.notifier)
+        .read(openRoutesProvider.notifier)
         .open(fakeTitle(2, series: true));
     await tester.pumpAndSettle();
     expect(find.byType(CastColumn), findsNothing);

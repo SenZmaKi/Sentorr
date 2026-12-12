@@ -28,7 +28,7 @@ extension PlayMedia on WidgetRef {
   Future<void> playOrPickUp(ImdbTitle title) async {
     final id = title.id;
     final launch = read(playbackLaunchProvider.notifier);
-    final routes = read(titleRoutesProvider.notifier);
+    final routes = read(openRoutesProvider.notifier);
     PickUp? pick;
     try {
       if (read(pickUpProvider(id)).hasError) {

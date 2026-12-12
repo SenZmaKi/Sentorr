@@ -163,3 +163,103 @@ ImdbTitleDetails details(Json j) {
     episodeCount: object(episodes?['episodes'])?['total'] as int?,
   );
 }
+
+List<String> _texts(Object? connection, [String key = 'plainText']) =>
+    array(object(connection)?['edges'])
+        .map((e) => object(object(object(e)!['node'])!['text'])?[key])
+        .whereType<String>()
+        .where((t) => t.trim().isNotEmpty)
+        .toList();
+
+ImdbFilmCredit? _filmCredit(Json j) {
+  final t = title(object(j['title'])!);
+  // Like title pages, a filmography lists only what can be watched.
+  if (!t.isWatchable) return null;
+  final role = object(j['category'])!;
+  final episodeCredits = object(j['episodeCredits']);
+  final episodes = episodeCredits?['total'] as int?;
+  final years = object(episodeCredits?['yearRange']);
+  return ImdbFilmCredit(
+    title: t,
+    categoryId: role['id'] as String,
+    category: role['text'] as String,
+    characters: array(j['characters'])
+        .map((c) => object(c)!['name'] as String)
+        .toList(),
+    jobs: array(j['jobs']).map((c) => object(c)!['text'] as String).toList(),
+    episodeCount: episodes == null || episodes == 0 ? null : episodes,
+    episodeYears: years?['year'] is int
+        ? (years!['year'] as int, years['endYear'] as int?)
+        : null,
+  );
+}
+
+ImdbPersonDetails person(Json j) {
+  final award = object(j['prestigiousAwardSummary']);
+  final images = object(j['images']);
+  final listed = [
+    for (final e in array(object(j['credits'])?['edges']))
+      ?_filmCredit(object(object(e)!['node'])!),
+  ];
+  // Newest first by when they worked on it (a series by their own
+  // episodes), keeping IMDb's order within a year. Announced titles
+  // without a year follow the dated work rather than burying it.
+  int year(int i) => listed[i].year ?? -1;
+  final order = [for (var i = 0; i < listed.length; i++) i]
+    ..sort((a, b) {
+      final by = year(b).compareTo(year(a));
+      return by != 0 ? by : a.compareTo(b);
+    });
+  final credits = [for (final i in order) listed[i]];
+  return ImdbPersonDetails(
+    id: j['id'] as String,
+    name: object(j['nameText'])!['text'] as String,
+    image: image(j['primaryImage']),
+    bio: object(object(j['bio'])?['text'])?['plainText'] as String?,
+    birthDate: date(object(j['birthDate'])?['dateComponents']),
+    birthPlace: object(j['birthLocation'])?['text'] as String?,
+    deathDate: date(object(j['deathDate'])?['dateComponents']),
+    deathPlace: object(j['deathLocation'])?['text'] as String?,
+    height:
+        object(
+              object(object(j['height'])?['displayableProperty'])?['value'],
+            )?['plainText']
+            as String?,
+    meterRank: object(j['meterRanking'])?['currentRank'] as int?,
+    prestigiousAward: award == null
+        ? null
+        : ImdbPrestigiousAward(
+            name: object(award['award'])!['text'] as String,
+            wins: award['wins'] as int? ?? 0,
+            nominations: award['nominations'] as int? ?? 0,
+          ),
+    awardWins: object(j['awardWins'])?['total'] as int?,
+    awardNominations: object(j['awardNominations'])?['total'] as int?,
+    imageTotal: images?['total'] as int?,
+    professions: array(j['primaryProfessions'])
+        .map((p) => object(object(p)!['category'])!['text'] as String)
+        .toList(),
+    nicknames: array(j['nickNames'])
+        .map((n) => object(n)!['text'] as String)
+        .toList(),
+    knownFor: [
+      for (final e in array(object(j['knownFor'])?['edges']))
+        if (object(object(e)!['node']) case final node?)
+          if (title(object(object(node['credit'])!['title'])!) case final t
+              when t.isWatchable)
+            ImdbKnownFor(
+              title: t,
+              category:
+                  object(object(node['summary'])?['principalCategory'])?['text']
+                      as String?,
+              characters: array(object(node['summary'])?['principalCharacters'])
+                  .map((c) => object(c)!['name'] as String)
+                  .toList(),
+            ),
+    ],
+    credits: credits,
+    images: images == null ? const [] : page(images, (n) => image(n)!).items,
+    trivia: _texts(j['trivia']),
+    quotes: _texts(j['quotes']),
+  );
+}

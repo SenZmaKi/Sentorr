@@ -28,6 +28,7 @@ import 'package:sentorr/ui/pages/search/search_page.dart';
 import 'package:sentorr/ui/pages/settings/settings_nav.dart';
 import 'package:sentorr/ui/pages/settings/settings_page.dart';
 import 'package:sentorr/ui/pages/title/title_hero.dart';
+import 'package:sentorr/ui/pages/person/person_page.dart';
 import 'package:sentorr/ui/pages/title/title_page.dart';
 import 'package:sentorr/ui/shared/layout/adaptive.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
@@ -88,6 +89,7 @@ Future<ProviderContainer> _pumpShell(
             AppDestination.settings: SettingsPage(),
           },
           titlePage: (route) => TitlePage(route: route),
+          personPage: (route) => PersonPage(route: route),
         ),
       ),
     ),
@@ -217,7 +219,7 @@ void main() {
           expect(tester.takeException(), isNull, reason: d.label);
         }
         container
-            .read(titleRoutesProvider.notifier)
+            .read(openRoutesProvider.notifier)
             .open(fakeTitle(2, series: true));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'title page');
@@ -377,7 +379,7 @@ void main() {
   group('medium layouts', () {
     testWidgets('title hero puts the poster beside the copy', (tester) async {
       final container = await _pumpShell(tester, _named('tablet portrait'));
-      container.read(titleRoutesProvider.notifier).open(fakeTitle(1));
+      container.read(openRoutesProvider.notifier).open(fakeTitle(1));
       await tester.pumpAndSettle();
       final poster = find.descendant(
         of: find.byType(TitleHero),
@@ -389,7 +391,7 @@ void main() {
 
     testWidgets('phones keep the hero copy alone', (tester) async {
       final container = await _pumpShell(tester, _named('phone tall'));
-      container.read(titleRoutesProvider.notifier).open(fakeTitle(1));
+      container.read(openRoutesProvider.notifier).open(fakeTitle(1));
       await tester.pumpAndSettle();
       expect(
         find.descendant(

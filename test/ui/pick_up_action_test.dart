@@ -42,12 +42,15 @@ void main() {
     await tester.pump();
     expect(attempts, 1);
     expect(container.read(playbackLaunchProvider), isNull);
-    expect(container.read(titleRoutesProvider), isEmpty);
+    expect(container.read(openRoutesProvider), isEmpty);
 
     await tester.tap(find.text('Continue'));
     await tester.pump();
     expect(attempts, 2);
     expect(container.read(playbackLaunchProvider), isNull);
-    expect(container.read(titleRoutesProvider).single.title.id, title.id);
+    expect(
+      (container.read(openRoutesProvider).single as TitleRoute).title.id,
+      title.id,
+    );
   });
 }

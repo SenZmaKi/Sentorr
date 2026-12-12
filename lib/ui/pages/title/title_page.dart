@@ -50,7 +50,7 @@ class _TitlePageState extends ConsumerState<TitlePage> {
 
   ImdbTitle get _title => widget.route.title;
 
-  void _back() => ref.read(titleRoutesProvider.notifier).back();
+  void _back() => ref.read(openRoutesProvider.notifier).back();
 
   void _showEpisodes() {
     final target = _episodesKey.currentContext;

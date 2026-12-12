@@ -31,6 +31,7 @@ import 'package:sentorr/ui/pages/download_review/review_host.dart';
 import 'package:sentorr/ui/pages/home/home_page.dart';
 import 'package:sentorr/ui/pages/search/search_page.dart';
 import 'package:sentorr/ui/pages/settings/settings_page.dart';
+import 'package:sentorr/ui/pages/person/person_page.dart';
 import 'package:sentorr/ui/pages/title/title_page.dart';
 import 'package:sentorr/ui/pages/title/episode_destination.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
@@ -138,6 +139,7 @@ Future<ProviderContainer> _pump(
               AppDestination.settings: SettingsPage(),
             },
             titlePage: (route) => TitlePage(route: route),
+            personPage: (route) => PersonPage(route: route),
           ),
         ),
       ),
@@ -166,7 +168,7 @@ void main() {
     (tester) async {
       final container = await _pump(tester, size: const Size(700, 650));
       container
-          .read(titleRoutesProvider.notifier)
+          .read(openRoutesProvider.notifier)
           .open(
             fakeTitle(2, series: true),
             season: 2,
@@ -211,7 +213,7 @@ void main() {
         imdb: imdb,
       );
       container
-          .read(titleRoutesProvider.notifier)
+          .read(openRoutesProvider.notifier)
           .open(
             fakeTitle(2, series: true),
             season: 1,
@@ -247,7 +249,7 @@ void main() {
           brightness: brightness,
         );
         container
-            .read(titleRoutesProvider.notifier)
+            .read(openRoutesProvider.notifier)
             .open(_imdb.trending[1], season: 2);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
@@ -267,7 +269,7 @@ void main() {
 
   testWidgets('season chips switch the episode list', (tester) async {
     final container = await _pump(tester);
-    container.read(titleRoutesProvider.notifier).open(_imdb.trending[1]);
+    container.read(openRoutesProvider.notifier).open(_imdb.trending[1]);
     await tester.pumpAndSettle();
     expect(find.byType(EpisodeRow), findsNWidgets(2));
     await tester.tap(find.text('Season 2'));
@@ -293,7 +295,7 @@ void main() {
         torrentSearchProvider.overrideWithValue(FakeSearch().call),
       ],
     );
-    container.read(titleRoutesProvider.notifier).open(_imdb.trending[1]);
+    container.read(openRoutesProvider.notifier).open(_imdb.trending[1]);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Download season 1'));
     for (var i = 0; i < 5; i++) {
@@ -312,7 +314,7 @@ void main() {
     tester,
   ) async {
     final container = await _pump(tester);
-    container.read(titleRoutesProvider.notifier).open(_imdb.trending[0]);
+    container.read(openRoutesProvider.notifier).open(_imdb.trending[0]);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('More like this'),
@@ -322,24 +324,24 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Title 2').last);
     await tester.pumpAndSettle();
-    expect(container.read(titleRoutesProvider).map((r) => r.title.id), [
-      'tt1',
-      'tt2',
-    ]);
+    expect(
+      container.read(openRoutesProvider).map((r) => (r as TitleRoute).title.id),
+      ['tt1', 'tt2'],
+    );
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(container.read(titleRoutesProvider), hasLength(1));
+    expect(container.read(openRoutesProvider), hasLength(1));
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(container.read(titleRoutesProvider), isEmpty);
+    expect(container.read(openRoutesProvider), isEmpty);
     expect(find.byType(TitlePage), findsNothing);
   });
 
   testWidgets('spoilers stay hidden until asked for', (tester) async {
     final container = await _pump(tester);
-    container.read(titleRoutesProvider.notifier).open(_imdb.trending[0]);
+    container.read(openRoutesProvider.notifier).open(_imdb.trending[0]);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.byType(ReviewCard),
@@ -360,21 +362,21 @@ void main() {
   ) async {
     final container = await _pump(tester, size: const Size(390, 844));
     container.read(appDestinationProvider.notifier).go(AppDestination.search);
-    container.read(titleRoutesProvider.notifier).open(_imdb.trending[0]);
+    container.read(openRoutesProvider.notifier).open(_imdb.trending[0]);
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(container.read(titleRoutesProvider), isEmpty);
+    expect(container.read(openRoutesProvider), isEmpty);
     expect(container.read(appDestinationProvider), AppDestination.search);
   });
 
   testWidgets('choosing a destination closes title pages', (tester) async {
     final container = await _pump(tester);
-    container.read(titleRoutesProvider.notifier).open(_imdb.trending[0]);
+    container.read(openRoutesProvider.notifier).open(_imdb.trending[0]);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Search'));
     await tester.pumpAndSettle();
-    expect(container.read(titleRoutesProvider), isEmpty);
+    expect(container.read(openRoutesProvider), isEmpty);
   });
 
   group('hover preview', () {
@@ -480,7 +482,7 @@ void main() {
       await tester.pump();
       await tester.tap(title, kind: PointerDeviceKind.mouse);
       await tester.pumpAndSettle();
-      expect(container.read(titleRoutesProvider), hasLength(1));
+      expect(container.read(openRoutesProvider), hasLength(1));
       expect(find.byType(PreviewCard), findsNothing);
     });
 
@@ -490,7 +492,7 @@ void main() {
       await tester.pump(HoverPreview.delay * 2);
       await tester.pumpAndSettle();
       expect(find.byType(PreviewCard), findsNothing);
-      expect(container.read(titleRoutesProvider), isNotEmpty);
+      expect(container.read(openRoutesProvider), isNotEmpty);
     });
   });
 
@@ -548,7 +550,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'home');
-      container.read(titleRoutesProvider.notifier).open(series);
+      container.read(openRoutesProvider.notifier).open(series);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'title page');
     });

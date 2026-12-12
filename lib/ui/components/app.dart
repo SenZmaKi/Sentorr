@@ -12,6 +12,7 @@ import '../pages/player/player_host.dart';
 import '../pages/search/search_page.dart';
 import '../pages/lists/lists_page.dart';
 import '../pages/settings/settings_page.dart';
+import '../pages/person/person_page.dart';
 import '../pages/title/title_page.dart';
 import '../shared/layout/adaptive.dart';
 import '../shared/theme/theme.dart';
@@ -54,6 +55,7 @@ class _SentorrAppState extends ConsumerState<SentorrApp> {
               AppDestination.settings: SettingsPage(),
             },
             titlePage: (route) => TitlePage(route: route),
+            personPage: (route) => PersonPage(route: route),
           ),
         ),
       ),

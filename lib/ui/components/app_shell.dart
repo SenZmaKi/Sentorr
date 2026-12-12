@@ -36,10 +36,10 @@ class AppDestinationNotifier extends Notifier<AppDestination> {
   @override
   AppDestination build() => AppDestination.home;
 
-  /// Shows [destination], leaving any title page open over the current
-  /// one, even when it is already shown.
+  /// Shows [destination], closing any page opened over the current one,
+  /// even when it is already shown.
   void go(AppDestination destination) {
-    ref.read(titleRoutesProvider.notifier).closeAll();
+    ref.read(openRoutesProvider.notifier).closeAll();
     state = destination;
   }
 }
@@ -62,18 +62,24 @@ class PageBackNotifier extends Notifier<Set<AppDestination>> {
 }
 
 /// Responsive navigation chrome: bottom bar when compact, a slim rail above.
-/// Pages stay alive so scroll and input persist. Title pages open over the
-/// current destination, inside the same chrome.
+/// Pages stay alive so scroll and input persist. Title and person pages
+/// open over the current destination, inside the same chrome.
 class AppShell extends ConsumerWidget {
-  const AppShell({super.key, required this.pages, required this.titlePage});
+  const AppShell({
+    super.key,
+    required this.pages,
+    required this.titlePage,
+    required this.personPage,
+  });
 
   final Map<AppDestination, Widget> pages;
   final Widget Function(TitleRoute route) titlePage;
+  final Widget Function(PersonRoute route) personPage;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final current = ref.watch(appDestinationProvider);
-    final title = ref.watch(titleRoutesProvider).lastOrNull;
+    final opened = ref.watch(openRoutesProvider).lastOrNull;
     void go(AppDestination d) =>
         ref.read(appDestinationProvider.notifier).go(d);
 
@@ -81,7 +87,7 @@ class AppShell extends ConsumerWidget {
       fit: StackFit.expand,
       children: [
         Inert(
-          inert: title != null,
+          inert: opened != null,
           child: FadePageStack(
             index: current.index,
             children: [
@@ -90,11 +96,17 @@ class AppShell extends ConsumerWidget {
             ],
           ),
         ),
-        _TitleLayer(route: title, builder: titlePage),
+        _RouteLayer(
+          route: opened,
+          builder: (route) => switch (route) {
+            TitleRoute() => titlePage(route),
+            PersonRoute() => personPage(route),
+          },
+        ),
       ],
     );
     // As in Senpwai, on every platform: Back returns to Home before it
-    // leaves the app. An open title page always takes Back first.
+    // leaves the app. An opened page always takes Back first.
     // Read outside the Scaffold, which hides the inset from its body.
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     // A full player sits above the shell and handles Back itself; a docked
@@ -103,11 +115,11 @@ class AppShell extends ConsumerWidget {
         ref.watch(playerSessionProvider.select((s) => s != null)) &&
         ref.watch(playerViewProvider) != PlayerView.mini;
     final pageBack =
-        title == null && ref.watch(pageBackProvider).contains(current);
+        opened == null && ref.watch(pageBackProvider).contains(current);
     final canPop =
         !playing &&
         !pageBack &&
-        title == null &&
+        opened == null &&
         current == AppDestination.home;
     // Desktop inputs (Escape, mouse back, a trackpad swipe) arrive as the
     // same pop as Android's Back, so the PopScope below decides for all.
@@ -116,8 +128,8 @@ class AppShell extends ConsumerWidget {
       canPop: canPop,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop || playing || pageBack) return;
-        if (title != null) {
-          ref.read(titleRoutesProvider.notifier).back();
+        if (opened != null) {
+          ref.read(openRoutesProvider.notifier).back();
         } else {
           go(AppDestination.home);
         }
@@ -179,13 +191,13 @@ class AppShell extends ConsumerWidget {
   }
 }
 
-/// Fades the topmost title page in over the destination, and between
-/// stacked title pages.
-class _TitleLayer extends StatelessWidget {
-  const _TitleLayer({required this.route, required this.builder});
+/// Fades the topmost opened page in over the destination, and between
+/// stacked pages.
+class _RouteLayer extends StatelessWidget {
+  const _RouteLayer({required this.route, required this.builder});
 
-  final TitleRoute? route;
-  final Widget Function(TitleRoute route) builder;
+  final OpenRoute? route;
+  final Widget Function(OpenRoute route) builder;
 
   @override
   Widget build(BuildContext context) {
@@ -207,7 +219,7 @@ class _TitleLayer extends StatelessWidget {
         ),
       ),
       child: route == null
-          ? const SizedBox.shrink(key: ValueKey('no title'))
+          ? const SizedBox.shrink(key: ValueKey('no page'))
           : KeyedSubtree(key: ObjectKey(route), child: builder(route)),
     );
   }

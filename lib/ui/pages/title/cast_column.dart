@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../imdb/models.dart';
 import '../../components/app_image.dart';
 import '../../components/buttons.dart';
+import '../../components/interactive.dart';
 import '../../components/section_header.dart';
 import '../../components/surface.dart';
 import '../../components/title_artwork.dart';
 import '../../shared/theme/theme.dart';
+import '../../shared/title_route.dart';
 
 /// The cast as a vertical list, for the side column beside a series'
 /// episodes on large layouts. The first few show; the rest on request.
@@ -56,8 +59,9 @@ class _CastColumnState extends State<CastColumn> {
   }
 }
 
-/// Headshot beside the name and character. Informational, not a target.
-class _CastRow extends StatelessWidget {
+/// Headshot beside the name and character; opens their page. A row on
+/// the page plane: hover fills it.
+class _CastRow extends ConsumerWidget {
   const _CastRow(this.credit);
 
   static const _avatar = 48.0;
@@ -65,16 +69,29 @@ class _CastRow extends StatelessWidget {
   final ImdbCredit credit;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final role = credit.characters.isEmpty
         ? null
         : credit.characters.join(' / ');
-    return Semantics(
-      label: [credit.person.name, ?role].join(', '),
-      excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: Space.s8),
+    return Interactive(
+      onTap: () => ref.openPerson(credit.person),
+      semanticLabel: [credit.person.name, ?role].join(', '),
+      builder: (context, s) => AnimatedContainer(
+        duration: Motion.hover,
+        curve: Motion.change,
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.s8,
+          vertical: Space.s8,
+        ),
+        decoration: BoxDecoration(
+          color: s.pressed
+              ? c.statePressed
+              : s.hovered
+              ? c.stateHover
+              : c.stateHover.clear,
+          borderRadius: BorderRadius.circular(Radii.control),
+        ),
         child: Row(
           children: [
             DepthBox(

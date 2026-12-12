@@ -232,6 +232,32 @@ class ImdbRepository {
     );
   }
 
+  /// A person's profile and filmography, with a first page of [photoLimit]
+  /// photos.
+  Future<ImdbPersonDetails> getPerson(
+    String id, {
+    int photoLimit = 20,
+    bool refresh = false,
+    CancelToken? cancelToken,
+  }) async {
+    if (!RegExp(r'^nm\d+$').hasMatch(id)) {
+      throw ArgumentError.value(id, 'personId');
+    }
+    _limit(photoLimit);
+    final data = await _client.query(
+      'SentorrPerson',
+      personDetailsQuery,
+      {'id': id, 'first': photoLimit, 'categories': personCreditCategories},
+      refresh: refresh,
+      cancelToken: cancelToken,
+    );
+    return _parse(() {
+      final person = map.object(data['name']);
+      if (person == null) throw ImdbException('Person $id was not found.');
+      return map.person(person);
+    });
+  }
+
   Future<List<ImdbTitle>> suggestTitles(
     String term, {
     CancelToken? cancelToken,

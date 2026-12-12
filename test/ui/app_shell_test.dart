@@ -10,6 +10,7 @@ import 'package:sentorr/ui/components/navigation.dart';
 import 'package:sentorr/ui/pages/home/home_page.dart';
 import 'package:sentorr/ui/pages/search/search_page.dart';
 import 'package:sentorr/ui/pages/settings/settings_page.dart';
+import 'package:sentorr/ui/pages/person/person_page.dart';
 import 'package:sentorr/ui/pages/title/title_page.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
 
@@ -39,6 +40,7 @@ Widget _app(Brightness brightness) => ProviderScope(
         AppDestination.settings: SettingsPage(),
       },
       titlePage: (route) => TitlePage(route: route),
+      personPage: (route) => PersonPage(route: route),
     ),
   ),
 );

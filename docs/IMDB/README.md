@@ -17,6 +17,7 @@ photo enrichment requests in application operations.
 | `getCredits` | Credit/person page, preserving multiple characters |
 | `getRecommendations` | Related title page |
 | `getImages` | Image page with dimensions/type |
+| `getPerson` | Profile (bio, birth/death, height, awards, popularity), known-for titles, photos, trivia, quotes and a watchable filmography by role, dated by the person's own episodes for series |
 | `suggestTitles` | Lightweight title autocomplete |
 
 Models are under `lib/imdb/models/`, selections under `lib/imdb/queries/`, wire

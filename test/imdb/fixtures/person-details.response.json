@@ -1,0 +1,854 @@
+{
+  "data": {
+    "name": {
+      "id": "nm0000138",
+      "nameText": {
+        "text": "Leonardo DiCaprio"
+      },
+      "primaryImage": {
+        "url": "https://m.media-amazon.com/images/M/MV5BMjI0MTg3MzI0M15BMl5BanBnXkFtZTcwMzQyODU2Mw@@._V1_.jpg",
+        "width": 297,
+        "height": 400
+      },
+      "bio": {
+        "text": {
+          "plainText": "Few actors in the world have had a career quite as diverse as Leonardo DiCaprio's. DiCaprio has gone from relatively humble beginnings, as a supporting cast member of the sitcom Growing Pains (1985) and low budget horror movies, such as Critters 3 (1991), to a major teenage heartthrob in the 1990s, as the hunky lead actor in movies such as Romeo + Juliet (1996) and Titanic (1997), to then become a leading man in Hollywood blockbusters, made by internationally renowned directors such as Martin Scorsese and Christopher Nolan."
+        }
+      },
+      "birthDate": {
+        "dateComponents": {
+          "year": 1974,
+          "month": 11,
+          "day": 11
+        }
+      },
+      "birthLocation": {
+        "text": "Hollywood, Los Angeles, California, USA"
+      },
+      "deathDate": null,
+      "deathLocation": null,
+      "height": {
+        "displayableProperty": {
+          "value": {
+            "plainText": "6′ (1.83 m)"
+          }
+        }
+      },
+      "primaryProfessions": [
+        {
+          "category": {
+            "text": "Producer"
+          }
+        },
+        {
+          "category": {
+            "text": "Actor"
+          }
+        },
+        {
+          "category": {
+            "text": "Writer"
+          }
+        }
+      ],
+      "meterRanking": {
+        "currentRank": 90
+      },
+      "nickNames": [
+        {
+          "text": "Leo"
+        },
+        {
+          "text": "Lenny D"
+        }
+      ],
+      "prestigiousAwardSummary": {
+        "wins": 1,
+        "nominations": 7,
+        "award": {
+          "text": "Oscar"
+        }
+      },
+      "awardWins": {
+        "total": 126
+      },
+      "awardNominations": {
+        "total": 472
+      },
+      "knownFor": {
+        "edges": [
+          {
+            "node": {
+              "credit": {
+                "title": {
+                  "id": "tt0993846",
+                  "titleText": {
+                    "text": "The Wolf of Wall Street"
+                  },
+                  "originalTitleText": {
+                    "text": "The Wolf of Wall Street"
+                  },
+                  "titleType": {
+                    "id": "movie",
+                    "text": "Movie",
+                    "canHaveEpisodes": false
+                  },
+                  "primaryImage": {
+                    "url": "https://m.media-amazon.com/images/M/MV5BMjIxMjgxNTk0MF5BMl5BanBnXkFtZTgwNjIyOTg2MDE@._V1_.jpg",
+                    "width": 1382,
+                    "height": 2048
+                  },
+                  "releaseYear": {
+                    "year": 2013,
+                    "endYear": null
+                  },
+                  "ratingsSummary": {
+                    "aggregateRating": 8.2,
+                    "voteCount": 1843847
+                  },
+                  "plot": {
+                    "plotText": {
+                      "plainText": "Based on the true story of Jordan Belfort, from his rise to a wealthy stock-brok"
+                    }
+                  },
+                  "runtime": {
+                    "seconds": 10800
+                  },
+                  "titleGenres": {
+                    "genres": [
+                      {
+                        "genre": {
+                          "text": "Biography"
+                        }
+                      },
+                      {
+                        "genre": {
+                          "text": "Comedy"
+                        }
+                      },
+                      {
+                        "genre": {
+                          "text": "Crime"
+                        }
+                      },
+                      {
+                        "genre": {
+                          "text": "Drama"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "summary": {
+                "principalCategory": {
+                  "text": "Producer"
+                },
+                "principalCharacters": null
+              }
+            }
+          },
+          {
+            "node": {
+              "credit": {
+                "title": {
+                  "id": "tt0407887",
+                  "titleText": {
+                    "text": "The Departed"
+                  },
+                  "originalTitleText": {
+                    "text": "The Departed"
+                  },
+                  "titleType": {
+                    "id": "movie",
+                    "text": "Movie",
+                    "canHaveEpisodes": false
+                  },
+                  "primaryImage": {
+                    "url": "https://m.media-amazon.com/images/M/MV5BMTI1MTY2OTIxNV5BMl5BanBnXkFtZTYwNjQ4NjY3._V1_.jpg",
+                    "width": 450,
+                    "height": 665
+                  },
+                  "releaseYear": {
+                    "year": 2006,
+                    "endYear": null
+                  },
+                  "ratingsSummary": {
+                    "aggregateRating": 8.5,
+                    "voteCount": 1594435
+                  },
+                  "plot": {
+                    "plotText": {
+                      "plainText": "An undercover cop and a mole in the police attempt to identify each other while "
+                    }
+                  },
+                  "runtime": {
+                    "seconds": 9060
+                  },
+                  "titleGenres": {
+                    "genres": [
+                      {
+                        "genre": {
+                          "text": "Crime"
+                        }
+                      },
+                      {
+                        "genre": {
+                          "text": "Drama"
+                        }
+                      },
+                      {
+                        "genre": {
+                          "text": "Thriller"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "summary": {
+                "principalCategory": {
+                  "text": "Actor"
+                },
+                "principalCharacters": [
+                  {
+                    "name": "Billy"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "node": {
+              "credit": {
+                "title": {
+                  "id": "tt0338751",
+                  "titleText": {
+                    "text": "The Aviator"
+                  },
+                  "originalTitleText": {
+                    "text": "The Aviator"
+                  },
+                  "titleType": {
+                    "id": "movie",
+                    "text": "Movie",
+                    "canHaveEpisodes": false
+                  },
+                  "primaryImage": {
+                    "url": "https://m.media-amazon.com/images/M/MV5BYTUyYWJlNDgtOTM5Ny00YTQ3LWFmYTgtZjJiNTNkYjJlMmY4XkEyXkFqcGc@._V1_.jpg",
+                    "width": 600,
+                    "height": 892
+                  },
+                  "releaseYear": {
+                    "year": 2004,
+                    "endYear": null
+                  },
+                  "ratingsSummary": {
+                    "aggregateRating": 7.5,
+                    "voteCount": 416050
+                  },
+                  "plot": {
+                    "plotText": {
+                      "plainText": "A biopic depicting the early years of legendary director and aviator Howard Hugh"
+                    }
+                  },
+                  "runtime": {
+                    "seconds": 10200
+                  },
+                  "titleGenres": {
+                    "genres": [
+                      {
+                        "genre": {
+                          "text": "Biography"
+                        }
+                      },
+                      {
+                        "genre": {
+                          "text": "Drama"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "summary": {
+                "principalCategory": {
+                  "text": "Producer"
+                },
+                "principalCharacters": null
+              }
+            }
+          }
+        ]
+      },
+      "images": {
+        "total": 1995,
+        "edges": [
+          {
+            "node": {
+              "id": "rm1780875010",
+              "url": "https://m.media-amazon.com/images/M/MV5BNTRlNjlhMGMtYjhmNC00MmNkLWEyNTUtY2E4YjA4NzZlZTE2XkEyXkFqcGc@._V1_.jpg",
+              "width": 3778,
+              "height": 5413
+            }
+          },
+          {
+            "node": {
+              "id": "rm2070597890",
+              "url": "https://m.media-amazon.com/images/M/MV5BZjk2MTY3YTEtNjVjNy00OGViLWIxOTMtMjcwNTIzNjVjMTVkXkEyXkFqcGc@._V1_.jpg",
+              "width": 5020,
+              "height": 3347
+            }
+          },
+          {
+            "node": {
+              "id": "rm339715330",
+              "url": "https://m.media-amazon.com/images/M/MV5BYjFlZDVmYWQtNmRjOC00ZWUxLWJiODctNmFhNDA5ODNlZDRmXkEyXkFqcGc@._V1_.jpg",
+              "width": 736,
+              "height": 736
+            }
+          }
+        ]
+      },
+      "trivia": {
+        "edges": [
+          {
+            "node": {
+              "text": {
+                "plainText": "DiCaprio, along with Kate Winslet and director James Cameron, publicly pledged to support the financial future of the last living Titanic survivor, Millvina Dean, after it was reported that she had been forced to sell her mementos to pay for nursing home bills."
+              }
+            }
+          },
+          {
+            "node": {
+              "text": {
+                "plainText": "Bought Kate Winslet an inscribed gold ring, after they finished filming Revolutionary Road (2008) together. However, Winslet keeps the inscription a secret."
+              }
+            }
+          }
+        ]
+      },
+      "quotes": {
+        "edges": [
+          {
+            "node": {
+              "text": {
+                "plainText": "The best thing about acting is that I get to lose myself in another character and actually get paid for it. It's a great outlet. As for myself, I'm not sure who I am. It seems that I change every day."
+              }
+            }
+          }
+        ]
+      },
+      "credits": {
+        "total": 131,
+        "edges": [
+          {
+            "node": {
+              "category": {
+                "id": "actor",
+                "text": "Actor"
+              },
+              "title": {
+                "id": "tt0993846",
+                "titleText": {
+                  "text": "The Wolf of Wall Street"
+                },
+                "originalTitleText": {
+                  "text": "The Wolf of Wall Street"
+                },
+                "titleType": {
+                  "id": "movie",
+                  "text": "Movie",
+                  "canHaveEpisodes": false
+                },
+                "primaryImage": {
+                  "url": "https://m.media-amazon.com/images/M/MV5BMjIxMjgxNTk0MF5BMl5BanBnXkFtZTgwNjIyOTg2MDE@._V1_.jpg",
+                  "width": 1382,
+                  "height": 2048
+                },
+                "releaseYear": {
+                  "year": 2013,
+                  "endYear": null
+                },
+                "ratingsSummary": {
+                  "aggregateRating": 8.2,
+                  "voteCount": 1843847
+                },
+                "plot": {
+                  "plotText": {
+                    "plainText": "Based on the true story of Jordan Belfort, from his rise to a wealthy stock-brok"
+                  }
+                },
+                "runtime": {
+                  "seconds": 10800
+                },
+                "titleGenres": {
+                  "genres": [
+                    {
+                      "genre": {
+                        "text": "Biography"
+                      }
+                    },
+                    {
+                      "genre": {
+                        "text": "Comedy"
+                      }
+                    },
+                    {
+                      "genre": {
+                        "text": "Crime"
+                      }
+                    },
+                    {
+                      "genre": {
+                        "text": "Drama"
+                      }
+                    }
+                  ]
+                }
+              },
+              "characters": [
+                {
+                  "name": "Jordan Belfort"
+                }
+              ],
+              "episodeCredits": {
+                "total": 0
+              }
+            }
+          },
+          {
+            "node": {
+              "category": {
+                "id": "producer",
+                "text": "Producer"
+              },
+              "title": {
+                "id": "tt0993846",
+                "titleText": {
+                  "text": "The Wolf of Wall Street"
+                },
+                "originalTitleText": {
+                  "text": "The Wolf of Wall Street"
+                },
+                "titleType": {
+                  "id": "movie",
+                  "text": "Movie",
+                  "canHaveEpisodes": false
+                },
+                "primaryImage": {
+                  "url": "https://m.media-amazon.com/images/M/MV5BMjIxMjgxNTk0MF5BMl5BanBnXkFtZTgwNjIyOTg2MDE@._V1_.jpg",
+                  "width": 1382,
+                  "height": 2048
+                },
+                "releaseYear": {
+                  "year": 2013,
+                  "endYear": null
+                },
+                "ratingsSummary": {
+                  "aggregateRating": 8.2,
+                  "voteCount": 1843847
+                },
+                "plot": {
+                  "plotText": {
+                    "plainText": "Based on the true story of Jordan Belfort, from his rise to a wealthy stock-brok"
+                  }
+                },
+                "runtime": {
+                  "seconds": 10800
+                },
+                "titleGenres": {
+                  "genres": [
+                    {
+                      "genre": {
+                        "text": "Biography"
+                      }
+                    },
+                    {
+                      "genre": {
+                        "text": "Comedy"
+                      }
+                    },
+                    {
+                      "genre": {
+                        "text": "Crime"
+                      }
+                    },
+                    {
+                      "genre": {
+                        "text": "Drama"
+                      }
+                    }
+                  ]
+                }
+              },
+              "jobs": [
+                {
+                  "text": "producer"
+                }
+              ],
+              "episodeCredits": {
+                "total": 0
+              }
+            }
+          },
+          {
+            "node": {
+              "category": {
+                "id": "actor",
+                "text": "Actor"
+              },
+              "title": {
+                "id": "tt1375666",
+                "titleText": {
+                  "text": "Inception"
+                },
+                "originalTitleText": {
+                  "text": "Inception"
+                },
+                "titleType": {
+                  "id": "movie",
+                  "text": "Movie",
+                  "canHaveEpisodes": false
+                },
+                "primaryImage": {
+                  "url": "https://m.media-amazon.com/images/M/MV5BMjAxMzY3NjcxNF5BMl5BanBnXkFtZTcwNTI5OTM0Mw@@._V1_.jpg",
+                  "width": 700,
+                  "height": 1037
+                },
+                "releaseYear": {
+                  "year": 2010,
+                  "endYear": null
+                },
+                "ratingsSummary": {
+                  "aggregateRating": 8.8,
+                  "voteCount": 2897409
+                },
+                "plot": {
+                  "plotText": {
+                    "plainText": "A thief who steals corporate secrets through the use of dream-sharing technology"
+                  }
+                },
+                "runtime": {
+                  "seconds": 8880
+                },
+                "titleGenres": {
+                  "genres": [
+                    {
+                      "genre": {
+                        "text": "Adventure"
+                      }
+                    },
+                    {
+                      "genre": {
+                        "text": "Sci-Fi"
+                      }
+                    },
+                    {
+                      "genre": {
+                        "text": "Thriller"
+                      }
+                    }
+                  ]
+                }
+              },
+              "characters": [
+                {
+                  "name": "Cobb"
+                }
+              ],
+              "episodeCredits": {
+                "total": 0
+              }
+            }
+          },
+          {
+            "node": {
+              "category": {
+                "id": "actor",
+                "text": "Actor"
+              },
+              "title": {
+                "id": "tt0120338",
+                "titleText": {
+                  "text": "Titanic"
+                },
+                "originalTitleText": {
+                  "text": "Titanic"
+                },
+                "titleType": {
+                  "id": "movie",
+                  "text": "Movie",
+                  "canHaveEpisodes": false
+                },
+                "primaryImage": {
+                  "url": "https://m.media-amazon.com/images/M/MV5BYzYyN2FiZmUtYWYzMy00MzViLWJkZTMtOGY1ZjgzNWMwN2YxXkEyXkFqcGc@._V1_.jpg",
+                  "width": 2015,
+                  "height": 3000
+                },
+                "releaseYear": {
+                  "year": 1997,
+                  "endYear": null
+                },
+                "ratingsSummary": {
+                  "aggregateRating": 8,
+                  "voteCount": 1423247
+                },
+                "plot": {
+                  "plotText": {
+                    "plainText": "A young aristocrat falls in love with a poor artist aboard the luxurious, ill-fa"
+                  }
+                },
+                "runtime": {
+                  "seconds": 11640
+                },
+                "titleGenres": {
+                  "genres": [
+                    {
+                      "genre": {
+                        "text": "Drama"
+                      }
+                    },
+                    {
+                      "genre": {
+                        "text": "Romance"
+                      }
+                    }
+                  ]
+                }
+              },
+              "characters": [
+                {
+                  "name": "Jack Dawson"
+                }
+              ],
+              "episodeCredits": {
+                "total": 0
+              }
+            }
+          },
+          {
+            "node": {
+              "category": {
+                "id": "actor",
+                "text": "Actor"
+              },
+              "title": {
+                "id": "tt0088527",
+                "titleText": {
+                  "text": "Growing Pains"
+                },
+                "originalTitleText": {
+                  "text": "Growing Pains"
+                },
+                "titleType": {
+                  "id": "tvSeries",
+                  "text": "TV Series",
+                  "canHaveEpisodes": true
+                },
+                "primaryImage": {
+                  "url": "https://m.media-amazon.com/images/M/MV5BZTdjYWExMzEtNmY5Ni00MzdhLWI0Y2UtM2YyNmFlODllZmY0XkEyXkFqcGc@._V1_.jpg",
+                  "width": 2160,
+                  "height": 2880
+                },
+                "releaseYear": {
+                  "year": 1985,
+                  "endYear": 1992
+                },
+                "ratingsSummary": {
+                  "aggregateRating": 6.6,
+                  "voteCount": 18219
+                },
+                "plot": {
+                  "plotText": {
+                    "plainText": "The misadventures of a family with a home-business father and a journalist mothe"
+                  }
+                },
+                "runtime": {
+                  "seconds": 1800
+                },
+                "titleGenres": {
+                  "genres": [
+                    {
+                      "genre": {
+                        "text": "Comedy"
+                      }
+                    }
+                  ]
+                }
+              },
+              "characters": [
+                {
+                  "name": "Luke Brower"
+                }
+              ],
+              "episodeCredits": {
+                "total": 23,
+                "yearRange": {
+                  "year": 1991,
+                  "endYear": 1992
+                }
+              }
+            }
+          },
+          {
+            "node": {
+              "category": {
+                "id": "actor",
+                "text": "Actor"
+              },
+              "title": {
+                "id": "tt0101627",
+                "titleText": {
+                  "text": "Critters 3"
+                },
+                "originalTitleText": {
+                  "text": "Critters 3"
+                },
+                "titleType": {
+                  "id": "movie",
+                  "text": "Movie",
+                  "canHaveEpisodes": false
+                },
+                "primaryImage": {
+                  "url": "https://m.media-amazon.com/images/M/MV5BMDQ2YTRiYjMtZjkwNC00ZjhiLTliZTAtOWFmYjI3ZTZhZmViXkEyXkFqcGc@._V1_.jpg",
+                  "width": 1600,
+                  "height": 2308
+                },
+                "releaseYear": {
+                  "year": 1991,
+                  "endYear": null
+                },
+                "ratingsSummary": {
+                  "aggregateRating": 4.5,
+                  "voteCount": 14757
+                },
+                "plot": {
+                  "plotText": {
+                    "plainText": "The tiny fur ball aliens that will eat anything or anyone set their sights on a "
+                  }
+                },
+                "runtime": {
+                  "seconds": 5160
+                },
+                "titleGenres": {
+                  "genres": [
+                    {
+                      "genre": {
+                        "text": "Comedy"
+                      }
+                    },
+                    {
+                      "genre": {
+                        "text": "Horror"
+                      }
+                    },
+                    {
+                      "genre": {
+                        "text": "Sci-Fi"
+                      }
+                    },
+                    {
+                      "genre": {
+                        "text": "Thriller"
+                      }
+                    }
+                  ]
+                }
+              },
+              "characters": [
+                {
+                  "name": "Josh"
+                }
+              ],
+              "episodeCredits": {
+                "total": 0
+              }
+            }
+          },
+          {
+            "node": {
+              "category": {
+                "id": "actor",
+                "text": "Actor"
+              },
+              "title": {
+                "id": "tt0098887",
+                "titleText": {
+                  "text": "Parenthood"
+                },
+                "originalTitleText": {
+                  "text": "Parenthood"
+                },
+                "titleType": {
+                  "id": "tvSeries",
+                  "text": "TV Series",
+                  "canHaveEpisodes": true
+                },
+                "primaryImage": {
+                  "url": "https://m.media-amazon.com/images/M/MV5BZjE2YWUyOTUtNDMwNi00MDM2LWE4YzgtODg0ZGY2YjdkNWYzXkEyXkFqcGc@._V1_.jpg",
+                  "width": 600,
+                  "height": 861
+                },
+                "releaseYear": {
+                  "year": 1990,
+                  "endYear": 1991
+                },
+                "ratingsSummary": {
+                  "aggregateRating": 5.6,
+                  "voteCount": 460
+                },
+                "plot": {
+                  "plotText": {
+                    "plainText": "Based on the 1989 Ron Howard film of the same name."
+                  }
+                },
+                "runtime": {
+                  "seconds": 1500
+                },
+                "titleGenres": {
+                  "genres": [
+                    {
+                      "genre": {
+                        "text": "Comedy"
+                      }
+                    },
+                    {
+                      "genre": {
+                        "text": "Drama"
+                      }
+                    }
+                  ]
+                }
+              },
+              "characters": [
+                {
+                  "name": "Garry Buckman"
+                }
+              ],
+              "episodeCredits": {
+                "total": 12
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "extensions": {
+    "disclaimer": "Public, commercial, and/or non-private use of the IMDb data provided by this API is not allowed. For limited non-commercial use of IMDb data and the associated requirements see https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX#",
+    "experimentalFields": {
+      "janet": [],
+      "markdown": [],
+      "ranking": [],
+      "ratings": []
+    },
+    "entitlements": {
+      "fields": {
+        "Name.meterRanking": "DENY",
+        "Title.plot": "DENY"
+      },
+      "inUse": true
+    }
+  }
+}

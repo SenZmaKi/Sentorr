@@ -25,6 +25,7 @@ import 'package:sentorr/ui/pages/search/search_page.dart';
 import 'package:sentorr/ui/pages/settings/settings_page.dart';
 import 'package:sentorr/ui/pages/title/review_dialog.dart';
 import 'package:sentorr/ui/pages/title/title_hero.dart';
+import 'package:sentorr/ui/pages/person/person_page.dart';
 import 'package:sentorr/ui/pages/title/title_page.dart';
 import 'package:sentorr/ui/pages/torrent_picker/torrent_option.dart';
 import 'package:sentorr/ui/shared/layout/adaptive.dart';
@@ -94,6 +95,7 @@ Future<ProviderContainer> _pumpShell(
             AppDestination.settings: SettingsPage(),
           },
           titlePage: (route) => TitlePage(route: route),
+          personPage: (route) => PersonPage(route: route),
         ),
       ),
     ),
@@ -167,7 +169,7 @@ void main() {
             expect(tester.takeException(), isNull, reason: d.label);
           }
           container
-              .read(titleRoutesProvider.notifier)
+              .read(openRoutesProvider.notifier)
               .open(fakeTitle(2, series: true));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: 'title page');
@@ -259,7 +261,7 @@ void main() {
     for (final name in ['phone landscape', 'phone landscape small']) {
       testWidgets('the title page keeps Play in view, $name', (tester) async {
         final container = await _pumpShell(tester, _named(name));
-        container.read(titleRoutesProvider.notifier).open(fakeTitle(1));
+        container.read(openRoutesProvider.notifier).open(fakeTitle(1));
         await tester.pumpAndSettle();
         _expectReachable(
           tester,

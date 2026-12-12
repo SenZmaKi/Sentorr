@@ -95,7 +95,7 @@ void main() {
     final container = await pump(tester);
     await tester.tap(find.text('Show title'));
     await tester.pump();
-    final route = container.read(titleRoutesProvider).single;
+    final route = container.read(openRoutesProvider).single as TitleRoute;
     expect(route.title.id, title.id);
     expect(route.season, 2);
     expect(docks, 1);
@@ -125,7 +125,10 @@ void main() {
     expect(detector.enabled, isTrue);
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    expect(container.read(titleRoutesProvider).single.title.id, title.id);
+    expect(
+      (container.read(openRoutesProvider).single as TitleRoute).title.id,
+      title.id,
+    );
     expect(plays, 0);
   });
 
@@ -147,7 +150,7 @@ void main() {
     expect(find.text(episode.title.title), findsOneWidget);
     await tester.tap(find.text(episode.title.title));
     await tester.pump();
-    final route = container.read(titleRoutesProvider).single;
+    final route = container.read(openRoutesProvider).single as TitleRoute;
     expect(route.title.id, title.id);
     expect(route.season, 2);
     expect(route.episodeId, episode.title.id);
@@ -218,7 +221,7 @@ void main() {
         ),
       );
       await tester.pump();
-      final route = container.read(titleRoutesProvider).single;
+      final route = container.read(openRoutesProvider).single as TitleRoute;
       expect(route.title.id, title.id);
       expect(route.season, 2);
       expect(route.episodeId, episode.id);
@@ -239,7 +242,10 @@ void main() {
     expect(find.byType(HoverPreview), findsNothing);
     expect(find.byType(PreviewCard), findsNothing);
     await tester.tap(find.text('Show title'));
-    expect(container.read(titleRoutesProvider).single.title.id, title.id);
+    expect(
+      (container.read(openRoutesProvider).single as TitleRoute).title.id,
+      title.id,
+    );
     await mouse.removePointer();
   });
 

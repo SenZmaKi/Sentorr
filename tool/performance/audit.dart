@@ -168,9 +168,9 @@ Future<void> main() async {
         'error': r.error?.toString(),
       });
       if (r.items.isNotEmpty) {
-        container.read(titleRoutesProvider.notifier).open(r.items.first);
+        container.read(openRoutesProvider.notifier).open(r.items.first);
         await dwell('title_details', 8);
-        container.read(titleRoutesProvider.notifier).closeAll();
+        container.read(openRoutesProvider.notifier).closeAll();
       }
     }
     search.setTerm('Batman');

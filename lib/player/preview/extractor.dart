@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
 
 import '../hot_restart.dart';
 
+import 'frame.dart';
 import 'seek_frame_gate.dart';
 
 final _log = Logger('sentorr.player.preview');
@@ -15,17 +15,32 @@ final _log = Logger('sentorr.player.preview');
 /// One paused decoder, independent of the visible player's position and tracks.
 enum PreviewSeekMode { exact, keyframe }
 
-class PreviewExtractor {
+/// Produces one seek-preview frame at a time for [PreviewController].
+abstract interface class FrameExtractor {
+  /// The decoded frame's time, when known, after [extract].
+  Duration? get framePosition;
+
+  /// Diagnostics of the last [extract], shown in Stats for Nerds.
+  Map<String, Object?> get timings;
+
+  Future<PreviewFrame?> extract(String source, Duration target);
+  Future<void> dispose();
+}
+
+class PreviewExtractor implements FrameExtractor {
   PreviewExtractor({this.mode = PreviewSeekMode.keyframe});
   final PreviewSeekMode mode;
+  @override
   Duration? framePosition;
+  @override
   Map<String, Object?> timings = {};
   Player? _player;
   String? _source;
   int? _width, _height;
   SeekFrameGate? _gate;
 
-  Future<Uint8List?> extract(String source, Duration target) async {
+  @override
+  Future<PreviewFrame?> extract(String source, Duration target) async {
     framePosition = null;
     timings = {'cold': _source != source, 'mode': mode.name, 'phase': 'open'};
     final total = Stopwatch()..start();
@@ -122,30 +137,14 @@ class PreviewExtractor {
         );
         timings['outputWidth'] = outputWidth;
         timings['outputHeight'] = outputHeight;
-        // Never JPEG-encode a full-resolution frame if reconfiguration failed.
+        // Never copy a full-resolution frame if reconfiguration failed.
         if (outputWidth != _width || outputHeight != _height) {
           timings['failureStage'] = 'resize';
           return null;
         }
-        final image = await player.screenshot();
-        if (image != null) {
-          final buffer = await ui.ImmutableBuffer.fromUint8List(image);
-          try {
-            final descriptor = await ui.ImageDescriptor.encoded(buffer);
-            try {
-              timings['imageWidth'] = descriptor.width;
-              timings['imageHeight'] = descriptor.height;
-              if (descriptor.width > 240 || descriptor.height > 136) {
-                timings['failureStage'] = 'capture-dimensions';
-                return null;
-              }
-            } finally {
-              descriptor.dispose();
-            }
-          } finally {
-            buffer.dispose();
-          }
-        }
+        // Raw BGR0: MediaKit's JPEG option encodes in pure Dart, only for
+        // Flutter to decode it again.
+        final image = _frame(await player.screenshot(format: null));
         timings['captureMs'] = capture.elapsedMilliseconds;
         timings['phase'] = 'done';
         if (image == null) timings['failureStage'] = 'capture';
@@ -157,6 +156,26 @@ class PreviewExtractor {
     return null;
   }
 
+  /// MediaKit returns raw rows without their size; derive the row length
+  /// from the target height and reject anything larger than the target.
+  PreviewFrame? _frame(Uint8List? pixels) {
+    final width = _width!, height = _height!;
+    if (pixels == null || pixels.length % height != 0) return null;
+    final rowBytes = pixels.length ~/ height;
+    if (rowBytes < width * 4 || rowBytes > (width + 64) * 4) {
+      timings['failureStage'] = 'capture-dimensions';
+      return null;
+    }
+    // mpv's screenshot-raw is BGR0, whose unused fourth byte is zero.
+    // Flutter's BGRA decoder treats it as alpha, so make video opaque.
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        pixels[y * rowBytes + x * 4 + 3] = 255;
+      }
+    }
+    return PreviewFrame(pixels, width, height, rowBytes);
+  }
+
   Future<void>? _restartReady;
 
   static Future<void> _hotRestart(
@@ -166,6 +185,7 @@ class PreviewExtractor {
     _log.fine('Preview hot-restart hook unavailable: $error');
   });
 
+  @override
   Future<void> dispose() async {
     final player = _player;
     final restartReady = _restartReady;

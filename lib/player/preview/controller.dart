@@ -5,15 +5,16 @@ import 'package:flutter/painting.dart';
 import 'package:logging/logging.dart';
 
 import 'extractor.dart';
+import 'frame.dart';
 
 final _log = Logger('sentorr.player.preview');
 
 /// Serial, latest-request-wins extraction with a byte-bounded session cache.
-class PreviewController extends ValueNotifier<Uint8List?> {
+class PreviewController extends ValueNotifier<PreviewFrame?> {
   PreviewController({
     required this.source,
     required this.allowed,
-    PreviewExtractor? extractor,
+    FrameExtractor? extractor,
     this.onDiagnostic,
     this.available,
     this.bucket = const Duration(seconds: 5),
@@ -22,7 +23,7 @@ class PreviewController extends ValueNotifier<Uint8List?> {
   final String? Function() source;
   final bool Function() allowed;
   final FutureOr<bool?> Function(Duration)? available;
-  final PreviewExtractor _extractor;
+  final FrameExtractor _extractor;
   final Duration bucket;
   final void Function(Map<String, Object?>)? onDiagnostic;
   final _requested = Stopwatch();
@@ -30,12 +31,16 @@ class PreviewController extends ValueNotifier<Uint8List?> {
   int get cacheBytes => _bytes;
   void _emit(String event, [Map<String, Object?> data = const {}]) =>
       onDiagnostic?.call({'event': event, ...data});
-  final _cache = <(String, int), Uint8List>{};
+  final _cache = <(String, int), PreviewFrame>{};
   final _positions = <(String, int), Duration>{};
   Duration? framePosition;
   final _misses = <(String, int), DateTime>{};
-  Timer? _debounce;
+  Timer? _debounce, _idle;
   (String, int)? _wanted, _shown;
+
+  /// The decoder (a second mpv player) is released after this long without
+  /// an extraction; the next hover starts it again.
+  static const idleRelease = Duration(minutes: 5);
 
   /// Failures log once per source; hovering retries them constantly.
   String? _failedSource;
@@ -176,7 +181,7 @@ class PreviewController extends ValueNotifier<Uint8List?> {
       'retainingPrevious': value != null && _shown != key,
     });
     String? error;
-    Uint8List? image;
+    PreviewFrame? image;
     try {
       image = await _extractor
           .extract(key.$1, Duration(milliseconds: key.$2))
@@ -209,25 +214,25 @@ class PreviewController extends ValueNotifier<Uint8List?> {
       'frameSeconds': _extractor.framePosition?.inMilliseconds == null
           ? null
           : _extractor.framePosition!.inMilliseconds / 1000,
-      'imageBytes': image?.length,
+      'imageBytes': image?.bytes,
       'error': error,
       ..._extractor.timings,
     });
     if (!_closed && image != null && source() == key.$1) {
-      while ((_bytes + image.length > 8 * 1024 * 1024 || _cache.length >= 48) &&
+      while ((_bytes + image.bytes > 8 * 1024 * 1024 || _cache.length >= 48) &&
           _cache.isNotEmpty) {
         final oldest = _cache.keys.first;
         _positions.remove(oldest);
         final evicted = _cache.remove(oldest)!;
-        _bytes -= evicted.length;
-        PaintingBinding.instance.imageCache.evict(MemoryImage(evicted));
+        _bytes -= evicted.bytes;
+        PaintingBinding.instance.imageCache.evict(PreviewImage(evicted));
       }
-      if (image.length <= 8 * 1024 * 1024) {
+      if (image.bytes <= 8 * 1024 * 1024) {
         _cache[key] = image;
         if (_extractor.framePosition case final position?) {
           _positions[key] = position;
         }
-        _bytes += image.length;
+        _bytes += image.bytes;
       }
       if (_wanted == key && allowed()) {
         _shown = key;
@@ -243,6 +248,17 @@ class PreviewController extends ValueNotifier<Uint8List?> {
     if (!_closed && _wanted != key) {
       _debounce = Timer(const Duration(milliseconds: 180), _run);
     }
+    _releaseWhenIdle();
+  }
+
+  void _releaseWhenIdle() {
+    _idle?.cancel();
+    if (_closed) return;
+    _idle = Timer(idleRelease, () {
+      if (_busy || _closed) return;
+      _emit('idle-release');
+      _extractor.dispose().ignore();
+    });
   }
 
   void _clearImage() {
@@ -255,8 +271,9 @@ class PreviewController extends ValueNotifier<Uint8List?> {
   void dispose() {
     _closed = true;
     _debounce?.cancel();
+    _idle?.cancel();
     for (final image in _cache.values) {
-      PaintingBinding.instance.imageCache.evict(MemoryImage(image));
+      PaintingBinding.instance.imageCache.evict(PreviewImage(image));
     }
     _cache.clear();
     _positions.clear();

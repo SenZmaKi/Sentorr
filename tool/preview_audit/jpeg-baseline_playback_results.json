@@ -1,0 +1,46 @@
+[
+  {
+    "file": "bbb_h264.mp4",
+    "previews": false,
+    "wallMs": 5023,
+    "cpuSeconds": 2.200000000000001,
+    "rssStart": 473235456,
+    "rssEnd": 221429760,
+    "attempts": 0,
+    "successes": 0,
+    "position": "6.033333"
+  },
+  {
+    "file": "bbb_h264.mp4",
+    "previews": true,
+    "wallMs": 5315,
+    "cpuSeconds": 2.6799999999999997,
+    "rssStart": 260014080,
+    "rssEnd": 224591872,
+    "attempts": 9,
+    "successes": 9,
+    "position": "6.350000"
+  },
+  {
+    "file": "hevc_4k60.mkv",
+    "previews": false,
+    "wallMs": 5040,
+    "cpuSeconds": 9.11,
+    "rssStart": 491929600,
+    "rssEnd": 476545024,
+    "attempts": 0,
+    "successes": 0,
+    "position": "5.800000"
+  },
+  {
+    "file": "hevc_4k60.mkv",
+    "previews": true,
+    "wallMs": 5356,
+    "cpuSeconds": 10.440000000000001,
+    "rssStart": 484392960,
+    "rssEnd": 652935168,
+    "attempts": 8,
+    "successes": 8,
+    "position": "0.233000"
+  }
+]

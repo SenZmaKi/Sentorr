@@ -1,7 +1,6 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 
+import '../../../player/preview/frame.dart';
 import '../../shared/theme/theme.dart';
 
 /// Paints the seek track's spans and its thumb, which grows with [active].
@@ -105,7 +104,7 @@ class SeekTimeBubble extends StatelessWidget {
     required this.width,
   });
 
-  final Uint8List? image;
+  final PreviewFrame? image;
   final String label;
   final double x, width;
 
@@ -145,8 +144,8 @@ class SeekTimeBubble extends StatelessWidget {
                   ),
                   child: AspectRatio(
                     aspectRatio: PlayerMetrics.previewAspectRatio,
-                    child: Image.memory(
-                      image!,
+                    child: Image(
+                      image: PreviewImage(image!),
                       fit: BoxFit.cover,
                       gaplessPlayback: true,
                       excludeFromSemantics: true,

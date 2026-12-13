@@ -169,7 +169,13 @@ jobs:
           actual_feed="$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' macos/Runner/Info.plist)"
           test "$actual_feed" = "$expected_feed"
 
-      - name: Build ad-hoc-signed release app
+      - name: Import macOS signing certificate
+        env:
+          MACOS_CODESIGN_CERTIFICATE_BASE64: ${{ secrets.MACOS_CODESIGN_CERTIFICATE_BASE64 }}
+          MACOS_CODESIGN_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CODESIGN_CERTIFICATE_PASSWORD }}
+        run: sh macos/scripts/import_signing_certificate.sh
+
+      - name: Build release app
         shell: bash
         run: |
           set -euo pipefail
@@ -775,7 +781,7 @@ jobs:
               "${release_flags[@]}" \
               --generate-notes \
               --title "Sentorr $VERSION" \
-              --notes "Includes Android APKs, Linux x86_64/aarch64 AppImages, unsigned Windows x64/ARM64 installers, and an ad-hoc-signed macOS universal build. Windows SmartScreen and macOS Gatekeeper may require a manual override."
+              --notes "Includes Android APKs, Linux x86_64/aarch64 AppImages, unsigned Windows x64/ARM64 installers, and a self-signed macOS universal build. Windows SmartScreen and macOS Gatekeeper may require a manual override."
           fi
 
           gh release upload "$RELEASE_TAG" release-assets/* \

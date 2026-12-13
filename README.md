@@ -48,7 +48,7 @@ browse every version on [GitHub Releases](https://github.com/SenZmaKi/Sentorr/re
 - **macOS:** one universal DMG for Apple silicon and Intel.
 - **Android:** ARM64, 32-bit ARM, or x86_64 APK.
 
-The Windows installer isn't code-signed yet and the macOS app is ad-hoc signed,
+The Windows installer isn't code-signed yet and the macOS app isn't notarized,
 so SmartScreen and Gatekeeper ask before the first launch. The download page
 shows how to continue.
 

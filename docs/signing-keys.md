@@ -41,4 +41,16 @@ creation to repair missing workflow secrets. Recover the existing identity.
 After shipping, rotate through an application signed by the old authority that
 trusts the new public key first. Existing clients cannot accept a feed signed
 only by a newly generated key. Sparkle authenticates updates; it does not replace
-Apple Developer ID signing or notarization. macOS packaging remains ad-hoc signed.
+Apple Developer ID signing or notarization.
+
+macOS bundles are signed with a self-signed `Sentorr Code Signing` certificate
+(SHA-1 `0D3696EB9CA005AA81449F57E3441473287A2701`, valid until 2046) so the
+designated requirement stays `identifier … and certificate leaf = H"…"` across
+releases. Ad-hoc builds are identified by their cdhash, which changes every
+build and makes macOS ask for keychain access after each update. Gatekeeper
+still treats the app as unidentified; only a Developer ID removes that.
+Actions secrets are `MACOS_CODESIGN_CERTIFICATE_BASE64` (the PKCS#12) and
+`MACOS_CODESIGN_CERTIFICATE_PASSWORD`, with Keychain recovery entries named
+`com.senzmaki.sentorr.signing.` plus the lowercase secret name. The PKCS#12,
+certificate and password are in `My Drive/Sentorr/macos-codesign/`, mode 600.
+Never regenerate the certificate: a new one changes the identity once more.

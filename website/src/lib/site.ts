@@ -57,7 +57,7 @@ export const platforms: Platform[] = [
     requirement: 'Apple silicon and Intel',
     format: '.dmg',
     architectures: [{ value: 'universal', label: 'Universal', file: 'Sentorr-macos-universal.dmg' }],
-    note: 'Ad-hoc signed: right-click the app and choose Open the first time.',
+    note: 'Not notarized: right-click the app and choose Open the first time.',
   },
   {
     id: 'linux',

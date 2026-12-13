@@ -35,7 +35,7 @@ separate `sentorr-nightly-backup.json` snapshots are validated, merged and
 consolidated into the shared name. Compatibility follows declared data formats,
 not the app version or channel. Unsupported snapshots block synchronization
 without overwriting them. Each installation signs in independently.
-Windows/macOS retain the existing unsigned/ad-hoc signing behavior.
+Windows remains unsigned; macOS is self-signed (see [signing keys](signing-keys.md)).
 
 The download page has in-page Stable/Nightly tabs. The selected tab is kept in
 `?channel=stable` or `?channel=nightly` without reloading; a bare `/download`

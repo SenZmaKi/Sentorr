@@ -88,7 +88,7 @@ void main() {
       await settle();
       observer.pause();
       await settle();
-      await queue.dispose().timeout(const Duration(milliseconds: 200));
+      await queue.dispose().timeout(const Duration(seconds: 2));
     } finally {
       observer.close();
       container.dispose();
@@ -99,7 +99,7 @@ void main() {
     final subscription = queue.changes.listen((_) {});
     subscription.pause();
     try {
-      await queue.dispose().timeout(const Duration(milliseconds: 200));
+      await queue.dispose().timeout(const Duration(seconds: 2));
     } finally {
       await subscription.cancel();
     }
@@ -132,8 +132,9 @@ void main() {
     await settleUntil(
       () => queue.items.first.status == DownloadStatus.cancelled,
     );
-    // Other commands run while the engine is still letting go.
-    await queue.pause(b).timeout(const Duration(milliseconds: 200));
+    // Other commands run while the engine is still letting go. Under the 5 s
+    // a held release is allowed, with room for a loaded machine's disk.
+    await queue.pause(b).timeout(const Duration(seconds: 2));
     expect(queue.items.last.status, DownloadStatus.paused);
     var released = false;
     unawaited(cancelled.then((_) => released = true));

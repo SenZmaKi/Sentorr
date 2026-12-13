@@ -13,6 +13,7 @@ import '../../../player/session.dart';
 import '../../../player/sleep_timer.dart';
 import '../../../player/stream/torrent_playback.dart';
 import '../../../shared/app_lifecycle.dart';
+import '../../../skip/provider.dart';
 import '../../shared/picture_in_picture.dart';
 import '../../shared/player_view.dart';
 import '../../shared/screen_rotation.dart';
@@ -92,6 +93,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
         _syncPip();
       }),
       s.completed.listen(_onCompleted),
+      s.position.listen(_creditsRolling),
       PictureInPicture.instance.actions.listen(_onPipAction),
       PictureInPicture.instance.changes
           .where((active) => !active)
@@ -153,17 +155,57 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
       if (_ended) setState(() => _ended = false);
       return;
     }
+    // Advancing at credits changes the queue before the old file stops.
+    // Its final completion event must not advance the replacement too.
+    if (_engine.streaming.item?.id !=
+        ref.read(playerSessionProvider)?.current?.id) {
+      return;
+    }
     final claimed = ref.read(sleepTimerProvider.notifier).consumeEndOfItem();
     final hasNext = ref.read(playerSessionProvider)?.queue?.next != null;
     // The Up next card already counted down the closing seconds, so the
     // next item simply starts. The end screen is only for when the viewer
     // waved the card away, the sleep timer claimed the ending, or nothing
     // follows.
-    if (!claimed && hasNext && !_ui.upNextDismissed) {
+    final autoPlay = ref.read(settingsProvider).skip.autoPlayNext;
+    if (!claimed && hasNext && autoPlay && !_ui.upNextDismissed) {
       _actions.next();
       return;
     }
     setState(() => _ended = true);
+  }
+
+  /// Item already advanced past its credits, so a late position event
+  /// cannot skip a second item.
+  String? _advancedFrom;
+
+  /// With credits detected, the next item starts once the credits
+  /// countdown ends instead of waiting for the file to end.
+  void _creditsRolling(Duration position) {
+    if (!mounted || _ui.upNextDismissed) return;
+    final session = ref.read(playerSessionProvider);
+    final current = session?.current?.id;
+    if (current == null || current == _advancedFrom) return;
+    if (session?.queue?.next == null) return;
+    // The sleep timer stops at the end of this item instead.
+    if (ref.read(sleepTimerProvider)?.endOfItem == true) return;
+    final detection = ref.read(skipDetectionProvider);
+    if (!detection.ready) return;
+    final at = _ui.credits.nextItemAt(
+      detection.segments.value,
+      ref.read(settingsProvider).skip,
+      position,
+      seekGeneration: _engine.seekGeneration,
+      // Compact layouts, mini players and open panels hide Up next.
+      // Keep playing until the end unless the viewer can dismiss it.
+      offered:
+          ref.read(playerViewProvider) == PlayerView.full &&
+          context.playerLayout.showUpNextCard &&
+          _ui.panel == PlayerPanel.none,
+    );
+    if (at == null || position < at) return;
+    _advancedFrom = current;
+    _actions.next();
   }
 
   void _replay() {
@@ -187,12 +229,14 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
 
   @override
   Widget build(BuildContext context) {
-    // Keep the engine alive for as long as the page is mounted.
+    // Keep the engine and skip detection alive while the page is mounted.
     ref.watch(playbackEngineProvider);
+    ref.watch(skipDetectionProvider);
     // Settings may close while a timer stays armed.
     ref.watch(sleepTimerProvider);
     ref.listen(playerSessionProvider.select((s) => s?.current?.id), (_, id) {
       if (id == null) return;
+      _advancedFrom = null;
       setState(() => _ended = false);
       _ui.itemChanged();
     });

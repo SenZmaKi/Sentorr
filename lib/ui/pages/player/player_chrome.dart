@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../player/engine.dart';
 import '../../../player/session.dart';
+import '../../../settings/notifier.dart';
+import '../../../skip/provider.dart';
 import '../../components/motion.dart';
 import '../../components/surface.dart';
 import '../../shared/theme/theme.dart';
 import 'bottom_bar.dart';
+import 'credits_countdown.dart';
 import 'bar_visibility.dart';
 import 'player_actions.dart';
 import 'player_ui.dart';
@@ -14,6 +18,7 @@ import 'top_bar.dart';
 import 'panel_slot.dart';
 import 'player_panels.dart';
 import 'player_layout.dart';
+import 'skip_button.dart';
 import 'up_next_card.dart';
 
 /// Everything drawn over the picture that comes and goes with activity:
@@ -83,6 +88,8 @@ class PlayerChrome extends StatelessWidget {
           ),
         ),
         // Yields to an open panel, which occupies the same corner.
+        // Shown on every layout: skipping an intro matters on phones too.
+        if (!ended && ui.panel == PlayerPanel.none) SkipSlot(engine: engine),
         if ((queue?.next != null || session.resolving) &&
             !ended &&
             layout.showUpNextCard &&
@@ -158,7 +165,7 @@ class _BarBackdrop extends StatelessWidget {
 }
 
 /// Shows [UpNextCard] over the closing seconds unless dismissed.
-class _UpNextSlot extends StatelessWidget {
+class _UpNextSlot extends ConsumerWidget {
   const _UpNextSlot({
     required this.engine,
     required this.session,
@@ -175,8 +182,10 @@ class _UpNextSlot extends StatelessWidget {
       : const Duration(seconds: 12);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ui = PlayerUiScope.of(context);
+    final detection = ref.watch(skipDetectionProvider);
+    final settings = ref.watch(settingsProvider.select((s) => s.skip));
     final next = session.queue?.next;
     final p = engine.player;
     // Fixed above the bar whether or not it shows: a card that moves with
@@ -187,44 +196,69 @@ class _UpNextSlot extends StatelessWidget {
       bottom: context.playerLayout.barClearance(
         floatingBars: context.player.floatingBars,
       ),
-      child: PlayerValue(
-        stream: p.stream.duration,
-        initial: p.state.duration,
-        builder: (context, total) => PlayerValue(
-          stream: p.stream.position,
-          initial: p.state.position,
-          builder: (context, position) {
-            final remaining = total - position;
-            final show =
-                total > Duration.zero &&
-                !ui.upNextDismissed &&
-                remaining <= _lead(total) &&
-                remaining > Duration.zero;
-            return AnimatedSwitcher(
-              duration: reduceMotion(context) ? Duration.zero : Motion.reveal,
-              switchInCurve: Motion.enter,
-              transitionBuilder: (child, a) => FadeTransition(
-                opacity: a,
-                child: SlideTransition(
-                  position: Tween(
-                    begin: const Offset(0.04, 0),
-                    end: Offset.zero,
-                  ).animate(a),
-                  child: child,
+      child: ValueListenableBuilder(
+        valueListenable: detection.segments,
+        builder: (context, segments, _) => PlayerValue(
+          stream: p.stream.duration,
+          initial: p.state.duration,
+          builder: (context, total) => PlayerValue(
+            stream: p.stream.position,
+            initial: p.state.position,
+            builder: (context, position) {
+              final remaining = total - position;
+              final inCredits = detection.ready && segments.inCredits(position);
+              final show =
+                  total > Duration.zero &&
+                  !ui.upNextDismissed &&
+                  remaining > Duration.zero &&
+                  (inCredits || remaining <= _lead(total));
+              // Counts down to the credits countdown's end when credits
+              // are known, otherwise to the end of the file.
+              final at = ui.credits.nextItemAt(
+                segments,
+                settings,
+                position,
+                seekGeneration: engine.seekGeneration,
+              );
+              final countdown = !settings.autoPlayNext
+                  ? null
+                  : at != null && inCredits
+                  ? (at - position < Duration.zero
+                        ? Duration.zero
+                        : at - position)
+                  : remaining;
+              final progress = countdown != null && at != null && inCredits
+                  ? 1 -
+                        countdown.inMilliseconds /
+                            creditsCountdown.inMilliseconds
+                  : null;
+              return AnimatedSwitcher(
+                duration: reduceMotion(context) ? Duration.zero : Motion.reveal,
+                switchInCurve: Motion.enter,
+                transitionBuilder: (child, a) => FadeTransition(
+                  opacity: a,
+                  child: SlideTransition(
+                    position: Tween(
+                      begin: const Offset(0.04, 0),
+                      end: Offset.zero,
+                    ).animate(a),
+                    child: child,
+                  ),
                 ),
-              ),
-              child: show
-                  ? UpNextCard(
-                      key: ValueKey(next?.id ?? 'loading-next'),
-                      item: next,
-                      remaining: remaining,
-                      onPlay: actions.next,
-                      onDismiss: ui.dismissUpNext,
-                      onDock: actions.minimize,
-                    )
-                  : const SizedBox.shrink(),
-            );
-          },
+                child: show
+                    ? UpNextCard(
+                        key: ValueKey(next?.id ?? 'loading-next'),
+                        item: next,
+                        remaining: countdown,
+                        progress: progress,
+                        onPlay: actions.next,
+                        onDismiss: ui.dismissUpNext,
+                        onDock: actions.minimize,
+                      )
+                    : const SizedBox.shrink(),
+              );
+            },
+          ),
         ),
       ),
     );

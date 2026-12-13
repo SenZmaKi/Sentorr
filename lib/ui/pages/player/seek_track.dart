@@ -3,7 +3,15 @@ import 'package:flutter/material.dart';
 import '../../../player/preview/frame.dart';
 import '../../shared/theme/theme.dart';
 
+/// A named stretch of the timeline, as fractions of its length.
+typedef SeekChapter = ({double start, double end, String label});
+
+/// The chapter covering [fraction], if any.
+SeekChapter? chapterAt(List<SeekChapter> chapters, double fraction) =>
+    chapters.where((c) => fraction >= c.start && fraction < c.end).firstOrNull;
+
 /// Paints the seek track's spans and its thumb, which grows with [active].
+/// Chapter boundaries cut small gaps in the track.
 class SeekTrackPainter extends CustomPainter {
   SeekTrackPainter({
     required this.played,
@@ -13,7 +21,10 @@ class SeekTrackPainter extends CustomPainter {
     required this.focused,
     required this.colors,
     this.flat = false,
+    this.chapters = const [],
   });
+
+  final List<SeekChapter> chapters;
 
   final PlayerColors colors;
 
@@ -47,6 +58,10 @@ class SeekTrackPainter extends CustomPainter {
       );
     }
 
+    final cuts = {
+      for (final c in chapters) ...[c.start, c.end],
+    }.where((f) => f > 0 && f < 1);
+    if (cuts.isNotEmpty) canvas.saveLayer(Offset.zero & size, Paint());
     span(0, 1, colors.trackUnloaded);
     for (final range in downloaded) {
       span(
@@ -60,6 +75,20 @@ class SeekTrackPainter extends CustomPainter {
       span(played, hovered, colors.trackHover);
     }
     span(0, played.clamp(0, 1), colors.foreground);
+    if (cuts.isNotEmpty) {
+      final clear = Paint()..blendMode = BlendMode.clear;
+      for (final f in cuts) {
+        canvas.drawRect(
+          Rect.fromCenter(
+            center: Offset(w * f, y),
+            width: _gap,
+            height: size.height,
+          ),
+          clear,
+        );
+      }
+      canvas.restore();
+    }
 
     final r = PlayerMetrics.thumb / 2 * active;
     if (r <= 0) return;
@@ -92,7 +121,10 @@ class SeekTrackPainter extends CustomPainter {
       old.active != active ||
       old.focused != focused ||
       old.flat != flat ||
+      old.chapters != chapters ||
       old.colors != colors;
+
+  static const _gap = 2.0;
 }
 
 /// The time under the pointer, floating above the track, kept inside it.
@@ -110,8 +142,11 @@ class SeekTimeBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bubbleWidth = (image == null ? 88.0 : PlayerMetrics.previewWidth)
-        .clamp(0.0, width);
+    final bubbleWidth =
+        (image == null && !label.contains(' · ')
+                ? 88.0
+                : PlayerMetrics.previewWidth)
+            .clamp(0.0, width);
     final left = (x - bubbleWidth / 2).clamp(0.0, width - bubbleWidth);
     final colors = context.player;
     final radius = BorderRadius.circular(Radii.control);
@@ -168,6 +203,7 @@ class SeekTimeBubble extends StatelessWidget {
                 child: Text(
                   label,
                   maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: context.type.timecode.copyWith(
                     color: colors.foreground,
                   ),

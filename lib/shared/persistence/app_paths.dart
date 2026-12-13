@@ -51,6 +51,10 @@ class AppPaths {
       File(path.join(rootDirectory.path, 'cache', 'metadata', 'torrents.json'));
   File get imageCacheMetadataFile =>
       File(path.join(rootDirectory.path, 'cache', 'metadata', 'images.json'));
+
+  /// Intro and credits found per season, with the fingerprints that find them.
+  File get skipSegmentsFile =>
+      File(path.join(rootDirectory.path, 'cache', 'metadata', 'skip.json'));
   File get sourceDirectoryFile =>
       File(path.join(rootDirectory.path, 'state', 'source-directory.json'));
   File get sourceDirectoryFetchStateFile => File(

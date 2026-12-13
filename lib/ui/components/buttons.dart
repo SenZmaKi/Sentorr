@@ -16,6 +16,7 @@ class SButton extends StatelessWidget {
     this.leading,
     this.loading = false,
     this.labelContent,
+    this.progress,
   });
 
   const SButton.primary({
@@ -25,6 +26,7 @@ class SButton extends StatelessWidget {
     this.icon,
     this.loading = false,
     this.labelContent,
+    this.progress,
   }) : variant = ButtonVariant.primary,
        leading = null;
 
@@ -35,6 +37,7 @@ class SButton extends StatelessWidget {
     this.icon,
     this.loading = false,
     this.labelContent,
+    this.progress,
   }) : variant = ButtonVariant.ghost,
        leading = null;
 
@@ -45,6 +48,7 @@ class SButton extends StatelessWidget {
     this.icon,
     this.loading = false,
     this.labelContent,
+    this.progress,
   }) : variant = ButtonVariant.destructive,
        leading = null;
 
@@ -60,6 +64,10 @@ class SButton extends StatelessWidget {
   /// Drawn in place of the [label] text, e.g. a label with a skeleton
   /// slot; [label] stays the accessible name.
   final Widget? labelContent;
+
+  /// Fills the button from its start edge, 0–1, e.g. a countdown to an
+  /// automatic action; null draws no fill.
+  final double? progress;
 
   @override
   Widget build(BuildContext context) {
@@ -119,7 +127,7 @@ class SButton extends StatelessWidget {
           fg = c.foregroundDisabled;
           border = null;
         }
-        return DepthBox(
+        final box = DepthBox(
           style: style,
           radius: Radii.control,
           border: border,
@@ -156,6 +164,28 @@ class SButton extends StatelessWidget {
               ),
             ],
           ),
+        );
+        final progress = this.progress;
+        if (progress == null) return box;
+        return Stack(
+          children: [
+            box,
+            Positioned.fill(
+              child: IgnorePointer(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(Radii.control),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FractionallySizedBox(
+                      widthFactor: progress.clamp(0, 1),
+                      heightFactor: 1,
+                      child: ColoredBox(color: fg.withValues(alpha: 0.18)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         );
       },
     );

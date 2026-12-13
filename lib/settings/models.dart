@@ -7,6 +7,7 @@ import 'following_settings.dart';
 import 'json.dart';
 import 'network_settings.dart';
 import 'notification_settings.dart';
+import 'skip_settings.dart';
 import 'smart_download_settings.dart';
 import 'streaming_settings.dart';
 import 'torrent_settings.dart';
@@ -18,6 +19,7 @@ export 'download_settings.dart';
 export 'following_settings.dart';
 export 'network_settings.dart';
 export 'notification_settings.dart';
+export 'skip_settings.dart';
 export 'smart_download_settings.dart';
 export 'streaming_settings.dart';
 export 'torrent_settings.dart';
@@ -84,6 +86,7 @@ class AppSettings {
     this.torrents = const TorrentSettings(),
     this.sources = const SourceSettings(),
     this.streaming = const StreamingSettings(),
+    this.skip = const SkipSettings(),
     this.notifications = const NotificationSettings(),
     this.downloads = const DownloadPreferences(),
     this.network = const NetworkSettings(),
@@ -104,6 +107,7 @@ class AppSettings {
   final TorrentSettings torrents;
   final SourceSettings sources;
   final StreamingSettings streaming;
+  final SkipSettings skip;
   final NotificationSettings notifications;
   final DownloadPreferences downloads;
   final NetworkSettings network;
@@ -120,6 +124,7 @@ class AppSettings {
     TorrentSettings? torrents,
     SourceSettings? sources,
     StreamingSettings? streaming,
+    SkipSettings? skip,
     NotificationSettings? notifications,
     DownloadPreferences? downloads,
     NetworkSettings? network,
@@ -135,6 +140,7 @@ class AppSettings {
     torrents: torrents ?? this.torrents,
     sources: sources ?? this.sources,
     streaming: streaming ?? this.streaming,
+    skip: skip ?? this.skip,
     notifications: notifications ?? this.notifications,
     downloads: downloads ?? this.downloads,
     network: network ?? this.network,
@@ -155,6 +161,7 @@ class AppSettings {
     torrents: TorrentSettings.fromJson(jsonObject(json['torrents'])),
     sources: SourceSettings.fromJson(jsonObject(json['sources'])),
     streaming: StreamingSettings.fromJson(jsonObject(json['streaming'])),
+    skip: SkipSettings.fromJson(jsonObject(json['skip'])),
     notifications: NotificationSettings.fromJson(
       jsonObject(json['notifications']),
     ),
@@ -178,6 +185,7 @@ class AppSettings {
     'torrents': torrents.toJson(),
     'sources': sources.toJson(),
     'streaming': streaming.toJson(),
+    'skip': skip.toJson(),
     'notifications': notifications.toJson(),
     'downloads': downloads.toJson(),
     'network': network.toJson(),

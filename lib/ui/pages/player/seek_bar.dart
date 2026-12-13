@@ -21,6 +21,7 @@ class SeekBar extends StatefulWidget {
     required this.position,
     required this.duration,
     required this.downloaded,
+    this.chapters = const [],
     required this.onSeek,
     this.onScrubbing,
     this.previews,
@@ -29,6 +30,10 @@ class SeekBar extends StatefulWidget {
   final PreviewController? previews;
   final Duration position, duration;
   final List<({double start, double end})> downloaded;
+
+  /// Named stretches such as the intro and credits, drawn as gaps in the
+  /// track and named in the hover bubble.
+  final List<SeekChapter> chapters;
   final ValueChanged<Duration> onSeek;
 
   /// Dragging started or ended; chrome stays up meanwhile.
@@ -205,6 +210,7 @@ class _SeekBarState extends State<SeekBar> with SingleTickerProviderStateMixin {
                               colors: context.player,
                               played: _played,
                               downloaded: widget.downloaded,
+                              chapters: widget.chapters,
                               hover: _drag == null ? _hover : null,
                               active: _active.value,
                               focused: _focused,
@@ -215,7 +221,7 @@ class _SeekBarState extends State<SeekBar> with SingleTickerProviderStateMixin {
                       if (preview != null && enabled)
                         if (widget.previews == null)
                           SeekTimeBubble(
-                            label: clockLabel(_at(preview)),
+                            label: _bubbleLabel(preview),
                             x: preview * width,
                             width: width,
                           )
@@ -224,7 +230,10 @@ class _SeekBarState extends State<SeekBar> with SingleTickerProviderStateMixin {
                             valueListenable: widget.previews!,
                             builder: (context, image, _) => SeekTimeBubble(
                               image: image,
-                              label: clockLabel(_at(preview)),
+                              label: _bubbleLabel(
+                                preview,
+                                showChapter: image != null,
+                              ),
                               x: preview * width,
                               width: width,
                             ),
@@ -238,6 +247,12 @@ class _SeekBarState extends State<SeekBar> with SingleTickerProviderStateMixin {
         );
       },
     );
+  }
+
+  String _bubbleLabel(double fraction, {bool showChapter = true}) {
+    final time = clockLabel(_at(fraction));
+    final chapter = showChapter ? chapterAt(widget.chapters, fraction) : null;
+    return chapter == null ? time : '${chapter.label} · $time';
   }
 
   // On TV the seek bar claims horizontal D-pad presses; on a keyboard the

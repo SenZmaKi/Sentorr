@@ -130,6 +130,10 @@ class PlaybackEngine {
   Future<void>? _disposal;
   Future<void> Function()? beforeDispose;
   void Function(Duration)? onSeeked;
+  int _seekGeneration = 0;
+
+  /// Changes as soon as a seek is requested, before its position arrives.
+  int get seekGeneration => _seekGeneration;
   late final Future<void> _restartReady;
   late final TorrentPlayback streaming;
   late final VideoController video = VideoController(player);
@@ -204,6 +208,7 @@ class PlaybackEngine {
 
   /// Seeks through the torrent so obsolete reads are dropped first.
   Future<void> seek(Duration position) async {
+    _seekGeneration++;
     cacheRanges.invalidate();
     events.seeking(player.state.position, position);
     await buffering.attach(player);

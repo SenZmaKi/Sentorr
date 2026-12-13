@@ -11,21 +11,28 @@ import 'bottom_bar.dart';
 import 'item_preview.dart';
 import 'menu_rows.dart';
 
-/// Over the closing seconds, the next item announces itself in a slim row
-/// in the corner: still, what it is, and Play now. When the item ends it
-/// starts on its own, so the eyebrow counts down to that moment.
+/// Over the closing seconds, or once the credits start, the next item
+/// announces itself in a slim row in the corner: still, what it is, and Play
+/// now. When it will start on its own, the eyebrow counts down to that
+/// moment and Play now fills as it nears.
 class UpNextCard extends StatelessWidget {
   const UpNextCard({
     super.key,
     required this.item,
     required this.remaining,
+    this.progress,
     required this.onPlay,
     required this.onDismiss,
     required this.onDock,
   });
 
   final PlaybackItem? item;
-  final Duration remaining;
+
+  /// Time until the next item starts on its own; null when it won't.
+  final Duration? remaining;
+
+  /// How far the countdown has run, 0–1, drawn as Play now's fill.
+  final double? progress;
   final VoidCallback onPlay, onDismiss;
 
   /// Docks the player when the hover preview opens the title page.
@@ -86,7 +93,11 @@ class UpNextCard extends StatelessWidget {
                     Text.rich(
                       TextSpan(
                         children: [
-                          TextSpan(text: 'Up next in ${clockLabel(remaining)}'),
+                          TextSpan(
+                            text: remaining == null
+                                ? 'Up next'
+                                : 'Up next in ${clockLabel(remaining!)}',
+                          ),
                           if (item.isEpisode)
                             TextSpan(
                               text:
@@ -127,6 +138,7 @@ class UpNextCard extends StatelessWidget {
                         ? const ButtonLabelSkeleton(sample: 'Play now')
                         : null,
                     onPressed: item == null ? null : onPlay,
+                    progress: item == null ? null : progress,
                   ),
                 ],
               ),

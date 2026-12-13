@@ -1,8 +1,11 @@
+import '../../../skip/models.dart';
+
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
 import '../../shared/theme/theme.dart';
+import 'credits_countdown.dart';
 
 /// A floating panel over the video; one at a time.
 enum PlayerPanel { none, settings, queue, torrents }
@@ -48,6 +51,8 @@ class PlayerUi extends ChangeNotifier {
   bool _hovering = false;
   bool _fullscreen = false;
   bool _upNextDismissed = false;
+  final _skipsHandled = <SegmentKind>{};
+  final credits = CreditsCountdown();
   PlayerPanel _panel = PlayerPanel.none;
   PlayerFeedback? _feedback;
 
@@ -63,6 +68,9 @@ class PlayerUi extends ChangeNotifier {
 
   /// The viewer waved away the near-end Up next card for this item.
   bool get upNextDismissed => _upNextDismissed;
+
+  /// This item's [kind] was skipped, or the viewer chose to watch it.
+  bool skipHandled(SegmentKind kind) => _skipsHandled.contains(kind);
 
   /// Any pointer or key activity shows chrome and restarts the idle timer.
   void wake() {
@@ -131,9 +139,15 @@ class PlayerUi extends ChangeNotifier {
     notifyListeners();
   }
 
+  void handleSkip(SegmentKind kind) {
+    if (_skipsHandled.add(kind)) notifyListeners();
+  }
+
   /// A new item starts: forget per-item choices.
   void itemChanged() {
     _upNextDismissed = false;
+    _skipsHandled.clear();
+    credits.reset();
     wake();
     notifyListeners();
   }

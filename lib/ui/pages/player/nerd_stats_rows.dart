@@ -20,6 +20,7 @@ class NerdStatsSnapshot {
     required StreamStatus? status,
     required PlaybackSubtitles captions,
     this.previews = const {},
+    this.skip = const {},
     required this.title,
     required this.itemId,
     required this.viewport,
@@ -39,6 +40,9 @@ class NerdStatsSnapshot {
        );
 
   final Map<String, Object?> previews;
+
+  /// What intro and credits detection is doing, by source.
+  final Map<String, String> skip;
   final NativeReadout _d;
   final PlayerState _p;
   final NetworkStats _network;
@@ -115,10 +119,16 @@ class NerdStatsSnapshot {
         ('Bucket (s)', '${previews['bucketSeconds'] ?? '—'}'),
       ],
     ),
+    if (skip.isNotEmpty)
+      (
+        title: 'Intros and credits',
+        rows: [for (final e in skip.entries) (e.key, e.value)],
+      ),
   ];
 
   Map<String, Object?> get metrics => {
     for (final entry in previews.entries) 'preview.${entry.key}': entry.value,
+    for (final entry in skip.entries) 'skip.${entry.key}': entry.value,
     'state': _playback.toLowerCase(),
     'positionSeconds': _p.position.inMilliseconds / 1000,
     'rate': _p.rate,

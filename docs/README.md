@@ -26,7 +26,9 @@ Start with the root [README](../README.md#building-from-source) for builds,
 - [Performance](performance/README.md).
 - [Linux packaging](../tool/linux/README.md), [release signing](signing-keys.md),
   [nightly releases](nightly-releases.md) and [Android Drive OAuth](android-drive-oauth.md).
-- [macOS native playback](playback/MACOS_NATIVE_PLAYBACK.md).
+- [macOS native playback](playback/MACOS_NATIVE_PLAYBACK.md), the
+  [native media libraries plan](playback/NATIVE_MEDIA_LIBS.md) and
+  [skipping intros and credits](playback/SKIP_INTRO_CREDITS.md).
 - [Feature gaps](feature-gaps.md) against common streaming apps.
 
 Keep docs about current contracts, decisions and repeatable procedures. Tool

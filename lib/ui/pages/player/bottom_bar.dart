@@ -20,8 +20,7 @@ import 'bar_parts.dart';
 import 'next_peek.dart';
 import 'player_layout.dart';
 import 'player_value.dart';
-import 'seek_bar.dart';
-import 'downloaded_track.dart';
+import 'scrubber.dart';
 import 'volume_control.dart';
 
 /// Scrubber over one row of controls: transport and volume lead, where the
@@ -60,7 +59,7 @@ class BottomBar extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: Space.s8),
-              child: _Scrubber(player: player, actions: actions, ui: ui),
+              child: Scrubber(player: player, actions: actions, ui: ui),
             ),
             SizedBox(
               height: PlayerMetrics.control,
@@ -281,40 +280,3 @@ bool captionsOn(Track track) =>
 String itemLabel(PlaybackItem item) => item.isEpisode
     ? '${episodeCode(item.season, item.episode)} · ${item.name}'
     : item.name;
-
-class _Scrubber extends StatelessWidget {
-  const _Scrubber({
-    required this.player,
-    required this.actions,
-    required this.ui,
-  });
-
-  final Player player;
-  final PlayerActions actions;
-  final PlayerUi ui;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = player.stream;
-    return DownloadedTrack(
-      status: actions.engine.streaming.status,
-      cached: actions.engine.cacheRanges,
-      builder: (context, downloaded) => PlayerValue(
-        stream: s.duration,
-        initial: player.state.duration,
-        builder: (context, duration) => PlayerValue(
-          stream: s.position,
-          initial: player.state.position,
-          builder: (context, position) => SeekBar(
-            previews: actions.engine.previews,
-            position: position,
-            duration: duration,
-            downloaded: downloaded,
-            onSeek: actions.engine.seek,
-            onScrubbing: (on) => ui.hovering = on,
-          ),
-        ),
-      ),
-    );
-  }
-}

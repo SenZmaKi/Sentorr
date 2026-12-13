@@ -7,6 +7,7 @@ import '../../../../settings/notifier.dart';
 import '../../../components/toggle.dart';
 import '../settings_controls.dart';
 import '../settings_group.dart';
+import 'skip_group.dart';
 import 'torrent_files_group.dart';
 
 class StreamingSection extends ConsumerWidget {
@@ -104,6 +105,7 @@ class StreamingSection extends ConsumerWidget {
             ),
           ],
         ),
+        const SkipGroup(),
         SettingsGroup(
           title: 'Buffering',
           description:

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../skip/provider.dart';
 import '../../../app/services.dart';
 import '../../../player/diagnostics.dart';
 import '../../../player/engine.dart';
@@ -72,6 +73,7 @@ class _NerdStatsState extends ConsumerState<NerdStats> {
   NerdStatsSnapshot get _snapshot => NerdStatsSnapshot(
     diagnostics: _diagnostics,
     previews: widget.engine.previews.metrics,
+    skip: ref.read(skipDetectionProvider).status,
     playback: widget.engine.state,
     status: widget.engine.streaming.status.value,
     captions: widget.engine.streaming.subtitles,

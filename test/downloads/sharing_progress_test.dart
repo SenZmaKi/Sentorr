@@ -9,7 +9,7 @@ import 'package:test/test.dart';
 import 'package:torrent_stream/torrent_stream.dart';
 
 import '../support/fake_download_torrents.dart';
-import '../support/settle_downloads.dart' show settle;
+import '../support/settle_downloads.dart' show settle, settleUntil;
 
 void main() {
   late Directory root;
@@ -59,6 +59,8 @@ void main() {
     torrents.verificationGate = Completer<void>();
     torrents['film'].done = 100;
     final checking = queue.tick();
+    // The tick checks files on disk before verifying, so wait for real I/O.
+    await settleUntil(() => torrents.verifications > 0);
     await settle();
     expect(torrents.verifications, 1);
 

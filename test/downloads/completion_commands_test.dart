@@ -8,7 +8,7 @@ import 'package:sentorr/shared/persistence/json_file_store.dart';
 import 'package:test/test.dart';
 
 import '../support/fake_download_torrents.dart';
-import '../support/settle_downloads.dart' show settle;
+import '../support/settle_downloads.dart' show settle, settleUntil;
 
 void main() {
   late Directory root;
@@ -54,6 +54,8 @@ void main() {
 
   test('pause works while a fully fetched stream is being verified', () async {
     final tick = queue.tick();
+    // The tick checks files on disk before verifying, so wait for real I/O.
+    await settleUntil(() => torrents.verifications > 0);
     await settle();
     expect(torrents.verifications, 1);
     await queue.pause(id).timeout(const Duration(seconds: 1));

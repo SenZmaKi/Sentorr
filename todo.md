@@ -1,1 +1,2 @@
 - Figure out why android updates are so slow and keep crapping out
+- Windows arm64 builds

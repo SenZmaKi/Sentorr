@@ -14,6 +14,7 @@ import 'detection.dart';
 import 'introdb.dart';
 import 'screenshots.dart';
 import 'store.dart';
+import 'theintrodb.dart';
 
 /// Intro and credits detection for the player page's engine, following the
 /// session's current item.
@@ -22,6 +23,7 @@ final skipDetectionProvider = Provider.autoDispose<SkipDetection>((ref) {
   final detection = SkipDetection(
     store: ref.read(skipStoreProvider),
     introDb: ref.read(introDbProvider),
+    theIntroDb: ref.read(theIntroDbProvider),
     settings: () => ref.read(settingsProvider).skip,
     playback: _EnginePlayback(engine),
   );

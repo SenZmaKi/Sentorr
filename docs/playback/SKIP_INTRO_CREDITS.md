@@ -10,7 +10,9 @@ native smoke check and recorded experiment findings are in
 
 The viewer drags them into order and switches them in Settings → Streaming →
 Intros and credits. The default trusts the release's own chapters, then
-measurements on the viewer's file, then IntroDB.
+measurements on the viewer's file, then IntroDB, then TheIntroDB. On a
+sample of 120 popular-series episodes IntroDB had timestamps for 112 and
+TheIntroDB for 49, though TheIntroDB lists more titles (2026-12-13).
 
 | Source | Finds | How |
 | --- | --- | --- |
@@ -18,6 +20,7 @@ measurements on the viewer's file, then IntroDB.
 | Episode audio | Intro, credits | The opening (first third, at most 10 min) and ending (last 8 min) are decoded with the bundled FFmpeg (`detect/ffmpeg_audio.dart`, an `amovie` filter graph on a background isolate) and fingerprinted (`detect/chromaprint.dart`). Shared segments with other episodes of the season are clustered (`detect/season_match.dart`). |
 | Credits frames | Credits | Near the end, the playing player's frame is captured every 5 s of video with an asynchronous `screenshot-raw` on a separate mpv client (`screenshots.dart`). A run of ≥ 20 s of near-colourless frames marks the credits (`detect/frames.dart`). |
 | IntroDB | Intro, recap, credits, post-credits | `GET api.introdb.app/segments` by IMDb series id, season and episode (`introdb.dart`). Contains data from IntroDB (introdb.app), available under the ODbL. |
+| TheIntroDB | Intro, recap, credits | `GET api.theintrodb.org/v4/media?details=true` by TMDB id (`theintrodb.dart`); previews are ignored. It reads season and episode in the numbering of the id it is given, and ignores `tvdb_episode_id` when reading. IMDb and TMDB number many anime and some older series differently (Demon Slayer IMDb S3 is TMDB S4; Futurama IMDb S10E6 is TMDB S7E19), so the playing item's own IMDb id is mapped through TMDB `/find` to the series id and TMDB's numbering (`lib/tmdb/`). On 236 sampled episodes, IMDb numbers sent with either id were empty or another episode's timestamps for 60 of the 228 TheIntroDB had, all where the numbering differs; the per-episode mapping reaches the episode TMDB links to that IMDb id. An episode TMDB cannot place is skipped rather than guessed. Credits starting in the first half of the matched release are ignored as opening credits. Mappings are kept for good in `cache/metadata/tmdb_ids.json` and merged by union with paired devices. Hidden without the `TMDB_READ_ACCESS_TOKEN` define. |
 
 `resolve.dart` picks each segment from the most trusted enabled source that
 found it. Credits from video that start up to 5 minutes before the audio match

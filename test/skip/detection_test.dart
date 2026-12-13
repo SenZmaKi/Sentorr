@@ -14,9 +14,11 @@ import 'package:sentorr/skip/introdb.dart';
 import 'package:sentorr/skip/models.dart';
 import 'package:sentorr/skip/screenshots.dart';
 import 'package:sentorr/skip/store.dart';
+import 'package:sentorr/skip/theintrodb.dart';
 
 import '../support/fake_imdb.dart';
 import '../support/fake_paths.dart';
+import '../support/settle_downloads.dart';
 
 /// Distinct notes, 0.4 s each, chosen by [seed]: stands in for music.
 Int16List tune(int seed, int seconds) {
@@ -170,6 +172,54 @@ void main() {
     expect(introDb.calls, 1);
   });
 
+  test('TheIntroDB fills what IntroDB lacks, behind it, by episode', () async {
+    final paths = await temporaryAppPaths();
+    final playback = FakePlayback('movie');
+    Segment seg(SegmentKind kind, int start, SkipSource source) => Segment(
+      kind,
+      Duration(seconds: start),
+      Duration(seconds: start + 30),
+      source,
+    );
+    final introDb = _Answering(
+      EpisodeSegments({
+        SegmentKind.intro: seg(SegmentKind.intro, 60, SkipSource.introDb),
+      }),
+    );
+    final theIntroDb = _TheIntroDb(
+      EpisodeSegments({
+        SegmentKind.intro: seg(SegmentKind.intro, 90, SkipSource.theIntroDb),
+        SegmentKind.recap: seg(SegmentKind.recap, 0, SkipSource.theIntroDb),
+      }),
+    );
+    final detection = SkipDetection(
+      store: persistedStore(JsonFileStore(paths.skipSegmentsFile)),
+      introDb: introDb,
+      theIntroDb: theIntroDb,
+      settings: () => const SkipSettings(),
+      playback: playback,
+    );
+    addTearDown(detection.dispose);
+    addTearDown(playback.positions_.close);
+    final series = fakeTitle(10), episode = fakeTitle(11);
+    detection.follow(
+      PlaybackItem(title: episode, series: series, season: 3, episode: 5),
+    );
+    // The season's cache is read from disk first.
+    await settleUntil(
+      () =>
+          detection.status['TheIntroDB'] != null &&
+          detection.status['TheIntroDB'] != 'looking up',
+    );
+    // IntroDB numbers as IMDb does; TheIntroDB is given the episode itself
+    // to place in TMDB's numbering.
+    expect(introDb.asked, [(series.id, 3, 5)]);
+    expect(theIntroDb.asked, [episode.id]);
+    final found = detection.segments.value;
+    expect(found[SegmentKind.intro]!.source, SkipSource.introDb);
+    expect(found[SegmentKind.recap]!.source, SkipSource.theIntroDb);
+  });
+
   test(
     'old media positions cannot consume the new item chapter lookup',
     () async {
@@ -304,4 +354,39 @@ void main() {
       SkipSource.chapters,
     );
   });
+}
+
+class _Answering extends NoIntroDb {
+  _Answering(this.found);
+
+  final EpisodeSegments found;
+  final asked = <(String, int?, int?)>[];
+
+  @override
+  Future<EpisodeSegments> segments(
+    String imdbId, {
+    int? season,
+    int? episode,
+    CancelToken? cancelToken,
+  }) async {
+    asked.add((imdbId, season, episode));
+    return found;
+  }
+}
+
+class _TheIntroDb extends TheIntroDbClient {
+  _TheIntroDb(this.found) : super(Dio(), (id, {cancelToken}) async => null);
+
+  final EpisodeSegments found;
+  final asked = <String>[];
+
+  @override
+  Future<EpisodeSegments> segments(
+    String imdbId, {
+    required bool episode,
+    CancelToken? cancelToken,
+  }) async {
+    asked.add(imdbId);
+    return found;
+  }
 }

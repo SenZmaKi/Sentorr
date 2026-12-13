@@ -9,6 +9,7 @@ void main() {
       SkipSource.audio,
       SkipSource.video,
       SkipSource.introDb,
+      SkipSource.theIntroDb,
     ]);
     expect(s.autoSkipIntro, isTrue);
     expect(s.autoPlayNext, isTrue);
@@ -19,6 +20,7 @@ void main() {
     final s = const SkipSettings()
         .copyWith(
           order: [
+            SkipSource.theIntroDb,
             SkipSource.introDb,
             SkipSource.audio,
             SkipSource.video,
@@ -29,12 +31,14 @@ void main() {
         .toggled(SkipSource.video, false);
     final read = SkipSettings.fromJson(s.toJson());
     expect(read.order, [
+      SkipSource.theIntroDb,
       SkipSource.introDb,
       SkipSource.audio,
       SkipSource.video,
       SkipSource.chapters,
     ]);
     expect(read.sources, [
+      SkipSource.theIntroDb,
       SkipSource.introDb,
       SkipSource.audio,
       SkipSource.chapters,
@@ -55,6 +59,7 @@ void main() {
       SkipSource.audio,
       SkipSource.video,
       SkipSource.introDb,
+      SkipSource.theIntroDb,
     ]);
     expect(s.disabled, isEmpty);
     expect(s.autoSkipDelaySeconds, 3);
@@ -69,6 +74,7 @@ void main() {
       SkipSource.introDb,
       SkipSource.audio,
       SkipSource.video,
+      SkipSource.theIntroDb,
     ]);
   });
 

@@ -68,11 +68,13 @@ void main() {
     // Shown at once, saved once earlier saves finish.
     expect(find.text('1. IntroDB'), findsOneWidget);
     await container.read(settingsProvider.notifier).flushed;
+    // TheIntroDB, hidden without a TMDB token, keeps its place.
     expect(container.read(settingsProvider).skip.order, [
       SkipSource.introDb,
       SkipSource.chapters,
       SkipSource.audio,
       SkipSource.video,
+      SkipSource.theIntroDb,
     ]);
     expect(find.text('1. IntroDB'), findsOneWidget);
   });

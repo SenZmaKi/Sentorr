@@ -9,18 +9,20 @@ import '../lists/snapshot.dart';
 import '../library/models.dart';
 import '../player/models.dart';
 import '../smart_downloads/dismissals.dart';
+import '../tmdb/ids.dart';
 import '../torrents/models.dart';
 import '../watching/title_codec.dart';
 
 /// What two devices exchange to match: the watch history in the backup
-/// format, the followed series, the watch lists and smart download
-/// dismissals.
+/// format, the followed series, the watch lists, smart download
+/// dismissals and the TMDB ids already looked up.
 class SyncPayload {
   const SyncPayload({
     required this.watch,
     required this.following,
     this.lists = const ListsSnapshot([]),
     this.dismissals = const DismissalsSnapshot(),
+    this.tmdbIds = const TmdbIdsSnapshot(),
   });
   final WatchSnapshot watch;
   final FollowedSnapshot following;
@@ -29,11 +31,15 @@ class SyncPayload {
   /// Optional, so devices from before it was shared ignore it.
   final DismissalsSnapshot dismissals;
 
+  /// Optional too; saves each device asking TMDB again.
+  final TmdbIdsSnapshot tmdbIds;
+
   Map<String, dynamic> toJson() => {
     'watch': WatchBackup.encode(watch),
     'following': following.toJson(),
     'lists': lists.toJson(),
     'dismissals': dismissals.toJson(),
+    'tmdbIds': tmdbIds.toJson(),
   };
 
   /// Throws [BackupException] for a history this version cannot read.
@@ -42,6 +48,7 @@ class SyncPayload {
     following: FollowedSnapshot.fromJson(json['following']),
     lists: ListsSnapshot.fromJson(json['lists']),
     dismissals: DismissalsSnapshot.fromJson(json['dismissals']),
+    tmdbIds: TmdbIdsSnapshot.fromJson(json['tmdbIds']),
   );
 }
 

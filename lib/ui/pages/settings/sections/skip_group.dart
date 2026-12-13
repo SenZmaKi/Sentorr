@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../settings/models.dart';
 import '../../../../settings/notifier.dart';
 import '../../../../skip/store.dart';
+import '../../../../tmdb/client.dart';
 import '../../../components/buttons.dart';
 import '../../../components/confirm_dialog.dart';
 import '../../../components/toggle.dart';
@@ -99,6 +100,7 @@ IconData _icon(SkipSource source) => switch (source) {
   SkipSource.audio => Icons.graphic_eq_rounded,
   SkipSource.video => Icons.movie_outlined,
   SkipSource.introDb => Icons.public_rounded,
+  SkipSource.theIntroDb => Icons.travel_explore_rounded,
 };
 
 String _title(SkipSource source) => switch (source) {
@@ -106,6 +108,7 @@ String _title(SkipSource source) => switch (source) {
   SkipSource.audio => 'Episode audio',
   SkipSource.video => 'Credits frames',
   SkipSource.introDb => 'IntroDB',
+  SkipSource.theIntroDb => 'TheIntroDB',
 };
 
 String _subtitle(SkipSource source) => switch (source) {
@@ -121,7 +124,15 @@ String _subtitle(SkipSource source) => switch (source) {
   SkipSource.introDb =>
     'Community timestamps, looked up by title. Contains data from IntroDB '
         '(introdb.app), available under the ODbL',
+  SkipSource.theIntroDb =>
+    'More community timestamps, from theintrodb.org. Titles are matched '
+        'through TMDB. This product uses the TMDB API but is not endorsed '
+        'or certified by TMDB',
 };
+
+/// TheIntroDB needs TMDB ids, so builds without a TMDB token leave it out.
+bool _available(SkipSource source) =>
+    source != SkipSource.theIntroDb || tmdbReadToken.isNotEmpty;
 
 /// The sources, most trusted first: drag a row by its handle to reorder,
 /// as with tracked anime in Senpwai. Moving up or down is also offered as
@@ -139,7 +150,10 @@ class _SourceOrder extends StatefulWidget implements SettingsSearchable {
       search == null ||
       search.matches([
         _keywords,
-        for (final s in SkipSource.values) ...[_title(s), _subtitle(s)],
+        for (final s in SkipSource.values.where(_available)) ...[
+          _title(s),
+          _subtitle(s),
+        ],
       ]);
 
   @override
@@ -149,13 +163,16 @@ class _SourceOrder extends StatefulWidget implements SettingsSearchable {
 class _SourceOrderState extends State<_SourceOrder> {
   /// Shown order: updated on drop, before the settings finish saving, so
   /// the row does not jump back meanwhile.
-  late var _order = widget.settings.order;
+  late var _order = _shown(widget.settings.order);
+
+  static List<SkipSource> _shown(List<SkipSource> order) =>
+      order.where(_available).toList();
 
   @override
   void didUpdateWidget(_SourceOrder old) {
     super.didUpdateWidget(old);
     if (old.settings.order != widget.settings.order) {
-      _order = widget.settings.order;
+      _order = _shown(widget.settings.order);
     }
   }
 
@@ -163,7 +180,17 @@ class _SourceOrderState extends State<_SourceOrder> {
     final order = List.of(_order);
     order.insert(to, order.removeAt(from));
     setState(() => _order = order);
-    widget.edit((s) => s.copyWith(order: order));
+    // Hidden sources keep their place in the saved order.
+    final saved = widget.settings.order;
+    final shown = order.iterator;
+    widget.edit(
+      (s) => s.copyWith(
+        order: [
+          for (final source in saved)
+            _available(source) ? (shown..moveNext()).current : source,
+        ],
+      ),
+    );
   }
 
   @override

@@ -62,6 +62,7 @@ void main() {
           SkipSource.audio,
           SkipSource.introDb,
           SkipSource.chapters,
+          SkipSource.theIntroDb,
         ],
         disabled: {SkipSource.introDb},
         autoSkipIntro: false,

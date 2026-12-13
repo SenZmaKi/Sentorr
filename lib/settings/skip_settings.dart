@@ -13,6 +13,9 @@ enum SkipSource {
 
   /// Community timestamps from IntroDB (introdb.app).
   introDb,
+
+  /// Community timestamps from TheIntroDB (theintrodb.org), by TMDB id.
+  theIntroDb,
 }
 
 /// How intros and credits are found and acted on.
@@ -26,12 +29,14 @@ class SkipSettings {
   });
 
   /// The release's own chapters, then measurements on the viewer's file;
-  /// IntroDB fills the gaps.
+  /// IntroDB, then TheIntroDB, fill the gaps. IntroDB covers more episodes
+  /// of popular series; TheIntroDB more titles.
   static const defaultOrder = [
     SkipSource.chapters,
     SkipSource.audio,
     SkipSource.video,
     SkipSource.introDb,
+    SkipSource.theIntroDb,
   ];
 
   /// Every source, most trusted first, when they disagree.

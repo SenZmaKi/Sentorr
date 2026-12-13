@@ -55,6 +55,11 @@ class AppPaths {
   /// Intro and credits found per season, with the fingerprints that find them.
   File get skipSegmentsFile =>
       File(path.join(rootDirectory.path, 'cache', 'metadata', 'skip.json'));
+
+  /// IMDb ids mapped to TMDB ids, kept for good and shared with paired
+  /// devices.
+  File get tmdbIdsFile =>
+      File(path.join(rootDirectory.path, 'cache', 'metadata', 'tmdb_ids.json'));
   File get sourceDirectoryFile =>
       File(path.join(rootDirectory.path, 'state', 'source-directory.json'));
   File get sourceDirectoryFetchStateFile => File(

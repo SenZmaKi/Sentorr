@@ -7,6 +7,7 @@ import '../settings/skip_settings.dart';
 import 'detect/chapters.dart';
 import 'detect/ffmpeg_audio.dart';
 import 'introdb.dart';
+import 'theintrodb.dart';
 import 'item_run.dart';
 import 'models.dart';
 import 'screenshots.dart';
@@ -49,6 +50,7 @@ class SkipDetection {
   SkipDetection({
     required this.store,
     required this.introDb,
+    this.theIntroDb,
     required this.settings,
     required this.playback,
     this.decode = decodeAudio,
@@ -56,6 +58,9 @@ class SkipDetection {
 
   final SkipStore store;
   final IntroDbClient introDb;
+
+  /// Null in builds without a TMDB token.
+  final TheIntroDbClient? theIntroDb;
   final SkipSettings Function() settings;
   final SkipPlayback playback;
   final AudioDecoder decode;

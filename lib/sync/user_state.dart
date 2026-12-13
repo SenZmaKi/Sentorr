@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../following/notifier.dart';
 import '../lists/notifier.dart';
 import '../smart_downloads/dismissals.dart';
+import '../tmdb/ids.dart';
 import '../watching/notifier.dart';
 import 'payload.dart';
 
@@ -20,6 +21,7 @@ class UserStateSync {
     owner.listen(followedSeriesProvider, (_, _) => changed());
     owner.listen(watchListsProvider, (_, _) => changed());
     owner.listen(smartDismissalsRevisionProvider, (_, _) => changed());
+    owner.listen(tmdbIdsRevisionProvider, (_, _) => changed());
   }
 
   SyncPayload current() => SyncPayload(
@@ -27,6 +29,7 @@ class UserStateSync {
     following: _ref.read(followedSeriesProvider.notifier).snapshot,
     lists: _ref.read(watchListsProvider.notifier).snapshot,
     dismissals: _ref.read(smartDismissalsProvider).snapshot,
+    tmdbIds: _ref.read(tmdbIdsProvider).snapshot,
   );
 
   /// Check ownership between writes so stale peer requests stop merging.
@@ -40,5 +43,7 @@ class UserStateSync {
     await _ref.read(watchListsProvider.notifier).merge(incoming.lists);
     if (!active()) return;
     await _ref.read(smartDismissalsProvider).merge(incoming.dismissals);
+    if (!active()) return;
+    await _ref.read(tmdbIdsProvider).merge(incoming.tmdbIds);
   }
 }

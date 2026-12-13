@@ -20,6 +20,9 @@ import 'store.dart';
 
 final _log = Logger('sentorr.skip');
 
+/// A community database's timestamps for the playing item.
+typedef _Lookup = Future<EpisodeSegments> Function(CancelToken cancel);
+
 /// Detection for one playing item; replaced when the item changes.
 class ItemRun {
   ItemRun(this.owner, this.item);
@@ -33,7 +36,8 @@ class ItemRun {
   FrameSampler? _sampler;
   bool _closed = false, _headBusy = false, _tailBusy = false;
   bool _headDone = false, _tailDone = false, _audioFailed = false;
-  bool _chaptersRead = false, _introDbStarted = false;
+  bool _chaptersRead = false;
+  final _communityStarted = <SkipSource>{};
   int _lastSecond = -1, _framesSeen = 0;
   Duration? _nextFrame, _lastFrame;
 
@@ -74,6 +78,7 @@ class ItemRun {
       (SkipSource.audio, 'Ending audio'),
       (SkipSource.video, 'Credits frames'),
       (SkipSource.introDb, 'IntroDB'),
+      if (owner.theIntroDb != null) (SkipSource.theIntroDb, 'TheIntroDB'),
     ]) {
       status[label] = !settings.enabled(source)
           ? 'off'
@@ -88,10 +93,34 @@ class ItemRun {
 
   void settingsChanged() {
     if (_closed) return;
-    if (!_introDbStarted && owner.settings().enabled(SkipSource.introDb)) {
-      _introDbStarted = true;
-      status['IntroDB'] = 'looking up';
-      unawaited(_introDb());
+    final theIntroDb = owner.theIntroDb;
+    for (final (source, label, lookup) in <(SkipSource, String, _Lookup)>[
+      // IntroDB numbers episodes as IMDb does, so it takes the series.
+      (
+        SkipSource.introDb,
+        'IntroDB',
+        (cancel) => owner.introDb.segments(
+          item.isEpisode ? item.series!.id : item.id,
+          season: item.isEpisode ? item.season : null,
+          episode: item.isEpisode ? item.episode : null,
+          cancelToken: cancel,
+        ),
+      ),
+      if (theIntroDb != null)
+        (
+          SkipSource.theIntroDb,
+          'TheIntroDB',
+          (cancel) => theIntroDb.segments(
+            item.id,
+            episode: item.isEpisode,
+            cancelToken: cancel,
+          ),
+        ),
+    ]) {
+      if (owner.settings().enabled(source) && _communityStarted.add(source)) {
+        status[label] = 'looking up';
+        unawaited(_community(source, label, lookup));
+      }
     }
     publish();
   }
@@ -111,30 +140,28 @@ class ItemRun {
     _log.fine('Found ${segment.kind.name} of $item: $segment');
     _put(segment);
     publish();
-    if (segment.source != SkipSource.introDb) {
+    if (segment.source != SkipSource.introDb &&
+        segment.source != SkipSource.theIntroDb) {
       _own = _own.copyWith(segments: {..._own.segments, segment.kind: segment});
       _save();
     }
   }
 
-  Future<void> _introDb() async {
-    final id = item.isEpisode ? item.series!.id : item.id;
+  /// Timestamps a community database has for this item.
+  Future<void> _community(
+    SkipSource source,
+    String label,
+    _Lookup lookup,
+  ) async {
     try {
-      final found = await owner.introDb.segments(
-        id,
-        season: item.isEpisode ? item.season : null,
-        episode: item.isEpisode ? item.episode : null,
-        cancelToken: _cancel,
-      );
+      final found = await lookup(_cancel);
       if (_closed) return;
-      status['IntroDB'] = found.isEmpty
+      status[label] = found.isEmpty
           ? 'nothing for this item'
           : describeSegments(found);
       if (found.isEmpty) return;
-      _found[SkipSource.introDb] = found;
-      _log.fine(
-        'IntroDB has ${found.byKind.keys.map((k) => k.name)} for $item',
-      );
+      _found[source] = found;
+      _log.fine('$label has ${found.byKind.keys.map((k) => k.name)} for $item');
       publish();
     } on DioException catch (_) {
       // Cancelled with this item.

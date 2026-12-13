@@ -29,20 +29,18 @@ The app's [configuration](../../dart_test.yaml) sets four workers. Flutter gives
 each test file its own `flutter_tester` process, isolating native registries and
 plugin state. The plain Dart package's [configuration](../../packages/torrent_stream/dart_test.yaml)
 keeps concurrency at one because separate test isolates can share process-wide
-native registries. Its two shards use separate OS processes instead:
+native registries.
 
-```sh
-# Run these in separate terminals, from packages/torrent_stream:
-dart test --concurrency=1 --total-shards=2 --shard-index=0
-dart test --concurrency=1 --total-shards=2 --shard-index=1
-```
+CI runs the app quality job and the torrent engine job in parallel. Trimming
+does not omit the native engine checks. The original “Format, analyze, and
+test” check aggregates both jobs, so it cannot succeed if either fails. Release
+builds still wait for the entire reusable CI workflow.
 
-CI runs the app quality job and both package shards as parallel jobs. Neither
-sharding nor trimming omits the native engine checks. The original
-“Format, analyze, and test” check aggregates app quality and both native shards,
-so it cannot succeed if a shard fails. Release builds still wait for the
-entire reusable CI workflow. Local timings are not predictions of CI VM
-performance; increase worker counts only after checking runtime and reliability.
+The engine package is not sharded. On CI it takes about a minute unsharded,
+while app quality takes about four and a half, so splitting it would not
+shorten the run. Revisit sharding only if the engine job becomes the slowest.
+Local timings are not predictions of CI VM performance; increase worker counts
+only after checking runtime and reliability.
 
 ## Coverage retained by the cleanup
 
@@ -53,9 +51,8 @@ default discovery. Six unrelated skip-feature cases added since the original
 audit were preserved, so the current default suite contains **1,428 cases**.
 
 No independent race, security, persistence, native-byte or recovery scenario was
-removed. All 115 torrent-package cases remain; measured shard sizes are 67 and
-48, with no overlap. The shared nine-case page-layout matrix checks navigation
-and actual pages; separate tests retain responsive input, size, text, theme,
+removed. All 115 torrent-package cases remain. The shared nine-case page-layout
+matrix checks navigation and actual pages; separate tests retain responsive input, size, text, theme,
 reachability and content-specific contracts.
 
 The followed-series backup fixture now contains real followed data. Page-stack

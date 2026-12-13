@@ -65,13 +65,9 @@ jobs:
         run: dart run tool/torrent_sources/probe.dart
 
   torrent-engine:
-    name: Torrent engine (shard ${{ matrix.shard }})
+    name: Torrent engine
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1]
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -86,7 +82,7 @@ jobs:
         run: dart pub get
       - name: Test torrent engine
         working-directory: packages/torrent_stream
-        run: dart test --concurrency=1 --total-shards=2 --shard-index=${{ matrix.shard }}
+        run: dart test --concurrency=1
 
   quality:
     name: Format, analyze, and test
@@ -95,7 +91,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Require app quality and every native shard
+      - name: Require app quality and torrent engine
         env:
           APP_RESULT: ${{ needs.app-quality.result }}
           ENGINE_RESULT: ${{ needs.torrent-engine.result }}

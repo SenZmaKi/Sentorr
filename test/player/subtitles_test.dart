@@ -7,18 +7,7 @@ import 'package:sentorr/player/stream/subtitles.dart';
 import 'package:torrent_stream/torrent_stream.dart';
 
 import '../support/fake_playback.dart';
-
-class CaptionPlayer extends FakePlayback {
-  final selected = <SubtitleTrack>[];
-  void emitTracks() => tracksController.add(state.tracks);
-  Completer<void>? gate;
-  @override
-  Future<void> setSubtitleTrack(SubtitleTrack track) async {
-    selected.add(track);
-    await gate?.future;
-    state = state.copyWith(track: state.track.copyWith(subtitle: track));
-  }
-}
+import '../support/caption_player.dart';
 
 class CaptionEngine extends FakeStreamingEngine {
   Set<int> wanted = {};

@@ -13,7 +13,7 @@ import 'package:sentorr/library/offline_warmup.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/shared/net/online.dart';
 
-import '../downloads/queue_test.dart' show settleUntil;
+import '../support/settle_downloads.dart' show settleUntil;
 import '../support/fake_imdb.dart';
 import '../support/fake_library.dart';
 import '../support/fake_torrents.dart';

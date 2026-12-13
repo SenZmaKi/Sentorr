@@ -92,6 +92,7 @@ void main() {
       expect(status.stage, StreamStage.failed);
       expect(status.next, isNull);
       expect(status.problem, contains('No space left on device'));
+      expect(engine.released, isNotEmpty);
       await Future<void>.delayed(TorrentPlayback.switchDelay ~/ 40);
       expect(engine.sources, hasLength(1));
     },

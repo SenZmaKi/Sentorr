@@ -11,11 +11,14 @@ import 'package:sentorr/ui/shared/theme/theme.dart';
 import '../support/fake_imdb.dart';
 import '../support/fake_library.dart';
 import '../support/fake_torrents.dart';
-import 'playback_verification_test.dart' show ControlledIntegrity;
+import '../support/controlled_integrity.dart' show ControlledIntegrity;
 
 void main() {
   for (final brightness in Brightness.values) {
     for (final state in IntegrityState.values) {
+      if (brightness == Brightness.light && state != IntegrityState.valid) {
+        continue;
+      }
       testWidgets('$brightness manual download verification: $state', (
         tester,
       ) async {

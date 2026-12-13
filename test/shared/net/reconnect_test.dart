@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sentorr/imdb/images.dart';
+
 import 'package:sentorr/shared/net/online.dart';
 import 'package:sentorr/shared/net/reconnect.dart';
 
@@ -78,13 +78,5 @@ void main() {
     expect(container.read(onlineProvider), isTrue);
     expect(await container.read(fetch.future), 2);
     expect(calls, 2);
-  });
-
-  test('renditions list the other sizes of an image, nearest first', () {
-    const url = 'https://m.media-amazon.com/images/M/a._V1_QL75_UX720_.jpg';
-    final others = imdbImageRenditions(url);
-    expect(others, isNot(contains(url)));
-    expect(others.first, contains('_UX540_'));
-    expect(others, hasLength(7));
   });
 }

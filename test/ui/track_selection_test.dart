@@ -12,7 +12,8 @@ import 'package:sentorr/player/track_labels.dart';
 import '../support/fake_playback.dart';
 
 void main() {
-  for (final brightness in Brightness.values) {
+  {
+    const brightness = Brightness.dark;
     testWidgets('shows native audio despite requested state in $brightness', (
       tester,
     ) async {

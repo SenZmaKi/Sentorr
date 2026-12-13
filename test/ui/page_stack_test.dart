@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/ui/components/page_stack.dart';
 
@@ -78,15 +79,46 @@ void main() {
   });
 
   testWidgets('only the current page takes pointer and focus', (tester) async {
-    await tester.pumpWidget(_stack(0));
-    await tester.pumpAndSettle();
-    await tester.pumpWidget(_stack(2));
-    await tester.pumpAndSettle();
-    await tester.pumpWidget(_stack(1));
-    await tester.pumpAndSettle();
+    final focus = [for (var i = 0; i < 3; i++) FocusNode()];
+    for (final node in focus) {
+      addTearDown(node.dispose);
+    }
+    final presses = <int>[];
+    Widget stack(int index) => MaterialApp(
+      home: FadePageStack(
+        index: index,
+        children: [
+          for (final (i, name) in ['home', 'search', 'settings'].indexed)
+            Center(
+              child: TextButton(
+                focusNode: focus[i],
+                onPressed: () => presses.add(i),
+                child: Text(name),
+              ),
+            ),
+        ],
+      ),
+    );
+    for (final index in [0, 2, 1]) {
+      await tester.pumpWidget(stack(index));
+      await tester.pumpAndSettle();
+    }
     expect(find.text('search').hitTestable(), findsOneWidget);
     expect(find.text('home').hitTestable(), findsNothing);
     expect(find.text('settings').hitTestable(), findsNothing);
+    for (var turn = 0; turn < 4; turn++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(focus[0].hasFocus, isFalse);
+      expect(focus[2].hasFocus, isFalse);
+    }
+    focus[1].requestFocus();
+    await tester.pump();
+    expect(focus[1].hasFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(presses, [1]);
+    await tester.pumpWidget(const SizedBox());
   });
 }
 

@@ -14,7 +14,7 @@ import 'package:sentorr/player/models.dart';
 import 'package:sentorr/shared/net/online.dart';
 import 'package:sentorr/shared/persistence/json_file_store.dart';
 
-import '../downloads/queue_test.dart' show settleUntil;
+import '../support/settle_downloads.dart' show settleUntil;
 import '../support/fake_download_torrents.dart';
 import '../support/fake_imdb.dart';
 import '../support/fake_library.dart';

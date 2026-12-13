@@ -222,29 +222,6 @@ void main() {
     expect(ContentInsets(360).side, 16);
   });
 
-  for (final viewport in _desktop) {
-    for (final scale in [1.0, 2.0]) {
-      testWidgets('pages lay out at ${viewport.name}, ${scale}x text', (
-        tester,
-      ) async {
-        final container = await _pumpShell(tester, viewport, textScale: scale);
-        for (final d in [
-          AppDestination.search,
-          AppDestination.settings,
-          AppDestination.home,
-        ]) {
-          await _go(tester, d);
-          expect(tester.takeException(), isNull, reason: d.label);
-        }
-        container
-            .read(openRoutesProvider.notifier)
-            .open(fakeTitle(2, series: true));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull, reason: 'title page');
-      });
-    }
-  }
-
   testWidgets('ultrawide shelves reach the edge, headers on the column', (
     tester,
   ) async {

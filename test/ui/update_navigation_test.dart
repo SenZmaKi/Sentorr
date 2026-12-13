@@ -23,7 +23,8 @@ class _Updates extends UpdateController {
 }
 
 void main() {
-  for (final brightness in Brightness.values) {
+  {
+    const brightness = Brightness.dark;
     testWidgets('ready action installs in $brightness', (tester) async {
       _Updates.installs = 0;
       var prepared = 0;

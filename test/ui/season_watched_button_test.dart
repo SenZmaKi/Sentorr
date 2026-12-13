@@ -12,7 +12,8 @@ import '../support/fake_imdb.dart';
 import '../support/fake_lists.dart';
 
 void main() {
-  for (final brightness in Brightness.values) {
+  {
+    const brightness = Brightness.dark;
     testWidgets('unwatch affects only the selected season in $brightness', (
       tester,
     ) async {

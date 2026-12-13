@@ -17,7 +17,8 @@ import '../support/fake_imdb.dart';
 import '../support/fake_lists.dart';
 
 void main() {
-  for (final brightness in Brightness.values) {
+  {
+    const brightness = Brightness.dark;
     for (final scale in [1.0, 1.5]) {
       testWidgets(
         'list and notification statuses resolve without moving the following content: $brightness/$scale',

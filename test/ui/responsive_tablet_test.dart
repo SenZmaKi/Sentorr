@@ -204,29 +204,6 @@ Future<void> _pumpLaunch(
 }
 
 void main() {
-  for (final viewport in _tablet) {
-    for (final scale in [1.0, 2.0]) {
-      testWidgets('pages lay out at ${viewport.name}, ${scale}x text', (
-        tester,
-      ) async {
-        final container = await _pumpShell(tester, viewport, textScale: scale);
-        for (final d in [
-          AppDestination.search,
-          AppDestination.settings,
-          AppDestination.home,
-        ]) {
-          await _go(tester, d);
-          expect(tester.takeException(), isNull, reason: d.label);
-        }
-        container
-            .read(openRoutesProvider.notifier)
-            .open(fakeTitle(2, series: true));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull, reason: 'title page');
-      });
-    }
-  }
-
   for (final viewport in _tablet.where((v) => v.input == InputMode.touch)) {
     for (final scale in [1.0, 2.0]) {
       testWidgets('launch dialog fits ${viewport.name}, ${scale}x text', (

@@ -21,7 +21,7 @@ import 'package:sentorr/shared/persistence/json_file_store.dart';
 import 'package:sentorr/torrents/models.dart';
 import 'package:torrent_stream/torrent_stream.dart';
 
-import '../downloads/queue_test.dart' show settleUntil;
+import '../support/settle_downloads.dart' show settleUntil;
 import '../support/fake_download_torrents.dart';
 import '../support/fake_imdb.dart';
 import '../support/fake_library.dart';

@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/library/repository.dart';
 import 'package:sentorr/shared/persistence/json_file_store.dart';
 
-import 'library_test.dart' show entry, episode;
+import '../support/library_entry.dart' show entry, episode;
 
 void main() {
   late Directory root;

@@ -8,7 +8,7 @@ import 'package:sentorr/shared/persistence/json_file_store.dart';
 import 'package:test/test.dart';
 
 import '../support/fake_download_torrents.dart';
-import 'queue_test.dart' show settle;
+import '../support/settle_downloads.dart' show settle;
 
 void main() {
   late Directory root;

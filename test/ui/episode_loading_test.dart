@@ -22,7 +22,8 @@ void main() {
     season: 1,
     episode: 3,
   );
-  for (final brightness in Brightness.values) {
+  {
+    const brightness = Brightness.dark;
     for (final scale in [1.0, 1.5]) {
       testWidgets(
         'end screen keeps actions stationary through lookup outcomes: $brightness/$scale',

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/ui/shared/desktop_tray_controller.dart';
 import 'package:tray_manager/tray_manager.dart';
@@ -68,4 +69,40 @@ void main() {
       expect(checks, 1);
     },
   );
+  test('late tray initialization stays disposed', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const channel = MethodChannel('tray_manager');
+    final entered = Completer<void>(), release = Completer<void>();
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      if (call.method == 'setIcon' && !entered.isCompleted) {
+        entered.complete();
+        await release.future;
+      }
+      return null;
+    });
+    final tray = DesktopTrayController();
+    final initializing = tray.initialize(
+      quit: () async {},
+      prepareToQuit: () async {},
+      checkFollowedSeries: () async {},
+    );
+    await entered.future;
+    await tray.dispose();
+    expect(tray.canHideWindow, false);
+    release.complete();
+    await initializing;
+    expect(tray.canHideWindow, false);
+    expect(trayManager.hasListeners, false);
+    final before = calls.length;
+    await tray.dispose();
+    expect(calls.length, before);
+    messenger.setMockMethodCallHandler(channel, null);
+    DesktopTrayController.termination.setMethodCallHandler(null);
+    DesktopTrayController.reopen.setMethodCallHandler(null);
+  });
 }

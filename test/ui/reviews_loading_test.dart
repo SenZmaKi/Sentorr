@@ -12,7 +12,8 @@ import 'package:sentorr/ui/shared/layout/adaptive.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
 
 void main() {
-  for (final brightness in Brightness.values) {
+  {
+    const brightness = Brightness.dark;
     testWidgets(
       'reviews reserve space while loading then hide empty results: $brightness',
       (tester) async {

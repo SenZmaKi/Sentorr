@@ -9,7 +9,7 @@ import 'package:torrent_stream/src/engine/piece_scheduler.dart';
 import 'package:torrent_stream/src/engine/read_waits.dart';
 import 'package:torrent_stream/src/engine/stream_startup.dart';
 
-import 'media_server_test.dart' show TestBytes;
+import 'support/test_bytes.dart' show TestBytes;
 import 'read_support.dart';
 
 PeerInfo peer({

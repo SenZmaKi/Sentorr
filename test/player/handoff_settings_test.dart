@@ -6,8 +6,8 @@ import 'package:sentorr/settings/playback_preferences.dart';
 import 'package:sentorr/player/stream/audio_tracks.dart';
 import 'package:sentorr/player/stream/subtitles.dart';
 
-import 'audio_tracks_test.dart' show AudioPlayer;
-import 'subtitles_test.dart' show CaptionPlayer;
+import '../support/audio_player.dart' show AudioPlayer;
+import '../support/caption_player.dart' show CaptionPlayer;
 import '../support/fake_playback.dart';
 
 void main() {

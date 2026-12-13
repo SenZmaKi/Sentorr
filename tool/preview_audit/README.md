@@ -21,7 +21,7 @@ excluded. Main playback seeking still uses the exact requested time.
 Run on macOS with the supplied codec fixtures and Homebrew mpv:
 
 ```sh
-SENTORR_PREVIEW_AUDIT=1 SENTORR_PREVIEW_MODE=keyframe flutter test test/player/preview_native_audit_test.dart --reporter expanded
+SENTORR_PREVIEW_AUDIT=1 SENTORR_PREVIEW_MODE=keyframe flutter test tool/preview_audit/preview_benchmark_test.dart --reporter expanded
 ```
 
 Use `SENTORR_AUDIT_LIBMPV` to select a library and

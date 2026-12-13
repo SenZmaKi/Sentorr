@@ -117,15 +117,4 @@ void main() {
     expect(loaded.themeMode, ThemeMode.dark);
     expect(loaded.torrents.preferredResolution, 1080);
   });
-
-  test('an unknown proxy kind or interface keeps torrents offline', () {
-    final settings = NetworkSettings.fromJson({
-      'proxy': {'kind': 'tor', 'host': 'h'},
-      'networkInterface': 5,
-    });
-    expect(settings.proxy.kind, TorrentProxyKind.none);
-    expect(settings.proxy.unreadable, isTrue);
-    expect(settings.interfaceUnreadable, isTrue);
-    expect(settings.routeUnreadable, isTrue);
-  });
 }

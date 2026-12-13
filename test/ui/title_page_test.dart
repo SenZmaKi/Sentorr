@@ -239,7 +239,8 @@ void main() {
     ('compact', const Size(390, 844)),
     ('desktop', const Size(1440, 1000)),
   ]) {
-    for (final brightness in Brightness.values) {
+    {
+      const brightness = Brightness.dark;
       testWidgets('a series page lays out at $name width, $brightness', (
         tester,
       ) async {

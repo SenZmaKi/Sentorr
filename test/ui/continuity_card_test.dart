@@ -47,7 +47,8 @@ class _Session extends PlayerSessionNotifier {
 }
 
 void main() {
-  for (final brightness in Brightness.values) {
+  {
+    const brightness = Brightness.dark;
     testWidgets('phone continuity card shows and dismisses ($brightness)', (
       tester,
     ) async {

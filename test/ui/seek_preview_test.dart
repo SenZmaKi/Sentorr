@@ -1,12 +1,64 @@
-import 'dart:io';
+import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sentorr/player/preview/frame.dart';
+import 'package:sentorr/player/preview/controller.dart';
+import 'package:sentorr/player/preview/extractor.dart';
+import 'package:sentorr/ui/pages/player/seek_bar.dart';
 import 'package:sentorr/ui/pages/player/seek_track.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
 
 void main() {
-  final image = File('assets/images/sentorr-icon.png').readAsBytesSync();
+  // A 240×136 BGRA thumbnail, as the extractor captures it.
+  final image = PreviewFrame(Uint8List(240 * 136 * 4), 240, 136, 240 * 4);
+  testWidgets('chapter caption waits for the first thumbnail', (tester) async {
+    final extractor = _PendingExtractor();
+    final previews = PreviewController(
+      source: () => 'file:///preview.mp4',
+      allowed: () => true,
+      extractor: extractor,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildSentorrTheme(Brightness.dark),
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 600,
+              child: SeekBar(
+                position: Duration.zero,
+                duration: const Duration(minutes: 10),
+                downloaded: const [],
+                chapters: const [(start: 0.0, end: 1.0, label: 'Intro')],
+                previews: previews,
+                onSeek: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final rect = tester.getRect(find.byType(SeekBar));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: rect.center);
+    await mouse.moveTo(rect.center + const Offset(1, 0));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byType(SeekTimeBubble), findsOneWidget);
+    expect(find.textContaining('Intro ·'), findsNothing);
+    expect(find.byType(Image), findsNothing);
+    extractor.pending.complete(image);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Intro ·'), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await mouse.removePointer();
+    await tester.pumpWidget(const SizedBox.shrink());
+    previews.dispose();
+  });
+
   for (final brightness in Brightness.values) {
     for (final width in [160.0, 600.0]) {
       testWidgets('seek preview stays inside $width track in $brightness', (
@@ -62,4 +114,18 @@ void main() {
       });
     }
   }
+}
+
+class _PendingExtractor implements FrameExtractor {
+  final pending = Completer<PreviewFrame?>();
+
+  @override
+  Duration? get framePosition => null;
+  @override
+  Map<String, Object?> get timings => const {};
+  @override
+  Future<PreviewFrame?> extract(String source, Duration target) =>
+      pending.future;
+  @override
+  Future<void> dispose() async {}
 }

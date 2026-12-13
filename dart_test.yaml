@@ -1,0 +1,4 @@
+# Flutter runs each file in its own flutter_tester process. Native registries
+# therefore stay isolated while widget/unit files compile and run concurrently.
+# The plain Dart torrent package has its own, deliberately serial configuration.
+concurrency: 4

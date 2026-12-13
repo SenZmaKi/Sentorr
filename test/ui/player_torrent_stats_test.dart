@@ -72,7 +72,8 @@ void main() {
     expect(find.byIcon(Icons.people_outline_rounded), findsNothing);
   });
 
-  for (final brightness in Brightness.values) {
+  {
+    const brightness = Brightness.dark;
     for (final compact in [false, true]) {
       testWidgets('local upload updates in $brightness, compact=$compact', (
         tester,

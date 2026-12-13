@@ -33,7 +33,7 @@ void main() {
       expect(plays, 1);
     },
   );
-  test('disabled behavior and pop-out leave playback running', () async {
+  test('disabled focus pausing leaves playback running', () async {
     var pauses = 0;
     final focus = FocusPlayback(
       isPlaying: () => true,

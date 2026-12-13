@@ -68,8 +68,10 @@ void main() {
   test('an unreadable proxy kind keeps torrents off until one is chosen', () {
     final n = NetworkSettings.fromJson({
       'proxy': {'kind': 'tor', 'host': 'proxy.example'},
+      'networkInterface': 42,
     });
     expect(n.routeUnreadable, isTrue);
+    expect(n.interfaceUnreadable, isTrue);
     expect(n.proxy.unreadable, isTrue);
     // Never a direct route: the engine gets a proxy that cannot resolve.
     final engine = engineSettingsOf(AppSettings(network: n));
@@ -123,17 +125,5 @@ void main() {
     ).load();
     expect(loaded.network.proxy.username, 'user');
     expect(loaded.network.proxy.password, 'secret');
-  });
-
-  test('credentials left in the file move to the keychain', () async {
-    await SettingsRepository(store).save(_proxied);
-    final credentials = _MemoryCredentials();
-    final repository = SettingsRepository(store, credentials: credentials);
-    final loaded = await repository.load();
-    expect(loaded.network.proxy.password, 'secret');
-    await repository.save(loaded);
-    expect(credentials.saved, (username: 'user', password: 'secret'));
-    final file = await store.read();
-    expect((file!['network']['proxy'] as Map)['password'], '');
   });
 }

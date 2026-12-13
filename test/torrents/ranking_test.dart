@@ -5,7 +5,7 @@ import 'package:sentorr/torrents/resolution_models.dart';
 import 'package:sentorr/torrents/resolver.dart';
 import 'package:test/test.dart';
 
-import 'resolver_test.dart' show release;
+import '../support/resolver_release.dart' show release;
 
 void main() {
   test('series packs use the same unknown-size policy as season packs', () {

@@ -7,6 +7,7 @@ import 'package:sentorr/following/snapshot.dart';
 import 'package:sentorr/watching/models.dart';
 
 import '../support/fake_imdb.dart';
+import '../support/fake_following.dart';
 
 final _at = DateTime.utc(2026, 10, 4, 12);
 const _noFollowing = FollowedSnapshot([], {});
@@ -23,11 +24,22 @@ void main() {
             updatedAt: _at,
           ),
         ], {}),
-        following: _noFollowing,
+        following: FollowedSnapshot([
+          following(
+            fakeTitle(2, series: true),
+            episode: 7,
+            progress: .4,
+          ).copyWith(notify: false, notified: 'tt27'),
+        ], {}),
       );
       final back = BackupBundle.decode(bundle.encode());
       expect(back.watch.entries.single.id, 'tt1');
-      expect(back.following.series, isEmpty);
+      final restored = back.following.series.single;
+      expect(restored.series.id, 'tt2');
+      expect(restored.reached, (season: 1, episode: 7));
+      expect(restored.progress, .4);
+      expect(restored.notify, isFalse);
+      expect(restored.notified, 'tt27');
     });
 
     test('still reads a history-only file', () {

@@ -1,31 +1,13 @@
 import 'package:dio/dio.dart';
 import 'package:sentorr/torrents/models.dart';
-import 'package:sentorr/torrents/parsing.dart';
+
 import 'package:sentorr/torrents/repository.dart';
 import 'package:sentorr/torrents/resolution_models.dart';
 import 'package:sentorr/torrents/resolver.dart';
 import 'package:sentorr/torrents/sources/source.dart';
 import 'package:test/test.dart';
 
-TorrentRelease release(
-  int id, {
-  int? resolution = 1080,
-  int seeders = 50,
-  int size = 1000000000,
-  bool pack = false,
-}) {
-  final hash = id.toRadixString(16).padLeft(40, '0');
-  return TorrentRelease(
-    source: TorrentSourceId.pirateBay,
-    name: 'Example Movie 2020',
-    infoHash: hash,
-    magnet: magnetFor(hash, 'Example Movie'),
-    seeders: seeders,
-    sizeBytes: size,
-    resolution: resolution,
-    isSeasonPack: pack,
-  );
-}
+import '../support/resolver_release.dart';
 
 class FakeSource implements TorrentSource {
   FakeSource(this.id, this.searcher);

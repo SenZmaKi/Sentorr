@@ -82,6 +82,12 @@ void main() {
     expect(prefs.preferredResolution, 720);
     expect(prefs.allowSeasonPackFallback, isTrue);
     expect(prefs.includeBatchCandidates, isTrue);
+    expect(
+      torrentPreferencesFor(
+        const TorrentSettings(includeBatchCandidates: false),
+      ).includeBatchCandidates,
+      isFalse,
+    );
   });
   test('finished catalog series enable complete-series discovery', () {
     final query = torrentQueryFor(
@@ -99,29 +105,5 @@ void main() {
     );
     expect(query.seriesEnded, isTrue);
     expect(query.episode, 3);
-  });
-
-  test('torrent settings survive a round trip and reject bad values', () {
-    const settings = AppSettings(
-      torrents: TorrentSettings(
-        preferredResolution: 2160,
-        languages: {'en'},
-        reviewExactMatches: false,
-        includeBatchCandidates: false,
-      ),
-    );
-    final back = AppSettings.fromJson(settings.toJson()).torrents;
-    expect(back.preferredResolution, 2160);
-    expect(back.languages, {'en'});
-    expect(back.reviewExactMatches, isFalse);
-    expect(back.includeBatchCandidates, isFalse);
-    expect(torrentPreferencesFor(back).includeBatchCandidates, isFalse);
-    final bad = TorrentSettings.fromJson({
-      'preferredResolution': 999,
-      'languages': [' ', 3],
-    });
-    expect(bad.preferredResolution, 1080);
-    expect(bad.languages, isEmpty);
-    expect(bad.reviewExactMatches, isTrue);
   });
 }

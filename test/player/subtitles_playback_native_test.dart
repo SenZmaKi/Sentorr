@@ -153,7 +153,10 @@ void main() {
         await pauseSub.cancel();
         await server.close(force: true);
         await requests.cancel();
-        await Future.wait(workers);
+        // A worker blocked on backpressure (mpv stops reading once its cache
+        // is full) never sees the closed socket; nothing is left to check.
+        await Future.wait(workers)
+            .timeout(const Duration(seconds: 2), onTimeout: () => const []);
       }
     },
     skip: available ? false : 'Requires the built macOS runner and bundled mpv',

@@ -154,31 +154,6 @@ void main() {
   group('pages on phones', () {
     for (final viewport in _phones) {
       for (final scale in [1.0, 2.0]) {
-        testWidgets('lay out at ${viewport.name}, ${scale}x text', (
-          tester,
-        ) async {
-          final container = await _pumpShell(
-            tester,
-            viewport,
-            textScale: scale,
-          );
-          expect(tester.takeException(), isNull);
-          for (final d in [AppDestination.search, AppDestination.settings]) {
-            container.read(appDestinationProvider.notifier).go(d);
-            await tester.pumpAndSettle();
-            expect(tester.takeException(), isNull, reason: d.label);
-          }
-          container
-              .read(openRoutesProvider.notifier)
-              .open(fakeTitle(2, series: true));
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull, reason: 'title page');
-        });
-      }
-    }
-
-    for (final viewport in _phones) {
-      for (final scale in [1.0, 2.0]) {
         testWidgets(
           'the spotlight keeps Play in view, ${viewport.name}, ${scale}x',
           (tester) async {

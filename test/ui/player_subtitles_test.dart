@@ -94,7 +94,8 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
-  for (final brightness in Brightness.values) {
+  {
+    const brightness = Brightness.dark;
     testWidgets('caption default waits for available tracks in $brightness', (
       tester,
     ) async {

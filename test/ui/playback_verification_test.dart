@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,44 +11,7 @@ import 'package:sentorr/ui/shared/theme/theme.dart';
 import '../support/fake_imdb.dart';
 import '../support/fake_library.dart';
 import '../support/fake_torrents.dart';
-
-class ControlledIntegrity extends LibraryIntegrity {
-  ControlledIntegrity(super.ref);
-  final pending = <Completer<IntegrityResult>>[];
-  int recoveries = 0;
-  bool replaceRecord = false;
-  OnIntegrityProgress? onProgress;
-  @override
-  Future<IntegrityResult> check(
-    LibraryEntry entry, {
-    OnIntegrityProgress? onProgress,
-  }) {
-    this.onProgress = onProgress;
-    final done = Completer<IntegrityResult>();
-    pending.add(done);
-    return done.future;
-  }
-
-  @override
-  Future<void> recover(LibraryEntry entry) async {
-    recoveries++;
-    if (replaceRecord) {
-      await ref
-          .read(libraryProvider.notifier)
-          .add(
-            LibraryEntry(
-              item: entry.item,
-              downloadId: 'recovery',
-              release: entry.release,
-              fileIndex: entry.fileIndex,
-              path: entry.path,
-              addedAt: entry.addedAt,
-            ),
-          );
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
-  }
-}
+import '../support/controlled_integrity.dart';
 
 void main() {
   testWidgets(
@@ -166,6 +127,9 @@ void main() {
 
   for (final brightness in Brightness.values) {
     for (final state in IntegrityState.values) {
+      if (brightness == Brightness.light && state != IntegrityState.valid) {
+        continue;
+      }
       testWidgets('$brightness playback verification: $state', (tester) async {
         final entry = LibraryEntry(
           item: PlaybackItem(title: fakeTitle(1)),

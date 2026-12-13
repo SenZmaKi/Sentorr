@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:crypto/crypto.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:sentorr/player/preview/extractor.dart';
+import 'package:sentorr/player/preview/frame.dart';
 
 Future<double> cpuSeconds() async {
   final sample = await Process.run('ps', ['-p', '$pid', '-o', 'time=']);
@@ -17,6 +18,24 @@ Future<double> cpuSeconds() async {
 final auditMode = Platform.environment['SENTORR_PREVIEW_MODE'] == 'exact'
     ? PreviewSeekMode.exact
     : PreviewSeekMode.keyframe;
+
+/// Decodes a frame the way the seek bar shows it.
+Future<ui.Image> decodeFrame(PreviewFrame frame) async {
+  final buffer = await ui.ImmutableBuffer.fromUint8List(frame.pixels);
+  final descriptor = ui.ImageDescriptor.raw(
+    buffer,
+    width: frame.width,
+    height: frame.height,
+    rowBytes: frame.rowBytes,
+    pixelFormat: ui.PixelFormat.bgra8888,
+  );
+  final codec = await descriptor.instantiateCodec();
+  final image = (await codec.getNextFrame()).image;
+  codec.dispose();
+  descriptor.dispose();
+  buffer.dispose();
+  return image;
+}
 
 final auditPrefix =
     Platform.environment['SENTORR_AUDIT_OUTPUT_PREFIX'] ?? auditMode.name;
@@ -41,15 +60,21 @@ void main() {
         final file = File('tool/codec_lab/assets/media/$name').absolute;
         if (!file.existsSync()) continue;
         final extractor = PreviewExtractor(mode: auditMode);
+        final cpu = await cpuSeconds();
         try {
-          for (final second in [1, 5, 8, 2, 6]) {
+          // Three rounds: the first includes the cold open.
+          for (final (round, second) in [
+            for (var round = 0; round < 3; round++)
+              for (final second in [1, 5, 8, 2, 6]) (round, second),
+          ]) {
             final watch = Stopwatch()..start();
-            final bytes = await extractor
+            final frame = await extractor
                 .extract(file.uri.toString(), Duration(seconds: second))
                 .timeout(const Duration(seconds: 5));
-            if (bytes == null) {
+            if (frame == null) {
               results.add({
                 'file': name,
+                'round': round,
                 'second': second,
                 'ms': watch.elapsedMilliseconds,
                 'failed': true,
@@ -58,28 +83,37 @@ void main() {
               await extractor.dispose();
               continue;
             }
-            final codec = await ui.instantiateImageCodec(bytes);
-            final frame = await codec.getNextFrame();
-            expect(frame.image.width, inInclusiveRange(1, 240));
-            expect(frame.image.height, inInclusiveRange(1, 136));
-            expect(frame.image.width, extractor.timings['targetWidth']);
-            expect(frame.image.height, extractor.timings['targetHeight']);
+            var opaque = true;
+            for (var y = 0; y < frame.height; y++) {
+              for (var x = 0; x < frame.width; x++) {
+                opaque &= frame.pixels[y * frame.rowBytes + x * 4 + 3] == 255;
+              }
+            }
+            expect(opaque, isTrue, reason: 'Video previews must be opaque');
+            final image = await decodeFrame(frame);
+            expect(image.width, inInclusiveRange(1, 240));
+            expect(image.height, inInclusiveRange(1, 136));
+            expect(image.width, extractor.timings['targetWidth']);
+            expect(image.height, extractor.timings['targetHeight']);
             results.add({
               'file': name,
+              'round': round,
               'second': second,
+              'captureMs': extractor.timings['captureMs'],
+              'seekMs': extractor.timings['seekMs'],
               'ms': watch.elapsedMilliseconds,
-              'bytes': bytes.length,
+              'bytes': frame.bytes,
               'frameSecond': extractor.framePosition!.inMilliseconds / 1000,
-              'sha256': sha256.convert(bytes).toString(),
-              'width': frame.image.width,
-              'height': frame.image.height,
+              'sha256': sha256.convert(frame.pixels).toString(),
+              'width': image.width,
+              'height': image.height,
               'rss': ProcessInfo.currentRss,
             });
-            frame.image.dispose();
-            codec.dispose();
+            image.dispose();
           }
         } finally {
           await extractor.dispose();
+          results.add({'file': name, 'cpuSeconds': await cpuSeconds() - cpu});
         }
       }
       if (auditMode == PreviewSeekMode.keyframe) {
@@ -108,7 +142,7 @@ void main() {
       );
     },
     skip: Platform.environment['SENTORR_PREVIEW_AUDIT'] != '1',
-    timeout: const Timeout(Duration(minutes: 2)),
+    timeout: const Timeout(Duration(minutes: 5)),
   );
   test(
     'headless playback CPU comparison',
@@ -145,10 +179,10 @@ void main() {
             while (watch.elapsed < const Duration(seconds: 5)) {
               if (previews) {
                 attempts++;
-                final bytes = await extractor
+                final frame = await extractor
                     .extract(uri, Duration(seconds: attempts % 8))
                     .timeout(const Duration(seconds: 4), onTimeout: () => null);
-                if (bytes != null) {
+                if (frame != null) {
                   successes++;
                 } else {
                   await extractor.dispose();
@@ -178,6 +212,6 @@ void main() {
       ).writeAsStringSync(const JsonEncoder.withIndent('  ').convert(results));
     },
     skip: Platform.environment['SENTORR_PREVIEW_AUDIT'] != '1',
-    timeout: const Timeout(Duration(minutes: 2)),
+    timeout: const Timeout(Duration(minutes: 5)),
   );
 }

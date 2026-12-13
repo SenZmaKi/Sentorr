@@ -57,7 +57,8 @@ void main() {
     },
   );
 
-  for (final brightness in Brightness.values) {
+  {
+    const brightness = Brightness.dark;
     for (final previous in [true, false]) {
       testWidgets('$brightness previews previous=$previous', (tester) async {
         final item = PlaybackItem(

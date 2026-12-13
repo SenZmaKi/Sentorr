@@ -10,7 +10,7 @@ import 'package:torrent_stream/torrent_stream.dart';
 
 void main() {
   testWidgets(
-    'both track consumers prefer indexed coverage over transient cache',
+    'shared downloaded track prefers indexed coverage over transient cache',
     (tester) async {
       final status = ValueNotifier<StreamStatus?>(
         const StreamStatus(stage: StreamStage.streaming),

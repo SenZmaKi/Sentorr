@@ -10,7 +10,7 @@ import 'package:sentorr/shared/persistence/json_file_store.dart';
 import 'package:test/test.dart';
 
 import '../support/fake_download_torrents.dart';
-import '../support/settle_downloads.dart' show settle;
+import '../support/settle_downloads.dart' show settle, settleUntil;
 
 void main() {
   late Directory root;
@@ -113,6 +113,8 @@ void main() {
     await settle();
     torrents['pack'].done = 100;
     final tick = queue.tick();
+    // The tick checks files on disk before verifying, so wait for real I/O.
+    await settleUntil(() => torrents.verifications > 0);
     await settle();
     expect(torrents.verifications, 1);
     torrents.verificationGate!.complete();

@@ -1,0 +1,32 @@
+name: Torrent provider health
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: torrent-provider-health
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: Probe live torrent providers
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.2
+          channel: stable
+          cache: true
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Probe live torrent providers
+        run: dart run tool/torrent_sources/probe.dart

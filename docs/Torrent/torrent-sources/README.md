@@ -124,7 +124,9 @@ flutter test
 flutter analyze
 ```
 
-Live probes are opt-in and never part of deterministic tests:
+Live probes run separately from deterministic CI and releases. The **Torrent
+provider health** workflow runs daily and can be dispatched manually. The same
+probes can be run locally:
 
 ```sh
 dart run tool/torrent_sources/probe.dart

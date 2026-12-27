@@ -6,7 +6,7 @@ import 'package:http2/transport.dart';
 
 import 'compressed_response.dart';
 
-/// Prefers HTTP/2 for every request and falls back to the configured adapter.
+/// Prefers HTTP/2 for API requests and HTTP/1.1 for binary transfers.
 ///
 /// [Http2Adapter] owns its HTTP/2 connections but does not close its fallback
 /// adapter, so this wrapper owns and closes both transports.
@@ -32,7 +32,9 @@ class Http2PreferredAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     final origin = _origin(options.uri);
-    if (_http1OnlyOrigins.contains(origin)) {
+    if (options.responseType == ResponseType.stream ||
+        options.responseType == ResponseType.bytes ||
+        _http1OnlyOrigins.contains(origin)) {
       return fallbackAdapter.fetch(options, requestStream, cancelFuture);
     }
 

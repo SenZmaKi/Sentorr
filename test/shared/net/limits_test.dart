@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:sentorr/shared/net/cache_tiers.dart';
 import 'package:sentorr/shared/net/net.dart';
 import 'package:sentorr/shared/net/request_cancellation_scope.dart';
+import 'package:sentorr/shared/net/response_size_limit.dart';
+import 'package:sentorr/shared/net/http2_preferred_adapter.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -182,9 +185,44 @@ void main() {
     }
   });
 
+  test(
+    'shared and short-lived clients use hybrid transport by default',
+    () async {
+      final network = NetworkClient();
+      final dio = createDio();
+      addTearDown(network.close);
+      addTearDown(dio.close);
+      for (final client in [network.dio, dio]) {
+        final adapter = client.httpClientAdapter as ResponseSizeLimitAdapter;
+        expect(adapter.inner, isA<Http2PreferredAdapter>());
+      }
+    },
+  );
+
+  test('binary responses use the native adapter directly', () async {
+    final fallback = _RecordingAdapter();
+    final adapter = Http2PreferredAdapter(fallbackAdapter: fallback);
+    addTearDown(adapter.close);
+    for (final type in [ResponseType.stream, ResponseType.bytes]) {
+      final response = await adapter.fetch(
+        RequestOptions(
+          path: 'https://127.0.0.1:1/file',
+          responseType: type,
+          connectTimeout: const Duration(milliseconds: 100),
+        ),
+        null,
+        null,
+      );
+      expect(response.statusCode, 200);
+    }
+    expect(fallback.types, [ResponseType.stream, ResponseType.bytes]);
+  });
+
   test('HTTP2 preferred transport can request an HTTP1-only server', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final network = NetworkClient();
+    final adapter = network.dio.httpClientAdapter as ResponseSizeLimitAdapter;
+    expect(adapter.inner, isA<Http2PreferredAdapter>());
     server.listen((r) async {
       r.response.write('ok');
       await r.response.close();
@@ -199,4 +237,21 @@ void main() {
       await server.close(force: true);
     }
   });
+}
+
+class _RecordingAdapter implements HttpClientAdapter {
+  final types = <ResponseType>[];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    types.add(options.responseType);
+    return ResponseBody.fromString('ok', 200);
+  }
+
+  @override
+  void close({bool force = false}) {}
 }

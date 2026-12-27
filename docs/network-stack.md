@@ -2,7 +2,7 @@
 
 `lib/shared/net/` adapts the relevant Senpwai patterns: injectable Dio, body-aware
 POST caching, scoped cancellation, host concurrency, bounded rate-limit retries,
-and HTTP/2 preference. It does not import Senpwai's app identity, settings,
+and configurable HTTP transport. It does not import Senpwai's app identity, settings,
 provider routes, cookie directory, browser runtime or download subsystem.
 
 ## Ownership
@@ -53,10 +53,14 @@ cached entries. No application singleton or Flutter UI bootstrap is required.
 - `Logger('sentorr.net')` emits FINE records for method, host/path, status/error
   type and elapsed time. The embedding app configures logging listeners/level.
   Query strings, bodies, headers, credentials and response contents are omitted.
-- `dio_http2_adapter` prefers HTTP/2, with the existing native adapter as fallback.
-  The wrapper closes both transports. Transport-error replay is restricted to
-  body-free GET/HEAD; it does not replay a partially transmitted POST. Disable
-  HTTP/2 with `http2: false`. No benchmark or performance improvement is claimed.
+- HTTP/2 is preferred for ordinary API requests. Stream and byte responses use
+  Dio's native HTTP/1.1 transport, covering update and torrent metadata transfers.
+  A release APK transfer finished in 42 seconds over HTTP/1.1, while the HTTP/2
+  comparison reached 90% at the four-minute deadline. In a small live IMDb
+  benchmark HTTP/2 completed three sequential and four concurrent requests
+  roughly 21–23% faster. The wrapper falls back to HTTP/1.1 and closes both
+  transports. Transport-error replay is restricted to body-free GET/HEAD.
+  `http2: false` selects HTTP/1.1 for all requests.
 
 Dependency constraints live in `pubspec.yaml`; `pubspec.lock` records resolved
 versions. Check those files when changing the transport.

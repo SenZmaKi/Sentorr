@@ -186,7 +186,12 @@ class UpdateController extends Notifier<UpdateState> {
     final release = state.release!, artifact = state.artifact!;
     _busy = true;
     final cancel = _cancel = CancelToken();
-    state = state.copyWith(phase: UpdatePhase.downloading, clearError: true);
+    state = state.copyWith(
+      phase: UpdatePhase.downloading,
+      bytesReceived: 0,
+      totalBytes: artifact.sizeBytes,
+      clearError: true,
+    );
     try {
       if (Platform.isAndroid) {
         await ref.read(downloadServiceProvider).protectUpdate();
@@ -199,6 +204,11 @@ class UpdateController extends Notifier<UpdateState> {
             release,
             artifact,
             cancelToken: cancel,
+            onVerifying: () {
+              if (!_disposed) {
+                state = state.copyWith(phase: UpdatePhase.verifying);
+              }
+            },
             onProgress: (n, total) {
               if (!_disposed) {
                 state = state.copyWith(bytesReceived: n, totalBytes: total);

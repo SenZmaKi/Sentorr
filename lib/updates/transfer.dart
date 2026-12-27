@@ -6,12 +6,13 @@ import 'package:dio/dio.dart';
 import 'package:logging/logging.dart';
 
 import 'models.dart';
+import 'range_transfer.dart';
 import 'update_repository.dart';
 
 final _log = Logger('sentorr.updates');
 
-/// Sentorr's queue owns torrent pieces; HTTP update artifacts use its network
-/// owner instead. A verified artifact survives restarts without redownloading.
+/// HTTP update artifacts use Sentorr's shared network owner. A verified
+/// artifact survives restarts without redownloading.
 class UpdateTransfer {
   const UpdateTransfer(this.dio, this.repository);
   final Dio dio;
@@ -22,53 +23,44 @@ class UpdateTransfer {
     UpdateArtifact artifact, {
     required CancelToken cancelToken,
     required void Function(int received, int total) onProgress,
+    void Function()? onVerifying,
   }) async {
     final file = repository.artifactFile(artifact);
     if (await file.exists()) {
       try {
         await verifyArtifact(file, artifact);
+        if (cancelToken.isCancelled) throw cancelToken.cancelError!;
+        onProgress(artifact.sizeBytes, artifact.sizeBytes);
         return file;
-      } catch (error) {
+      } on FormatException catch (error) {
         _log.info('Discarding an update file that fails verification: $error');
         await file.delete();
       }
     }
     final part = repository.partialArtifactFile(artifact);
     await file.parent.create(recursive: true);
-    // Its own token, so an oversized body is not mistaken for the viewer
-    // cancelling.
-    final transfer = CancelToken();
-    var oversized = false;
-    unawaited(cancelToken.whenCancel.then((e) => transfer.cancel(e.message)));
+    final transfer = RangeUpdateTransfer(
+      dio: dio,
+      artifact: artifact,
+      target: part,
+      cancelToken: cancelToken,
+      onProgress: onProgress,
+    );
     try {
-      await dio.download(
-        artifact.url.toString(),
-        part.path,
-        cancelToken: transfer,
-        options: Options(headers: {'Cache-Control': 'no-cache'}),
-        onReceiveProgress: (received, total) {
-          if (received > artifact.sizeBytes && !oversized) {
-            oversized = true;
-            transfer.cancel('Update exceeds signed size');
-          }
-          onProgress(received, artifact.sizeBytes);
-        },
-      );
-    } on DioException catch (error) {
-      if (oversized && CancelToken.isCancel(error)) {
-        throw FormatException(
-          'Update exceeds its signed size of ${artifact.sizeBytes} bytes',
-        );
-      }
-      rethrow;
-    }
-    try {
+      await transfer.download();
+      onVerifying?.call();
       await verifyArtifact(part, artifact);
-    } catch (_) {
-      if (await part.exists()) await part.delete();
+      if (cancelToken.isCancelled) throw cancelToken.cancelError!;
+      final result = await part.rename(file.path);
+      await transfer.clearParts();
+      return result;
+    } on FormatException {
+      // The signed digest is the final authority, including retained bytes.
+      await transfer.clearParts();
       rethrow;
+    } finally {
+      if (await part.exists()) await part.delete();
     }
-    return part.rename(file.path);
   }
 }
 

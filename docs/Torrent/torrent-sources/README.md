@@ -76,9 +76,9 @@ queries. Unsupported sources are skipped without issuing a request.
   public-swarm time to first frame has not been benchmarked by these checks.
 - Tracker hints from magnets survive source deduplication and are supplied with
   HTTP metadata, including persisted download jobs. The magnet itself is not
-  used for metadata acquisition. The shared HTTP/2 adapter decodes gzip before
-  parsing source HTML or metadata, while avoiding double decoding after its
-  HTTP/1 fallback.
+  used for metadata acquisition. The shared transport prefers HTTP/2 for source
+  HTML and JSON, with HTTP/1.1 for streamed torrent metadata. Gzip is decoded before
+  parsing, including on the HTTP/1.1 fallback.
 - Deduplicate by normalized info hash across providers, retain the largest
   observed seeder count, then sort by seeders and hash for deterministic ties.
   Different releases at the same resolution remain available.

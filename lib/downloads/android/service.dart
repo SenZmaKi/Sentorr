@@ -24,7 +24,8 @@ final downloadServiceProvider = Provider<DownloadForegroundService>((ref) {
     service.update(state);
     if (Platform.isAndroid &&
         state.phase == UpdatePhase.ready &&
-        previous?.phase == UpdatePhase.downloading) {
+        (previous?.phase == UpdatePhase.downloading ||
+            previous?.phase == UpdatePhase.verifying)) {
       unawaited(
         ref
             .read(notificationServiceProvider)

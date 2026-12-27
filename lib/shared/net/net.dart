@@ -101,6 +101,7 @@ Dio buildDio({
   adapter.createHttpClient = () => HttpClient()
     ..maxConnectionsPerHost = perHost
     ..idleTimeout = const Duration(minutes: 3);
+  // Prefer HTTP/2 for API requests; the adapter routes binary transfers to HTTP/1.1.
   if (http2) preferHttp2(dio);
   dio.httpClientAdapter = ResponseSizeLimitAdapter(dio.httpClientAdapter);
   final concurrency = ConcurrencyInterceptor(perHost: perHost);

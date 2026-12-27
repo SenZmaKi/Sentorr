@@ -169,6 +169,9 @@ jobs:
           actual_feed="$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' macos/Runner/Info.plist)"
           test "$actual_feed" = "$expected_feed"
 
+      - name: Test macOS signing and packaging
+        run: python3 -m unittest discover -s tool/release/tests -p test_macos_signing.py
+
       - name: Import macOS signing certificate
         env:
           MACOS_CODESIGN_CERTIFICATE_BASE64: ${{ secrets.MACOS_CODESIGN_CERTIFICATE_BASE64 }}

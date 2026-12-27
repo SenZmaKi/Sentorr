@@ -1,7 +1,9 @@
 # Torrent source probes
 
 Run from the repository root after `flutter pub get`. These commands contact
-public providers; deterministic coverage lives in `test/torrents/`.
+public providers; deterministic coverage lives in `test/torrents/`. The scheduled and manually
+triggered **Torrent provider health** workflow reports live provider failures
+independently of CI and release builds.
 
 ```sh
 dart run tool/torrent_sources/probe.dart

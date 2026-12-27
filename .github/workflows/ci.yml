@@ -60,10 +60,6 @@ jobs:
         working-directory: source-directory/signer
         run: dart analyze
 
-      - name: Probe live torrent providers
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        run: dart run tool/torrent_sources/probe.dart
-
   torrent-engine:
     name: Torrent engine
     runs-on: ubuntu-latest

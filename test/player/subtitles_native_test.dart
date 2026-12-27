@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -50,6 +51,12 @@ void main() {
       );
       final player = Player(platformPlayer: _CaptionPlayer());
       final captions = PlaybackSubtitles(player);
+      final attached = Completer<void>();
+      void observeCaptions() {
+        if (captions.visible && !attached.isCompleted) attached.complete();
+      }
+
+      captions.addListener(observeCaptions);
       try {
         final handle = seed.addTorrentData(
           torrentData: metadata,
@@ -86,7 +93,9 @@ void main() {
           text,
         );
         expect(complete.bytesOf(video.index), lessThan(video.length));
-        await Future<void>.delayed(const Duration(milliseconds: 100));
+        // Download completion and the player's serialized attachment settle
+        // separately; wait for the attachment instead of assuming its timing.
+        await attached.future.timeout(const Duration(seconds: 8));
         expect(captions.selected!.ready, true);
         expect(player.state.track.subtitle.uri, true);
         expect(
@@ -94,6 +103,7 @@ void main() {
           p.join(complete.savePath, sidecar.path),
         );
       } finally {
+        captions.removeListener(observeCaptions);
         await captions.reset();
         captions.dispose();
         await session.close();

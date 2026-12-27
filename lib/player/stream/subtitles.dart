@@ -16,12 +16,14 @@ class SubtitleDownload {
     this.file, {
     this.bytes = 0,
     this.path,
-    this.failed = false,
-  });
+    bool failed = false,
+    this.attachmentFailed = false,
+  }) : transferFailed = failed;
   final TorrentStreamFile file;
   final int bytes;
   final String? path;
-  final bool failed;
+  final bool transferFailed, attachmentFailed;
+  bool get failed => transferFailed || attachmentFailed;
   bool get ready => path != null && !failed;
   double get progress => (bytes / file.length).clamp(0, 1);
   String get label => p.basenameWithoutExtension(file.path);
@@ -177,7 +179,11 @@ class PlaybackSubtitles extends ChangeNotifier {
       file,
       bytes: bytes,
       path: bytes == file.length && safe ? path : null,
-      failed: value.failed || !safe || torrent.error != null,
+      // A verified, readable sidecar can still be attached when another
+      // part of the torrent fails. Snapshot errors can clear on later updates;
+      // native attachment failures stay unavailable for this selection.
+      failed: !safe || (torrent.error != null && bytes < file.length),
+      attachmentFailed: value.attachmentFailed,
     );
   }
 
@@ -189,6 +195,7 @@ class PlaybackSubtitles extends ChangeNotifier {
           bytes: f.bytes,
           path: f.path,
           failed: !f.ready,
+          attachmentFailed: f.attachmentFailed,
         ),
     ];
     notifyListeners();
@@ -373,8 +380,12 @@ class PlaybackSubtitles extends ChangeNotifier {
         if (sidecar != null) {
           files = [
             for (final f in files)
-              f == sidecar
-                  ? SubtitleDownload(f.file, bytes: f.bytes, failed: true)
+              f.file.index == sidecar.file.index
+                  ? SubtitleDownload(
+                      f.file,
+                      bytes: f.bytes,
+                      attachmentFailed: true,
+                    )
                   : f,
           ];
         }

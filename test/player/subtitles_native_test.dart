@@ -57,6 +57,14 @@ void main() {
       }
 
       captions.addListener(observeCaptions);
+      final snapshotErrors = <String>{};
+      final observations = engine.states.listen((torrents) {
+        for (final torrent in torrents) {
+          if (torrent.infoHash == session.infoHash && torrent.error != null) {
+            snapshotErrors.add(torrent.error!);
+          }
+        }
+      });
       try {
         final handle = seed.addTorrentData(
           torrentData: metadata,
@@ -95,7 +103,16 @@ void main() {
         expect(complete.bytesOf(video.index), lessThan(video.length));
         // Download completion and the player's serialized attachment settle
         // separately; wait for the attachment instead of assuming its timing.
-        await attached.future.timeout(const Duration(seconds: 8));
+        await attached.future.timeout(
+          const Duration(seconds: 8),
+          onTimeout: () => throw StateError(
+            'Subtitle attachment did not settle: status=${captions.status}, '
+            'selected=${captions.selectedFile}, '
+            'bytes=${captions.selected?.bytes}, '
+            'attachmentFailed=${captions.selected?.attachmentFailed}, '
+            'snapshotErrors=$snapshotErrors',
+          ),
+        );
         expect(captions.selected!.ready, true);
         expect(player.state.track.subtitle.uri, true);
         expect(
@@ -104,6 +121,7 @@ void main() {
         );
       } finally {
         captions.removeListener(observeCaptions);
+        await observations.cancel();
         await captions.reset();
         captions.dispose();
         await session.close();

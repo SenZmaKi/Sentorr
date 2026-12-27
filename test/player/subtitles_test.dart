@@ -57,13 +57,14 @@ void main() {
     await player.dispose();
     await engine.updates.close();
   });
-  Future<void> progress(int bytes, {String path = 'Movie.en.srt'}) async {
+  Future<void> progress(int bytes, {String? error}) async {
     engine.updates.add([
       TorrentSnapshot(
         infoHash: '0123456789012345678901234567890123456789',
         savePath: '/tmp/movie',
         storage: TorrentStorage.temporary,
         fileBytes: [0, bytes],
+        error: error,
       ),
     ]);
     await settlePlayback();
@@ -214,6 +215,44 @@ void main() {
       expect(native.selected.last.id, '/tmp/movie/Movie.en.srt');
       expect(native.selected.last.uri, true);
       await progress(100);
+      expect(native.selected.where((t) => t.uri), hasLength(1));
+    },
+  );
+  test(
+    'a completed subtitle recovers after a temporary torrent error',
+    () async {
+      captions.on();
+      await progress(50, error: 'Temporary snapshot failure');
+      expect(captions.status, 'Unavailable');
+      expect(native.selected.where((t) => t.uri), isEmpty);
+      await progress(100);
+      expect(captions.status, 'Ready');
+      expect(captions.visible, true);
+      expect(native.selected.last.id, '/tmp/movie/Movie.en.srt');
+    },
+  );
+  test(
+    'verified subtitle remains usable when the torrent reports an error',
+    () async {
+      captions.on();
+      await progress(100, error: 'Another part of the torrent failed');
+      expect(captions.status, 'Ready');
+      expect(captions.visible, true);
+      expect(native.selected.last.id, '/tmp/movie/Movie.en.srt');
+    },
+  );
+  test(
+    'native attachment failure stays unavailable on later snapshots',
+    () async {
+      captions.on();
+      native.gate = Completer<void>();
+      await progress(100);
+      await progress(100);
+      native.gate!.completeError(StateError('Subtitle import failed'));
+      await settlePlayback();
+      expect(captions.status, 'Unavailable');
+      await progress(100);
+      expect(captions.status, 'Unavailable');
       expect(native.selected.where((t) => t.uri), hasLength(1));
     },
   );

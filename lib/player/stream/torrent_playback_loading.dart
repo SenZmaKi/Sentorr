@@ -134,6 +134,7 @@ extension _TorrentPlaybackLoading on TorrentPlayback {
           item,
           pack: candidate.requiresFileSelection,
           seriesPack: release.isSeriesPack,
+          episodeMapping: release.episodeMapping,
         );
     if (file == null) {
       _log.info(
@@ -231,7 +232,15 @@ extension _TorrentPlaybackLoading on TorrentPlayback {
     share?.call(SharedStream(_item!, _candidate!, session, stream));
     final files = await engine.metadata(session.infoHash!);
     if (_stale(generation)) return;
-    subtitles.watch(session, subtitleFiles(files, stream.file, _item!));
+    subtitles.watch(
+      session,
+      subtitleFiles(
+        files,
+        stream.file,
+        _item!,
+        episodeMapping: _candidate!.release.episodeMapping,
+      ),
+    );
     _downloadAhead?.close();
     // Size the urgent window before the player's first read. Download-ahead
     // begins once the player is reading; the engine holds it during startup.

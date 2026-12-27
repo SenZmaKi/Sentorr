@@ -4,6 +4,7 @@ import '../app/services.dart';
 import '../settings/notifier.dart';
 import '../shared/source_directory/repository.dart';
 import 'models.dart';
+import 'anime/adapter.dart';
 import 'metadata_fetcher.dart';
 import 'sources/pirate_bay.dart';
 import 'sources/yts.dart';
@@ -36,6 +37,7 @@ final torrentRepositoryProvider = Provider<TorrentRepository>((ref) {
     ),
     NyaaSource(
       dio,
+      animeAdapter: AnimeTorrentAdapter(ref.watch(imdbRepositoryProvider)),
       endpointResolver: () => directory.endpointFor(TorrentSourceId.nyaa),
     ),
   ], beforeSearch: ref.read(sourceDirectoryProvider.notifier).waitForRefresh);

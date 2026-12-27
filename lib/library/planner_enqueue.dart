@@ -70,6 +70,7 @@ extension _EnqueueDownload on DownloadPlanner {
               item,
               pack: candidate.requiresFileSelection,
               seriesPack: release.isSeriesPack,
+              episodeMapping: release.episodeMapping,
             );
       if (file == null) {
         throw DownloadPlanException(

@@ -113,6 +113,7 @@ Future<SharedStream?> openCachedStream(
           item,
           pack: torrent.release.isPack,
           seriesPack: torrent.release.isSeriesPack,
+          episodeMapping: torrent.release.episodeMapping,
         );
     if (file == null) throw StateError('The cached episode is unavailable');
     final stream = await session.prepareFile(

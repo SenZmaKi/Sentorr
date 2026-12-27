@@ -1,12 +1,16 @@
 import 'package:dio/dio.dart';
 import 'package:html/parser.dart' as html;
 import 'package:html/dom.dart';
+import 'package:logging/logging.dart';
 
 import '../diagnostics.dart';
+import '../anime/adapter.dart';
 import '../models.dart';
 import '../parsing.dart';
 import 'source.dart';
 import 'specialized_source.dart';
+
+final _log = Logger('sentorr.torrents.nyaa');
 
 /// Nyaa supplements general indexes for titles catalogued as Animation.
 /// English-translated anime is the same category used by Senpwai.
@@ -14,6 +18,7 @@ class NyaaSource extends SpecializedTorrentSource {
   NyaaSource(
     Dio dio, {
     this.endpointResolver,
+    this.animeAdapter,
     String endpoint = 'https://nyaa.si/',
     // ignore: prefer_initializing_formals
   }) : _endpoint = endpoint,
@@ -21,6 +26,7 @@ class NyaaSource extends SpecializedTorrentSource {
 
   static final _requests = SourceRequestGate(5);
   final SourceClient client;
+  final AnimeTorrentAdapter? animeAdapter;
   final String _endpoint;
   final String Function()? endpointResolver;
   String get endpoint => endpointResolver?.call() ?? _endpoint;
@@ -38,11 +44,76 @@ class NyaaSource extends SpecializedTorrentSource {
     required void Function(TorrentRejection) onRejected,
   }) async {
     if (!supports(query)) return [];
+    final anime = await animeAdapter?.adapt(query, cancelToken: cancelToken);
+    if (anime == null) {
+      return _search(
+        query,
+        searchText: query.searchText,
+        anime: null,
+        cancelToken: cancelToken,
+        onRejected: onRejected,
+      );
+    }
+    final found = <String, TorrentRelease>{};
+    final searched = <String>{};
+    Object? failed;
+    StackTrace? failureStack;
+    Future<List<TorrentRelease>> search(String text) async {
+      try {
+        return await _search(
+          query,
+          searchText: text,
+          anime: anime,
+          cancelToken: cancelToken,
+          onRejected: onRejected,
+        );
+      } catch (error, stack) {
+        if (cancelToken?.isCancelled ?? false) throw cancelToken!.cancelError!;
+        failed = error;
+        failureStack = stack;
+        _log.info(
+          'Anime search "$text" failed: $error; trying other release names',
+        );
+        return [];
+      }
+    }
+
+    for (final group in anime.searchGroups) {
+      for (final text in group) {
+        if (!searched.add(text)) continue;
+        final releases = await search(text);
+        for (final release in releases) {
+          final previous = found[release.infoHash];
+          found[release.infoHash] = previous?.merge(release) ?? release;
+        }
+        if (releases.isNotEmpty) break;
+      }
+    }
+    if (found.isNotEmpty) return found.values.toList();
+    for (final title in anime.batchSearchTexts) {
+      _log.info(
+        'No matching individual anime release; searching "$title" '
+        'for explicit episode-range batches',
+      );
+      final batches = await search(title);
+      if (batches.isNotEmpty) return batches;
+    }
+    if (failed != null) Error.throwWithStackTrace(failed!, failureStack!);
+    return [];
+  }
+
+  Future<List<TorrentRelease>> _search(
+    TorrentQuery query, {
+    required String searchText,
+    required AnimeTorrentQuery? anime,
+    required CancelToken? cancelToken,
+    required void Function(TorrentRejection) onRejected,
+  }) async {
     final page = await _requests.run(
       () => client.get(
         Uri.parse(endpoint).replace(
           queryParameters: {
-            'q': query.searchText,
+            'q': searchText,
             'c': '1_2',
             's': 'seeders',
             'o': 'desc',
@@ -103,9 +174,10 @@ class NyaaSource extends SpecializedTorrentSource {
         onRejected(TorrentRejection.noSeeders);
         continue;
       }
-      // IMDb season numbering cannot safely be inferred from an absolute
-      // anime episode number. Keep the shared conservative identity checks.
-      final rejection = releaseRejection(query, name);
+      final check = anime?.check(name);
+      final rejection =
+          check?.rejection ??
+          (anime == null ? releaseRejection(query, name) : null);
       if (rejection != null) {
         onRejected(rejection);
         continue;
@@ -128,7 +200,8 @@ class NyaaSource extends SpecializedTorrentSource {
           sizeBytes: size,
           uploadedAt: unixDate(cells[4].attributes['data-timestamp']),
           resolution: resolutionOf(name),
-          isSeasonPack: query.isSeasonPack,
+          isSeasonPack: query.isSeasonPack || (check?.isPack ?? false),
+          episodeMapping: check?.mapping,
           isSeriesPack: query.searchSeriesPacks,
         ),
       );

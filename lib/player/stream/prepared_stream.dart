@@ -80,6 +80,7 @@ class PendingStream {
         item,
         pack: candidate.requiresFileSelection,
         seriesPack: release.isSeriesPack,
+        episodeMapping: release.episodeMapping,
       );
       if (file == null) {
         throw StateError('No playable file in the prepared torrent');

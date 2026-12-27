@@ -1,4 +1,5 @@
 import 'diagnostics.dart';
+import 'anime/episode_mapping.dart';
 
 enum TorrentSourceId { pirateBay, yts, bitsearch, nyaa }
 
@@ -94,6 +95,7 @@ class TorrentRelease {
     this.uploadedAt,
     this.isSeasonPack = false,
     this.isSeriesPack = false,
+    this.episodeMapping,
   }) : torrentUrls = List.unmodifiable(torrentUrls);
   final TorrentSourceId source;
   final String name, infoHash;
@@ -115,6 +117,7 @@ class TorrentRelease {
   final DateTime? uploadedAt;
   final bool isSeasonPack;
   final bool isSeriesPack;
+  final AnimeEpisodeMapping? episodeMapping;
   bool get isPack => isSeasonPack || isSeriesPack;
 
   /// Keep the strongest swarm's description and all metadata locations.
@@ -142,6 +145,8 @@ class TorrentRelease {
       uploadedAt: best.uploadedAt,
       isSeasonPack: best.isSeasonPack,
       isSeriesPack: best.isSeriesPack,
+      episodeMapping:
+          best.episodeMapping ?? episodeMapping ?? other.episodeMapping,
     );
   }
 }

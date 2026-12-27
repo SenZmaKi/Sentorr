@@ -2,6 +2,7 @@ import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
 import '../player/models.dart';
+import '../torrents/anime/episode_mapping.dart';
 import '../torrents/models.dart';
 import '../watching/title_codec.dart';
 
@@ -196,6 +197,7 @@ Map<String, dynamic> releaseToJson(TorrentRelease r) => {
   'uploadedAt': r.uploadedAt?.toUtc().toIso8601String(),
   'seasonPack': r.isSeasonPack,
   'seriesPack': r.isSeriesPack,
+  if (r.episodeMapping case final mapping?) 'episodeMapping': mapping.toJson(),
 };
 
 /// Null when [json] is not a release. Also reads paired devices' libraries,
@@ -213,6 +215,8 @@ TorrentRelease? releaseFromJson(Object? json) {
   if (source == null || name is! String || hash is! String || magnet == null) {
     return null;
   }
+  final mapping = AnimeEpisodeMapping.fromJson(json['episodeMapping']);
+  if (json['episodeMapping'] != null && mapping == null) return null;
   final urls = json['torrentUrls'];
   return TorrentRelease(
     source: source,
@@ -230,6 +234,7 @@ TorrentRelease? releaseFromJson(Object? json) {
     uploadedAt: DateTime.tryParse(_string(json['uploadedAt']) ?? ''),
     isSeasonPack: json['seasonPack'] == true,
     isSeriesPack: json['seriesPack'] == true,
+    episodeMapping: mapping,
   );
 }
 

@@ -59,11 +59,11 @@ double titleSimilarity(String left, String right) {
 }
 
 final _season = RegExp(
-  r'\b(?:(?:s(\d{1,2})|season\s*(\d{1,2}))(?:\s*(?:e|episode\s*)(\d{1,3})(?!\d))?|(\d{1,2})x(\d{1,3}))\b',
+  r'\b(?:(?:s(\d{1,2})|season\s*(\d{1,2}))(?:\s*(?:e|episode\s*)(\d{1,4})(?!\d))?|(\d{1,2})x(\d{1,4}))\b',
   caseSensitive: false,
 );
 final _marker = RegExp(
-  r'\b(?:s\d{1,2}(?:e\d{1,3})?|seasons?\s*\d{1,2}|complete|entire|all\s+seasons|\d{1,2}x\d{1,3}|(?:19|20)\d{2}|2160p|1080p|720p|480p|4k|uhd|bluray|brrip|bdrip|webrip|web-dl|hdtv|x264|x265)\b',
+  r'\b(?:s\d{1,2}(?:e\d{1,4})?|seasons?\s*\d{1,2}|complete|entire|all\s+seasons|\d{1,2}x\d{1,4}|(?:19|20)\d{2}|2160p|1080p|720p|480p|4k|uhd|bluray|brrip|bdrip|webrip|web-dl|hdtv|x264|x265)\b',
   caseSensitive: false,
 );
 

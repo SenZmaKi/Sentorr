@@ -35,8 +35,21 @@ class TorrentResolver {
     ) async {
       final result = await repository.search(intent, cancelToken: cancelToken);
       final rejected = <TorrentRejection, int>{};
+      final releases = result.releases.where((release) {
+        if (release.isPack &&
+            !prefs.allowSeasonPackFallback &&
+            !prefs.includeBatchCandidates) {
+          rejected.update(
+            TorrentRejection.batchDisabled,
+            (count) => count + 1,
+            ifAbsent: () => 1,
+          );
+          return false;
+        }
+        return true;
+      });
       candidates = rank(
-        result.releases,
+        releases,
         prefs,
         onRejected: (reason) =>
             rejected.update(reason, (n) => n + 1, ifAbsent: () => 1),

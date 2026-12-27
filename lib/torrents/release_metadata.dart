@@ -9,7 +9,7 @@ class ReleaseMetadata {
     var filename = name.replaceAll(RegExp(r'[._]'), ' ');
     // Anitomy supports season zero in long form, but rejects S00Exx.
     filename = filename.replaceAllMapped(
-      RegExp(r'\b(?:s00e|0x)(\d{1,3})\b', caseSensitive: false),
+      RegExp(r'\b(?:s00e|0x)(\d{1,4})\b', caseSensitive: false),
       (m) => 'Season 0 Episode ${m[1]}',
     );
     // Anitomy 1.0.1 leaves bare Sxx packs in the title.

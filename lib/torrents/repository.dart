@@ -2,6 +2,8 @@ import 'package:dio/dio.dart';
 import 'package:logging/logging.dart';
 
 import '../shared/net/response_size_limit.dart';
+import '../imdb/repository.dart';
+import 'anime/adapter.dart';
 import 'models.dart';
 import 'diagnostics.dart';
 import 'sources/bitsearch.dart';
@@ -23,7 +25,7 @@ class TorrentRepository {
     PirateBaySource(dio),
     YtsSource(dio),
     BitsearchSource(dio),
-    NyaaSource(dio),
+    NyaaSource(dio, animeAdapter: AnimeTorrentAdapter(ImdbRepository(dio))),
   ]);
   final List<TorrentSource> sources;
   final Future<void> Function()? beforeSearch;

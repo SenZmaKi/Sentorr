@@ -2,8 +2,8 @@
 
 Sentorr selects its own libmpv and FFmpeg builds through the five
 `media_kit_libs_*` overrides in `pubspec.yaml`. The media_kit Dart packages (`media_kit`, `media_kit_video`)
-stay upstream. The overrides pin `sentorr_media_libs` at `e9e9e40`, whose
-packages download release `v0.1.0-pre.1`. Audio detection uses the shared FFmpeg
+stay upstream. The overrides pin `sentorr_media_libs` at `58793a2`, whose
+packages download release `v0.1.0-pre.2`. Audio detection uses the shared FFmpeg
 bindings in `lib/shared/ffmpeg/`; seek previews still use mpv. The build and
 validation design below records the native-library requirements; it does not
 certify runtime testing on every platform.

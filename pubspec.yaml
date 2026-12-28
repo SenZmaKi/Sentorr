@@ -67,27 +67,27 @@ dependency_overrides:
     git:
       url: https://github.com/SenZmaKi/sentorr_media_libs.git
       path: packages/media_kit_libs_video
-      ref: e9e9e40
+      ref: 58793a2
   media_kit_libs_windows_video:
     git:
       url: https://github.com/SenZmaKi/sentorr_media_libs.git
       path: packages/media_kit_libs_windows_video
-      ref: e9e9e40
+      ref: 58793a2
   media_kit_libs_macos_video:
     git:
       url: https://github.com/SenZmaKi/sentorr_media_libs.git
       path: packages/media_kit_libs_macos_video
-      ref: e9e9e40
+      ref: 58793a2
   media_kit_libs_android_video:
     git:
       url: https://github.com/SenZmaKi/sentorr_media_libs.git
       path: packages/media_kit_libs_android_video
-      ref: e9e9e40
+      ref: 58793a2
   media_kit_libs_linux:
     git:
       url: https://github.com/SenZmaKi/sentorr_media_libs.git
       path: packages/media_kit_libs_linux
-      ref: e9e9e40
+      ref: 58793a2
 
 flutter:
   uses-material-design: true

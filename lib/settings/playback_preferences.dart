@@ -77,6 +77,8 @@ class ItemPlaybackPreferences {
 }
 
 class PlaybackPreferences {
+  static const maxVolume = 200.0;
+
   const PlaybackPreferences({
     this.volume = 100,
     this.speed = 1,
@@ -114,7 +116,7 @@ class PlaybackPreferences {
     }
 
     return PlaybackPreferences(
-      volume: number('volume', 100, 0, 100),
+      volume: number('volume', 100, 0, maxVolume),
       speed: number('speed', 1, 0.25, 2),
       items: {
         if (value['items'] is Map<String, dynamic>)

@@ -80,6 +80,16 @@ void main() {
       );
       expect(rect.top, 16);
       expect(rect.bottom, size.height - (size.width >= 1440 ? 16 : 96));
+      await tester.tap(find.text('Volume'));
+      await tester.pumpAndSettle();
+      final slider = tester.widget<Slider>(find.byType(Slider));
+      expect(slider.max, 200);
+      slider.onChanged!(175);
+      expect(actions.volume, 175);
+      await tester.tap(find.text('Reset to 100%'));
+      expect(actions.volume, 100);
+      ui.openSettings(PlayerSettingsPage.root);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Playback speed (R)'));
       await tester.pumpAndSettle();
       expect(find.text('0.25×'), findsOneWidget);
@@ -112,6 +122,13 @@ class _Actions implements PlayerActions {
 
   @override
   final PlayerUi ui;
+
+  double? volume;
+
+  @override
+  void setVolume(double volume, {bool acknowledge = false}) {
+    this.volume = volume;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;

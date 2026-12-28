@@ -30,7 +30,7 @@ class HandoffSettings {
     if (volume is! num ||
         !volume.isFinite ||
         volume < 0 ||
-        volume > 100 ||
+        volume > PlaybackPreferences.maxVolume ||
         speed is! num ||
         !speed.isFinite ||
         speed < 0.25 ||

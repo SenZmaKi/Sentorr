@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 
 import '../../../player/sleep_timer.dart';
+import '../../../settings/playback_preferences.dart';
 import '../../components/buttons.dart';
 import '../../components/section_header.dart';
 import '../../shared/layout/adaptive.dart';
@@ -84,6 +85,7 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
                             rate,
                           ),
                           PlayerSettingsPage.speed => _speed(rate),
+                          PlayerSettingsPage.volume => _volume(),
                           PlayerSettingsPage.audio => _audio(
                             tracks,
                             selectedTrack,
@@ -114,6 +116,17 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
     final available = subs.isNotEmpty || captions.files.isNotEmpty;
     final timer = ref.watch(sleepTimerProvider);
     return [
+      PlayerValue(
+        stream: widget.player.stream.volume,
+        initial: widget.player.state.volume,
+        builder: (context, volume) => PlayerMenuRow(
+          icon: volumeIcon(volume),
+          label: 'Volume',
+          value: '${volume.round()}%',
+          chevron: true,
+          onTap: () => _go(PlayerSettingsPage.volume),
+        ),
+      ),
       PlayerMenuRow(
         icon: Icons.speed_rounded,
         label: 'Playback speed (R)',
@@ -189,6 +202,36 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
         selected: (r - rate).abs() < 0.001,
         onTap: () => widget.actions.setRate(r),
       ),
+  ];
+
+  List<Widget> _volume() => [
+    PlayerMenuHeader(
+      title: 'Volume',
+      onBack: () => _go(PlayerSettingsPage.root),
+    ),
+    PlayerValue(
+      stream: widget.player.stream.volume,
+      initial: widget.player.state.volume,
+      builder: (context, volume) => Column(
+        children: [
+          Text('${volume.round()}%', style: context.type.label),
+          Material(
+            type: MaterialType.transparency,
+            child: Slider(
+              value: volume.clamp(0, PlaybackPreferences.maxVolume).toDouble(),
+              max: PlaybackPreferences.maxVolume,
+              divisions: 40,
+              label: '${volume.round()}%',
+              onChanged: (value) => widget.actions.setVolume(value),
+            ),
+          ),
+          PlayerMenuRow(
+            label: 'Reset to 100%',
+            onTap: () => widget.actions.setVolume(100),
+          ),
+        ],
+      ),
+    ),
   ];
 
   List<Widget> _audio(Tracks tracks, Track track) => [

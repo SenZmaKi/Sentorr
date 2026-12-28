@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../../../settings/playback_preferences.dart';
 import '../../components/motion.dart';
 import '../../components/player_control.dart';
 import '../../shared/theme/theme.dart';
@@ -11,7 +12,7 @@ import 'player_actions.dart';
 class VolumeControl extends StatefulWidget {
   const VolumeControl({super.key, required this.volume, required this.actions});
 
-  /// 0–100.
+  /// 0–200%.
   final double volume;
   final PlayerActions actions;
 
@@ -26,8 +27,9 @@ class _VolumeControlState extends State<VolumeControl> {
 
   bool get _open => _hovered || _focused;
 
-  void _set(double localX) =>
-      widget.actions.setVolume((localX / _width).clamp(0.0, 1.0) * 100);
+  void _set(double localX) => widget.actions.setVolume(
+    (localX / _width).clamp(0.0, 1.0) * PlaybackPreferences.maxVolume,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +51,9 @@ class _VolumeControlState extends State<VolumeControl> {
             children: [
               PlayerControl(
                 icon: volumeIcon(widget.volume),
-                tooltip: widget.volume > 0 ? 'Mute (m)' : 'Unmute (m)',
+                tooltip: widget.volume > 0
+                    ? 'Mute (m) · ${widget.volume.round()}%'
+                    : 'Unmute (m)',
                 onPressed: widget.actions.toggleMute,
               ),
               AnimatedContainer(
@@ -78,7 +82,7 @@ class _VolumeControlState extends State<VolumeControl> {
                           height: PlayerMetrics.control,
                           child: CustomPaint(
                             painter: _LevelPainter(
-                              widget.volume / 100,
+                              widget.volume / PlaybackPreferences.maxVolume,
                               context.player,
                             ),
                           ),

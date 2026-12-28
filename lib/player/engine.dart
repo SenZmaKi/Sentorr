@@ -86,7 +86,7 @@ class PlaybackEngine {
     final preferences =
         bufferSettings?.call().playback ?? const PlaybackPreferences();
     _preferencesReady = Future.wait([
-      player.setVolume(preferences.volume),
+      _initializeVolume(preferences.volume),
       player.setRate(preferences.speed),
     ]);
     _errors = player.stream.error.listen(
@@ -255,9 +255,24 @@ class PlaybackEngine {
     );
   }
 
-  /// [volume] is 0–100, as the native player takes it.
+  Future<void> _initializeVolume(double volume) async {
+    final native = player.platform;
+    if (native is NativePlayer) {
+      await native.setProperty(
+        'volume-max',
+        PlaybackPreferences.maxVolume.toStringAsFixed(0),
+      );
+      final limit = await native.getProperty('volume-max');
+      if (double.tryParse(limit) != PlaybackPreferences.maxVolume) {
+        _log.warning('Could not set native volume limit: $limit');
+      }
+    }
+    await player.setVolume(volume);
+  }
+
+  /// Volume is a percentage of the original level, up to 200%.
   Future<void> setVolume(double volume) async {
-    final next = volume.clamp(0, 100).toDouble();
+    final next = volume.clamp(0, PlaybackPreferences.maxVolume).toDouble();
     await player.setVolume(next);
     savePreferences?.call((p) => p.copyWith(volume: next));
   }

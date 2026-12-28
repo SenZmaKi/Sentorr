@@ -119,6 +119,7 @@ void main() {
         'speed': 50,
       });
       expect(bounded.volume, 0);
+      expect(PlaybackPreferences.fromJson({'volume': 250}).volume, 200);
       expect(bounded.speed, 2);
       final invalid = PlaybackPreferences.fromJson({
         'volume': double.nan,
@@ -135,7 +136,7 @@ void main() {
     );
     addTearDown(() => directory.delete(recursive: true));
     final file = File('${directory.path}/settings.json');
-    final preferences = const PlaybackPreferences(volume: 37, speed: 1.5)
+    final preferences = const PlaybackPreferences(volume: 175, speed: 1.5)
         .updateItem(
           'movie',
           (p) => p.copyWith(

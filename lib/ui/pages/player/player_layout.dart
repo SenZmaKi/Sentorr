@@ -79,7 +79,7 @@ class PlayerLayout {
   double get topFade => short ? Space.s16 : Space.s48;
   double get bottomFade => short ? Space.s24 : Space.s64;
 
-  /// Volume is a hover slider; touch devices have hardware keys for it.
+  /// The bar uses a hover slider; touch devices use player settings.
   bool get showVolume => input.canHover;
 
   /// The live torrent's stats in the top bar: on a phone held upright they

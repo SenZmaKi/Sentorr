@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 
 import '../../../player/engine.dart';
+import '../../../settings/playback_preferences.dart';
 import '../../../player/stream/subtitles.dart';
 import '../../../player/session.dart';
 import '../../../torrents/resolution_models.dart';
@@ -74,14 +75,16 @@ class PlayerActions {
     unawaited(engine.seek(duration * fraction.clamp(0, 1)));
   }
 
-  /// [volume] is 0–100.
+  /// Volume is a percentage, up to 200%.
   void setVolume(double volume, {bool acknowledge = false}) {
     unawaited(engine.setVolume(volume));
     if (acknowledge) _flashVolume(volume);
   }
 
   void nudgeVolume(double delta) {
-    final next = (_player.state.volume + delta).clamp(0, 100).toDouble();
+    final next = (_player.state.volume + delta)
+        .clamp(0, PlaybackPreferences.maxVolume)
+        .toDouble();
     setVolume(next, acknowledge: true);
   }
 

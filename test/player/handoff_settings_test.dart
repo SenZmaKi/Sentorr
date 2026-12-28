@@ -13,7 +13,7 @@ import '../support/fake_playback.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const intent = HandoffSettings(
-    volume: 37,
+    volume: 175,
     speed: 1.25,
     item: ItemPlaybackPreferences(
       audio: TrackPreference('2', 'Japanese', 'jpn'),
@@ -27,7 +27,7 @@ void main() {
       items: {'other': const ItemPlaybackPreferences(captionsEnabled: false)},
     );
     final next = decoded.applyTo(local, 'movie');
-    expect(next.volume, 37);
+    expect(next.volume, 175);
     expect(next.speed, 1.25);
     expect(next.items['movie']!.subtitle!.title, 'English SDH');
     expect(next.items['other'], same(local.items['other']));
@@ -37,7 +37,7 @@ void main() {
     for (final fields in [
       {'speed': 0},
       {'speed': double.nan},
-      {'volume': 101},
+      {'volume': 201},
     ]) {
       expect(
         () => HandoffSettings.decode({...intent.toJson(), ...fields}),

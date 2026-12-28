@@ -10,7 +10,7 @@ import 'credits_countdown.dart';
 /// A floating panel over the video; one at a time.
 enum PlayerPanel { none, settings, queue, torrents }
 
-enum PlayerSettingsPage { root, speed, audio, subtitles, sleep }
+enum PlayerSettingsPage { root, speed, volume, audio, subtitles, sleep }
 
 /// A brief acknowledgement in the middle of the picture, YouTube style:
 /// a glyph and optional words that fade out on their own.
@@ -56,7 +56,7 @@ class PlayerUi extends ChangeNotifier {
   PlayerPanel _panel = PlayerPanel.none;
   PlayerFeedback? _feedback;
 
-  /// Volume to restore on unmute, 0–100.
+  /// Volume to restore on unmute, 0–200%.
   double volumeBeforeMute = 100;
 
   /// Chrome is pinned while paused, pointed at, or a panel is open.

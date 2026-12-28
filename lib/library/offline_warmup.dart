@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
@@ -5,7 +6,11 @@ import '../app/services.dart';
 import '../imdb/images.dart';
 import '../imdb/models.dart';
 import '../imdb/providers.dart';
+import '../settings/notifier.dart';
+import '../settings/skip_settings.dart';
 import '../shared/net/online.dart';
+import '../skip/introdb.dart';
+import '../skip/theintrodb.dart';
 import '../titles/episodes.dart';
 import 'notifier.dart';
 
@@ -16,11 +21,46 @@ final _log = Logger('sentorr.offline');
 const _artworkWidths = [360, 1080];
 
 /// While online, keeps what downloaded titles need offline in the caches:
-/// their details, artwork, and the first page of each downloaded season.
+/// their details, artwork, episode lists and community skip timestamps.
 /// Bootstrap reads it once; it follows the library from then on.
 final offlineWarmupProvider = Provider<void>((ref) {
   final warmed = <String>{};
+  final warmedSegments = <(String, SkipSource)>{};
+  final cancel = CancelToken();
+  ref.onDispose(cancel.cancel);
   var running = false, again = false;
+
+  Future<void> warmSegments() async {
+    for (final entry in ref.read(libraryProvider)) {
+      if (!ref.mounted || !ref.read(onlineProvider)) return;
+      final settings = ref.read(settingsProvider).skip;
+      final item = entry.item;
+      for (final source in [SkipSource.introDb, SkipSource.theIntroDb]) {
+        if (!ref.mounted || !ref.read(onlineProvider)) return;
+        final key = (item.id, source);
+        if (!settings.enabled(source) || warmedSegments.contains(key)) continue;
+        try {
+          switch (source) {
+            case SkipSource.introDb:
+              await ref
+                  .read(introDbProvider)
+                  .segmentsFor(item, cancelToken: cancel);
+            case SkipSource.theIntroDb:
+              await ref
+                  .read(theIntroDbProvider)
+                  ?.segmentsFor(item, cancelToken: cancel);
+            default:
+              break;
+          }
+          warmedSegments.add(key);
+        } on Object catch (error) {
+          if (!cancel.isCancelled) {
+            _log.info('Could not warm ${source.name} for $item', error);
+          }
+        }
+      }
+    }
+  }
 
   Future<void> warmLibrary() async {
     final shows = <String, ({ImdbTitle show, Set<int> seasons})>{};
@@ -44,6 +84,7 @@ final offlineWarmupProvider = Provider<void>((ref) {
   }
 
   Future<void> warm() async {
+    if (!ref.mounted) return;
     if (running) {
       // Picked up once the current pass ends, against the latest library.
       again = true;
@@ -54,7 +95,12 @@ final offlineWarmupProvider = Provider<void>((ref) {
     try {
       do {
         again = false;
-        await warmLibrary();
+        await Future.wait([
+          warmLibrary().catchError((Object error) {
+            _log.info('Offline title warm-up stopped', error);
+          }),
+          warmSegments(),
+        ]);
       } while (again && ref.mounted && ref.read(onlineProvider));
     } on Object catch (error) {
       // Left unmarked, so the next change or reconnection tries again.
@@ -65,8 +111,14 @@ final offlineWarmupProvider = Provider<void>((ref) {
   }
 
   ref.listen(libraryProvider, (_, _) => warm());
+  ref.listen(settingsProvider.select((s) => s.skip), (_, _) => warm());
   ref.listen(onlineProvider, (was, online) {
-    if (was == false && online) warm();
+    if (was == false && online) {
+      // Retry any lookups interrupted by the lost connection. Fresh responses
+      // are served from the shared network cache.
+      warmedSegments.clear();
+      warm();
+    }
   });
   Future.microtask(warm);
 });

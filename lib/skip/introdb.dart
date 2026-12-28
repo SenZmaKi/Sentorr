@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../app/services.dart';
+import '../player/models.dart';
 import '../settings/skip_settings.dart';
 import '../shared/net/cache_tiers.dart';
 import 'models.dart';
@@ -21,6 +22,17 @@ class IntroDbClient {
 
   final Dio dio;
   final String endpoint;
+
+  /// Uses IMDb's series numbering for episodes and the title id for movies.
+  Future<EpisodeSegments> segmentsFor(
+    PlaybackItem item, {
+    CancelToken? cancelToken,
+  }) => segments(
+    item.series?.id ?? item.id,
+    season: item.isEpisode ? item.season : null,
+    episode: item.isEpisode ? item.episode : null,
+    cancelToken: cancelToken,
+  );
 
   /// Segments for an episode of [imdbId], or for a movie when [season] is
   /// null. Empty when IntroDB has nothing or cannot be reached.

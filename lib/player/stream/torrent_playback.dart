@@ -182,11 +182,11 @@ class TorrentPlayback {
   /// Peers are excluded: only this machine's verified torrent pieces or files.
   String? get previewSource {
     if (_served case final served?) return '${served.uri}/preview';
+    final current = status.value;
     if (_local &&
-        _peerFile == null &&
-        _player.state.playlist.medias.isNotEmpty) {
-      final uri = _player.state.playlist.medias.first.uri;
-      if (Uri.tryParse(uri)?.scheme == 'file') return uri;
+        current?.stage == StreamStage.streaming &&
+        current?.peer == null) {
+      return current?.localFile;
     }
     return null;
   }

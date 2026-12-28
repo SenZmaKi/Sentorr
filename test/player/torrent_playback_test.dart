@@ -272,6 +272,7 @@ void main() {
       expect(status.stage, StreamStage.streaming);
       expect(status.peer, 'Other device');
       expect(status.localFile, isNull);
+      expect(playback.previewSource, isNull);
       expect(status.hasDownloadedTimeline, isFalse);
     },
   );
@@ -390,7 +391,7 @@ void main() {
   test('local playback observes seeding without acquiring a torrent', () async {
     final dir = Directory.systemTemp.createTempSync('player_seed_test');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final file = File('${dir.path}/movie.mkv')..createSync();
+    final file = File('${dir.path}/movie with spaces.mkv')..createSync();
     final transfers = StreamController<TorrentStreamState>.broadcast();
     addTearDown(transfers.close);
     saved = LocalFile(file.path, transfers: transfers.stream);
@@ -400,6 +401,8 @@ void main() {
     );
     await settlePlayback();
     expect(playback.status.value!.localFile, file.path);
+    expect(native.opened.single.uri, file.path);
+    expect(playback.previewSource, file.path);
     expect(playback.status.value!.transfer.uploadBytesPerSecond, 4096);
     expect(engine.owners, isEmpty);
     await playback.close();

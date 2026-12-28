@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../app/services.dart';
+import '../player/models.dart';
 import '../settings/skip_settings.dart';
 import '../shared/net/cache_tiers.dart';
 import '../tmdb/client.dart';
@@ -42,6 +43,11 @@ class TheIntroDbClient {
   final Dio dio;
   final TmdbLookup tmdb;
   final String endpoint;
+
+  Future<EpisodeSegments> segmentsFor(
+    PlaybackItem item, {
+    CancelToken? cancelToken,
+  }) => segments(item.id, episode: item.isEpisode, cancelToken: cancelToken);
 
   /// Segments for the movie or episode with IMDb id [imdbId]. Empty when
   /// there are none, TMDB cannot place it or TheIntroDB cannot be reached;

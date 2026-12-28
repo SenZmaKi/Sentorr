@@ -99,22 +99,13 @@ class ItemRun {
       (
         SkipSource.introDb,
         'IntroDB',
-        (cancel) => owner.introDb.segments(
-          item.isEpisode ? item.series!.id : item.id,
-          season: item.isEpisode ? item.season : null,
-          episode: item.isEpisode ? item.episode : null,
-          cancelToken: cancel,
-        ),
+        (cancel) => owner.introDb.segmentsFor(item, cancelToken: cancel),
       ),
       if (theIntroDb != null)
         (
           SkipSource.theIntroDb,
           'TheIntroDB',
-          (cancel) => theIntroDb.segments(
-            item.id,
-            episode: item.isEpisode,
-            cancelToken: cancel,
-          ),
+          (cancel) => theIntroDb.segmentsFor(item, cancelToken: cancel),
         ),
     ]) {
       if (owner.settings().enabled(source) && _communityStarted.add(source)) {

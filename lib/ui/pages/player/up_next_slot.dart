@@ -119,6 +119,7 @@ class UpNextSlot extends ConsumerWidget {
                         progress: progress,
                         stopping: sleep?.endOfItem == true,
                         onPlay: actions.next,
+                        onPlayItem: actions.play,
                         onDismiss: ui.dismissUpNext,
                         onDock: actions.minimize,
                       )

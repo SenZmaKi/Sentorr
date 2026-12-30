@@ -17,6 +17,7 @@ class PlayerControl extends StatelessWidget {
     this.selected = false,
     this.child,
     this.showTooltip = true,
+    this.detail,
     this.size = PlayerMetrics.control,
   });
 
@@ -32,6 +33,9 @@ class PlayerControl extends StatelessWidget {
   /// Also the accessible name. Include the shortcut where one exists.
   final String tooltip;
   final VoidCallback? onPressed;
+
+  /// Spoken after [tooltip], e.g. the episode a control leads to.
+  final String? detail;
 
   /// A toggled-on state, e.g. captions on: marked by a bar under the icon,
   /// not by color alone.
@@ -50,7 +54,7 @@ class PlayerControl extends StatelessWidget {
         : size;
     final control = Interactive(
       onTap: onPressed,
-      semanticLabel: label,
+      semanticLabel: [label, ?detail].join(', '),
       selected: selected,
       borderRadius: Radii.full,
       focusColor: context.player.focus,

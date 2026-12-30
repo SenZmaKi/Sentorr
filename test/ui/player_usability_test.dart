@@ -188,6 +188,7 @@ void main() {
             remaining: null,
             stopping: true,
             onPlay: () {},
+            onPlayItem: (_) {},
             onDismiss: () {},
             onDock: () {},
           ),

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../imdb/models.dart';
 import '../../lists/models.dart';
 import '../../lists/notifier.dart';
+import '../shared/layout/adaptive.dart';
 import '../shared/theme/theme.dart';
 import '../shared/title_icons.dart';
 import 'artwork_frame.dart';
@@ -25,6 +26,8 @@ class ListBadge extends ConsumerWidget {
     if (!compact) return OverlayBadge(status.label, icon: statusIcon(status));
     return Tooltip(
       message: status.label,
+      // Holding a tile opens its preview, which spells the list out.
+      triggerMode: context.input.isTouch ? TooltipTriggerMode.manual : null,
       child: Semantics(
         label: status.label,
         child: DecoratedBox(

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/app/services.dart';
 import 'package:sentorr/lists/models.dart';
 import 'package:sentorr/lists/notifier.dart';
+import 'package:sentorr/ui/components/cards/poster_card.dart';
 import 'package:sentorr/ui/components/cards/preview_card.dart';
 import 'package:sentorr/ui/components/cards/title_poster.dart';
 import 'package:sentorr/ui/components/hover_preview.dart';
@@ -186,5 +187,61 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(PreviewCard), findsNothing);
+  });
+
+  testWidgets('resting on a tile\'s own Play leaves its preview closed', (
+    tester,
+  ) async {
+    // Tiles light up under the pointer as they do on desktop.
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(
+      () => FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.automatic,
+    );
+    await pump(tester);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    final play = find
+        .descendant(
+          of: find.byType(PosterCard).first,
+          matching: find.byIcon(Icons.play_arrow_rounded),
+        )
+        .first;
+    // The controls appear once the tile knows it is hovered.
+    await mouse.moveTo(tester.getCenter(play) - const Offset(6, 0));
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await mouse.moveTo(tester.getCenter(play));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(PreviewCard), findsNothing);
+  });
+
+  testWidgets('a press on a card\'s switched-off action does not open it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildSentorrTheme(Brightness.dark),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: PreviewCard(
+              title: 'Card',
+              artwork: const SizedBox(),
+              facts: const [],
+              primaryLabel: 'Not yet',
+              onOpen: () => opened++,
+            ),
+          ),
+        ),
+      ),
+    );
+    opened = 0;
+    await tester.tap(find.text('Not yet'));
+    expect(opened, 0);
+    await tester.tap(find.text('Card'));
+    expect(opened, 1);
   });
 }

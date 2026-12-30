@@ -40,7 +40,19 @@ String durationLabel(Duration d) {
 String episodeCode(int? season, int? episode) =>
     ['S${season ?? '?'}', if (episode != null) 'E$episode'].join(' ');
 
-/// "Today", "Yesterday", weekday within a week, else "Sep 17".
+/// "Season 2", or "Specials" for the season IMDb numbers 0.
+String seasonLabel(int season) => season == 0 ? 'Specials' : 'Season $season';
+
+/// "Mar 4, 2027", or as much of [date] as is known; null without a year.
+String? partialDateLabel(ImdbDate? date) => switch (date) {
+  ImdbDate(:final dateTime?) => dateLabel(dateTime),
+  ImdbDate(:final year?, :final month?) => '${_months[month - 1]} $year',
+  ImdbDate(:final year?) => '$year',
+  _ => null,
+};
+
+/// "Today", "Yesterday", weekday within a week, else "Sep 17"; "Tomorrow"
+/// and then the date for days to come.
 String relativeDay(DateTime date) {
   final now = DateTime.now();
   final days = DateTime(
@@ -50,7 +62,8 @@ String relativeDay(DateTime date) {
   ).difference(DateTime(date.year, date.month, date.day)).inDays;
   if (days == 0) return 'Today';
   if (days == 1) return 'Yesterday';
-  if (days < 7) {
+  if (days == -1) return 'Tomorrow';
+  if (days > 0 && days < 7) {
     return const [
       'Monday',
       'Tuesday',

@@ -49,14 +49,9 @@ class HoverPreview extends StatefulWidget {
     super.key,
     required this.preview,
     required this.child,
-    this.subject,
     this.align = PreviewAlign.center,
     this.width,
   });
-
-  /// What the preview is of, e.g. a title's id. A tile reused for something
-  /// else closes the preview rather than changing it under the pointer.
-  final Object? subject;
 
   /// Builds the floating card; null disables the preview.
   final WidgetBuilder? preview;
@@ -151,9 +146,7 @@ class _HoverPreviewState extends State<HoverPreview>
   @override
   void didUpdateWidget(HoverPreview old) {
     super.didUpdateWidget(old);
-    if (widget.preview == null || widget.subject != old.subject) {
-      _dismiss(animate: false);
-    }
+    if (widget.preview == null) _dismiss(animate: false);
   }
 
   @override
@@ -218,9 +211,17 @@ class _HoverPreviewState extends State<HoverPreview>
     if (_portal.isShowing) _t.forward();
   }
 
+  // On a control of the tile's own, which the card would cover.
+  bool _onControl = false;
+
+  void _overControl(bool over) {
+    _onControl = over;
+    if (over) _showTimer?.cancel();
+  }
+
   void _hoverTrigger(PointerHoverEvent e) {
     if (!_isMouse(e) || widget.preview == null || _portal.isShowing) return;
-    if (_declined) return;
+    if (_declined || _onControl) return;
     _overTile = true;
     if (_scrolling()) {
       _showTimer?.cancel();
@@ -457,6 +458,26 @@ class HoverPreviewTrigger extends StatelessWidget {
       onEnter: state._enterTrigger,
       onHover: state._hoverTrigger,
       onExit: state._exitTrigger,
+      child: child,
+    );
+  }
+}
+
+/// A control on a tile's artwork, such as Play: resting on it leaves the
+/// [HoverPreview] closed, so the card never covers what is about to be
+/// pressed. Inert outside one.
+class HoverPreviewControl extends StatelessWidget {
+  const HoverPreviewControl({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.getInheritedWidgetOfExactType<_TriggerScope>()?.state;
+    if (state == null) return child;
+    return MouseRegion(
+      onEnter: (_) => state._overControl(true),
+      onExit: (_) => state._overControl(false),
       child: child,
     );
   }

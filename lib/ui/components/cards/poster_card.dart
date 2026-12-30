@@ -68,15 +68,17 @@ class PosterCard extends StatelessWidget {
                     spacing: Space.s8,
                     children: [
                       if (onPlay != null)
-                        Interactive(
-                          onTap: onPlay,
-                          semanticLabel: 'Play $title',
-                          borderRadius: Radii.full,
-                          focusColor: OverlayColors.focus,
-                          builder: (_, _) => const OverlayGlyph(
-                            Icons.play_arrow_rounded,
-                            primary: true,
-                            size: 44,
+                        HoverPreviewControl(
+                          child: Interactive(
+                            onTap: onPlay,
+                            semanticLabel: 'Play $title',
+                            borderRadius: Radii.full,
+                            focusColor: OverlayColors.focus,
+                            builder: (_, _) => const OverlayGlyph(
+                              Icons.play_arrow_rounded,
+                              primary: true,
+                              size: 44,
+                            ),
                           ),
                         ),
                       const OverlayGlyph(Icons.info_outline_rounded),

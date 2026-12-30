@@ -9,6 +9,7 @@ import '../../../player/stream/audio_tracks.dart';
 import '../../../player/stream/subtitles.dart';
 import '../../../player/track_delay.dart';
 import '../../../player/session.dart';
+import '../../../player/models.dart';
 import '../../../torrents/resolution_models.dart';
 import '../../shared/player_view.dart';
 import '../../shared/screen_rotation.dart';
@@ -188,6 +189,12 @@ class PlayerActions {
   void jump(int index) {
     engine.intent.wanted = true;
     session.jump(index);
+  }
+
+  /// Moves the queue to [item], wherever it is in it by now.
+  void play(PlaybackItem item) {
+    final index = session.queue?.items.indexWhere((i) => i.id == item.id) ?? -1;
+    if (index >= 0) jump(index);
   }
 
   /// Restarts the current item when past its opening, else goes back one.

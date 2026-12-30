@@ -37,6 +37,8 @@ PosterCard titlePoster(
   VoidCallback? onPlay,
   List<MetaItem>? meta,
 }) => PosterCard(
+  // A tile given another title is another tile: its preview closes.
+  key: ValueKey(t.id),
   title: t.title,
   meta: meta ?? titleFacts(t),
   rating: t.rating?.toStringAsFixed(1),

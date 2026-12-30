@@ -9,6 +9,7 @@ extension _TorrentPlaybackLifecycle on TorrentPlayback {
     _switchTimer?.cancel();
     _item = null;
     _start = null;
+    _dropBackup();
     await _release();
     if (!_stale(generation)) status.value = null;
   }
@@ -30,6 +31,7 @@ extension _TorrentPlaybackLifecycle on TorrentPlayback {
     _switchTimer?.cancel();
     _item = null;
     _start = null;
+    _dropBackup();
     _cancel?.cancel();
     _cancel = null;
     _downloadAhead?.close();
@@ -138,6 +140,8 @@ extension _TorrentPlaybackLifecycle on TorrentPlayback {
   /// so two never shut down concurrently. Completes when all are closed.
   Future<void> _release() {
     final subtitlesReady = Future.wait([audio.reset(), subtitles.reset()]);
+    // A prepared backup stays for the switch that may follow.
+    _backup?.stop();
     _cancel?.cancel();
     _cancel = null;
     final pending = _pendingPreparation;

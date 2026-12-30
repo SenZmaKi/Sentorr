@@ -42,6 +42,7 @@ class StreamStatus {
     this.peer,
     this.receivedAtStart = 0,
     this.uploadedAtStart = 0,
+    this.tryingBackup = false,
   });
 
   final StreamStage stage;
@@ -60,6 +61,9 @@ class StreamStatus {
   /// While [StreamStage.switching]: the torrent tried next, and when.
   final TorrentCandidate? next;
   final DateTime? retryAt;
+
+  /// The torrent is slow to start, so another is being tried beside it.
+  final bool tryingBackup;
 
   /// The downloaded file playing instead of a torrent.
   final String? localFile;
@@ -128,6 +132,7 @@ class StreamStatus {
     String? problem,
     TorrentResolution? options,
     Set<String>? failed,
+    bool? tryingBackup,
   }) {
     final resolved = stage ?? this.stage;
     return StreamStatus(
@@ -144,6 +149,7 @@ class StreamStatus {
       peer: peer,
       receivedAtStart: receivedAtStart ?? this.receivedAtStart,
       uploadedAtStart: uploadedAtStart ?? this.uploadedAtStart,
+      tryingBackup: tryingBackup ?? this.tryingBackup,
     );
   }
 

@@ -4,11 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../shared/theme/theme.dart';
 import '../../player/session.dart';
 import '../shared/player_view.dart';
+import '../shared/search_focus.dart';
 import '../shared/title_route.dart';
 import 'back_gesture.dart';
+import 'focus_return.dart';
 import 'motion.dart';
 import 'bottom_nav.dart';
 import 'page_stack.dart';
+import 'search_shortcuts.dart';
 import 'side_nav.dart';
 import 'inert.dart';
 import 'selection/selection.dart';
@@ -40,6 +43,11 @@ class AppDestinationNotifier extends Notifier<AppDestination> {
   /// Shows [destination], closing any page opened over the current one,
   /// even when it is already shown.
   void go(AppDestination destination) {
+    if (destination == AppDestination.search &&
+        state == destination &&
+        ref.read(openRoutesProvider).isEmpty) {
+      ref.read(searchFocusProvider.notifier).request();
+    }
     ref.read(openRoutesProvider.notifier).closeAll();
     state = destination;
   }
@@ -87,14 +95,17 @@ class AppShell extends ConsumerWidget {
     final content = Stack(
       fit: StackFit.expand,
       children: [
-        Inert(
-          inert: opened != null,
-          child: FadePageStack(
-            index: current.index,
-            children: [
-              for (final d in AppDestination.values)
-                pages[d] ?? const SizedBox.shrink(),
-            ],
+        FocusReturn(
+          covered: opened != null,
+          child: Inert(
+            inert: opened != null,
+            child: FadePageStack(
+              index: current.index,
+              children: [
+                for (final d in AppDestination.values)
+                  pages[d] ?? const SizedBox.shrink(),
+              ],
+            ),
           ),
         ),
         _RouteLayer(
@@ -128,7 +139,7 @@ class AppShell extends ConsumerWidget {
     // Desktop inputs (Escape, mouse back, a trackpad swipe) arrive as the
     // same pop as Android's Back, so the PopScope below decides for all.
     final body = BackGesture(enabled: !canPop && !playing, child: content);
-    return PopScope(
+    final shell = PopScope(
       canPop: canPop,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop || playing || selecting || pageBack) return;
@@ -192,6 +203,7 @@ class AppShell extends ConsumerWidget {
         ),
       ),
     );
+    return SearchShortcuts(enabled: !playing, child: shell);
   }
 }
 

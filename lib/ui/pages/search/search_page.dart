@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../search/notifier.dart';
+import '../../../search/recent.dart';
 import '../../components/adaptive_sheet.dart';
 import '../../components/app_shell.dart';
-import '../../components/buttons.dart';
 import '../../components/content_column.dart';
-import '../../components/inputs.dart';
 import '../../components/motion.dart';
+import '../../shared/search_focus.dart';
 import '../../shared/theme/theme.dart';
 import 'active_filters.dart';
+import 'people_row.dart';
+import 'recent_searches.dart';
+import 'search_field.dart';
 import 'search_filter_sheet.dart';
 import 'search_filters.dart';
 import 'search_results.dart';
@@ -17,8 +21,9 @@ import 'search_toolbar.dart';
 import '../../shared/layout/adaptive.dart';
 
 /// IMDb catalog search: a title field, collapsible filters summarised as
-/// removable chips, ordering, and an endlessly scrolling poster grid. With
-/// no term it browses the most popular movies and series.
+/// removable chips, ordering, people the name fits, and an endlessly
+/// scrolling poster grid. With no term it offers recent searches and browses
+/// the most popular movies and series.
 class SearchPage extends ConsumerStatefulWidget {
   const SearchPage({super.key});
 
@@ -41,6 +46,12 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     super.initState();
     _scroll.addListener(_maybeLoadMore);
     _term.addListener(() => setState(() {}));
+    // The destination changed before this page was first built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_here) return;
+      final asked = ref.read(searchFocusProvider) > 0;
+      if (asked || context.input.canHover) _focusTerm();
+    });
   }
 
   @override
@@ -49,6 +60,36 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     _term.dispose();
     _termFocus.dispose();
     super.dispose();
+  }
+
+  bool get _here => ref.read(appDestinationProvider) == AppDestination.search;
+
+  /// Ready to type, with what was searched selected so typing replaces it.
+  void _focusTerm() {
+    if (_termFocus.hasFocus) {
+      // Focus alone will not bring back a keyboard closed with Back.
+      SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+    }
+    _termFocus.requestFocus();
+    _term.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _term.text.length,
+    );
+  }
+
+  void _toTop() {
+    if (_scroll.hasClients && _scroll.offset > 0) _scroll.jumpTo(0);
+  }
+
+  void _submit(String term) {
+    ref.read(searchProvider.notifier).submit();
+    ref.read(recentSearchesProvider.notifier).add(term);
+  }
+
+  void _toggleFilters() {
+    // A bound still being typed applies when its field loses focus.
+    if (_filtersOpen) FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _filtersOpen = !_filtersOpen);
   }
 
   void _maybeLoadMore() {
@@ -71,13 +112,27 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     if (!_visited && !here) return const SizedBox.shrink();
     _visited = true;
     ref.listen(appDestinationProvider, (_, next) {
+      if (next != AppDestination.search) return;
+      ref
+          .read(searchProvider.notifier)
+          .resume(atTop: !_scroll.hasClients || _scroll.offset <= 0);
       // Focusing would raise a touch keyboard over the results.
-      if (next == AppDestination.search && context.input.canHover) {
-        // After the page stack stops excluding this page from focus.
-        WidgetsBinding.instance.addPostFrameCallback(
-          (_) => _termFocus.requestFocus(),
-        );
-      }
+      if (!context.input.canHover) return;
+      // After the page stack stops excluding this page from focus.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _here) _focusTerm();
+      });
+    });
+    ref.listen(searchFocusProvider, (_, _) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_here) return;
+        _toTop();
+        _focusTerm();
+      });
+    });
+    // New results are read from the top.
+    ref.listen(searchProvider.select((s) => s.results.loading), (_, loading) {
+      if (loading) _toTop();
     });
     // Set elsewhere, e.g. a genre opened from a title.
     ref.listen(searchProvider.select((s) => s.query.term), (_, term) {
@@ -103,6 +158,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           controller: _scroll,
           child: CustomScrollView(
             controller: _scroll,
+            keyboardDismissBehavior: context.input.isTouch
+                ? ScrollViewKeyboardDismissBehavior.onDrag
+                : ScrollViewKeyboardDismissBehavior.manual,
             slivers: [
               if (floatField)
                 SliverFloatingHeader(
@@ -145,44 +203,15 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     );
   }
 
-  /// The search field, with the Filters button beside it.
-  Widget _field({required bool sheetFilters}) {
-    final filterCount = ref.watch(
-      searchProvider.select((s) => s.query.filterCount),
-    );
-    return Row(
-      children: [
-        Expanded(
-          child: STextField(
-            controller: _term,
-            focusNode: _termFocus,
-            hint: 'Search movies and series',
-            semanticLabel: 'Search movies and series',
-            prefixIcon: Icons.search,
-            textInputAction: TextInputAction.search,
-            onChanged: ref.read(searchProvider.notifier).setTerm,
-            trailing: _term.text.isEmpty
-                ? null
-                : SIconButton(
-                    icon: Icons.close_rounded,
-                    tooltip: 'Clear search',
-                    onPressed: _clearTerm,
-                  ),
-          ),
-        ),
-        const SizedBox(width: Space.s8),
-        SButton(
-          label: filterCount == 0 ? 'Filters' : 'Filters · $filterCount',
-          icon: _filtersOpen && !sheetFilters
-              ? Icons.expand_less_rounded
-              : Icons.tune_rounded,
-          onPressed: sheetFilters
-              ? _showFilterSheet
-              : () => setState(() => _filtersOpen = !_filtersOpen),
-        ),
-      ],
-    );
-  }
+  Widget _field({required bool sheetFilters}) => SearchField(
+    controller: _term,
+    focusNode: _termFocus,
+    onSubmitted: _submit,
+    onClear: _clearTerm,
+    compact: sheetFilters,
+    filtersOpen: _filtersOpen && !sheetFilters,
+    onFilters: sheetFilters ? _showFilterSheet : _toggleFilters,
+  );
 
   void _showFilterSheet() => showAdaptiveSheet<void>(
     context,
@@ -217,6 +246,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           const SizedBox(height: Space.s16),
           const ActiveFilters(),
         ],
+        if (_term.text.isEmpty) const RecentSearchChips(),
+        const PeopleRow(),
         const SizedBox(height: Space.s24),
         const SearchToolbar(),
       ],

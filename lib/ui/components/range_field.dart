@@ -13,7 +13,8 @@ String formatBound(num v) =>
 
 /// Paired minimum and maximum inputs for an optional numeric filter. Typing
 /// commits once it pauses, so each keystroke does not start a search;
-/// submitting or leaving a field commits at once.
+/// submitting or leaving a field commits at once. Reversed bounds wait for
+/// that, since "90 to 1" may be on its way to "90 to 120".
 class RangeField<T extends num> extends StatefulWidget {
   const RangeField({
     super.key,
@@ -85,7 +86,10 @@ class _RangeFieldState<T extends num> extends State<RangeField<T>> {
 
   void _schedule(String _) {
     _timer?.cancel();
-    _timer = Timer(_pause, _commit);
+    _timer = Timer(_pause, () {
+      final min = widget.parse(_min.text), max = widget.parse(_max.text);
+      if (min == null || max == null || min <= max) _commit();
+    });
   }
 
   void _commit() {

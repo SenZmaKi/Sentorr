@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../imdb/models.dart';
+import '../../../search/models.dart' show SearchQuery;
 import '../../../search/notifier.dart';
+import '../../../search/recent.dart';
 import '../../components/buttons.dart';
 import '../../components/cards/card_parts.dart';
 import '../../components/cards/card_skeleton.dart';
@@ -12,11 +15,12 @@ import '../../components/load_error.dart';
 import '../../components/motion.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
+import '../../shared/title_format.dart';
 import '../../shared/title_route.dart';
 import '../../shared/play_route.dart';
 
-/// Poster grid of results: skeletons while the first page loads, more
-/// skeletons while the next page loads, and plain-language empty and
+/// Poster grid of results: skeletons while the first search loads, the last
+/// results dimmed while a new one does, more skeletons while the next page loads, and plain-language empty and
 /// failure states in the same rhythm.
 /// Posters ripple in diagonally as results arrive, as the grid scrolls to
 /// them and as each further page loads; a new search plays it afresh.
@@ -37,10 +41,24 @@ class _SearchResultsState extends ConsumerState<SearchResults> {
           .pick(compact: 176.0, medium: 160.0, expanded: 176.0, large: 200.0);
   static const _gap = Space.s16;
 
+  /// A search worth offering again is one that led somewhere.
+  void _follow(void Function() open) {
+    ref
+        .read(recentSearchesProvider.notifier)
+        .add(ref.read(searchProvider).query.term);
+    open();
+  }
+
+  Widget _poster(ImdbTitle title) => titlePoster(
+    title,
+    onOpen: () => _follow(() => ref.openTitle(title)),
+    onPlay: () => _follow(() => ref.playOrPickUp(title)),
+  );
+
   @override
   Widget build(BuildContext context) {
     ref.listen(searchProvider.select((s) => s.results.loading), (_, loading) {
-      if (loading) _cascade.played.clear();
+      if (!loading) _cascade.played.clear();
     });
     final r = ref.watch(searchProvider.select((s) => s.results));
     final search = ref.read(searchProvider.notifier);
@@ -65,34 +83,34 @@ class _SearchResultsState extends ConsumerState<SearchResults> {
             .floor()
             .clamp(2, 12);
         final tile = (width - _gap * (columns - 1)) / columns;
-        final skeletons = r.loading
+        final skeletons = r.loading && r.items.isEmpty
             ? columns * 3
             : r.loadingMore
             ? columns
             : 0;
         return SliverMainAxisGroup(
           slivers: [
-            SliverGrid(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: columns,
-                crossAxisSpacing: _gap,
-                mainAxisSpacing: Space.s24,
-                mainAxisExtent: tile * 3 / 2 + PosterCard.textHeight(lines),
-              ),
-              delegate: SliverChildBuilderDelegate(
-                (context, i) => i < r.items.length
-                    ? _cascade.tile(
-                        key: r.items[i].id,
-                        index: i,
-                        columns: columns,
-                        child: titlePoster(
-                          r.items[i],
-                          onOpen: () => ref.openTitle(r.items[i]),
-                          onPlay: () => ref.playOrPickUp(r.items[i]),
-                        ),
-                      )
-                    : const CardSkeleton(aspectRatio: 2 / 3),
-                childCount: r.items.length + skeletons,
+            SliverAnimatedOpacity(
+              opacity: r.loading && r.items.isNotEmpty ? 0.5 : 1,
+              duration: reduceMotion(context) ? Duration.zero : Motion.panel,
+              sliver: SliverGrid(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  crossAxisSpacing: _gap,
+                  mainAxisSpacing: Space.s24,
+                  mainAxisExtent: tile * 3 / 2 + PosterCard.textHeight(lines),
+                ),
+                delegate: SliverChildBuilderDelegate(
+                  (context, i) => i < r.items.length
+                      ? _cascade.tile(
+                          key: r.items[i].id,
+                          index: i,
+                          columns: columns,
+                          child: _poster(r.items[i]),
+                        )
+                      : const CardSkeleton(aspectRatio: 2 / 3),
+                  childCount: r.items.length + skeletons,
+                ),
               ),
             ),
             if (r.error != null)
@@ -118,8 +136,8 @@ class _NoResults extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final filtered =
-        ref.watch(searchProvider.select((s) => s.query.filterCount)) > 0;
+    final q = ref.watch(searchProvider.select((s) => s.query));
+    final filtered = q.filterCount > 0;
     return Padding(
       padding: const EdgeInsets.only(top: Space.s64),
       child: Column(
@@ -133,7 +151,10 @@ class _NoResults extends ConsumerWidget {
           ),
           const SizedBox(height: Space.s4),
           Text(
-            filtered
+            q.wellRatedOnly
+                ? 'Sorting by rating lists titles with '
+                      '${groupedCount(SearchQuery.ratedVotes)} votes or more.'
+                : filtered
                 ? 'Try another spelling or fewer filters.'
                 : 'Try another spelling or a shorter title.',
             textAlign: TextAlign.center,

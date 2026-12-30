@@ -21,6 +21,10 @@ class AppPaths {
       File(path.join(rootDirectory.path, 'state', 'window.json'));
   File get githubStarPromptFile =>
       File(path.join(rootDirectory.path, 'state', 'github_star_prompt.json'));
+
+  /// What was searched for on this device; never synced or backed up.
+  File get recentSearchesFile =>
+      File(path.join(rootDirectory.path, 'state', 'recent_searches.json'));
   File get playbackRecoveryFile =>
       File(path.join(rootDirectory.path, 'state', 'playback.json'));
   File get watchHistoryFile =>

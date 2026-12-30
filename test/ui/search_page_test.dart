@@ -40,8 +40,9 @@ Future<ProviderContainer> _pump(WidgetTester tester, Size size) async {
 /// Opens the filters where they sit behind a toggle; wide layouts keep
 /// them open beside the grid.
 Future<void> _openFilters(WidgetTester tester) async {
-  if (find.text('Filters').evaluate().isEmpty) return;
-  await tester.tap(find.text('Filters'));
+  final button = find.bySemanticsLabel('Filters');
+  if (button.evaluate().isEmpty) return;
+  await tester.tap(button.first);
   await tester.pumpAndSettle();
 }
 
@@ -81,7 +82,9 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(container.read(searchProvider).query.genres, {'Drama'});
       // Wide layouts show the filters beside the grid, with no toggle.
-      if (name == 'compact') expect(find.text('Filters · 1'), findsOneWidget);
+      if (name == 'compact') {
+        expect(find.byTooltip('Filters · 1'), findsOneWidget);
+      }
 
       // Close the menu (and on compact the filters sheet), then remove the
       // filter through its chip.

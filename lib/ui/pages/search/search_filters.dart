@@ -58,7 +58,7 @@ class SearchFilters extends ConsumerWidget {
           labelOf: (k) => k.label,
           multiple: true,
           semanticLabel: 'Type',
-          placeholder: 'Movies and series',
+          placeholder: q.searched.isEmpty ? 'Movies and series' : 'Any',
           onSelected: (k) =>
               search.update((q) => q.copyWith(kinds: toggled(q.kinds, k))),
           onClear: () => search.update((q) => q.copyWith(kinds: const {})),
@@ -81,7 +81,12 @@ class SearchFilters extends ConsumerWidget {
         child: RangeField<int>(
           name: 'year',
           value: q.years,
-          parse: _clamped(int.tryParse, 1870, DateTime.now().year + 10),
+          // Shorter is a year still being typed.
+          parse: _clamped(
+            (text) => text.length < 4 ? null : int.tryParse(text),
+            1870,
+            DateTime.now().year + 10,
+          ),
           onChanged: (b) => search.update((q) => q.copyWith(years: b)),
         ),
       ),

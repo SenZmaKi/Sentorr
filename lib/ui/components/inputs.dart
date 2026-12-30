@@ -24,6 +24,7 @@ class STextField extends StatefulWidget {
     this.textInputAction,
     this.trailing,
     this.obscureText = false,
+    this.autocorrect = true,
   });
 
   final TextEditingController? controller;
@@ -50,6 +51,9 @@ class STextField extends StatefulWidget {
 
   /// Hides what is typed, e.g. a password.
   final bool obscureText;
+
+  /// Off for names a keyboard would "correct", e.g. titles.
+  final bool autocorrect;
 
   @override
   State<STextField> createState() => _STextFieldState();
@@ -137,6 +141,7 @@ class _STextFieldState extends State<STextField> {
                       inputFormatters: widget.inputFormatters,
                       textInputAction: widget.textInputAction,
                       obscureText: widget.obscureText,
+                      autocorrect: widget.autocorrect,
                       decoration: InputDecoration.collapsed(
                         hintText: widget.hint,
                         hintStyle: textStyle.copyWith(color: c.foregroundMuted),

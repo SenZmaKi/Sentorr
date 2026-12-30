@@ -275,6 +275,34 @@ void main() {
     ).search(TorrentQuery(title: movie.title, imdbId: 'tt1254207', year: 2008));
     expect(releases.single.infoHash, hash);
   });
+  test('YTS counts at its cap are marked as such', () async {
+    payload = {
+      'status': 'ok',
+      'data': {
+        'movies': [
+          {
+            'imdb_code': 'tt1254207',
+            'title': 'Big Buck Bunny',
+            'year': 2008,
+            'torrents': [
+              {'hash': hash, 'seeds': 100, 'size_bytes': 100},
+              {
+                'hash': hash.replaceFirst('0', '1'),
+                'seeds': 99,
+                'size_bytes': 9,
+              },
+            ],
+          },
+        ],
+      },
+    };
+    final releases = await YtsSource(dio)
+        .search(TorrentQuery(title: movie.title, imdbId: 'tt1254207'));
+    expect(releases.map((r) => r.seederCount), [
+      SeederCount.capped,
+      SeederCount.exact,
+    ]);
+  });
   test('source searches cap response size', () async {
     await PirateBaySource(dio).search(movie);
     expect(

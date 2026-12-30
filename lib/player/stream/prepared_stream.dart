@@ -33,6 +33,9 @@ class PendingStream {
   final cancel = CancelToken();
   late final Future<ParkedStream> ready;
   TorrentStreamSession? _session;
+
+  /// How the torrent is doing so far; null before its session opens.
+  TorrentStreamState? get progress => _session?.state;
   Future<void>? _closed;
 
   /// Runs once playback takes the session, e.g. to mark its kept torrent
@@ -127,14 +130,24 @@ class PreparedStreams {
   TorrentCandidate? candidateFor(String itemId) =>
       _pending?.item.id == itemId ? _pending?.candidate : null;
 
+  PendingStream? get pending => _pending;
+
+  /// Whether [pending] is still prepared, not taken, failed or replaced.
+  bool holds(PendingStream pending) => identical(_pending, pending);
+
+  void discard(PendingStream pending) {
+    if (holds(pending)) clear();
+  }
+
   void start(
     PlaybackItem item,
     TorrentCandidate candidate, {
     Duration lifetime = const Duration(minutes: 1),
   }) {
     final previous = _pending;
-    if (previous?.item.id == item.id &&
-        previous?.candidate.release.infoHash == candidate.release.infoHash) {
+    if (previous != null &&
+        previous.item.id == item.id &&
+        previous.candidate.release.infoHash == candidate.release.infoHash) {
       return;
     }
     clear();

@@ -12,6 +12,7 @@ extension _TorrentPlaybackFailures on TorrentPlayback {
     final s = status.value;
     if (s?.stage != StreamStage.switching) return;
     _switchTimer?.cancel();
+    _dropBackup();
     status.value = s!.copyWith(stage: StreamStage.failed);
   }
 
@@ -106,15 +107,18 @@ extension _TorrentPlaybackFailures on TorrentPlayback {
     }
     final next = candidate == null || engineFailed || storageFailed
         ? null
-        : s.options?.candidates
-              .where((c) => !failed.contains(c.release.infoHash))
-              .firstOrNull;
+        // A backup already under way has a head start on the rest.
+        : _backup?.candidate ??
+              s.options?.candidates
+                  .where((c) => !failed.contains(c.release.infoHash))
+                  .firstOrNull;
     if (next == null || _autoSwitches >= TorrentPlayback.maxAutoSwitches) {
       _log.info(
         next == null
             ? 'No untried torrents left for $item'
             : 'Automatic switches spent; waiting for the viewer',
       );
+      _dropBackup();
       status.value = stopped;
       return;
     }

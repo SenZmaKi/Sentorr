@@ -169,7 +169,16 @@ extension _TorrentPlaybackSources on TorrentPlayback {
           return _offerCompromise(generation, item, candidate, concern, found);
         }
       }
-      await _stream(generation, item, candidate, resume: start);
+      // Picking something other than the best match is a deliberate choice.
+      final best = found?.best?.release.infoHash;
+      await _stream(
+        generation,
+        item,
+        candidate,
+        resume: start,
+        race:
+            torrent == null || best == null || best == torrent.release.infoHash,
+      );
     } catch (error, stack) {
       // A torrent handed in without alternatives, e.g. one saved for
       // resuming, falls back to a search.
@@ -220,6 +229,7 @@ extension _TorrentPlaybackSources on TorrentPlayback {
     TorrentCandidate candidate, {
     TorrentResolution? options,
     Duration? resume,
+    bool race = true,
   }) async {
     _peerRecovery = null;
     _fallbackOrigin = null;
@@ -238,7 +248,13 @@ extension _TorrentPlaybackSources on TorrentPlayback {
       failed: options == null ? previous?.failed ?? const {} : const {},
     );
     try {
-      await _stream(generation, item, candidate, resume: resume ?? _start);
+      await _stream(
+        generation,
+        item,
+        candidate,
+        resume: resume ?? _start,
+        race: race,
+      );
     } catch (error, stack) {
       _fail(generation, item, candidate, error, stack);
     }
@@ -257,6 +273,7 @@ extension _TorrentPlaybackSources on TorrentPlayback {
     return _switch(
       candidate,
       options: options,
+      race: false,
       resume: s?.stage == StreamStage.streaming && position > Duration.zero
           ? position
           : null,

@@ -115,6 +115,9 @@ String? streamLabel(StreamStatus? status) {
   if (status == null) return null;
   final peers = status.transfer.connectedPeers;
   final suffix = peers == 0 ? '' : ' · $peers ${peers == 1 ? 'peer' : 'peers'}';
+  if (status.tryingBackup && status.stage != StreamStage.failed) {
+    return 'Slow to start, trying another torrent too';
+  }
   return switch (status.stage) {
     StreamStage.reconnecting =>
       status.problem ?? 'Reconnecting to ${status.peer ?? "device"}',

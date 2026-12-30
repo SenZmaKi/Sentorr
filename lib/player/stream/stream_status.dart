@@ -44,6 +44,7 @@ class StreamStatus {
     this.peer,
     this.receivedAtStart = 0,
     this.uploadedAtStart = 0,
+    this.tryingBackup = false,
   });
 
   final StreamStage stage;
@@ -70,6 +71,9 @@ class StreamStatus {
   /// Waiting on a torrent that compromises on what the viewer asked for,
   /// rather than after one that failed.
   bool get compromising => stage == StreamStage.switching && failed.isEmpty;
+
+  /// The torrent is slow to start, so another is being tried beside it.
+  final bool tryingBackup;
 
   /// The downloaded file playing instead of a torrent.
   final String? localFile;
@@ -138,6 +142,7 @@ class StreamStatus {
     String? problem,
     TorrentResolution? options,
     Set<String>? failed,
+    bool? tryingBackup,
   }) {
     final resolved = stage ?? this.stage;
     return StreamStatus(
@@ -155,6 +160,7 @@ class StreamStatus {
       peer: peer,
       receivedAtStart: receivedAtStart ?? this.receivedAtStart,
       uploadedAtStart: uploadedAtStart ?? this.uploadedAtStart,
+      tryingBackup: tryingBackup ?? this.tryingBackup,
     );
   }
 

@@ -63,6 +63,7 @@ extension _TorrentPlaybackLoading on TorrentPlayback {
     TorrentCandidate candidate, {
     Duration? resume,
     int? fileIndex,
+    bool race = false,
   }) async {
     _update(
       generation,
@@ -74,6 +75,7 @@ extension _TorrentPlaybackLoading on TorrentPlayback {
     // Observe early errors now, then propagate them when media is opened.
     unawaited(rendererReady.then<void>((_) {}, onError: (Object _) {}));
     final pending = prepared?.take(item.id, candidate.release.infoHash);
+    if (race) _watchStart(generation, item, candidate, resume);
     if (pending != null) {
       _pendingPreparation = pending;
       try {

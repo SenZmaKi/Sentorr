@@ -12,6 +12,7 @@ extension _EnqueueDownload on DownloadPlanner {
     TorrentStorage storage = TorrentStorage.temporary,
     int? fileIndex,
     bool reuse = false,
+    bool checkDisk = true,
   }) async {
     cancel?.throwIfCancellationRequested();
     if (cancel == null &&
@@ -106,7 +107,7 @@ extension _EnqueueDownload on DownloadPlanner {
             file.length,
             origin,
             cancel: cancel,
-            root: p.dirname(layout.directory),
+            root: checkDisk ? p.dirname(layout.directory) : null,
             // What a stream already fetched moves over with it.
             has: engine.torrent(hash)?.bytesOf(file.index) ?? 0,
           ),

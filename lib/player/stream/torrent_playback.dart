@@ -18,6 +18,7 @@ import '../../torrents/resolution_models.dart';
 import '../models.dart';
 import '../peer_recovery.dart';
 import '../../sync/shared_streams.dart';
+import 'backup_stream.dart';
 import 'cleanup_queue.dart';
 import 'download_ahead.dart';
 import 'file_choice.dart';
@@ -33,6 +34,7 @@ import 'subtitle_files.dart';
 
 export 'stream_status.dart';
 
+part 'torrent_playback_backup.dart';
 part 'torrent_playback_lifecycle.dart';
 part 'torrent_playback_loading.dart';
 part 'torrent_playback_failures.dart';
@@ -67,6 +69,7 @@ class TorrentPlayback {
     ParkedStreams? parked,
     this.prepared,
     this.share,
+    this.backupGrace = BackupStream.defaultGrace,
     StreamingSettings Function()? bufferSettings,
     void Function(ItemPlaybackPreferences Function(ItemPlaybackPreferences))?
     saveSelection,
@@ -160,6 +163,10 @@ class TorrentPlayback {
   final void Function(SharedStream)? share;
   PendingStream? _pendingPreparation;
 
+  /// How long a torrent may take to start before another is tried too.
+  final Duration backupGrace;
+  BackupStream? _backup;
+
   /// The item's download, played or shared before any search.
   final OfflineLookup offline;
   final CachedLookup cached;
@@ -250,6 +257,7 @@ class TorrentPlayback {
     _lastPosition = start;
     _peerSeekTarget = null;
     _fallbackOrigin = null;
+    _dropBackup();
     final generation = await _begin();
     if (generation == null) return;
     _item = item;
@@ -313,6 +321,7 @@ class TorrentPlayback {
     _generation++;
     _errors.dispose();
     _switchTimer?.cancel();
+    _dropBackup();
     audio.dispose();
     subtitles.dispose();
     status.dispose();

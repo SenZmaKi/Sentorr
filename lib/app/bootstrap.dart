@@ -39,6 +39,7 @@ import '../lists/repository.dart';
 import '../lists/seed.dart';
 import '../library/budget.dart';
 import '../library/download_alerts.dart';
+import '../library/download_stalls.dart';
 import '../library/integrity_audit.dart';
 import '../library/subtitles.dart';
 import '../library/notifier.dart';
@@ -328,6 +329,7 @@ class AppRuntime with WidgetsBindingObserver {
         );
       }
       container.read(downloadAlertsProvider).start();
+      container.read(downloadStallsProvider).start();
       if (Platform.isAndroid) {
         container
             .read(downloadServiceProvider)

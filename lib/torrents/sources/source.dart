@@ -30,20 +30,24 @@ abstract interface class DiagnosticTorrentSource implements TorrentSource {
 }
 
 final _log = Logger('sentorr.torrents.sources');
-final _freshnessKey = Object();
+final _activityKey = Object();
 
-/// Whether one source search was answered from an offline cache fallback,
-/// which may be older than the search cache's freshness window.
-class SourceFreshness {
+/// What one source search has been doing on the network.
+class SourceActivity {
+  /// Answered from an offline cache fallback, which may be older than the
+  /// search cache's freshness window.
   bool stale = false;
+
+  /// Runs while a request is out, timing the current one.
+  final waiting = Stopwatch();
+  void Function()? onRequest;
 }
 
-/// Runs [search] noting in [freshness] whether any of its source responses
-/// was a stale cached answer served offline.
-Future<T> trackFreshness<T>(
-  SourceFreshness freshness,
+/// Runs [search] noting in [activity] what its source requests do.
+Future<T> trackActivity<T>(
+  SourceActivity activity,
   Future<T> Function() search,
-) => runZoned(search, zoneValues: {_freshnessKey: freshness});
+) => runZoned(search, zoneValues: {_activityKey: activity});
 
 /// Uses the app transport's bounded rate-limit retry and concurrency controls.
 /// Results are cached briefly when [isResult] recognizes them, so error
@@ -67,6 +71,10 @@ class SourceClient {
   }) async {
     final request = CancelToken();
     final link = linkCancel(cancelToken, request);
+    final activity = Zone.current[_activityKey] as SourceActivity?;
+    activity?.waiting.reset();
+    activity?.waiting.start();
+    activity?.onRequest?.call();
     try {
       return await _get(uri, request, html: html, isResult: isResult).timeout(
         deadline,
@@ -75,6 +83,7 @@ class SourceClient {
         ),
       );
     } finally {
+      activity?.waiting.stop();
       link.detach();
       request.cancel('Source request finished');
     }
@@ -108,7 +117,7 @@ class SourceClient {
     }
     if (isOfflineFallback(response)) {
       _log.info('${uri.host} unreachable; using its stale cached results');
-      (Zone.current[_freshnessKey] as SourceFreshness?)?.stale = true;
+      (Zone.current[_activityKey] as SourceActivity?)?.stale = true;
     }
     if (html) return response.data;
     try {

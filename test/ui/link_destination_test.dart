@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sentorr/ui/pages/title/episode_destination.dart';
+import 'package:sentorr/ui/components/link_destination.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
 
 void main() {
@@ -17,7 +17,7 @@ void main() {
                 child: Column(
                   children: [
                     const SizedBox(height: 1200),
-                    const EpisodeDestination(
+                    const LinkDestination(
                       child: SizedBox(height: 100, width: 300),
                     ),
                     const SizedBox(height: 1200),
@@ -33,7 +33,7 @@ void main() {
           (tester
                       .widget<DecoratedBox>(
                         find.descendant(
-                          of: find.byType(EpisodeDestination),
+                          of: find.byType(LinkDestination),
                           matching: find.byType(DecoratedBox),
                         ),
                       )
@@ -43,13 +43,13 @@ void main() {
               .top
               .color
               .a;
-      final rect = tester.getRect(find.byType(EpisodeDestination));
+      final rect = tester.getRect(find.byType(LinkDestination));
       expect(rect.top, greaterThanOrEqualTo(0));
       expect(rect.bottom, lessThanOrEqualTo(600));
       expect(opacity(), 1);
       await tester.pump(const Duration(milliseconds: 800));
       expect(opacity(), 1);
-      await tester.pump(Motion.episodeHighlight);
+      await tester.pump(Motion.linkHighlight);
       expect(opacity(), 0);
     },
   );

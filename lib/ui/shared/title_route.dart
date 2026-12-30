@@ -7,16 +7,22 @@ sealed class OpenRoute {
   const OpenRoute();
 }
 
+/// A part of a title page a link can land on.
+enum TitleSection { episodes, collection }
+
 /// One open title page. [season] preselects a series season, e.g. when it
 /// was opened from one of its episodes.
 class TitleRoute extends OpenRoute {
-  const TitleRoute(this.title, {this.season, this.episodeId});
+  const TitleRoute(this.title, {this.season, this.episodeId, this.section});
 
   final ImdbTitle title;
   final int? season;
 
   /// Episode to reveal and briefly highlight within the chosen season.
   final String? episodeId;
+
+  /// Section to scroll to; an [episodeId] scrolls to its own row instead.
+  final TitleSection? section;
 }
 
 /// One open person page, from what a credit already knows about them so
@@ -39,12 +45,23 @@ class OpenRoutesNotifier extends Notifier<List<OpenRoute>> {
   @override
   List<OpenRoute> build() => const [];
 
-  void open(ImdbTitle title, {int? season, String? episodeId}) {
-    if (state.lastOrNull case TitleRoute(title: ImdbTitle(:final id))
-        when id == title.id && season == null && episodeId == null) {
-      return;
-    }
-    state = [...state, TitleRoute(title, season: season, episodeId: episodeId)];
+  /// A link into the title already open moves it there, rather than
+  /// leaving a second copy for Back to return to.
+  void open(
+    ImdbTitle title, {
+    int? season,
+    String? episodeId,
+    TitleSection? section,
+  }) {
+    final here = switch (state.lastOrNull) {
+      TitleRoute(title: ImdbTitle(:final id)) => id == title.id,
+      _ => false,
+    };
+    if (here && season == null && episodeId == null && section == null) return;
+    state = [
+      ...here ? state.sublist(0, state.length - 1) : state,
+      TitleRoute(title, season: season, episodeId: episodeId, section: section),
+    ];
   }
 
   void openPerson(ImdbPerson person) {
@@ -65,9 +82,14 @@ class OpenRoutesNotifier extends Notifier<List<OpenRoute>> {
 }
 
 extension OpenTitle on WidgetRef {
-  void openTitle(ImdbTitle title, {int? season, String? episodeId}) =>
+  void openTitle(
+    ImdbTitle title, {
+    int? season,
+    String? episodeId,
+    TitleSection? section,
+  }) =>
       read(openRoutesProvider.notifier)
-          .open(title, season: season, episodeId: episodeId);
+          .open(title, season: season, episodeId: episodeId, section: section);
 
   void openPerson(ImdbPerson person) =>
       read(openRoutesProvider.notifier).openPerson(person);

@@ -146,6 +146,7 @@ class SettingsTile extends StatelessWidget implements SettingsSearchable {
     required this.title,
     this.subtitle,
     this.subtitleContent,
+    this.titleLink,
     this.keywords = '',
     this.trailing,
     this.below,
@@ -159,6 +160,9 @@ class SettingsTile extends StatelessWidget implements SettingsSearchable {
   final String title;
   final String? subtitle;
   final Widget? subtitleContent;
+
+  /// Shown for [title] when the row is about something to open.
+  final Widget? titleLink;
   final String keywords;
   final Widget? trailing;
 
@@ -181,7 +185,11 @@ class SettingsTile extends StatelessWidget implements SettingsSearchable {
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: context.type.label.copyWith(color: c.foreground)),
+        titleLink ??
+            Text(
+              title,
+              style: context.type.label.copyWith(color: c.foreground),
+            ),
         if (subtitleContent != null)
           DefaultTextStyle(
             style: context.type.bodySmall.copyWith(

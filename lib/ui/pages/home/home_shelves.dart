@@ -12,6 +12,8 @@ import '../../components/cards/poster_card.dart';
 import '../../components/cards/title_poster.dart';
 import '../../components/list_badge.dart';
 import '../../components/title_artwork.dart';
+import '../../components/title_link.dart';
+import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import '../../shared/title_route.dart';
 import '../../shared/play_route.dart';
@@ -120,7 +122,17 @@ class MoreLikeShelf extends ConsumerWidget {
     return AsyncShelf<ImdbTitle>(
       icon: Icons.auto_awesome_outlined,
       title: 'More like ${seed.title}',
-      subtitle: 'Because you watched it recently',
+      subtitleLink: TitleLink(
+        title: seed,
+        child: Text(
+          'Because you watched ${seed.title}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: context.type.bodySmall.copyWith(
+            color: context.colors.foregroundMuted,
+          ),
+        ),
+      ),
       items: ref.watch(moreLikeProvider),
       spec: HomeLayout.of(context).poster,
       onRetry: () => ref.invalidate(moreLikeProvider),

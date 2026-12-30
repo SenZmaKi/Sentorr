@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../library/download_place.dart';
 import '../../library/models.dart';
 import '../../library/notifier.dart';
 import '../../sync/elsewhere.dart';
 import '../../sync/payload.dart';
+import '../pages/downloads/downloads_tabs.dart';
 import '../shared/download_actions.dart';
 import '../shared/theme/theme.dart';
-import 'app_shell.dart';
 import 'cards/card_parts.dart';
 import 'download_button.dart';
 import 'menu.dart';
@@ -80,8 +81,7 @@ class ElsewhereButton extends ConsumerWidget {
       labelled: labelled,
       onTap: onTap,
     );
-    void showDownloads() =>
-        ref.read(appDestinationProvider.notifier).go(AppDestination.downloads);
+    void showDownloads() => ref.showDownloads(DownloadedItem(e.item.id));
     if (!menu) {
       return trigger(e.finished ? () => ref.playElsewhere(e) : showDownloads);
     }

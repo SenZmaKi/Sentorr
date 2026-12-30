@@ -4,19 +4,30 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../library/models.dart';
 import '../../library/notifier.dart';
 import '../../library/pending_downloads.dart';
+import '../../library/torrent_changes.dart';
 import '../shared/download_actions.dart';
 import '../shared/verify_download.dart';
 import 'menu.dart';
 
 /// What a started download's button offers in [state]: [pending] while it
-/// is not queued yet, [removal] while its file is on its way out.
+/// is not queued yet, [removal] while its file is on its way out, [change]
+/// while it moves to another torrent.
 List<MenuAction> downloadMenu(
   BuildContext context,
   WidgetRef ref,
   OfflineState state, {
   PendingRemoval? removal,
   PendingDownload? pending,
+  TorrentChange? change,
 }) => switch (state) {
+  Downloading() || DownloadFailed() when change != null => [
+    if (change.cancel case final cancel?)
+      MenuAction(
+        'Keep current torrent',
+        icon: Icons.undo_rounded,
+        onPressed: cancel,
+      ),
+  ],
   Planning() => [
     if (pending != null)
       MenuAction(
@@ -47,6 +58,12 @@ List<MenuAction> downloadMenu(
         'Pause download',
         icon: Icons.pause_rounded,
         onPressed: () => ref.pauseDownload(entry),
+      ),
+    if (entry.origin != LibraryOrigin.smart)
+      MenuAction(
+        'Change torrent',
+        icon: Icons.swap_horiz_rounded,
+        onPressed: () => ref.changeTorrent(context, entry),
       ),
     ..._keep(ref, entry),
     MenuAction(
@@ -89,18 +106,17 @@ List<MenuAction> downloadMenu(
         onPressed: () => ref.deleteDownload(context, entry),
       ),
   ],
-  DownloadFailed(:final entry, :final resumable, :final partialBytes) => [
+  DownloadFailed(:final entry, :final resumable) => [
     MenuAction(
       'Try again',
       icon: Icons.refresh_rounded,
       onPressed: () => ref.retryDownload(context, entry),
     ),
-    if (resumable)
+    if (resumable && entry.origin != LibraryOrigin.smart)
       MenuAction(
-        'Choose another torrent',
-        icon: Icons.manage_search_rounded,
-        onPressed: () =>
-            ref.replaceDownload(context, entry, partialBytes: partialBytes),
+        'Change torrent',
+        icon: Icons.swap_horiz_rounded,
+        onPressed: () => ref.changeTorrent(context, entry),
       ),
     MenuAction(
       'Remove',

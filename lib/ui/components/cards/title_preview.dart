@@ -70,6 +70,7 @@ class EpisodePreview extends StatelessWidget {
     required this.episode,
     required this.artwork,
     required this.onOpen,
+    this.onOpenSeries,
     this.onPlay,
   });
 
@@ -77,6 +78,9 @@ class EpisodePreview extends StatelessWidget {
   final ImdbEpisode episode;
   final Widget artwork;
   final VoidCallback onOpen;
+
+  /// Opens the series the episode is named under; null on its own page.
+  final VoidCallback? onOpenSeries;
   final VoidCallback? onPlay;
 
   @override
@@ -85,6 +89,7 @@ class EpisodePreview extends StatelessWidget {
     final aired = episode.releaseDate?.dateTime;
     return PreviewCard(
       eyebrow: series.title,
+      onEyebrow: onOpenSeries,
       title: e.title,
       badge: episodeCode(episode.seasonNumber, episode.episodeNumber),
       rating: e.rating?.toStringAsFixed(1),

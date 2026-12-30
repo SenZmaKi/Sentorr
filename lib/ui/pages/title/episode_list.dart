@@ -18,7 +18,7 @@ import '../../components/title_artwork.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import '../../shared/play_route.dart';
-import 'episode_destination.dart';
+import '../../components/link_destination.dart';
 import 'row_columns.dart';
 
 class EpisodeList extends ConsumerWidget {
@@ -60,7 +60,7 @@ class EpisodeList extends ConsumerWidget {
       rows: (compact) => [
         for (final e in state.items)
           if (e.title.id == episodeId)
-            EpisodeDestination(
+            LinkDestination(
               key: ValueKey('episode-destination-${e.title.id}'),
               child: _row(ref, e, compact: compact),
             )
@@ -103,6 +103,7 @@ class EpisodeList extends ConsumerWidget {
       builder: (context, ref, _) => EpisodeRow(
         code: code,
         name: e.title,
+        selectionId: e.id,
         compact: compact,
         meta: [
           if (aired != null)
@@ -138,15 +139,31 @@ class EpisodeList extends ConsumerWidget {
             : DownloadButton(
                 item: PlaybackItem.episode(series, episode, season: season),
               ),
-        preview: (_) => EpisodePreview(
-          series: series,
-          episode: episode,
-          artwork: still,
-          onPlay: play,
-          // Upcoming episodes have nothing to open; the card stays inert.
-          onOpen: play ?? () {},
-        ),
+        preview: (_) => episodeCard(ref, series, episode, season),
       ),
     );
   }
+}
+
+/// [episode]'s card, shown over its row or in a sheet.
+Widget episodeCard(
+  WidgetRef ref,
+  ImdbTitle series,
+  ImdbEpisode episode,
+  int season,
+) {
+  final aired = episode.releaseDate?.dateTime;
+  final VoidCallback? play = aired != null && aired.isAfter(DateTime.now())
+      ? null
+      : () => ref.playEpisode(series, episode, season: season);
+  return EpisodePreview(
+    series: series,
+    episode: episode,
+    artwork: episode.title.poster != null
+        ? TitleArtwork(image: episode.title.poster)
+        : TitleBackdrop(title: series),
+    onPlay: play,
+    // Upcoming episodes have nothing to open; the card stays inert.
+    onOpen: play ?? () {},
+  );
 }

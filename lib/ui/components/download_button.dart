@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../library/download_place.dart';
 import '../../library/models.dart';
 import '../../library/notifier.dart';
 import '../../library/pending_downloads.dart';
+import '../../library/torrent_changes.dart';
 import '../../player/models.dart';
 import '../../sync/elsewhere.dart';
+import '../pages/downloads/downloads_tabs.dart';
 import '../shared/download_actions.dart';
 import '../shared/theme/theme.dart';
-import 'app_shell.dart';
 import 'buttons.dart';
 import 'download_menu.dart';
 import 'elsewhere_button.dart';
@@ -71,6 +73,7 @@ class DownloadButton extends ConsumerWidget {
       state,
       removal: removal,
       pending: asked,
+      change: ref.watch(torrentChangesProvider.select((all) => all[item.id])),
     );
     Widget trigger(VoidCallback? onTap) => DownloadFace(
       glyph: look.glyph,
@@ -88,11 +91,8 @@ class DownloadButton extends ConsumerWidget {
       DownloadFailed(:final entry) when !menu => trigger(
         () => ref.retryDownload(context, entry),
       ),
-      _ when !menu => trigger(
-        () => ref
-            .read(appDestinationProvider.notifier)
-            .go(AppDestination.downloads),
-      ),
+      _ when !menu => trigger(() => ref.showDownloads(DownloadedItem(item.id))),
+      _ when actions.isEmpty => trigger(null),
       _ => ActionMenu(
         actions: actions,
         builder: (context, menu) =>

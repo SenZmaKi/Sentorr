@@ -8,6 +8,7 @@ import '../../../sync/elsewhere.dart';
 import '../../components/cards/card_parts.dart';
 import '../../components/cards/episode_card.dart';
 import '../../components/title_artwork.dart';
+import '../../components/title_link.dart';
 import '../../shared/download_actions.dart';
 import '../../shared/play_route.dart';
 import '../../shared/title_format.dart';
@@ -76,7 +77,15 @@ EpisodeCard _card(
     code: series == null
         ? yearLabel(item.title)
         : episodeCode(item.season, item.episode),
+    seriesLink: series == null
+        ? null
+        : TitleLink(
+            title: series,
+            season: item.season,
+            child: CardEyebrow(series.title),
+          ),
     name: item.name,
+    nameLink: TitleLink.item(item, child: CardTitle(item.name, large: true)),
     meta: [fact],
     duration: item.runtime == null ? null : stampLabel(item.runtime!),
     plot: item.title.plot,

@@ -118,7 +118,13 @@ class ReleaseAlerts {
     final shown = await _ref
         .read(notificationServiceProvider)
         .showNewEpisode(
-          seriesId: followed.id,
+          target: SeriesTarget(
+            followed.id,
+            title: update.series.title,
+            season: next.season,
+            // Several are told about as one, so their season's list opens.
+            episodeId: count == 1 ? news.next.episode.title.id : null,
+          ),
           title: count == 1
               ? '${update.series.title}: new episode'
               : '${update.series.title}: new episodes',

@@ -64,6 +64,12 @@ class _SeasonCard extends ConsumerWidget {
       ),
       code: 'New season',
       name: 'Season ${u.season}',
+      nameLink: TitleLink(
+        title: u.series,
+        season: u.season,
+        section: TitleSection.episodes,
+        child: CardTitle('Season ${u.season}', large: true),
+      ),
       meta: [
         MetaItem(
           'Premiered ${relativeDay(release.next.aired)}',
@@ -74,7 +80,11 @@ class _SeasonCard extends ConsumerWidget {
       onTap: play,
       preview: (_) => TitlePreview(
         title: u.series,
-        onOpen: () => ref.openTitle(u.series, season: u.season),
+        onOpen: () => ref.openTitle(
+          u.series,
+          season: u.season,
+          section: TitleSection.episodes,
+        ),
         onPlay: play,
         playLabel: 'Play season ${u.season}',
       ),
@@ -135,7 +145,9 @@ class _EpisodeCard extends ConsumerWidget {
         series: series,
         episode: episode,
         artwork: still,
-        onOpen: () => ref.openTitle(series, season: number.season),
+        onOpen: () =>
+            ref.openTitle(series, season: number.season, episodeId: e.id),
+        onOpenSeries: () => ref.openTitle(series, season: number.season),
         onPlay: play,
       ),
     );

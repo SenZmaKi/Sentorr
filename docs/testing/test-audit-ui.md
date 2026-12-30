@@ -27,7 +27,7 @@ including explicitly skipped benchmarks. Tool/native exceptions are noted.
 | [test/ui/downloaded_track_test.dart](../../test/ui/downloaded_track_test.dart) | 8 | Rework Q3 | Keep gap mapping, bounded painting and pixel comparisons in both palettes/styles; rename first test to shared DownloadedTrack behavior since it mounts one instance. |
 | [test/ui/downloads_test.dart](../../test/ui/downloads_test.dart) | 18 | Keep | Real page contains season controls, review policy, queue states and long labels; shared shell's omitted Downloads page does not cover it. |
 | [test/ui/elsewhere_test.dart](../../test/ui/elsewhere_test.dart) | 7 | Keep | Finished/partial peer state, local precedence, copy actions and title-to-Downloads routing have distinct consumers. |
-| [test/ui/episode_destination_test.dart](../../test/ui/episode_destination_test.dart) | 1 | Keep | Reduced-motion reveal checks visible row bounds and temporary steady highlight. |
+| [test/ui/link_destination_test.dart](../../test/ui/link_destination_test.dart) | 1 | Keep | Reduced-motion reveal checks visible row bounds and temporary steady highlight. |
 | [test/ui/episode_loading_test.dart](../../test/ui/episode_loading_test.dart) | 8 | Trim R7 | Keep normal/large text end-screen transitions once each and one up-next geometry case; retain queue failure and shelf anchoring cases. |
 | [test/ui/error_toasts_test.dart](../../test/ui/error_toasts_test.dart) | 1 | Keep | Report UI shows details, writes clipboard and dismisses the toast; report queue tests do not exercise UI wiring. |
 | [test/ui/featured_artwork_test.dart](../../test/ui/featured_artwork_test.dart) | 2 | Keep | Rapid outgoing-image replacement and adjacent/wraparound preloading protect separate image lifecycle behavior. |

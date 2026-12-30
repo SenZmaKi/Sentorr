@@ -74,6 +74,14 @@ Consider hover, focus, pressed, selected, disabled, loading and error states as
 part of a component. Loading should preserve context and avoid disruptive shifts.
 Selection and keyboard focus must remain distinct and visible.
 
+Rows that can be acted on together use `lib/ui/components/selection/`: a
+`SelectionHost` around the page, a `SelectionSource` naming what is selectable and
+its actions, and `SelectionItem` rows. Selecting always has a visible way in, taps
+toggle until it ends, and Back ends it before leaving the page. A selected row
+carries a check mark, never the edge and glyph of the one now playing. The action
+bar sits beneath the page's content rather than over it, offers only what applies
+to the selection, says how many when that is not all of it, and confirms once.
+
 Maintain readable contrast, keyboard access, accessible names and suitable touch
 targets. Status must remain understandable without color, and depth must never be
 the only interaction cue. Check relevant states in both modes and report what was

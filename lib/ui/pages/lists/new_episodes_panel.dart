@@ -13,15 +13,18 @@ import '../../../settings/notifier.dart';
 import '../../components/buttons.dart';
 import '../../components/list_button.dart';
 import '../../components/motion.dart';
+import '../../components/title_link.dart';
 import '../../components/toggle.dart';
 import '../../components/skeleton.dart';
 import '../../shared/theme/theme.dart';
 import '../../../lists/series_standing.dart';
 import '../../shared/standing_label.dart';
 import '../../shared/title_format.dart';
+import '../settings/settings_category.dart';
 import '../settings/settings_group.dart';
 import 'list_filter.dart';
 import 'new_releases_group.dart';
+import '../settings/settings_page.dart';
 
 /// "Season 2 done · Watched Yesterday", "On S2 E5 · Watched Today" or
 /// "Added Today"; before [standing] is known, the furthest episode reached.
@@ -93,6 +96,11 @@ class _NewEpisodesPanelState extends ConsumerState<NewEpisodesPanel> {
                 description:
                     'Checked as episodes air. Turn on notifications and '
                     'downloads for each; the defaults are in Settings',
+                trailing: SIconButton(
+                  icon: Icons.settings_outlined,
+                  tooltip: 'Download defaults in Settings',
+                  onPressed: () => ref.openSettings(SettingsCategory.downloads),
+                ),
                 children: [for (final s in shown) SeriesSwitches(s)],
               ),
             if (shownDone.isNotEmpty)
@@ -134,6 +142,13 @@ class SeriesSwitches extends ConsumerWidget {
     return SettingsTile(
       icon: Icons.live_tv_outlined,
       title: s.series.title,
+      titleLink: TitleLink(
+        title: s.series,
+        child: Text(
+          s.series.title,
+          style: context.type.label.copyWith(color: context.colors.foreground),
+        ),
+      ),
       subtitleContent: _StandingSubtitle(series: s),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,

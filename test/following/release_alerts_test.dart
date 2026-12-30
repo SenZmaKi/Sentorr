@@ -20,16 +20,18 @@ import '../support/fake_imdb.dart';
 
 class _Notifications extends NotificationService {
   final shown = <String>[];
+  final targets = <SeriesTarget>[];
   var permitted = true;
 
   @override
   Future<bool> showNewEpisode({
-    required String seriesId,
+    required SeriesTarget target,
     required String title,
     required String body,
   }) async {
     if (!permitted) return false;
-    shown.add('$seriesId $body');
+    shown.add('${target.seriesId} $body');
+    targets.add(target);
     return true;
   }
 }

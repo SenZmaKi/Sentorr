@@ -100,7 +100,18 @@ class ContinueWatchingShelf extends ConsumerWidget {
                   ),
                   child: MetaLine([MetaItem(entry.title.title)]),
                 )
-              : null,
+              : row.collection == null
+              ? null
+              : TitleLink(
+                  title: show,
+                  section: TitleSection.collection,
+                  child: MetaLine([
+                    MetaItem(
+                      'Next in ${row.collection}',
+                      icon: Icons.video_library_outlined,
+                    ),
+                  ]),
+                ),
           meta: [
             if (entry.isEpisode)
               MetaItem(entry.title.title)

@@ -5,6 +5,7 @@ import '../../../player/session.dart';
 import '../../../sync/continuity/notifier.dart';
 import '../../components/buttons.dart';
 import '../../components/surface.dart';
+import '../../components/title_link.dart';
 import '../../shared/theme/theme.dart';
 import 'home_layout.dart';
 
@@ -63,9 +64,12 @@ class ContinuityCard extends ConsumerWidget {
                           '${offer.session.playing ? 'Playing' : 'Paused'} on ${offer.deviceName}',
                           style: context.type.bodySmall,
                         ),
-                        Text(
-                          offer.session.media.item.label,
-                          style: context.type.subtitle,
+                        TitleLink.item(
+                          offer.session.media.item,
+                          child: Text(
+                            offer.session.media.item.label,
+                            style: context.type.subtitle,
+                          ),
                         ),
                         Text(
                           _clock(offer.session.position),

@@ -1,6 +1,10 @@
 part of 'planner.dart';
 
 extension _EnqueueDownload on DownloadPlanner {
+  /// Queues [item] from [candidate]. Right before it is, once nothing but
+  /// the queue can refuse it, [makeWay] clears what it replaces; by default
+  /// what a failed download left. [paused], asked after that, queues it
+  /// paused.
   Future<void> _enqueue(
     PlaybackItem item,
     TorrentCandidate candidate, {
@@ -13,6 +17,8 @@ extension _EnqueueDownload on DownloadPlanner {
     int? fileIndex,
     bool reuse = false,
     bool checkDisk = true,
+    Future<void> Function()? makeWay,
+    bool Function()? paused,
   }) async {
     cancel?.throwIfCancellationRequested();
     if (cancel == null &&
@@ -80,11 +86,7 @@ extension _EnqueueDownload on DownloadPlanner {
               episodeMapping: release.episodeMapping,
             );
       if (file == null) {
-        throw DownloadPlanException(
-          item.isEpisode
-              ? "This torrent doesn't contain the episode."
-              : "This torrent doesn't contain a playable video.",
-        );
+        throw DownloadPlanException(_lacks(item));
       }
       final layout = layoutFor(item, _rootFor(release), file.path);
       if (storage == TorrentStorage.cached &&
@@ -114,17 +116,22 @@ extension _EnqueueDownload on DownloadPlanner {
           cancel,
         );
         cancel?.throwIfCancellationRequested();
-        await _dropFailed(
-          item,
-          release,
-          file.index,
-          p.join(layout.directory, layout.name),
-        );
+        if (makeWay != null) {
+          await makeWay();
+        } else {
+          await _dropFailed(
+            item,
+            release,
+            file.index,
+            p.join(layout.directory, layout.name),
+          );
+        }
         cancel?.throwIfCancellationRequested();
         id = await _ref
             .read(downloadQueueProvider)
             .enqueue(
               cancelled: () => cancel?.isCancelled ?? false,
+              paused: paused?.call() ?? false,
               TorrentDownloadJob(
                 title: item.label,
                 batchId: item.series == null || item.season == null

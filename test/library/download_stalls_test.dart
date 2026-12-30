@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/app/services.dart';
@@ -8,12 +10,14 @@ import 'package:sentorr/downloads/torrents.dart';
 import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/library/download_stalls.dart';
 import 'package:sentorr/library/models.dart';
+import 'package:sentorr/library/torrent_changes.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/shared/net/online.dart';
 import 'package:torrent_stream/torrent_stream.dart';
 
 import '../support/fake_library.dart';
+import '../support/fake_search.dart';
 import '../support/fake_torrents.dart';
 
 class _Torrents implements DownloadTorrents {
@@ -77,6 +81,9 @@ void main() {
     }
   }
 
+  late ProviderContainer container;
+  late Future<void> changing;
+
   setUp(() {
     time = DateTime(2026);
     online = true;
@@ -84,8 +91,11 @@ void main() {
     during = null;
     queue = _Queue();
     asked = [];
-    final container = ProviderContainer(
+    container = ProviderContainer(
       overrides: [
+        changeTorrentProvider.overrideWithValue(
+          (entry, torrent, {required cancel, onCommit}) => changing,
+        ),
         downloadQueueProvider.overrideWithValue(queue),
         internetProbeProvider.overrideWithValue(() async => online),
         initialSettingsProvider.overrideWithValue(const AppSettings()),
@@ -138,6 +148,20 @@ void main() {
     download(status: DownloadStatus.queued);
     await pass(const Duration(minutes: 10));
     expect(asked, isEmpty);
+  });
+
+  test("one the viewer is moving to another torrent is left alone", () async {
+    final change = Completer<void>();
+    changing = change.future;
+    final moving = container
+        .read(torrentChangesProvider.notifier)
+        .change(entry, fakeCandidate(fakeRelease(2)));
+    await pass(const Duration(minutes: 5));
+    expect(asked, isEmpty);
+    change.complete();
+    await moving;
+    await pass(const Duration(minutes: 5));
+    expect(asked, hasLength(1));
   });
 
   test('being offline or asleep is not the torrent\'s fault', () async {

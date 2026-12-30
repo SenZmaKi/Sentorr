@@ -59,6 +59,22 @@ Future<void> deleteFinished(
   await library.removeEntries([entry]);
 }
 
+/// Deletes [entries], finished or not, without asking; none downloads on
+/// its own again. One replaced since stays, and one whose file is being
+/// read goes once it no longer is.
+Future<void> deleteEntries(
+  ProviderContainer container,
+  Iterable<LibraryEntry> entries,
+) async {
+  final library = container.read(libraryProvider.notifier);
+  final current = [
+    for (final e in entries)
+      if (e.sameFile(library.entry(e.id))) e,
+  ];
+  await Future.wait([for (final e in current) leaveOut(container, e)]);
+  await library.removeEntries(current);
+}
+
 /// Keeps [entry] from downloading on its own again, as the viewer removed
 /// it. Their own downloads never do.
 Future<void> leaveOut(ProviderContainer container, LibraryEntry entry) =>

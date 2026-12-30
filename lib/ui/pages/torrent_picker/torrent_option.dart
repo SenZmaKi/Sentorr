@@ -10,8 +10,9 @@ import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 
-/// Whether a torrent already ran for the item being picked for.
-enum OptionMark { none, playing, failed }
+/// Whether a torrent already ran for the item being picked for, or is the
+/// one its download is on.
+enum OptionMark { none, playing, failed, current }
 
 /// One torrent to choose, aligned by information: filename, then quality
 /// and what the name says about the video, then size, availability and
@@ -28,7 +29,9 @@ class TorrentOption extends StatelessWidget {
 
   final TorrentCandidate candidate;
   final bool selected;
-  final VoidCallback onTap;
+
+  /// Null when it can't be chosen.
+  final VoidCallback? onTap;
 
   /// The candidate ranked first for the viewer's preferences.
   final bool best;
@@ -49,6 +52,7 @@ class TorrentOption extends StatelessWidget {
         r.name,
         if (mark == OptionMark.playing) 'playing',
         if (mark == OptionMark.failed) 'failed to start',
+        if (mark == OptionMark.current) 'current torrent',
       ].join(', '),
       builder: (context, s) => AnimatedContainer(
         duration: Motion.hover,
@@ -152,7 +156,7 @@ class TorrentOption extends StatelessWidget {
   }
 }
 
-/// Playing or failed, led by an icon so color is not the only cue.
+/// Playing, failed or current, led by an icon so color is not the only cue.
 class _Mark extends StatelessWidget {
   const _Mark(this.mark);
 
@@ -161,20 +165,24 @@ class _Mark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final failed = mark == OptionMark.failed;
-    final color = failed ? c.error : c.success;
+    final (icon, label, color) = switch (mark) {
+      OptionMark.failed => (
+        Icons.error_outline_rounded,
+        'Couldn’t start',
+        c.error,
+      ),
+      OptionMark.current => (
+        Icons.download_rounded,
+        'Current torrent',
+        c.foregroundSecondary,
+      ),
+      _ => (Icons.play_circle_outline, 'Playing', c.success),
+    };
     return Row(
       spacing: Space.s4,
       children: [
-        Icon(
-          failed ? Icons.error_outline_rounded : Icons.play_circle_outline,
-          size: IconSizes.metadata,
-          color: color,
-        ),
-        Text(
-          failed ? 'Couldn’t start' : 'Playing',
-          style: context.type.label.copyWith(color: color),
-        ),
+        Icon(icon, size: IconSizes.metadata, color: color),
+        Text(label, style: context.type.label.copyWith(color: color)),
       ],
     );
   }

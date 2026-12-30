@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../components/pick_up_button.dart';
 
 import 'package:flutter/material.dart';
@@ -14,11 +16,13 @@ import '../../components/download_button.dart';
 import '../../components/list_button.dart';
 import '../../../shared/net/online.dart';
 import '../../components/load_error.dart';
+import '../../components/selection/selection_host.dart';
 import '../../components/motion.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_route.dart';
 import '../../shared/play_route.dart';
 import 'cast_column.dart';
+import 'not_listed.dart';
 import 'title_collection.dart';
 import 'title_episodes.dart';
 import 'title_episodes_loading.dart';
@@ -42,7 +46,8 @@ class TitlePage extends ConsumerStatefulWidget {
 class _TitlePageState extends ConsumerState<TitlePage> {
   final _episodesKey = GlobalKey();
   final _scroll = ScrollController();
-  bool _seekingEpisode = false;
+  final _collectionKey = GlobalKey();
+  bool _landed = false;
 
   @override
   void dispose() {
@@ -54,35 +59,48 @@ class _TitlePageState extends ConsumerState<TitlePage> {
 
   void _back() => ref.read(openRoutesProvider.notifier).back();
 
-  void _showEpisodes() {
-    final target = _episodesKey.currentContext;
-    if (target == null) return;
-    Scrollable.ensureVisible(
+  void _showEpisodes() => unawaited(_show(_episodesKey));
+
+  Future<void> _show(GlobalKey section) async {
+    await _layOut(section);
+    final target = section.currentContext;
+    if (!mounted || target == null || !target.mounted) return;
+    await Scrollable.ensureVisible(
       target,
       duration: reduceMotion(context) ? Duration.zero : Motion.artwork,
       curve: Motion.change,
     );
   }
 
-  void _seekEpisodeSection() {
-    if (_seekingEpisode || widget.route.episodeId == null) return;
-    _seekingEpisode = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      // ListView lays out sections lazily. Bring the episode section into
-      // layout first; its destination row then scrolls to the exact episode.
-      while (mounted &&
-          _episodesKey.currentContext == null &&
-          _scroll.hasClients) {
-        final position = _scroll.position;
-        final next = (position.pixels + position.viewportDimension).clamp(
-          0.0,
-          position.maxScrollExtent,
-        );
-        if (next <= position.pixels) break;
-        _scroll.jumpTo(next);
-        await WidgetsBinding.instance.endOfFrame;
-      }
+  /// Goes where the route points, once [section] is there to go to. A
+  /// linked episode's own row then scrolls to itself.
+  void _land(TitleSection section) {
+    final route = widget.route;
+    final episode = route.episodeId != null;
+    final wanted = episode ? TitleSection.episodes : route.section;
+    if (_landed || wanted != section) return;
+    _landed = true;
+    final key = switch (section) {
+      TitleSection.episodes => _episodesKey,
+      TitleSection.collection => _collectionKey,
+    };
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(episode ? _layOut(key) : _show(key));
     });
+  }
+
+  /// The page lays out sections lazily: scrolls until [section] is built.
+  Future<void> _layOut(GlobalKey section) async {
+    while (mounted && section.currentContext == null && _scroll.hasClients) {
+      final position = _scroll.position;
+      final next = (position.pixels + position.viewportDimension).clamp(
+        0.0,
+        position.maxScrollExtent,
+      );
+      if (next <= position.pixels) break;
+      _scroll.jumpTo(next);
+      await WidgetsBinding.instance.endOfFrame;
+    }
   }
 
   @override
@@ -103,125 +121,138 @@ class _TitlePageState extends ConsumerState<TitlePage> {
           : requestFor(pick!.item!);
       ref.watch(mediaTorrentPrefetchProvider(PrefetchRequest(request)));
     }
-    if (seasons.isNotEmpty) _seekEpisodeSection();
+    if (seasons.isNotEmpty) _land(TitleSection.episodes);
+    if (collection != null) _land(TitleSection.collection);
     return ColoredBox(
       color: context.colors.surface,
       // Rows scrolled away and back keep their settled tiles.
-      child: RevealMemory(
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final shelves = TitleShelfLayout(
-              context,
-              layout: LayoutSize(box.biggest),
-            );
-            final gutter = shelves.gutter;
-            final cast = [...?d?.credits.items.where((c) => c.kind == 'Cast')];
-            Widget padded(Widget child) =>
-                Padding(padding: shelves.insets.horizontal, child: child);
-            // Large layouts keep the cast beside a series' episodes rather
-            // than as a row above them.
-            final castBeside =
-                shelves.layout.large && cast.isNotEmpty && seasons.isNotEmpty;
-            final episodes = loading && _title.canHaveEpisodes == true
-                ? TitleEpisodesLoading(key: _episodesKey)
-                : seasons.isEmpty
-                ? null
-                : TitleEpisodes(
-                    key: _episodesKey,
-                    series: _title,
-                    seasons: seasons,
-                    initialSeason: widget.route.season ?? pick?.season,
-                    episodeId: widget.route.episodeId,
-                  );
-            final sections = <Widget>[
-              padded(
-                TitleHero(
-                  title: d?.title ?? _title,
-                  details: d,
-                  onBack: _back,
-                  onPlay: () => ref.playOrPickUp(d?.title ?? _title),
-                  playAction: PickUpButton(
-                    titleId: _title.id,
-                    onCaughtUp: _showEpisodes,
-                    onPressed: () => ref.playOrPickUp(d?.title ?? _title),
-                  ),
-                  onEpisodes: seasons.isEmpty ? null : _showEpisodes,
-                  actions: [
-                    ListButton(title: d?.title ?? _title),
-                    // A series downloads by episode, from its episodes.
-                    if ((d?.title ?? _title).canHaveEpisodes != true &&
-                        d != null)
-                      DownloadButton(
-                        item: PlaybackItem(title: d.title),
-                        labelled: true,
-                      ),
-                  ],
-                ),
-              ),
-              // Offline, the hero shows what is known; details return
-              // with the connection.
-              if (details.hasError && d == null && online)
+      child: SelectionHost(
+        child: RevealMemory(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final shelves = TitleShelfLayout(
+                context,
+                layout: LayoutSize(box.biggest),
+              );
+              final gutter = shelves.gutter;
+              final cast = [
+                ...?d?.credits.items.where((c) => c.kind == 'Cast'),
+              ];
+              Widget padded(Widget child) =>
+                  Padding(padding: shelves.insets.horizontal, child: child);
+              // Large layouts keep the cast beside a series' episodes rather
+              // than as a row above them.
+              final castBeside =
+                  shelves.layout.large && cast.isNotEmpty && seasons.isNotEmpty;
+              final episodes = loading && _title.canHaveEpisodes == true
+                  ? TitleEpisodesLoading(key: _episodesKey)
+                  : seasons.isEmpty
+                  ? null
+                  : TitleEpisodes(
+                      key: _episodesKey,
+                      series: _title,
+                      seasons: seasons,
+                      initialSeason: widget.route.season ?? pick?.season,
+                      episodeId: widget.route.episodeId,
+                    );
+              final sections = <Widget>[
                 padded(
-                  LoadError(
-                    message:
-                        "Couldn't load this title's details. "
-                        'Check your connection.',
-                    onRetry: () =>
-                        ref.invalidate(titleDetailsProvider(_title.id)),
+                  TitleHero(
+                    title: d?.title ?? _title,
+                    details: d,
+                    onBack: _back,
+                    onPlay: () => ref.playOrPickUp(d?.title ?? _title),
+                    playAction: PickUpButton(
+                      titleId: _title.id,
+                      onCaughtUp: _showEpisodes,
+                      onPressed: () => ref.playOrPickUp(d?.title ?? _title),
+                    ),
+                    onEpisodes: seasons.isEmpty ? null : _showEpisodes,
+                    actions: [
+                      ListButton(title: d?.title ?? _title),
+                      // A series downloads by episode, from its episodes.
+                      if ((d?.title ?? _title).canHaveEpisodes != true &&
+                          d != null)
+                        DownloadButton(
+                          item: PlaybackItem(title: d.title),
+                          labelled: true,
+                        ),
+                    ],
                   ),
                 ),
-              // Who is in it reads as part of the title's information, so
-              // it follows the hero, ahead of the episode list.
-              // Skeleton rows while details load, except where a large
-              // series will put its cast beside the episodes instead.
-              if (loading &&
-                  !(shelves.layout.large && _title.canHaveEpisodes == true))
-                CastShelf(cast: null, layout: shelves)
-              else if (cast.isNotEmpty && !castBeside)
-                CastShelf(cast: cast, layout: shelves),
-              if (episodes != null)
-                padded(
-                  castBeside
-                      ? Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: Space.s32,
-                          children: [
-                            Expanded(child: episodes),
-                            SizedBox(
-                              width: CastColumn.width,
-                              child: CastColumn(cast: cast),
-                            ),
-                          ],
-                        )
-                      : episodes,
-                ),
-              if (collection != null)
-                padded(
-                  TitleCollection(titleId: _title.id, collection: collection),
-                ),
-              if (loading)
-                RecommendationsShelf(titles: null, layout: shelves)
-              else if (d != null && d.recommendations.items.isNotEmpty)
-                RecommendationsShelf(
-                  titles: d.recommendations.items,
-                  layout: shelves,
-                ),
-              ReviewsShelf(titleId: _title.id, layout: shelves),
-            ];
-            return ListView(
-              controller: _scroll,
-              padding: EdgeInsets.only(top: gutter, bottom: gutter * 2),
-              children: [
-                // Shelves span the page; everything else is padded into
-                // the content column.
-                for (final (i, s) in sections.indexed)
-                  Padding(
-                    padding: EdgeInsets.only(top: i == 0 ? 0 : Space.s48),
-                    child: s,
+                // Offline, the hero shows what is known; details return
+                // with the connection.
+                if (details.hasError && d == null && online)
+                  padded(
+                    LoadError(
+                      message:
+                          "Couldn't load this title's details. "
+                          'Check your connection.',
+                      onRetry: () =>
+                          ref.invalidate(titleDetailsProvider(_title.id)),
+                    ),
                   ),
-              ],
-            );
-          },
+                if (d != null &&
+                    seasons.isEmpty &&
+                    widget.route.episodeId != null)
+                  padded(const NotListed('Its episodes aren’t listed yet.')),
+                // Who is in it reads as part of the title's information, so
+                // it follows the hero, ahead of the episode list.
+                // Skeleton rows while details load, except where a large
+                // series will put its cast beside the episodes instead.
+                if (loading &&
+                    !(shelves.layout.large && _title.canHaveEpisodes == true))
+                  CastShelf(cast: null, layout: shelves)
+                else if (cast.isNotEmpty && !castBeside)
+                  CastShelf(cast: cast, layout: shelves),
+                if (episodes != null)
+                  padded(
+                    castBeside
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: Space.s32,
+                            children: [
+                              Expanded(child: episodes),
+                              SizedBox(
+                                width: CastColumn.width,
+                                child: CastColumn(cast: cast),
+                              ),
+                            ],
+                          )
+                        : episodes,
+                  ),
+                if (collection != null)
+                  padded(
+                    TitleCollection(
+                      key: _collectionKey,
+                      titleId: _title.id,
+                      collection: collection,
+                    ),
+                  ),
+                if (loading)
+                  RecommendationsShelf(titles: null, layout: shelves)
+                else if (d != null && d.recommendations.items.isNotEmpty)
+                  RecommendationsShelf(
+                    titles: d.recommendations.items,
+                    layout: shelves,
+                  ),
+                ReviewsShelf(titleId: _title.id, layout: shelves),
+              ];
+              return ListView(
+                controller: _scroll,
+                padding: EdgeInsets.only(top: gutter, bottom: gutter * 2),
+                children: [
+                  // Shelves span the page; everything else is padded into
+                  // the content column.
+                  for (final (i, s) in sections.indexed)
+                    Padding(
+                      padding: EdgeInsets.only(top: i == 0 ? 0 : Space.s48),
+                      child: s,
+                    ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );

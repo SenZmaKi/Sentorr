@@ -281,7 +281,12 @@ class AutoDownloads {
     await _ref
         .read(notificationServiceProvider)
         .showNewEpisode(
-          seriesId: series.id,
+          target: SeriesTarget(
+            series.id,
+            title: series.title,
+            season: item.season,
+            episodeId: item.id,
+          ),
           title: '${series.title}: ready to watch',
           body: 'S${item.season} E${item.episode} · ${item.name} downloaded',
         );

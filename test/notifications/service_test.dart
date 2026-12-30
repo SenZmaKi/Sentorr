@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sentorr/library/download_place.dart';
 import 'package:sentorr/notifications/notification_service.dart';
 
 void main() {
@@ -89,4 +90,57 @@ void main() {
       expect(service.takePendingTargets(), isEmpty);
     },
   );
+
+  group('payloads', () {
+    test('name the episode, with any title', () {
+      final target = NotificationTarget.parse(
+        const SeriesTarget(
+          'tt1',
+          title: 'What? A & B: 100%',
+          season: 2,
+          episodeId: 'tt9',
+        ).payload,
+      );
+      expect(
+        target,
+        isA<SeriesTarget>()
+            .having((t) => t.seriesId, 'series', 'tt1')
+            .having((t) => t.title, 'title', 'What? A & B: 100%')
+            .having((t) => t.season, 'season', 2)
+            .having((t) => t.episodeId, 'episode', 'tt9'),
+      );
+    });
+
+    test('name a place in Downloads', () {
+      DownloadPlace? round(DownloadPlace? place) =>
+          (NotificationTarget.parse(DownloadsTarget(place).payload)!
+                  as DownloadsTarget)
+              .place;
+      expect(
+        round(const DownloadedItem('tt9')),
+        isA<DownloadedItem>().having((p) => p.id, 'id', 'tt9'),
+      );
+      expect(
+        round(const DownloadedSeason('tt1', 3)),
+        isA<DownloadedSeason>()
+            .having((p) => p.seriesId, 'series', 'tt1')
+            .having((p) => p.season, 'season', 3),
+      );
+      expect(round(null), isNull);
+    });
+
+    test('from older versions still open', () {
+      expect(
+        NotificationTarget.parse('series:tt1'),
+        isA<SeriesTarget>()
+            .having((t) => t.seriesId, 'series', 'tt1')
+            .having((t) => t.episodeId, 'episode', isNull),
+      );
+      expect(NotificationTarget.parse('downloads:'), isA<DownloadsTarget>());
+      expect(
+        NotificationTarget.parse('downloads:tt1?season=%ZZ'),
+        isA<DownloadsTarget>().having((t) => t.place, 'place', isNull),
+      );
+    });
+  });
 }

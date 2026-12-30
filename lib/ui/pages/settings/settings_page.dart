@@ -24,6 +24,14 @@ class SettingsRequest extends Notifier<SettingsCategory?> {
   void clear() => state = null;
 }
 
+extension OpenSettings on WidgetRef {
+  /// Opens Settings at [category].
+  void openSettings(SettingsCategory category) {
+    read(settingsRequestProvider.notifier).open(category);
+    read(appDestinationProvider.notifier).go(AppDestination.settings);
+  }
+}
+
 /// Settings in categories: a sidebar beside the open category from medium
 /// (narrower there), a list that opens each category on compact. Search shows
 /// matching settings from every category at once, each group naming its

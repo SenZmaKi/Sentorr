@@ -15,6 +15,7 @@ import '../../components/cards/title_preview.dart';
 import '../../components/list_badge.dart';
 import '../../components/title_artwork.dart';
 import '../../components/title_link.dart';
+import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import '../../shared/title_route.dart';
 import '../../shared/play_route.dart';
@@ -113,7 +114,17 @@ class MoreLikeShelf extends ConsumerWidget {
     return AsyncShelf<ImdbTitle>(
       icon: Icons.auto_awesome_outlined,
       title: 'More like ${seed.title}',
-      subtitle: 'Because you watched it recently',
+      subtitleLink: TitleLink(
+        title: seed,
+        child: Text(
+          'Because you watched ${seed.title}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: context.type.bodySmall.copyWith(
+            color: context.colors.foregroundMuted,
+          ),
+        ),
+      ),
       items: ref.watch(moreLikeProvider),
       spec: HomeLayout.of(context).poster,
       onRetry: () => ref.invalidate(moreLikeProvider),
@@ -153,6 +164,12 @@ class NewEpisodesShelf extends ConsumerWidget {
             ),
             code: 'New season',
             name: 'Season ${u.season}',
+            nameLink: TitleLink(
+              title: u.series,
+              season: u.season,
+              section: TitleSection.episodes,
+              child: CardTitle('Season ${u.season}', large: true),
+            ),
             meta: [
               MetaItem(
                 'Premiered ${relativeDay(u.premiered!)}',
@@ -164,7 +181,11 @@ class NewEpisodesShelf extends ConsumerWidget {
                 ref.playEpisode(u.series, u.premiere!, season: u.season),
             preview: (_) => TitlePreview(
               title: u.series,
-              onOpen: () => ref.openTitle(u.series, season: u.season),
+              onOpen: () => ref.openTitle(
+                u.series,
+                season: u.season,
+                section: TitleSection.episodes,
+              ),
               onPlay: () =>
                   ref.playEpisode(u.series, u.premiere!, season: u.season),
               playLabel: 'Play season ${u.season}',
@@ -213,7 +234,9 @@ class NewEpisodesShelf extends ConsumerWidget {
             series: u.series,
             episode: u.episode,
             artwork: still,
-            onOpen: () => ref.openTitle(u.series, season: u.season),
+            onOpen: () =>
+                ref.openTitle(u.series, season: u.season, episodeId: e.id),
+            onOpenSeries: () => ref.openTitle(u.series, season: u.season),
             onPlay: () =>
                 ref.playEpisode(u.series, u.episode, season: u.season),
           ),

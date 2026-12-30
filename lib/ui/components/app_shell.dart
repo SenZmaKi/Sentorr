@@ -11,6 +11,7 @@ import 'bottom_nav.dart';
 import 'page_stack.dart';
 import 'side_nav.dart';
 import 'inert.dart';
+import 'selection/selection.dart';
 import 'surface.dart';
 import '../shared/layout/adaptive.dart';
 
@@ -116,8 +117,11 @@ class AppShell extends ConsumerWidget {
         ref.watch(playerViewProvider) != PlayerView.mini;
     final pageBack =
         opened == null && ref.watch(pageBackProvider).contains(current);
+    // Leaving a selection comes before leaving its page.
+    final selecting = ref.watch(activeSelectionProvider) != null;
     final canPop =
         !playing &&
+        !selecting &&
         !pageBack &&
         opened == null &&
         current == AppDestination.home;
@@ -127,7 +131,7 @@ class AppShell extends ConsumerWidget {
     return PopScope(
       canPop: canPop,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop || playing || pageBack) return;
+        if (didPop || playing || selecting || pageBack) return;
         if (opened != null) {
           ref.read(openRoutesProvider.notifier).back();
         } else {

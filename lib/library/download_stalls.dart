@@ -10,10 +10,11 @@ import 'file_use.dart';
 import 'models.dart';
 import 'notifier.dart';
 import 'planner.dart';
+import 'torrent_changes.dart';
 
 final _log = Logger('sentorr.library.stalls');
 
-/// Tries another torrent for [entry]; see [ReplaceStalledDownload].
+/// Tries another torrent for [entry]; see [ReplaceDownload].
 typedef ReplaceStalled = Future<bool> Function(
   LibraryEntry entry, {
   required Set<String> tried,
@@ -128,6 +129,8 @@ class DownloadStalls {
     final quiet = _quiet[entry.downloadId];
     if (_disposed ||
         quiet == null ||
+        // The viewer picked another torrent for it already.
+        _ref.read(torrentChangesProvider).containsKey(entry.id) ||
         now().difference(quiet.since) < stallAfter ||
         !entry.sameFile(_ref.read(libraryProvider.notifier).entry(entry.id))) {
       return false;

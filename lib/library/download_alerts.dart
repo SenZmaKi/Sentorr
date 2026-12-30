@@ -8,6 +8,7 @@ import '../downloads/models.dart';
 import '../downloads/progress_summary.dart';
 import '../notifications/notification_service.dart';
 import '../settings/notifier.dart';
+import 'download_place.dart';
 import 'models.dart';
 import 'notifier.dart';
 
@@ -89,6 +90,7 @@ class DownloadAlerts {
         key: item.id,
         title: 'Download failed',
         body: [item.job.title, ?item.error].join(': '),
+        place: _placeOf(entries[item.id]),
       );
     }
   }
@@ -112,24 +114,33 @@ class DownloadAlerts {
         key: key,
         title: 'Download complete',
         body: '${items.single.job.title} is ready to watch',
+        place: _placeOf(entries[items.single.id]),
       );
       return;
     }
     final episode = entries[items.first.id]?.item;
     final series = episode?.series?.title;
+    final seriesId = episode?.series?.id;
     _show(
       key: key,
       title: series == null
           ? 'Downloads complete'
           : '$series season ${episode!.season} downloaded',
       body: '${items.length} episodes ready to watch',
+      place: seriesId == null || episode?.season == null
+          ? null
+          : DownloadedSeason(seriesId, episode!.season!),
     );
   }
+
+  static DownloadPlace? _placeOf(LibraryEntry? entry) =>
+      entry == null ? null : DownloadedItem(entry.id);
 
   void _show({
     required String key,
     required String title,
     required String body,
+    DownloadPlace? place,
   }) {
     if (!_ref.read(settingsProvider).notifications.notifyDownloadsReady) {
       return;
@@ -137,7 +148,12 @@ class DownloadAlerts {
     final notifications = _ref.read(notificationServiceProvider);
     _tail = _tail
         .then(
-          (_) => notifications.showDownload(key: key, title: title, body: body),
+          (_) => notifications.showDownload(
+            key: key,
+            title: title,
+            body: body,
+            place: place,
+          ),
         )
         .catchError((Object error) {
           _log.warning('Could not show a download notification', error);

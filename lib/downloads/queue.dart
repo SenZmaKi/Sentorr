@@ -110,10 +110,11 @@ class DownloadQueue {
 
   /// Queues [job]. [cancelled] is asked once the queue gets to it, after
   /// any commands ahead: when true nothing is queued and it throws
-  /// [EnqueueCancelled].
+  /// [EnqueueCancelled]. One [paused] waits to be resumed.
   Future<String> enqueue(
     TorrentDownloadJob job, {
     bool Function()? cancelled,
+    bool paused = false,
   }) => _serial(() async {
     if (!_restored) throw StateError('Download queue not restored');
     if (cancelled?.call() ?? false) {
@@ -124,12 +125,12 @@ class DownloadQueue {
     if (repository.cancelledBatches.contains(job.batchId)) {
       throw StateError('Season download cancelled');
     }
-    final paused = repository.pausedBatches.contains(job.batchId);
+    final waits = paused || repository.pausedBatches.contains(job.batchId);
     _items.add(
       DownloadItem(
         id: id,
         job: job,
-        status: paused ? DownloadStatus.paused : DownloadStatus.preparing,
+        status: waits ? DownloadStatus.paused : DownloadStatus.preparing,
       ),
     );
     _indices[id] = _items.length - 1;
@@ -142,7 +143,7 @@ class DownloadQueue {
       rethrow;
     }
     _publish();
-    if (!paused) _attach(id);
+    if (!waits) _attach(id);
     return id;
   });
 

@@ -20,6 +20,7 @@ class TorrentPicker extends ConsumerStatefulWidget {
     required this.selected,
     required this.onSelected,
     this.playing,
+    this.current,
     this.failed = const {},
     this.title,
     this.onSearch,
@@ -33,6 +34,9 @@ class TorrentPicker extends ConsumerStatefulWidget {
   /// Info hash of the torrent streaming now, and of those that failed.
   final String? playing;
   final Set<String> failed;
+
+  /// Info hash of the torrent a download is on, which can't be chosen again.
+  final String? current;
 
   /// With [onSearch], a field to search again under another title.
   final TextEditingController? title;
@@ -102,7 +106,9 @@ class _TorrentPickerState extends ConsumerState<TorrentPicker> {
             best: identical(candidate, best),
             selected: identical(candidate, widget.selected),
             mark: _mark(candidate),
-            onTap: () => widget.onSelected(candidate),
+            onTap: _mark(candidate) == OptionMark.current
+                ? null
+                : () => widget.onSelected(candidate),
           ),
         ],
     ];
@@ -138,6 +144,9 @@ class _TorrentPickerState extends ConsumerState<TorrentPicker> {
 
   OptionMark _mark(TorrentCandidate candidate) {
     final hash = candidate.release.infoHash;
+    if (hash.toLowerCase() == widget.current?.toLowerCase()) {
+      return OptionMark.current;
+    }
     if (hash == widget.playing) return OptionMark.playing;
     if (widget.failed.contains(hash)) return OptionMark.failed;
     return OptionMark.none;

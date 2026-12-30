@@ -36,9 +36,21 @@ class FakeQueue extends DownloadQueue {
   Future<String> enqueue(
     TorrentDownloadJob job, {
     bool Function()? cancelled,
+    bool paused = false,
   }) async {
     enqueued.add(job);
     return 'new-${enqueued.length}';
+  }
+
+  final paused = <String>[];
+
+  /// Downloads whose pause fails.
+  final unpausable = <String>{};
+
+  @override
+  Future<void> pause(String id) async {
+    if (unpausable.contains(id)) throw StateError('Could not pause');
+    paused.add(id);
   }
 
   @override

@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../downloads/background_protection.dart';
 import '../../../following/auto_downloads.dart';
 import '../../../imdb/models.dart';
+import '../../../library/download_place.dart';
 import '../../../sync/elsewhere.dart';
 import '../../../titles/episodes.dart';
 import '../../shared/theme/theme.dart';
 import 'collection_header.dart';
+import 'download_destination.dart';
 import 'download_groups.dart';
 import 'elsewhere_section.dart';
 import 'pending_rows.dart';
@@ -94,10 +96,13 @@ class OngoingTab extends ConsumerWidget {
                 v.entry.item.series?.id == series.id &&
                 v.entry.item.season == season,
           ))
-            SeasonHeader(
+            DownloadDestination(
               key: ValueKey('header-${series.id}:$season'),
-              series: series,
-              season: season,
+              isAt: (place) =>
+                  place is DownloadedSeason &&
+                  place.seriesId == series.id &&
+                  place.season == season,
+              child: SeasonHeader(series: series, season: season),
             ),
         for (final group in seasonGroups(views, collections)) ...[
           if (group.first.entry.item.series case final series?)

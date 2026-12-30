@@ -51,6 +51,10 @@ class ItemPreview extends ConsumerWidget {
           : TitleBackdrop(title: series),
       onPlay: onPlay,
       onOpen: open,
+      onOpenSeries: () {
+        ref.openTitle(series, season: item.season);
+        onDock();
+      },
     );
   }
 }

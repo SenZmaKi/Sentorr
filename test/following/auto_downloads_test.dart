@@ -96,7 +96,7 @@ class _Notifications extends NotificationService {
 
   @override
   Future<bool> showNewEpisode({
-    required String seriesId,
+    required SeriesTarget target,
     required String title,
     required String body,
   }) async {

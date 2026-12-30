@@ -6,6 +6,7 @@ import '../../../imdb/models.dart';
 import '../../components/title_link.dart';
 import '../../shared/collection_download_actions.dart';
 import '../../shared/theme/theme.dart';
+import '../../shared/title_route.dart';
 import 'group_header.dart';
 
 /// Heads a collection's movies while any is on its way, counting those
@@ -22,7 +23,7 @@ class CollectionHeader extends ConsumerWidget {
   final int id;
   final String name;
 
-  /// The movie whose page the heading opens, for the whole collection.
+  /// The movie whose page the heading opens, at the whole collection.
   final ImdbTitle first;
 
   /// IMDb ids of the collection's movies on this device or on their way.
@@ -34,6 +35,7 @@ class CollectionHeader extends ConsumerWidget {
     return GroupHeader(
       title: TitleLink(
         title: first,
+        section: TitleSection.collection,
         child: Text(
           name,
           maxLines: 1,

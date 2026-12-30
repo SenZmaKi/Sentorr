@@ -18,7 +18,7 @@ import '../../components/title_artwork.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import '../../shared/play_route.dart';
-import 'episode_destination.dart';
+import '../../components/link_destination.dart';
 import 'row_columns.dart';
 
 class EpisodeList extends ConsumerWidget {
@@ -60,7 +60,7 @@ class EpisodeList extends ConsumerWidget {
       rows: (compact) => [
         for (final e in state.items)
           if (e.title.id == episodeId)
-            EpisodeDestination(
+            LinkDestination(
               key: ValueKey('episode-destination-${e.title.id}'),
               child: _row(ref, e, compact: compact),
             )

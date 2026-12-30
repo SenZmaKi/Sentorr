@@ -22,6 +22,7 @@ class AsyncShelf<T> extends ConsumerWidget {
     required this.cardBuilder,
     required this.onRetry,
     this.subtitle,
+    this.subtitleLink,
     this.emptyMessage,
     this.loadingCardBuilder,
     this.count,
@@ -33,6 +34,9 @@ class AsyncShelf<T> extends ConsumerWidget {
   final IconData icon;
   final String title;
   final String? subtitle;
+
+  /// Replaces [subtitle] when it names a title to open.
+  final Widget? subtitleLink;
   final String? emptyMessage;
   final WidgetBuilder? loadingCardBuilder;
 
@@ -72,6 +76,7 @@ class AsyncShelf<T> extends ConsumerWidget {
       icon: icon,
       title: title,
       subtitle: subtitle,
+      subtitleLink: subtitleLink,
       count: length > 0 ? count?.call(length) : null,
       gutter: gutter,
       tileWidth: spec.width,
@@ -111,6 +116,7 @@ class AsyncShelf<T> extends ConsumerWidget {
         icon: icon,
         title: title,
         subtitle: subtitle,
+        subtitleLink: subtitleLink,
         gutter: gutter,
         tileWidth: spec.width,
         tileHeight: spec.height,

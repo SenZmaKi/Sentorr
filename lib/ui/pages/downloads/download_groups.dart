@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../collections/models.dart';
 import '../../../downloads/models.dart';
 import '../../../following/models.dart';
+import '../../../library/download_place.dart';
 import '../../../library/models.dart';
 import '../../shared/theme/theme.dart';
+import 'download_destination.dart';
 import 'download_row.dart';
 import 'transfer_facts.dart';
 
@@ -126,21 +128,30 @@ class DownloadRows extends StatelessWidget {
   final bool compact;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (final (i, v) in views.indexed) ...[
-        if (i > 0) Divider(key: ValueKey('divider-${v.entry.id}')),
-        // Keyed, so focus stays on its item as others come and go.
-        DownloadRow(
-          key: ValueKey(v.entry.id),
-          entry: v.entry,
-          state: v.state,
-          download: v.download,
-          compact: compact,
-        ),
+  Widget build(BuildContext context) => DownloadDestination(
+    isAt: (place) =>
+        place is! DownloadedItem &&
+        views.any((v) => place.covers(v.entry.item)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, v) in views.indexed) ...[
+          if (i > 0) Divider(key: ValueKey('divider-${v.entry.id}')),
+          // Keyed, so focus stays on its item as others come and go.
+          DownloadDestination(
+            key: ValueKey(v.entry.id),
+            isAt: (place) =>
+                place is DownloadedItem && place.covers(v.entry.item),
+            child: DownloadRow(
+              entry: v.entry,
+              state: v.state,
+              download: v.download,
+              compact: compact,
+            ),
+          ),
+        ],
       ],
-    ],
+    ),
   );
 }
 

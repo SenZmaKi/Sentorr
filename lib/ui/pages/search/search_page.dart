@@ -79,6 +79,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         );
       }
     });
+    // Set elsewhere, e.g. a genre opened from a title.
+    ref.listen(searchProvider.select((s) => s.query.term), (_, term) {
+      if (term != _term.text) _term.text = term;
+    });
     // A page that does not fill the viewport never scrolls to ask for more.
     ref.listen(searchProvider.select((s) => s.results), (_, _) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _maybeLoadMore());

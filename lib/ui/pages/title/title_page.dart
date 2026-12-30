@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../components/pick_up_button.dart';
 
 import 'package:flutter/material.dart';
@@ -19,6 +21,7 @@ import '../../shared/theme/theme.dart';
 import '../../shared/title_route.dart';
 import '../../shared/play_route.dart';
 import 'cast_column.dart';
+import 'not_listed.dart';
 import 'title_collection.dart';
 import 'title_episodes.dart';
 import 'title_episodes_loading.dart';
@@ -42,7 +45,8 @@ class TitlePage extends ConsumerStatefulWidget {
 class _TitlePageState extends ConsumerState<TitlePage> {
   final _episodesKey = GlobalKey();
   final _scroll = ScrollController();
-  bool _seekingEpisode = false;
+  final _collectionKey = GlobalKey();
+  bool _landed = false;
 
   @override
   void dispose() {
@@ -54,35 +58,48 @@ class _TitlePageState extends ConsumerState<TitlePage> {
 
   void _back() => ref.read(openRoutesProvider.notifier).back();
 
-  void _showEpisodes() {
-    final target = _episodesKey.currentContext;
-    if (target == null) return;
-    Scrollable.ensureVisible(
+  void _showEpisodes() => unawaited(_show(_episodesKey));
+
+  Future<void> _show(GlobalKey section) async {
+    await _layOut(section);
+    final target = section.currentContext;
+    if (!mounted || target == null || !target.mounted) return;
+    await Scrollable.ensureVisible(
       target,
       duration: reduceMotion(context) ? Duration.zero : Motion.artwork,
       curve: Motion.change,
     );
   }
 
-  void _seekEpisodeSection() {
-    if (_seekingEpisode || widget.route.episodeId == null) return;
-    _seekingEpisode = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      // ListView lays out sections lazily. Bring the episode section into
-      // layout first; its destination row then scrolls to the exact episode.
-      while (mounted &&
-          _episodesKey.currentContext == null &&
-          _scroll.hasClients) {
-        final position = _scroll.position;
-        final next = (position.pixels + position.viewportDimension).clamp(
-          0.0,
-          position.maxScrollExtent,
-        );
-        if (next <= position.pixels) break;
-        _scroll.jumpTo(next);
-        await WidgetsBinding.instance.endOfFrame;
-      }
+  /// Goes where the route points, once [section] is there to go to. A
+  /// linked episode's own row then scrolls to itself.
+  void _land(TitleSection section) {
+    final route = widget.route;
+    final episode = route.episodeId != null;
+    final wanted = episode ? TitleSection.episodes : route.section;
+    if (_landed || wanted != section) return;
+    _landed = true;
+    final key = switch (section) {
+      TitleSection.episodes => _episodesKey,
+      TitleSection.collection => _collectionKey,
+    };
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(episode ? _layOut(key) : _show(key));
     });
+  }
+
+  /// The page lays out sections lazily: scrolls until [section] is built.
+  Future<void> _layOut(GlobalKey section) async {
+    while (mounted && section.currentContext == null && _scroll.hasClients) {
+      final position = _scroll.position;
+      final next = (position.pixels + position.viewportDimension).clamp(
+        0.0,
+        position.maxScrollExtent,
+      );
+      if (next <= position.pixels) break;
+      _scroll.jumpTo(next);
+      await WidgetsBinding.instance.endOfFrame;
+    }
   }
 
   @override
@@ -103,7 +120,8 @@ class _TitlePageState extends ConsumerState<TitlePage> {
           : requestFor(pick!.item!);
       ref.watch(mediaTorrentPrefetchProvider(PrefetchRequest(request)));
     }
-    if (seasons.isNotEmpty) _seekEpisodeSection();
+    if (seasons.isNotEmpty) _land(TitleSection.episodes);
+    if (collection != null) _land(TitleSection.collection);
     return ColoredBox(
       color: context.colors.surface,
       // Rows scrolled away and back keep their settled tiles.
@@ -170,6 +188,10 @@ class _TitlePageState extends ConsumerState<TitlePage> {
                         ref.invalidate(titleDetailsProvider(_title.id)),
                   ),
                 ),
+              if (d != null &&
+                  seasons.isEmpty &&
+                  widget.route.episodeId != null)
+                padded(const NotListed('Its episodes aren’t listed yet.')),
               // Who is in it reads as part of the title's information, so
               // it follows the hero, ahead of the episode list.
               // Skeleton rows while details load, except where a large
@@ -197,7 +219,11 @@ class _TitlePageState extends ConsumerState<TitlePage> {
                 ),
               if (collection != null)
                 padded(
-                  TitleCollection(titleId: _title.id, collection: collection),
+                  TitleCollection(
+                    key: _collectionKey,
+                    titleId: _title.id,
+                    collection: collection,
+                  ),
                 ),
               if (loading)
                 RecommendationsShelf(titles: null, layout: shelves)

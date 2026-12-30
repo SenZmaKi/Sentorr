@@ -1,15 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../imdb/models.dart';
+import '../../../search/models.dart';
+import '../../../search/notifier.dart';
+import '../../components/app_shell.dart';
 import '../../components/artwork_frame.dart';
 import '../../components/buttons.dart';
 import '../../components/cards/card_parts.dart';
 import '../../components/hero_frame.dart';
+import '../../components/inline_link.dart';
 import '../../components/motion.dart';
 import '../../components/title_artwork.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import '../../shared/title_icons.dart';
+import '../../shared/title_route.dart';
 import '../../shared/layout/adaptive.dart';
 
 /// The title's backdrop carrying everything a viewer decides on: Back, the
@@ -253,7 +259,7 @@ class _Copy extends StatelessWidget {
           child: Wrap(
             spacing: Space.s8,
             runSpacing: Space.s8,
-            children: [for (final g in t.genres) OverlayGenreChip(g)],
+            children: [for (final g in t.genres) _GenreLink(g)],
           ),
         ),
       if (t.plot case final plot? when plot.isNotEmpty)
@@ -277,8 +283,8 @@ class _Copy extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: Space.s4,
             children: [
-              for (final (role, names) in people)
-                _Credit(role: role, names: names),
+              for (final (role, credited) in people)
+                _Credit(role: role, people: credited),
             ],
           ),
         ),
@@ -333,45 +339,86 @@ class _Copy extends StatelessWidget {
 
 /// Key people by role, in the source's order and wording: directors or
 /// creators, writers, stars. A few names each; the cast row has the rest.
-List<(String, String)> _people(ImdbTitleDetails? d) {
-  final byRole = <String, List<String>>{};
+List<(String, List<ImdbPerson>)> _people(ImdbTitleDetails? d) {
+  final byRole = <String, List<ImdbPerson>>{};
   for (final c in d?.principalCredits ?? const <ImdbCredit>[]) {
-    byRole.putIfAbsent(c.category, () => []).add(c.person.name);
+    byRole.putIfAbsent(c.category, () => []).add(c.person);
   }
   return [
     for (final MapEntry(:key, :value) in byRole.entries.take(3))
-      (key, value.take(3).join(', ')),
+      (key, value.take(3).toList()),
   ];
 }
 
-/// "Directors  Denis Villeneuve": the role muted, the names readable.
-class _Credit extends StatelessWidget {
-  const _Credit({required this.role, required this.names});
+/// "Directors  Denis Villeneuve": the role muted, each name opening its
+/// person's page.
+class _Credit extends ConsumerWidget {
+  const _Credit({required this.role, required this.people});
 
   final String role;
-  final String names;
+  final List<ImdbPerson> people;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final type = context.type.bodySmall;
-    return Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: '$role  ',
-            style: type.copyWith(
-              color: OverlayColors.foregroundMuted,
-              fontWeight: FontWeight.w500,
-            ),
+    return Wrap(
+      children: [
+        Text(
+          '$role  ',
+          style: type.copyWith(
+            color: OverlayColors.foregroundMuted,
+            fontWeight: FontWeight.w500,
           ),
-          TextSpan(
-            text: names,
-            style: type.copyWith(color: OverlayColors.foreground),
+        ),
+        for (final (i, p) in people.indexed)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: InlineLink(
+                  semanticLabel: 'Open ${p.name}',
+                  focusColor: OverlayColors.focus,
+                  onTap: () => ref.openPerson(p),
+                  child: Text(
+                    p.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: type.copyWith(color: OverlayColors.foreground),
+                  ),
+                ),
+              ),
+              if (i < people.length - 1)
+                Text(
+                  ', ',
+                  style: type.copyWith(color: OverlayColors.foreground),
+                ),
+            ],
           ),
-        ],
-      ),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+      ],
+    );
+  }
+}
+
+/// A genre chip that browses the genre in Search; plain when Search has no
+/// such filter.
+class _GenreLink extends ConsumerWidget {
+  const _GenreLink(this.genre);
+
+  final String genre;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!imdbGenres.contains(genre)) return OverlayGenreChip(genre);
+    return InlineLink(
+      semanticLabel: 'Browse $genre',
+      focusColor: OverlayColors.focus,
+      onTap: () {
+        ref
+            .read(searchProvider.notifier)
+            .update((_) => SearchQuery(genres: {genre}));
+        ref.read(appDestinationProvider.notifier).go(AppDestination.search);
+      },
+      child: OverlayGenreChip(genre),
     );
   }
 }

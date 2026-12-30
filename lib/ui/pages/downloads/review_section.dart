@@ -10,6 +10,7 @@ import '../../../shared/errors/error_reports.dart';
 import '../../components/buttons.dart';
 import '../../components/cards/card_parts.dart';
 import '../../components/section_header.dart';
+import '../../components/title_link.dart';
 import '../../shared/download_actions.dart';
 import '../../shared/theme/theme.dart';
 
@@ -56,7 +57,10 @@ class ReviewSection extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      CardTitle(itemLabel(r.item), large: true),
+                      TitleLink.item(
+                        r.item,
+                        child: CardTitle(itemLabel(r.item), large: true),
+                      ),
                       Text(
                         r.reason,
                         style: context.type.caption.copyWith(

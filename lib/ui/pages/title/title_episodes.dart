@@ -10,6 +10,7 @@ import '../../shared/theme/theme.dart';
 import 'season_download_button.dart';
 import 'season_watched_button.dart';
 import 'episode_list.dart';
+import 'not_listed.dart';
 
 /// A series' episodes, one season at a time: season chips, then the
 /// season's episodes in air order, paged on request.
@@ -49,6 +50,23 @@ class _TitleEpisodesState extends ConsumerState<TitleEpisodes> {
         (!_picked && widget.initialSeason != old.initialSeason)) {
       _season = _initial;
     }
+  }
+
+  /// What to say when a link named an episode that is not in the list.
+  String? _missing(SeasonEpisodes episodes) {
+    if (_picked || widget.episodeId == null) return null;
+    final linked = widget.initialSeason;
+    if (linked != null && !widget.seasons.contains(linked)) {
+      return 'Season $linked isn’t listed yet, so its episode can’t be shown.';
+    }
+    final settled =
+        !episodes.loading &&
+        !episodes.loadingMore &&
+        !episodes.hasMore &&
+        episodes.error == null;
+    return settled && !episodes.items.any((e) => e.title.id == widget.episodeId)
+        ? 'That episode isn’t listed in season $_season.'
+        : null;
   }
 
   @override
@@ -148,6 +166,7 @@ class _TitleEpisodesState extends ConsumerState<TitleEpisodes> {
           ),
         ],
         const SizedBox(height: Space.s12),
+        if (_missing(episodes) case final missing?) NotListed(missing),
         EpisodeList(
           series: widget.series,
           season: _season,

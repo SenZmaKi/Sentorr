@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../library/download_place.dart';
 import '../../library/group_offline.dart';
-import '../pages/downloads/downloads_page.dart';
+import '../pages/downloads/downloads_tabs.dart';
 import '../shared/layout/adaptive.dart';
 import '../shared/theme/theme.dart';
-import 'app_shell.dart';
 import 'buttons.dart';
 import 'download_button.dart';
 import 'menu.dart';
@@ -22,6 +22,7 @@ class GroupDownloadButton extends ConsumerWidget {
     required this.complete,
     required this.noun,
     required this.name,
+    required this.place,
     required this.onDownload,
     required this.onPause,
     required this.onCancel,
@@ -38,6 +39,9 @@ class GroupDownloadButton extends ConsumerWidget {
 
   /// What tooltips call it mid-sentence, e.g. `season 3`.
   final String name;
+
+  /// Where the group is on the Downloads page.
+  final DownloadPlace place;
   final VoidCallback onDownload;
   final ValueChanged<bool> onPause;
   final VoidCallback onCancel;
@@ -51,14 +55,7 @@ class GroupDownloadButton extends ConsumerWidget {
     final subject = '${name[0].toUpperCase()}${name.substring(1)}';
     final c = context.colors;
     final percent = '${(s.progress * 100).floor()}%';
-    void openDownloads() {
-      ref.read(appDestinationProvider.notifier).go(AppDestination.downloads);
-      ref
-          .read(downloadsTabProvider.notifier)
-          .pick(
-            s.busy || s.active ? DownloadsTab.ongoing : DownloadsTab.complete,
-          );
-    }
+    void openDownloads() => ref.showDownloads(place);
 
     final (Widget glyph, String label, String tooltip) = s.busy
         ? (

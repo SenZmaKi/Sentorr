@@ -9,6 +9,7 @@ import 'package:sentorr/downloads/manager.dart';
 import 'package:sentorr/downloads/models.dart';
 import 'package:sentorr/downloads/queue.dart';
 import 'package:sentorr/following/auto_download_skips.dart';
+import 'package:sentorr/library/download_place.dart';
 import 'package:sentorr/library/group_offline.dart';
 import 'package:sentorr/library/models.dart';
 import 'package:sentorr/library/notifier.dart';
@@ -546,6 +547,7 @@ void main() {
               complete: false,
               noun: 'season',
               name: 'season 1',
+              place: const DownloadedSeason('tt1', 1),
               onDownload: () => rest++,
               onPause: (_) {},
               onCancel: () {},

@@ -22,6 +22,7 @@ class Shelf extends StatefulWidget {
     required this.artworkHeight,
     required this.gutter,
     this.subtitle,
+    this.subtitleLink,
     this.count,
     this.message,
     this.reveal = false,
@@ -31,6 +32,9 @@ class Shelf extends StatefulWidget {
   final IconData icon;
   final String title;
   final String? subtitle;
+
+  /// Replaces [subtitle] when it names a title to open.
+  final Widget? subtitleLink;
   final String? count;
 
   /// Replaces the tiles (e.g. an error) while keeping the row's height.
@@ -153,6 +157,7 @@ class _ShelfState extends State<Shelf> {
             icon: widget.icon,
             title: widget.title,
             subtitle: widget.subtitle,
+            subtitleLink: widget.subtitleLink,
             count: widget.count,
             action: widget.action,
           ),

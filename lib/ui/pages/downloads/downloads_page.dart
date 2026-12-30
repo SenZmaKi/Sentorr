@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../../../collections/providers.dart';
 import '../../../downloads/manager.dart';
 import '../../../downloads/models.dart';
 import '../../../following/auto_downloads.dart';
 import '../../../imdb/models.dart';
+import '../../../library/download_place.dart';
 import '../../../library/download_review.dart';
 import '../../../library/models.dart';
 import '../../../library/notifier.dart';
 import '../../../library/pending_downloads.dart';
 import '../../../library/season_download.dart';
+import '../../../player/models.dart';
 import '../../../settings/notifier.dart';
 import '../../../sync/elsewhere.dart';
 import '../../../titles/episodes.dart';
@@ -27,6 +30,8 @@ import 'ongoing_tab.dart';
 import 'smart_tab.dart';
 
 export 'downloads_tabs.dart';
+
+final _log = Logger('sentorr.downloads.page');
 
 /// Everything downloaded or on its way, in tabs: Ongoing and Complete,
 /// and Smart while smart downloads are on or hold anything. It opens on
@@ -123,7 +128,34 @@ class DownloadsPage extends ConsumerWidget {
         ? DownloadsTab.complete
         : DownloadsTab.ongoing;
     final picked = ref.watch(downloadsTabProvider);
-    final tab = picked != null && (picked != DownloadsTab.smart || showSmart)
+    final reveal = ref.watch(readyDownloadsRevealProvider);
+    final target = reveal == null
+        ? null
+        : _tabOf(
+            reveal.place,
+            ongoing: ongoing,
+            complete: complete,
+            smart: smart,
+            pending: [
+              for (final p in asked.values) p.item,
+              for (final f in ref.read(failedCopiesProvider).values)
+                f.entry.item,
+            ],
+            seasons: seasons.keys,
+            coming: coming,
+            there: there,
+          );
+    if (reveal != null && target == null) {
+      _log.info('A link named a download that is no longer here');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          ref.read(downloadsRevealProvider.notifier).take(reveal);
+        }
+      });
+    }
+    final tab = target != null
+        ? ref.read(downloadsTabProvider.notifier).land(target)
+        : picked != null && (picked != DownloadsTab.smart || showSmart)
         ? picked
         : ref
               .read(downloadsTabProvider.notifier)
@@ -195,6 +227,33 @@ class DownloadsPage extends ConsumerWidget {
         );
       },
     );
+  }
+
+  /// Where [place] is now: on its way before finished, this device before
+  /// others. Null when nothing here is it.
+  static DownloadsTab? _tabOf(
+    DownloadPlace place, {
+    required List<DownloadView> ongoing,
+    required List<DownloadView> complete,
+    required List<DownloadView> smart,
+    required List<PlaybackItem> pending,
+    required Iterable<SeasonKey> seasons,
+    required List<DeviceHoldings> coming,
+    required List<DeviceHoldings> there,
+  }) {
+    bool at(DownloadView v) => place.covers(v.entry.item);
+    bool held(List<DeviceHoldings> devices) =>
+        devices.any((d) => d.items.any((e) => place.covers(e.item)));
+    if (ongoing.any((v) => at(v) && v.state is! DownloadFailed) ||
+        pending.any(place.covers) ||
+        (place is DownloadedSeason &&
+            seasons.contains((place.seriesId, place.season)))) {
+      return DownloadsTab.ongoing;
+    }
+    if (complete.any(at)) return DownloadsTab.complete;
+    if (smart.any(at)) return DownloadsTab.smart;
+    if (ongoing.any(at) || held(coming)) return DownloadsTab.ongoing;
+    return held(there) ? DownloadsTab.complete : null;
   }
 
   static int _count(List<DeviceHoldings> devices) =>

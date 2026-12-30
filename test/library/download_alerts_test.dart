@@ -7,6 +7,7 @@ import 'package:sentorr/downloads/manager.dart';
 import 'package:sentorr/downloads/models.dart';
 import 'package:sentorr/downloads/queue.dart';
 import 'package:sentorr/library/download_alerts.dart';
+import 'package:sentorr/library/download_place.dart';
 import 'package:sentorr/notifications/notification_service.dart';
 import 'package:sentorr/settings/models.dart';
 
@@ -33,6 +34,7 @@ class _Notifications implements NotificationService {
     required String key,
     required String title,
     required String body,
+    DownloadPlace? place,
   }) async => shown.add(title);
 
   @override

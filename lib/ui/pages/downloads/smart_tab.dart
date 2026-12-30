@@ -4,8 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../settings/notifier.dart';
 import '../../../smart_downloads/controller.dart';
 import '../../../smart_downloads/models.dart';
+import '../../components/inline_link.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
+import '../settings/settings_category.dart';
+import '../settings/settings_page.dart';
 import 'download_groups.dart';
 
 /// Smart downloads: how full the reserve is, what it is doing, and each
@@ -22,6 +25,11 @@ class SmartTab extends ConsumerWidget {
     final reserve = ref.watch(smartReserveProvider);
     final status = ref.watch(smartStatusProvider);
     final c = context.colors;
+    final shown = settings.enabled ? status : SmartStatus.off;
+    final description = Text(
+      _describe(shown),
+      style: context.type.bodySmall.copyWith(color: c.foregroundMuted),
+    );
     final summary = [
       '${durationLabel(reserve.ready)} ready',
       if (reserve.pending > Duration.zero)
@@ -41,12 +49,15 @@ class SmartTab extends ConsumerWidget {
                 style: context.type.label.copyWith(color: c.foreground),
               ),
               const SizedBox(height: Space.s4),
-              Text(
-                _describe(settings.enabled ? status : SmartStatus.off),
-                style: context.type.bodySmall.copyWith(
-                  color: c.foregroundMuted,
-                ),
-              ),
+              if (shown case SmartStatus.off || SmartStatus.overBudget)
+                InlineLink(
+                  semanticLabel:
+                      '${_describe(shown)} Open Settings › Downloads',
+                  onTap: () => ref.openSettings(SettingsCategory.downloads),
+                  child: description,
+                )
+              else
+                description,
             ],
           ),
         ),

@@ -39,7 +39,7 @@ import 'package:sentorr/ui/pages/settings/settings_page.dart';
 import 'package:sentorr/ui/pages/person/person_page.dart';
 import 'package:sentorr/ui/pages/title/title_collection.dart';
 import 'package:sentorr/ui/pages/title/title_page.dart';
-import 'package:sentorr/ui/pages/title/episode_destination.dart';
+import 'package:sentorr/ui/components/link_destination.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
 import 'package:sentorr/ui/shared/title_route.dart';
 
@@ -259,8 +259,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 150));
       }
       await tester.pump(const Duration(milliseconds: 75));
-      expect(find.byType(EpisodeDestination), findsOneWidget);
-      final destination = find.byType(EpisodeDestination);
+      expect(find.byType(LinkDestination), findsOneWidget);
+      final destination = find.byType(LinkDestination);
       final rect = tester.getRect(destination);
       expect(rect.top, greaterThanOrEqualTo(0));
       expect(rect.bottom, lessThanOrEqualTo(650));
@@ -301,19 +301,47 @@ void main() {
           );
       await tester.pumpAndSettle();
       expect(imdb.cursors, [null, 'next']);
-      expect(find.byType(EpisodeDestination), findsOneWidget);
-      final rect = tester.getRect(find.byType(EpisodeDestination));
+      expect(find.byType(LinkDestination), findsOneWidget);
+      final rect = tester.getRect(find.byType(LinkDestination));
       expect(rect.top, greaterThanOrEqualTo(0));
       expect(rect.bottom, lessThanOrEqualTo(650));
       expect(
         find.descendant(
-          of: find.byType(EpisodeDestination),
+          of: find.byType(LinkDestination),
           matching: find.text('Episode 21'),
         ),
         findsOneWidget,
       );
     },
   );
+
+  testWidgets('a linked episode that is not listed says so', (tester) async {
+    final container = await _pump(tester);
+    final routes = container.read(openRoutesProvider.notifier);
+    routes.open(fakeTitle(2, series: true), season: 2, episodeId: 'tt-none');
+    await tester.pumpAndSettle();
+    expect(find.text('That episode isn’t listed in season 2.'), findsOneWidget);
+    // Moves the open page rather than stacking another.
+    routes.open(fakeTitle(2, series: true), season: 7, episodeId: 'tt-none');
+    await tester.pumpAndSettle();
+    expect(container.read(openRoutesProvider), hasLength(1));
+    expect(find.textContaining('Season 7 isn’t listed yet'), findsOneWidget);
+  });
+
+  testWidgets('a season link lands on its episodes', (tester) async {
+    final container = await _pump(tester, size: const Size(700, 650));
+    container
+        .read(openRoutesProvider.notifier)
+        .open(
+          fakeTitle(2, series: true),
+          season: 2,
+          section: TitleSection.episodes,
+        );
+    await tester.pumpAndSettle();
+    final rect = tester.getRect(find.text('Episodes').last);
+    expect(rect.top, inInclusiveRange(0, 650));
+    expect(find.byType(LinkDestination), findsNothing);
+  });
 
   for (final (name, size) in [
     ('compact', const Size(390, 844)),

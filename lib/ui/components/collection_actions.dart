@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../collections/models.dart';
 import '../../collections/offline.dart';
 import '../../collections/watched.dart';
+import '../../library/download_place.dart';
 import '../../library/models.dart';
 import '../../library/notifier.dart';
 import '../../lists/notifier.dart';
@@ -72,6 +73,7 @@ class CollectionActions extends ConsumerWidget {
                 .every((s) => s is Downloaded),
             noun: 'collection',
             name: 'this collection',
+            place: DownloadedCollection(released),
             onDownload: () => ref.downloadCollection(context, collection),
             onPause: (pause) =>
                 ref.pauseCollection(collection.id, group.downloadIds, pause),

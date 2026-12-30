@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../imdb/models.dart';
+import '../../../library/download_place.dart';
 import '../../../library/models.dart';
 import '../../../library/notifier.dart';
 import '../../../library/season_offline.dart';
@@ -30,6 +31,7 @@ class SeasonDownloadButton extends ConsumerWidget {
       complete: ref.watch(_completeProvider(key)),
       noun: 'season',
       name: 'season $season',
+      place: DownloadedSeason(series.id, season),
       onDownload: () => ref.downloadSeason(context, series, season),
       onPause: (pause) => ref.pauseSeason(key, group.downloadIds, pause),
       onCancel: () => ref.cancelSeason(context, key, group.downloadIds),

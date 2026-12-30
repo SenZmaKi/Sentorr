@@ -22,6 +22,7 @@ TorrentEngine loopbackEngine({int downloadBytesPerSecond = 0}) => TorrentEngine(
 Future<(Uint8List, TorrentPeer, void Function())> seedFile(
   File file, {
   int pieceSize = 128 * 1024,
+  bool closeRedundant = false,
 }) async {
   final metadata = createTorrentData(
     sourcePath: file.path,
@@ -30,7 +31,7 @@ Future<(Uint8List, TorrentPeer, void Function())> seedFile(
   final native = createSessionFromTags([
     LibtorrentTagItem.settingsBool(
       LibtorrentSettingsTag.closeRedundantConnections,
-      false,
+      closeRedundant,
     ),
     LibtorrentTagItem.settingsString(
       LibtorrentSettingsTag.listenInterfaces,

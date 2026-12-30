@@ -12,6 +12,7 @@ import 'piece_scheduler.dart';
 import 'readable_bytes.dart';
 import 'stream_host.dart';
 import 'stream_files.dart';
+import 'swarm_revival.dart';
 
 /// Normal libtorrent priority for files downloaded in full.
 const wantedPriority = 4;
@@ -179,8 +180,27 @@ class TorrentEntry {
     } catch (_) {}
   }
 
+  final _revival = SwarmRevival();
+
+  /// Peers handed over by the app, which no tracker would name again.
+  final _given = <(String, int)>{};
+
+  void _reviveSwarm(TorrentStatus status) {
+    if (paused || !_revival.due(status)) return;
+    try {
+      _revival.revive(handle);
+      connect([
+        for (final (address, port) in _given.toList())
+          {'address': address, 'port': port},
+      ]);
+    } catch (_) {
+      // The torrent may be leaving; the next check tries again.
+    }
+  }
+
   void connect(List peers) {
     for (final peer in peers) {
+      _given.add((peer['address'] as String, peer['port'] as int));
       handle.connectPeer(
         address: peer['address'] as String,
         port: peer['port'] as int,
@@ -203,6 +223,7 @@ class TorrentEntry {
   /// Reads native state; throws when the handle is unusable.
   TorrentSnapshot snapshot() {
     final status = _status = handle.getStatus();
+    _reviveSwarm(status);
     // piece_granularity: count only hash-verified pieces, not partial blocks.
     final verified = files.isEmpty
         ? _fileBytes

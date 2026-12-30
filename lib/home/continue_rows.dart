@@ -55,6 +55,12 @@ final continueRowsProvider = Provider<List<ContinueRow>>((ref) {
         at: followed.watchedAt,
         error: pick.error,
       );
+    } else if (pick.value?.entry case final entry?) {
+      rows[followed.id] = ContinueRow(
+        followed.series,
+        at: entry.updatedAt,
+        entry: entry,
+      );
     } else if (pick.value?.item case final item?) {
       rows[followed.id] = ContinueRow(
         followed.series,

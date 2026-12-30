@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/services.dart';
-import '../following/latest_episode.dart';
 import '../following/models.dart';
 import '../following/season_episodes.dart';
 import '../following/notifier.dart';
 import '../imdb/models.dart';
+import '../titles/airing.dart';
 import 'models.dart';
 import 'notifier.dart';
 import 'series_standing.dart';
@@ -47,11 +47,7 @@ class SeasonMarker {
       series.id,
       season,
     );
-    final today = DateTime.now();
-    final last = page.items
-        .where((e) => airDate(e.releaseDate)?.isAfter(today) == false)
-        .map((e) => e.episodeNumber ?? 0)
-        .fold(0, (a, b) => a > b ? a : b);
+    final last = lastAiredOf(page.items, all: allAired(series));
     if (last == 0) return;
     final following = _ref.read(followedSeriesProvider.notifier);
     await following.markWatched(series, (season: season, episode: last));

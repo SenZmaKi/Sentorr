@@ -107,13 +107,7 @@ Future<EpisodeNumber?> _previous(
   final before = seasons.where((s) => s < season).lastOrNull;
   if (before == null) return null;
   final page = await episodes(before);
-  final today = DateTime.now();
-  final last = page.items
-      .where((e) => airDate(e.releaseDate)?.isAfter(today) == false)
-      .map((e) => e.episodeNumber ?? 0)
-      .fold(0, _max);
-  final count = last;
+  // [season] has begun, so this one is over.
+  final count = lastAiredOf(page.items, all: true);
   return count > 0 ? (season: before, episode: count) : null;
 }
-
-int _max(int a, int b) => a > b ? a : b;

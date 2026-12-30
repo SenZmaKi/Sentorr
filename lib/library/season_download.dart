@@ -4,11 +4,11 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
-import '../following/latest_episode.dart';
 import '../imdb/models.dart';
 import '../imdb/repository.dart';
 import '../player/models.dart';
 import '../shared/errors/error_reports.dart';
+import '../titles/airing.dart';
 import '../titles/episodes.dart';
 import '../torrents/resolution_models.dart';
 import '../ui/shared/title_format.dart';
@@ -175,16 +175,14 @@ Future<TorrentCandidate?> queuePick(
   return queued;
 }
 
-/// Aired episodes of [series]' [season], in air order. An episode IMDb
-/// lists without a date counts as aired once a later one has: old seasons
-/// often lack some dates, and skipping them would leave gaps.
+/// Episodes of [series]' [season] that are out, in air order; see
+/// [airedEpisodesOf] for the ones IMDb lists without a date.
 Future<List<PlaybackItem>> airedEpisodes(
   ImdbRepository imdb,
   ImdbTitle series,
   int season, {
   CancelToken? cancel,
 }) async {
-  final today = DateTime.now();
   final listed = <ImdbEpisode>[];
   String? cursor;
   do {
@@ -195,33 +193,20 @@ Future<List<PlaybackItem>> airedEpisodes(
     listed.addAll(page.items.where((e) => e.episodeNumber != null));
     cursor = page.nextCursor;
   } while (cursor != null);
-  bool aired(ImdbEpisode e) {
-    final date = airDate(e.releaseDate);
-    return date != null && !date.isAfter(today);
-  }
-
-  final lastAired = listed
-      .where(aired)
-      .map((e) => e.episodeNumber!)
-      .fold<int?>(null, (last, n) => last == null || n > last ? n : last);
+  final aired = airedEpisodesOf(listed, all: allAired(series));
   final undated = [
     for (final e in listed)
-      if (airDate(e.releaseDate) == null) e.episodeNumber!,
+      if (airDate(e.releaseDate) == null) e,
   ];
   if (undated.isNotEmpty) {
-    final counted = undated.where((n) => lastAired != null && n < lastAired);
+    final counted = undated.where(aired.contains).map((e) => e.episodeNumber);
     _log.info(
-      '${series.title} S$season lists episodes $undated without air dates; '
-      '${counted.isEmpty ? 'none' : counted.join(', ')} counted as aired '
-      'since later ones have',
+      '${series.title} S$season lists episodes '
+      '${undated.map((e) => e.episodeNumber).toList()} without air dates; '
+      '${counted.isEmpty ? 'none' : counted.join(', ')} counted as aired',
     );
   }
   return [
-    for (final e in listed)
-      if (aired(e) ||
-          (airDate(e.releaseDate) == null &&
-              lastAired != null &&
-              e.episodeNumber! < lastAired))
-        PlaybackItem.episode(series, e, season: season),
+    for (final e in aired) PlaybackItem.episode(series, e, season: season),
   ];
 }

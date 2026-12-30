@@ -86,7 +86,16 @@ class WatchListsNotifier extends Notifier<List<ListEntry>> {
     if (!ref.mounted || _intents[title.id] != intent) return;
     await _set(title, status);
     if (status == WatchStatus.watching && title.canHaveEpisodes == true) {
-      await ref.read(followedSeriesProvider.notifier).follow(title);
+      try {
+        await ref.read(followedSeriesProvider.notifier).follow(title);
+      } catch (error, stack) {
+        // The list change stands; followSetupProvider tries again.
+        _log.warning(
+          'Could not look for new episodes of ${title.title} (${title.id})',
+          error,
+          stack,
+        );
+      }
     }
   }
 
@@ -154,11 +163,14 @@ class WatchListsNotifier extends Notifier<List<ListEntry>> {
     }
     final fraction = position.inMilliseconds / duration.inMilliseconds;
     final status = statusOf(target.id);
+    final intent = _intents[target.id];
     if (fraction < FollowedSeries.caughtUpFraction ||
         (status != WatchStatus.watching && status != WatchStatus.rewatching) ||
         !await _finishes(item)) {
       return;
     }
+    // The viewer, or another device, may have moved it meanwhile.
+    if (statusOf(target.id) != status || _intents[target.id] != intent) return;
     await _set(
       target,
       WatchStatus.completed,

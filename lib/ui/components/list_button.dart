@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../following/auto_downloads.dart';
 import '../../following/notifier.dart';
+import '../../following/setup.dart';
 import '../../imdb/models.dart';
 import '../../lists/models.dart';
 import '../../lists/notifier.dart';
@@ -72,6 +73,18 @@ class ListButton extends ConsumerWidget {
 
   List<MenuAction> _episodeActions(WidgetRef ref) {
     final followed = ref.watch(followedProvider(title.id));
+    // Asked for again here, should it have failed when the list changed.
+    final setup = ref.watch(followSetupProvider(title.id));
+    if (followed == null && setup.hasError) {
+      return [
+        MenuAction(
+          'Retry new episode options',
+          icon: Icons.refresh_rounded,
+          stayOpen: true,
+          onPressed: () => ref.invalidate(followSetupProvider(title.id)),
+        ),
+      ];
+    }
     if (followed == null) return const [];
     final mode = ref.watch(
       settingsProvider.select((s) => s.following.autoDownload),

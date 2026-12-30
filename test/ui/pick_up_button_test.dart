@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/titles/pick_up.dart';
+import 'package:sentorr/watching/models.dart';
 import 'package:sentorr/ui/components/pick_up_button.dart';
 import 'package:sentorr/ui/components/skeleton.dart';
 import 'package:sentorr/ui/components/surface.dart';
@@ -132,7 +133,11 @@ void main() {
           PickUp(
             season: null,
             item: PlaybackItem(title: fakeTitle(3)),
-            resume: true,
+            entry: WatchEntry.of(
+              PlaybackItem(title: fakeTitle(3)),
+              position: const Duration(minutes: 5),
+              duration: const Duration(hours: 1),
+            ),
           ),
         ]) {
           pick = resolved;

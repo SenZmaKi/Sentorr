@@ -94,7 +94,7 @@ List<(String?, List<DownloadView>)> seriesGroups(
   final series = <String, List<DownloadView>>{};
   for (final v in views) {
     final s = v.entry.item.series;
-    if (s != null) series.putIfAbsent(s.title, () => []).add(v);
+    if (s != null) series.putIfAbsent(s.id, () => []).add(v);
   }
   int season(DownloadView v) => v.entry.item.season ?? 0;
   int episode(DownloadView v) => v.entry.item.episode ?? 0;
@@ -102,9 +102,9 @@ List<(String?, List<DownloadView>)> seriesGroups(
     if (movies.isNotEmpty) (null, movies),
     for (final group in seasonGroups(together, collections))
       (collections[group.first.entry.id]!.name, group),
-    for (final MapEntry(:key, :value) in series.entries)
+    for (final value in series.values)
       (
-        key,
+        value.first.entry.item.series!.title,
         value..sort(
           (a, b) => compareEpisodes(
             (season: season(a), episode: episode(a)),

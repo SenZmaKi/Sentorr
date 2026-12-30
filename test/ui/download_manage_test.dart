@@ -7,7 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/app/services.dart';
 import 'package:sentorr/downloads/manager.dart';
 import 'package:sentorr/downloads/models.dart';
+import 'package:sentorr/downloads/queue.dart';
 import 'package:sentorr/following/auto_download_skips.dart';
+import 'package:sentorr/library/group_offline.dart';
 import 'package:sentorr/library/models.dart';
 import 'package:sentorr/library/notifier.dart';
 import 'package:sentorr/library/pending_downloads.dart';
@@ -17,8 +19,10 @@ import 'package:sentorr/player/torrent_search.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/shared/persistence/json_file_store.dart';
 import 'package:sentorr/sync/served_files.dart';
+import 'package:sentorr/ui/components/group_download_button.dart';
 import 'package:sentorr/ui/pages/downloads/downloads_page.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
+import 'package:sentorr/ui/shared/title_route.dart';
 
 import '../support/fake_collections.dart';
 import '../support/fake_following.dart';
@@ -395,5 +399,172 @@ void main() {
     expect(container.read(libraryProvider).single.id, first.id);
     expect(File(first.path).existsSync(), isTrue);
     expect(File(second.path).existsSync(), isFalse);
+  });
+
+  Future<void> confirmDelete(
+    WidgetTester tester,
+    String label,
+    int left,
+  ) async {
+    await tester.tap(find.text(label));
+    await cleanup(
+      tester,
+      until: () => container.read(libraryProvider).length == left,
+    );
+    expect(container.read(libraryProvider), hasLength(left));
+  }
+
+  testWidgets('deleting a finished season removes only its files', (
+    tester,
+  ) async {
+    final auto = entry(1, origin: LibraryOrigin.series, episode: true);
+    final own = entry(2, episode: true), film = entry(3);
+    await pump(
+      tester,
+      [auto, own, film],
+      [
+        for (final n in [1, 2, 3])
+          download(n, DownloadStatus.completed, done: 100),
+      ],
+    );
+    await tester.tap(find.byTooltip('Delete season 1'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2 downloaded episodes'), findsOneWidget);
+    expect(find.textContaining('(200 MB)'), findsOneWidget);
+    expect(find.textContaining('will not do so again'), findsOneWidget);
+    expect(find.textContaining('still downloading'), findsNothing);
+    await confirmDelete(tester, 'Delete season', 1);
+    expect(container.read(libraryProvider).single.id, film.id);
+    expect(File(auto.path).existsSync(), isFalse);
+    expect(File(own.path).existsSync(), isFalse);
+    expect(File(film.path).existsSync(), isTrue);
+    expect(container.read(autoDownloadSkipsProvider).contains(auto.id), isTrue);
+    // New episodes may still download on their own.
+    expect(queue.batchCancelled('${_series.id}:season:1'), isFalse);
+  });
+
+  testWidgets('deleting a season stops the episodes on their way', (
+    tester,
+  ) async {
+    final done = entry(1, episode: true), moving = entry(2, episode: true);
+    await pump(
+      tester,
+      [done, moving],
+      [
+        download(1, DownloadStatus.completed, done: 100),
+        download(2, DownloadStatus.downloading),
+      ],
+    );
+    await tester.tap(find.text('Complete  1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Delete season 1'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1 still downloading is stopped'), findsOne);
+    // It finishes while the viewer is asked, and goes all the same.
+    queue.put(download(2, DownloadStatus.completed, done: 100));
+    await confirmDelete(tester, 'Delete season', 0);
+    expect(File(done.path).existsSync(), isFalse);
+    expect(File(moving.path).existsSync(), isFalse);
+  });
+
+  testWidgets('a season with episodes on their way refuses late ones', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      [entry(1, episode: true), entry(2, episode: true)],
+      [
+        download(1, DownloadStatus.completed, done: 100),
+        download(2, DownloadStatus.downloading),
+      ],
+    );
+    await tester.tap(find.text('Complete  1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Delete season 1'));
+    await tester.pumpAndSettle();
+    await confirmDelete(tester, 'Delete season', 0);
+    expect(queue.batchCancelled('${_series.id}:season:1'), isTrue);
+  });
+
+  testWidgets('deleting a collection removes all its movies', (tester) async {
+    final first = entry(1), second = entry(2), other = entry(3);
+    await pump(
+      tester,
+      [first, second, other],
+      [
+        for (final n in [1, 2, 3])
+          download(n, DownloadStatus.completed, done: 100),
+      ],
+      places: {first.id: '2003-07-09', second.id: '2006-07-07'},
+    );
+    await tester.tap(find.byTooltip('Delete collection'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2 downloaded movies of Pirates'), findsOne);
+    await confirmDelete(tester, 'Delete collection', 1);
+    expect(container.read(libraryProvider).single.id, other.id);
+    expect(File(first.path).existsSync(), isFalse);
+    expect(File(second.path).existsSync(), isFalse);
+  });
+
+  testWidgets('headings of finished downloads open their pages', (
+    tester,
+  ) async {
+    final first = entry(1), second = entry(2);
+    await pump(
+      tester,
+      [first, second, entry(3, episode: true)],
+      [
+        for (final n in [1, 2, 3])
+          download(n, DownloadStatus.completed, done: 100),
+      ],
+      places: {first.id: '2003-07-09', second.id: '2006-07-07'},
+    );
+    TitleRoute? opened() =>
+        container.read(openRoutesProvider).lastOrNull as TitleRoute?;
+    await tester.tap(find.text('Pirates'));
+    expect(opened()?.title.id, first.id);
+    await tester.tap(find.text(_series.title).first);
+    expect(opened()?.title.id, _series.id);
+    await tester.tap(find.text('Season 1'));
+    expect(opened()?.season, 1);
+  });
+
+  testWidgets('a partly downloaded group offers the rest and Delete', (
+    tester,
+  ) async {
+    await pump(tester, [], []);
+    final film = entry(1);
+    var rest = 0, deleted = 0;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildSentorrTheme(Brightness.dark),
+          home: Scaffold(
+            body: GroupDownloadButton(
+              group: GroupOffline(states: [Downloaded(film)]),
+              complete: false,
+              noun: 'season',
+              name: 'season 1',
+              onDownload: () => rest++,
+              onPause: (_) {},
+              onCancel: () {},
+              onDelete: () => deleted++,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Season 1 partly downloaded'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Download the rest'));
+    await tester.pumpAndSettle();
+    expect(rest, 1);
+    await tester.tap(find.byTooltip('Season 1 partly downloaded'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete season'));
+    await tester.pumpAndSettle();
+    expect(deleted, 1);
   });
 }

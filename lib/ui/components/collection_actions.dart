@@ -9,6 +9,7 @@ import '../../library/notifier.dart';
 import '../../lists/notifier.dart';
 import '../../watching/notifier.dart';
 import '../shared/collection_download_actions.dart';
+import '../shared/group_deletion.dart';
 import '../shared/theme/theme.dart';
 import 'buttons.dart';
 import 'group_download_button.dart';
@@ -76,6 +77,8 @@ class CollectionActions extends ConsumerWidget {
                 ref.pauseCollection(collection.id, group.downloadIds, pause),
             onCancel: () =>
                 ref.cancelCollection(context, collection.name, released),
+            onDelete: () =>
+                ref.deleteCollection(context, collection.name, released),
           ),
         ],
       ],

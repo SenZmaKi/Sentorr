@@ -14,7 +14,7 @@ import 'menu.dart';
 /// [DownloadButton]: a download glyph, a spinning ring while torrents are
 /// found, the group's share as a ring while it downloads, then a check. A
 /// ghost button with words where there is room, an icon button on compact
-/// widths. Once started it opens a menu.
+/// widths. Once anything is started or downloaded it opens a menu.
 class GroupDownloadButton extends ConsumerWidget {
   const GroupDownloadButton({
     super.key,
@@ -25,6 +25,7 @@ class GroupDownloadButton extends ConsumerWidget {
     required this.onDownload,
     required this.onPause,
     required this.onCancel,
+    required this.onDelete,
   });
 
   final GroupOffline group;
@@ -40,6 +41,9 @@ class GroupDownloadButton extends ConsumerWidget {
   final VoidCallback onDownload;
   final ValueChanged<bool> onPause;
   final VoidCallback onCancel;
+
+  /// Deletes the group's downloads, finished ones included.
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -97,8 +101,8 @@ class GroupDownloadButton extends ConsumerWidget {
               size: IconSizes.control,
               color: c.foreground,
             ),
-            s.downloaded > 0 ? 'Download the rest' : 'Download $noun',
-            s.downloaded > 0 ? 'Download the rest of $name' : 'Download $name',
+            s.downloaded > 0 ? '${s.downloaded} downloaded' : 'Download $noun',
+            s.downloaded > 0 ? '$subject partly downloaded' : 'Download $name',
           );
     Widget trigger(VoidCallback onTap) => context.screen.compact
         ? SIconButton(
@@ -116,7 +120,9 @@ class GroupDownloadButton extends ConsumerWidget {
               onPressed: onTap,
             ),
           );
-    if (!s.busy && !s.active && !complete) return trigger(onDownload);
+    if (!s.busy && !s.active && !complete && s.downloaded == 0) {
+      return trigger(onDownload);
+    }
     return ActionMenu(
       title: subject,
       actions: [
@@ -149,6 +155,13 @@ class GroupDownloadButton extends ConsumerWidget {
             icon: Icons.close_rounded,
             destructive: true,
             onPressed: onCancel,
+          ),
+        if (s.downloaded > 0)
+          MenuAction(
+            'Delete $noun',
+            icon: Icons.delete_outline_rounded,
+            destructive: true,
+            onPressed: onDelete,
           ),
       ],
       builder: (context, menu) =>

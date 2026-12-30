@@ -8,6 +8,7 @@ import '../../../library/season_offline.dart';
 import '../../../titles/episodes.dart';
 import '../../components/group_download_button.dart';
 import '../../shared/download_actions.dart';
+import '../../shared/group_deletion.dart';
 
 /// Downloads the shown season, from the end of the season chips.
 class SeasonDownloadButton extends ConsumerWidget {
@@ -32,6 +33,7 @@ class SeasonDownloadButton extends ConsumerWidget {
       onDownload: () => ref.downloadSeason(context, series, season),
       onPause: (pause) => ref.pauseSeason(key, group.downloadIds, pause),
       onCancel: () => ref.cancelSeason(context, key, group.downloadIds),
+      onDelete: () => ref.deleteSeason(context, key, name: series.title),
     );
   }
 }

@@ -24,8 +24,9 @@ Future<void> confirmResetSettings(BuildContext context, WidgetRef ref) async {
 String resetMessage(ResetImpact impact) {
   final budget = sizeLabel(impact.usage.budget);
   return [
-    'Every setting except the theme and the $budget space for downloads '
-        'returns to its default.',
+    'Settings return to their defaults, except the theme, the VPN interface '
+        'and proxy, the $budget space for downloads and the space for '
+        'watched torrents.',
     if (impact.handed > 0)
       'Smart downloads turn off. ${_handed(impact)}'
     else if (impact.smartOn)

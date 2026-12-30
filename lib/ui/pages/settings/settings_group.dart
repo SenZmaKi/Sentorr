@@ -149,7 +149,7 @@ class SettingsTile extends StatelessWidget implements SettingsSearchable {
     this.keywords = '',
     this.trailing,
     this.below,
-    this.enabled = true,
+    this.disabledBecause,
   });
 
   final IconData? icon;
@@ -164,7 +164,10 @@ class SettingsTile extends StatelessWidget implements SettingsSearchable {
 
   /// Extra detail under the subtitle, e.g. a folder path.
   final Widget? below;
-  final bool enabled;
+
+  /// Why the setting has no effect now: shown instead of [subtitle], with
+  /// the control faded and out of reach.
+  final String? disabledBecause;
 
   @override
   bool matches(SettingsSearch? search) =>
@@ -173,6 +176,11 @@ class SettingsTile extends StatelessWidget implements SettingsSearchable {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final enabled = disabledBecause == null;
+    final subtitle = disabledBecause ?? this.subtitle;
+    final trailing = enabled || this.trailing == null
+        ? this.trailing
+        : IgnorePointer(child: ExcludeFocus(child: this.trailing!));
     final lead =
         leading ??
         (icon == null
@@ -182,7 +190,7 @@ class SettingsTile extends StatelessWidget implements SettingsSearchable {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(title, style: context.type.label.copyWith(color: c.foreground)),
-        if (subtitleContent != null)
+        if (enabled && subtitleContent != null)
           DefaultTextStyle(
             style: context.type.bodySmall.copyWith(
               color: c.foregroundSecondary,
@@ -191,7 +199,7 @@ class SettingsTile extends StatelessWidget implements SettingsSearchable {
           )
         else if (subtitle != null)
           Text(
-            subtitle!,
+            subtitle,
             style: context.type.bodySmall.copyWith(
               color: c.foregroundSecondary,
             ),
@@ -215,7 +223,7 @@ class SettingsTile extends StatelessWidget implements SettingsSearchable {
                 Expanded(child: text),
                 if (trailing != null && !stacked) ...[
                   const SizedBox(width: Space.s16),
-                  trailing!,
+                  trailing,
                 ],
               ],
             );
@@ -229,7 +237,7 @@ class SettingsTile extends StatelessWidget implements SettingsSearchable {
                   padding: EdgeInsets.only(
                     left: lead == null ? 0 : IconSizes.control + Space.s12,
                   ),
-                  child: trailing!,
+                  child: trailing,
                 ),
               ],
             );

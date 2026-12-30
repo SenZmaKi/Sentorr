@@ -22,19 +22,28 @@ class BackupSection extends ConsumerStatefulWidget {
 }
 
 class _BackupSectionState extends ConsumerState<BackupSection> {
-  /// What the last file action did, until the next one.
-  String? _note;
+  /// What the last export and import did.
+  FileBackupResult? _exported, _imported;
+  bool _exporting = false, _importing = false;
 
   Future<void> _export() async {
-    final saved = await ref.read(backupProvider.notifier).exportFile();
-    if (mounted && saved) setState(() => _note = 'Saved the backup file');
+    setState(() => _exporting = true);
+    final result = await ref.read(backupProvider.notifier).exportFile();
+    if (!mounted) return;
+    setState(() {
+      _exporting = false;
+      _exported = result;
+    });
   }
 
   Future<void> _import() async {
-    final merged = await ref.read(backupProvider.notifier).importFile();
-    if (mounted && merged) {
-      setState(() => _note = 'Merged the backup into your history');
-    }
+    setState(() => _importing = true);
+    final result = await ref.read(backupProvider.notifier).importFile();
+    if (!mounted) return;
+    setState(() {
+      _importing = false;
+      _imported = result;
+    });
   }
 
   Future<void> _disconnect() async {
@@ -48,11 +57,17 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
     if (ok) await ref.read(backupProvider.notifier).disconnect();
   }
 
+  Widget? _problem(String? error) => error == null
+      ? null
+      : Text(
+          error,
+          style: context.type.caption.copyWith(color: context.colors.error),
+        );
+
   @override
   Widget build(BuildContext context) {
     final backup = ref.watch(backupProvider);
     final notifier = ref.read(backupProvider.notifier);
-    final c = context.colors;
     final minutes = ref.watch(
       settingsProvider.select((s) => s.backup.intervalMinutes),
     );
@@ -68,16 +83,30 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
         SettingsTile(
           icon: Icons.file_upload_outlined,
           title: 'Export to a file',
-          subtitle: _note ?? 'Save a backup as a JSON file',
+          subtitle: _exported?.done ?? false
+              ? 'Saved the backup file'
+              : 'Save a backup as a JSON file',
+          below: _problem(_exported?.error),
           keywords: 'save download',
-          trailing: SButton(label: 'Export', onPressed: _export),
+          trailing: SButton(
+            label: 'Export',
+            loading: _exporting,
+            onPressed: _exporting ? null : _export,
+          ),
         ),
         SettingsTile(
           icon: Icons.file_download_outlined,
           title: 'Import from a file',
-          subtitle: 'Merge a backup into this device',
+          subtitle: _imported?.done ?? false
+              ? 'Merged the backup into your history'
+              : 'Merge a backup into this device',
+          below: _problem(_imported?.error),
           keywords: 'restore load',
-          trailing: SButton(label: 'Import', onPressed: _import),
+          trailing: SButton(
+            label: 'Import',
+            loading: _importing,
+            onPressed: _importing ? null : _import,
+          ),
         ),
         // Release builds without the credentials simply leave Drive out; a
         // developer build says why it is missing.
@@ -97,16 +126,11 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
             subtitle: backup.connected
                 ? backup.lastBackup == null
                       ? 'Connected — sync merges Drive’s records with this device'
-                      : 'Synced ${relativeDay(backup.lastBackup!)} — pulls and merges changes from Drive'
+                      : 'Synced ${agoLabel(backup.lastBackup!)} — pulls and merges changes from Drive'
                 : 'Connect to restore and sync history and lists through '
                       'a private Sentorr folder in your Drive',
             keywords: 'cloud sync',
-            below: backup.error == null
-                ? null
-                : Text(
-                    backup.error!,
-                    style: context.type.caption.copyWith(color: c.error),
-                  ),
+            below: _problem(backup.error),
             trailing: backup.connected
                 ? Row(
                     mainAxisSize: MainAxisSize.min,
@@ -135,6 +159,9 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
             title: 'Sync every',
             subtitle:
                 'Also when you leave the app and when you come back to it',
+            disabledBecause: backup.connected
+                ? null
+                : 'Google Drive is not connected',
             keywords: 'interval frequency automatic hourly',
             trailing: ChoiceField<int>(
               value: BackupSettings.intervalOptions.contains(minutes)

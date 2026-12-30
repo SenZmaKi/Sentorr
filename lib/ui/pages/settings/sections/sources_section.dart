@@ -9,6 +9,7 @@ import '../../../components/buttons.dart';
 import '../../../components/source_icon.dart';
 import '../../../components/toggle.dart';
 import '../settings_group.dart';
+import '../settings_search.dart';
 
 String _about(TorrentSourceId id) => switch (id) {
   TorrentSourceId.pirateBay => 'Movies and series from a large general index',
@@ -26,7 +27,6 @@ class SourcesSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sources = ref.watch(settingsProvider.select((s) => s.sources));
     final on = TorrentSourceId.values.where(sources.enabled).length;
-    final directory = ref.watch(sourceDirectoryProvider);
     return SettingsGroup(
       title: 'Sources',
       description: 'Sites searched together for every play and download',
@@ -53,21 +53,63 @@ class SourcesSection extends ConsumerWidget {
                         ),
             ),
           ),
-        SettingsTile(
-          icon: Icons.dns_outlined,
-          title: 'Site addresses',
-          subtitle: directory.version == 0
-              ? 'The built-in list; checked for moved sites at startup'
-              : 'List version ${directory.version}; checked for moved sites '
-                    'at startup',
-          keywords: 'source directory endpoints domains mirrors blocked',
-          trailing: SButton(
-            label: 'Refresh',
-            onPressed: () =>
-                ref.read(sourceDirectoryProvider.notifier).refresh(),
-          ),
-        ),
+        const _AddressesTile(),
       ],
+    );
+  }
+}
+
+/// The list of where to reach the sites, and what refreshing it found.
+class _AddressesTile extends ConsumerStatefulWidget
+    implements SettingsSearchable {
+  const _AddressesTile();
+
+  static const _title = 'Site addresses';
+  static const _keywords =
+      'source directory endpoints domains mirrors blocked refresh';
+
+  @override
+  bool matches(SettingsSearch? search) =>
+      search == null || search.matches([_title, _keywords]);
+
+  @override
+  ConsumerState<_AddressesTile> createState() => _AddressesTileState();
+}
+
+class _AddressesTileState extends ConsumerState<_AddressesTile> {
+  DirectoryRefresh? _result;
+  bool _checking = false;
+
+  Future<void> _refresh() async {
+    setState(() => _checking = true);
+    final result = await ref.read(sourceDirectoryProvider.notifier).refresh();
+    if (!mounted) return;
+    setState(() {
+      _checking = false;
+      _result = result;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final version = ref.watch(sourceDirectoryProvider).version;
+    final list = version == 0 ? 'The built-in list' : 'List version $version';
+    return SettingsTile(
+      icon: Icons.dns_outlined,
+      title: _AddressesTile._title,
+      subtitle: _checking
+          ? 'Checking…'
+          : switch (_result) {
+              null => '$list; checked for moved sites at startup',
+              (changed: _, :final problem?) => problem,
+              (changed: true, problem: _) => 'Updated to version $version',
+              _ => '$list is up to date',
+            },
+      trailing: SButton(
+        label: 'Refresh',
+        loading: _checking,
+        onPressed: _checking ? null : _refresh,
+      ),
     );
   }
 }

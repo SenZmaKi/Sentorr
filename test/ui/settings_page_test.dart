@@ -19,6 +19,7 @@ import 'package:sentorr/torrents/models.dart';
 import 'package:sentorr/torrents/providers.dart';
 import 'package:sentorr/torrents/repository.dart';
 import 'package:sentorr/ui/pages/settings/settings_category.dart';
+import 'package:sentorr/ui/pages/settings/settings_group.dart';
 import 'package:sentorr/ui/pages/settings/settings_page.dart';
 import 'package:sentorr/ui/pages/settings/settings_nav.dart';
 import 'package:sentorr/ui/components/interactive.dart';
@@ -35,6 +36,11 @@ import '../support/fake_history.dart';
 import '../support/fake_imdb.dart';
 import '../support/fake_torrents.dart';
 import '../support/library_entry.dart';
+
+Finder _fieldOf(String tile) => find.descendant(
+  of: find.ancestor(of: find.text(tile), matching: find.byType(SettingsTile)),
+  matching: find.byType(TextField),
+);
 
 class _Source extends FakeTorrentSource {
   _Source(this.id) : super((_) async => []);
@@ -334,15 +340,26 @@ void main() {
     await tester.tap(_menuItem('Custom'));
     await tester.pumpAndSettle();
     await container.read(settingsProvider.notifier).flushed;
-    expect(limit(), 10 * 1024 * 1024);
-    expect(find.text('MB/s'), findsOneWidget);
+    expect(limit(), 0, reason: 'nothing changes before a number is entered');
+    expect(find.text('KB/s'), findsOneWidget);
+    await tester.enterText(
+      find.ancestor(
+        of: find.textContaining('e.g.'),
+        matching: find.byType(TextField),
+      ),
+      '500',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    await container.read(settingsProvider.notifier).flushed;
+    expect(limit(), 500 * 1024);
     await tester.tap(find.text('Custom').first);
     await tester.pumpAndSettle();
     await tester.tap(_menuItem('Unlimited'));
     await tester.pumpAndSettle();
     await container.read(settingsProvider.notifier).flushed;
     expect(limit(), 0);
-    expect(find.text('MB/s'), findsNothing);
+    expect(find.text('KB/s'), findsNothing);
   });
 
   testWidgets('choosing a proxy shows where it is and how to log in', (
@@ -359,12 +376,46 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(_menuItem('SOCKS5'));
     await tester.pumpAndSettle();
-    await container.read(settingsProvider.notifier).flushed;
-    expect(
-      container.read(settingsProvider).network.proxy.kind,
-      TorrentProxyKind.socks5,
-    );
-    expect(find.text('Proxy host'), findsOneWidget);
+    NetworkSettings network() => container.read(settingsProvider).network;
     expect(find.text('Proxy password'), findsOneWidget);
+    // Torrents keep their route until the whole proxy is entered.
+    await tester.enterText(_fieldOf('Proxy host'), 'proxy.example');
+    await tester.pumpAndSettle();
+    await container.read(settingsProvider.notifier).flushed;
+    expect(network().proxy.kind, TorrentProxyKind.none);
+    await tester.ensureVisible(find.text('Apply'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    await container.read(settingsProvider.notifier).flushed;
+    expect(network().proxy.kind, TorrentProxyKind.socks5);
+    expect(network().proxy.host, 'proxy.example');
+  });
+
+  testWidgets('resizing keeps the category that was open', (tester) async {
+    await _pump(tester, const Size(1440, 1000));
+    await tester.tap(find.text('Network').first);
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(420, 900);
+    await tester.pumpAndSettle();
+    expect(find.text('All settings'), findsOneWidget);
+    expect(find.text('Proxy and VPN'), findsOneWidget);
+  });
+
+  testWidgets('back from a search result returns to the results', (
+    tester,
+  ) async {
+    await _pump(tester, const Size(420, 900));
+    await tester.enterText(find.byType(TextField).first, 'proxy');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Network').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Search results'), findsOneWidget);
+    await tester.tap(find.text('Search results'));
+    await tester.pumpAndSettle();
+    expect(find.text('Search results'), findsNothing);
+    expect(find.text('Proxy and VPN'), findsOneWidget);
+    expect(find.text('proxy'), findsOneWidget);
   });
 }

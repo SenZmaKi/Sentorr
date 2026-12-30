@@ -11,7 +11,9 @@ import '../../../components/space_meter.dart';
 import '../../../shared/open_folder.dart';
 import '../../../shared/theme/theme.dart';
 import '../../../shared/title_format.dart';
+import '../limit_field.dart';
 import '../settings_controls.dart';
+import '../folder_accepted.dart';
 import '../settings_group.dart';
 import '../settings_search.dart';
 
@@ -21,7 +23,7 @@ typedef StreamingEdit = void Function(
 
 /// Where streamed torrents are saved, how much space they may keep after
 /// watching, and a way to free it, together.
-class TorrentFilesGroup extends StatelessWidget {
+class TorrentFilesGroup extends ConsumerWidget {
   const TorrentFilesGroup({
     super.key,
     required this.settings,
@@ -32,7 +34,7 @@ class TorrentFilesGroup extends StatelessWidget {
   final StreamingEdit edit;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final budget = settings.torrentBudgetBytes;
     return SettingsGroup(
       title: 'Watched torrents',
@@ -59,10 +61,19 @@ class TorrentFilesGroup extends StatelessWidget {
               20: '20 GB',
               50: '50 GB',
             },
-            customDefault: 10,
+            example: 30,
             min: 1,
             unit: 'GB',
             semanticLabel: 'Space for watched torrents',
+            allow: (n) => confirmLowerLimit(context, () async {
+              final bytes = await ref
+                  .read(torrentCacheProvider)
+                  .freedBy(n * gigabyte);
+              if (bytes == 0) return null;
+              return '${sizeLabel(bytes)} of watched torrents will be deleted '
+                  '${n == 0 ? 'and none are kept from now on' : 'to fit $n GB'}. '
+                  'Downloads stay.';
+            }),
             onChanged: (n) =>
                 edit((s) => s.copyWith(torrentBudgetBytes: n * gigabyte)),
           ),
@@ -106,10 +117,13 @@ class _FolderTile extends ConsumerWidget implements SettingsSearchable {
       search == null || search.matches([_title, _keywords]);
 
   Future<void> _choose() async {
+    final edit = this.edit;
     final path = await FilePicker.platform.getDirectoryPath(
       dialogTitle: 'Choose where torrents are saved',
     );
-    if (path != null) edit((s) => s.copyWith(torrentDirectory: path));
+    if (path != null && await folderAccepted(path)) {
+      edit((s) => s.copyWith(torrentDirectory: path));
+    }
   }
 
   @override

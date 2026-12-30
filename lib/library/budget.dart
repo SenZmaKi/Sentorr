@@ -171,14 +171,23 @@ class DownloadBudget {
   /// Deletes what may be deleted until downloads fit the budget again,
   /// e.g. after it was lowered.
   Future<void> trim() => _serial(() async {
-    final sizes = await _sizes();
-    final short = sizes.fold(0, (sum, s) => sum + s.$2) - _budget;
-    if (short <= 0) return;
-    final freed =
-        _choose(sizes, short, origin: LibraryOrigin.manual) ??
-        _deletable(sizes, LibraryOrigin.manual);
-    await _delete(freed, 'fit a lowered budget');
+    await _delete(_excess(await _sizes(), _budget), 'fit a lowered budget');
   });
+
+  /// The bytes lowering the budget to [budget] would delete.
+  Future<int> freedBy(int budget) => _serial(() async {
+    final sizes = await _sizes();
+    final bytes = {for (final (e, b) in sizes) ?e?.id: b};
+    return _excess(sizes, budget).fold<int>(0, (sum, e) => sum + bytes[e.id]!);
+  });
+
+  /// What goes for [sizes] to fit [budget], or come as close as it can.
+  List<LibraryEntry> _excess(List<_Space> sizes, int budget) {
+    final short = sizes.fold(0, (sum, s) => sum + s.$2) - budget;
+    if (short <= 0) return const [];
+    return _choose(sizes, short, origin: LibraryOrigin.manual) ??
+        _deletable(sizes, LibraryOrigin.manual);
+  }
 
   BudgetRequest _request(PlaybackItem item, int bytes, int used) {
     final needed = used + bytes;

@@ -120,6 +120,7 @@ void main() {
     test('says only what changes when nothing is downloaded', () {
       final message = resetMessage(impact(smartOn: false));
       expect(message, contains('50 GB space for downloads'));
+      expect(message, contains('VPN interface and proxy'));
       expect(message, isNot(contains('Smart downloads')));
       expect(resetMessage(impact()), endsWith('Smart downloads turn off.'));
     });

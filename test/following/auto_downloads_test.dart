@@ -253,6 +253,9 @@ void main() {
       progress: 1,
       library: [for (var n = 1; n <= 4; n++) _entry(n)],
     );
+    expect(c.read(autoDownloadsProvider).deletedBy(2), 2);
+    expect(c.read(autoDownloadsProvider).deletedBy(4), 0);
+    expect(c.read(libraryProvider), hasLength(4));
     await c.read(autoDownloadsProvider).check('tt2');
     expect([for (final e in c.read(libraryProvider)) e.item.episode]..sort(), [
       3,

@@ -101,7 +101,15 @@ extension _EnqueueDownload on DownloadPlanner {
         // Waiting behind another download's budget question stops on
         // cancel; room held as it does is released below.
         await whilePlanning(
-          budget.hold(item, file.length, origin, cancel: cancel),
+          budget.hold(
+            item,
+            file.length,
+            origin,
+            cancel: cancel,
+            root: p.dirname(layout.directory),
+            // What a stream already fetched moves over with it.
+            has: engine.torrent(hash)?.bytesOf(file.index) ?? 0,
+          ),
           cancel,
         );
         cancel?.throwIfCancellationRequested();

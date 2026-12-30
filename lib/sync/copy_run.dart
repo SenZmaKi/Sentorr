@@ -93,8 +93,13 @@ extension _CopyRun on PeerCopies {
             ),
           );
       _log.info('Copied ${entry.item} from ${copy.deviceName}');
-    } on DownloadBudgetFull {
-      _log.info('No room to copy ${job.entry.item}');
+    } on DownloadBudgetFull catch (error) {
+      _log.info('No room to copy ${job.entry.item}: $error');
+      // Nobody was asked about a full drive, unlike a full budget.
+      if (error is DownloadDiskFull && _wanted(job) && !job.entry.automatic) {
+        await _fail(job, error);
+        ErrorReports.report("Couldn't copy ${job.entry.item.name}", error);
+      }
     } catch (error, stack) {
       if (!_wanted(job)) return;
       // The partial file stays, so trying again resumes it.

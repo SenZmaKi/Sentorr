@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
+import 'package:path/path.dart' as p;
 
 import '../downloads/manager.dart';
 import '../downloads/models.dart';
@@ -11,6 +13,7 @@ import '../following/notifier.dart';
 import '../player/models.dart';
 import '../player/session.dart';
 import '../settings/notifier.dart';
+import '../shared/disk_space.dart';
 import '../smart_downloads/reserve.dart';
 import '../watching/notifier.dart';
 import 'budget_requests.dart';
@@ -22,6 +25,8 @@ import 'planning_cancel.dart';
 
 export 'budget_requests.dart';
 export 'budget_usage.dart';
+
+part 'budget_disk.dart';
 
 final _log = Logger('sentorr.library.budget');
 
@@ -87,17 +92,26 @@ class DownloadBudget {
   /// [cancel] withdraws the question and throws its cancellation. Other
   /// downloads' checks go on while the viewer is asked; only the viewer's
   /// own wait, so they are asked one at a time.
+  ///
+  /// With the Downloads folder it goes to as [root], the drive must have
+  /// room as well, for all of it but the bytes it already [has] there. That
+  /// is no question for the viewer: throws [DownloadDiskFull].
   Future<void> hold(
     PlaybackItem item,
     int bytes,
     LibraryOrigin origin, {
     CancelToken? cancel,
+    String? root,
+    int has = 0,
   }) async {
     var asked = false;
     while (true) {
       final request = await _serial(() async {
         cancel?.throwIfCancellationRequested();
         final sizes = await _sizes(except: item.id);
+        if (root != null) {
+          await _fitDisk(item, bytes - has, origin, root, sizes, cancel);
+        }
         final used = sizes.fold(0, (sum, s) => sum + s.$2);
         final short = used + bytes - _budget;
         if (short > 0) {
@@ -139,7 +153,15 @@ class DownloadBudget {
   /// Makes room for [entry], already counted as it is on its way, e.g. a
   /// copy; throws as [hold] does.
   Future<void> fit(LibraryEntry entry, {CancelToken? cancel}) async {
-    await hold(entry.item, entry.bytes ?? 0, entry.origin, cancel: cancel);
+    final partial = File('${entry.path}.part');
+    await hold(
+      entry.item,
+      entry.bytes ?? 0,
+      entry.origin,
+      cancel: cancel,
+      root: p.dirname(entry.saveDirectory),
+      has: await partial.exists() ? await partial.length() : 0,
+    );
     release(entry.id);
   }
 

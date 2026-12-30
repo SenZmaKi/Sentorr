@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sentorr/library/models.dart';
 import 'package:sentorr/library/notifier.dart';
 
 import 'package:sentorr/app/services.dart';
@@ -33,6 +34,7 @@ import '../support/fake_sync.dart';
 import '../support/fake_history.dart';
 import '../support/fake_imdb.dart';
 import '../support/fake_torrents.dart';
+import '../support/library_entry.dart';
 
 class _Source extends FakeTorrentSource {
   _Source(this.id) : super((_) async => []);
@@ -48,7 +50,12 @@ class _MemorySettings extends SettingsRepository {
   Future<void> save(AppSettings settings) async {}
 }
 
-Future<ProviderContainer> _pump(WidgetTester tester, Size size) async {
+Future<ProviderContainer> _pump(
+  WidgetTester tester,
+  Size size, {
+  AppSettings settings = const AppSettings(),
+  List<LibraryEntry> library = const [],
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -57,14 +64,14 @@ Future<ProviderContainer> _pump(WidgetTester tester, Size size) async {
   final container = ProviderContainer(
     overrides: [
       networkClientProvider.overrideWithValue(network),
-      initialSettingsProvider.overrideWithValue(const AppSettings()),
+      initialSettingsProvider.overrideWithValue(settings),
       settingsRepositoryProvider.overrideWithValue(_MemorySettings()),
       torrentDirectoryProvider.overrideWithValue('/torrents'),
       downloadsDirectoryProvider.overrideWithValue('/downloads'),
       ...watchListsOverrides(),
       ...followedSeriesOverrides(),
       ...syncOverrides(),
-      ...libraryOverrides(),
+      ...libraryOverrides(library),
       ...watchHistoryOverrides([
         WatchEntry.of(
           PlaybackItem(title: fakeTitle(1)),
@@ -98,6 +105,36 @@ Finder _menuItem(String label) => find.descendant(
 );
 
 void main() {
+  testWidgets('changing the download folder says what stays', (tester) async {
+    final container = await _pump(
+      tester,
+      const Size(1440, 1000),
+      settings: const AppSettings(
+        downloads: DownloadPreferences(directory: '/mine'),
+      ),
+      library: [
+        for (final n in [1, 2]) entry(episode(number: n)),
+      ],
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Downloads').first);
+    await tester.pumpAndSettle();
+    String? folder() => container.read(settingsProvider).downloads.directory;
+
+    await tester.tap(find.text('Reset').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2 existing downloads stay'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(folder(), '/mine');
+
+    await tester.tap(find.text('Reset').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Change folder'));
+    await tester.pumpAndSettle();
+    expect(folder(), isNull);
+  });
+
   testWidgets('settings selection glides between rows across group headings', (
     tester,
   ) async {

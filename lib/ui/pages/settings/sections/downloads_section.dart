@@ -3,12 +3,14 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 
 import '../../../../downloads/models.dart';
 import '../../../../library/notifier.dart';
 import '../../../../settings/models.dart';
 import '../../../../settings/notifier.dart';
 import '../../../components/buttons.dart';
+import '../../../components/confirm_dialog.dart';
 import '../../../components/toggle.dart';
 import '../../../shared/open_folder.dart';
 import '../../../shared/theme/theme.dart';
@@ -175,34 +177,69 @@ class _FolderTile extends ConsumerWidget {
   final bool custom;
   final _Edit edit;
 
-  Future<void> _choose() async {
+  Future<void> _choose(BuildContext context, WidgetRef ref) async {
     final path = await FilePicker.platform.getDirectoryPath(
       dialogTitle: 'Choose where downloads are saved',
     );
-    if (path != null) edit((d) => d.copyWith(directory: path));
+    if (path == null || !context.mounted) return;
+    if (p.equals(path, ref.read(downloadsDirectoryProvider))) return;
+    if (await _agreed(context, ref)) {
+      edit((d) => d.copyWith(directory: path));
+    }
+  }
+
+  Future<void> _reset(BuildContext context, WidgetRef ref) async {
+    if (await _agreed(context, ref)) {
+      edit((d) => d.copyWith(resetDirectory: true));
+    }
+  }
+
+  /// Says what a new folder means for the downloads there are, if any.
+  Future<bool> _agreed(BuildContext context, WidgetRef ref) async {
+    final count = ref.read(libraryProvider).length;
+    if (count == 0) return true;
+    final one = count == 1;
+    return confirm(
+      context,
+      title: 'Change download folder?',
+      message:
+          'New downloads go to the new folder. Your '
+          '${one ? 'existing download stays' : '$count existing downloads stay'} '
+          'in the old one and still ${one ? 'plays' : 'play'} from there. '
+          'Episodes from a torrent that is still downloading or sharing also '
+          'go to the old one.',
+      confirmLabel: 'Change folder',
+      destructive: false,
+    );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final path = ref.watch(downloadsDirectoryProvider);
+    final elsewhere = ref
+        .watch(libraryProvider)
+        .where((e) => !p.isWithin(path, e.path))
+        .length;
     return SettingsTile(
       icon: Icons.folder_outlined,
       title: 'Download folder',
-      subtitle: custom
-          ? 'Your folder; downloads already made stay where they are, and '
-                'episodes sharing a torrent with one join it there'
-          : 'A Sentorr folder in your downloads',
+      subtitle: [
+        custom ? 'Your folder' : 'A Sentorr folder in your downloads',
+        if (elsewhere > 0)
+          '$elsewhere earlier ${elsewhere == 1 ? 'download is' : 'downloads are'} '
+              'in another folder and still ${elsewhere == 1 ? 'plays' : 'play'}',
+      ].join('; '),
       keywords: 'location directory path save',
       trailing: Wrap(
         spacing: Space.s8,
         runSpacing: Space.s8,
         children: [
           SButton(label: 'Open', onPressed: () => openFolder(path)),
-          SButton(label: 'Change', onPressed: _choose),
+          SButton(label: 'Change', onPressed: () => _choose(context, ref)),
           if (custom)
             SButton.ghost(
               label: 'Reset',
-              onPressed: () => edit((d) => d.copyWith(resetDirectory: true)),
+              onPressed: () => _reset(context, ref),
             ),
         ],
       ),

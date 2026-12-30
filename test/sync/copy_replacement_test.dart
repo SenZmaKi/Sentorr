@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/app/services.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sentorr/downloads/manager.dart';
 import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/library/notifier.dart';
 import 'package:sentorr/player/models.dart';
@@ -21,6 +22,7 @@ import 'package:sentorr/sync/service.dart';
 
 import '../support/fake_sync.dart';
 import '../support/fake_library.dart';
+import '../support/fake_queue.dart';
 import '../support/fake_torrents.dart';
 
 class GateClient extends PeerClient {
@@ -95,6 +97,7 @@ void main() {
         ...syncOverrides(devices: [paired]),
         initialSettingsProvider.overrideWithValue(const AppSettings()),
         ...libraryOverrides(),
+        downloadQueueProvider.overrideWithValue(FakeQueue(root)),
         downloadsDirectoryProvider.overrideWithValue(root.path),
         peersProvider.overrideWith(() => FixedPeers({})),
         syncServiceProvider.overrideWith((ref) => Service(ref, client)),

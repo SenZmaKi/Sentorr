@@ -78,7 +78,8 @@ class SmartTab extends ConsumerWidget {
     SmartStatus.offline => 'Waiting for the internet.',
     SmartStatus.waitingForWifi => 'Waiting for Wi-Fi.',
     SmartStatus.overBudget =>
-      'Paused: downloads fill their space. Raise it in Settings › Downloads.',
+      'Paused: no room left. Free up space on the drive, or raise the '
+          'limit in Settings › Downloads.',
     SmartStatus.nothingToPick =>
       'Nothing more to pick for now. Watch more for new picks.',
   };

@@ -38,6 +38,7 @@ void main() {
   });
   tearDown(() => root.delete(recursive: true));
 
+  const spare = 500 * 1024 * 1024;
   PlaybackItem item(int n) => PlaybackItem(title: fakeTitle(n));
 
   LibraryEntry entry(
@@ -70,6 +71,7 @@ void main() {
     List<LibraryEntry> library, {
     int budget = 300,
     List<WatchEntry> history = const [],
+    int? free,
   }) {
     final network = NetworkClient(http2: false, logging: false);
     addTearDown(network.close);
@@ -81,6 +83,8 @@ void main() {
           AppSettings(downloads: DownloadPreferences(budgetBytes: budget)),
         ),
         ...libraryOverrides(library),
+        if (free != null)
+          freeSpaceProvider.overrideWithValue((_) async => spare + free),
         ...watchHistoryOverrides(history),
         ...followedSeriesOverrides(),
         ...watchingOverrides(const []),
@@ -134,6 +138,52 @@ void main() {
         .read(downloadBudgetProvider)
         .hold(item(4), 100, LibraryOrigin.smart);
     expect(ids(c), ['tt1', 'tt3'], reason: 'the viewer keeps their own');
+  });
+
+  test('a full drive refuses what the budget would allow', () async {
+    final c = container([entry(1)], budget: 10000, free: 150);
+    final budget = c.read(downloadBudgetProvider);
+    final folder = root.path;
+    await budget.hold(item(2), 100, LibraryOrigin.manual, root: folder);
+    // What is held is still to arrive, so only 50 are left.
+    await expectLater(
+      budget.hold(item(3), 100, LibraryOrigin.manual, root: folder),
+      throwsA(
+        isA<DownloadDiskFull>().having(
+          (e) => e.message,
+          'message',
+          contains('only 50 B left'),
+        ),
+      ),
+    );
+    expect(c.read(budgetRequestsProvider), isEmpty);
+    // Most of it is there already, e.g. from a stream.
+    await budget.hold(
+      item(3),
+      100,
+      LibraryOrigin.manual,
+      root: folder,
+      has: 60,
+    );
+  });
+
+  test('watched automatic downloads on that drive make room on it', () async {
+    final elsewhere = await Directory.systemTemp.createTemp('sentorr-other-');
+    addTearDown(() => elsewhere.delete(recursive: true));
+    final c = container(
+      [entry(1), entry(2, origin: LibraryOrigin.series)],
+      budget: 10000,
+      history: [watched(1), watched(2)],
+      free: 20,
+    );
+    final budget = c.read(downloadBudgetProvider);
+    await expectLater(
+      budget.hold(item(3), 100, LibraryOrigin.manual, root: elsewhere.path),
+      throwsA(isA<DownloadDiskFull>()),
+    );
+    expect(ids(c), ['tt1', 'tt2'], reason: 'deleting them frees nothing there');
+    await budget.hold(item(3), 100, LibraryOrigin.manual, root: root.path);
+    expect(ids(c), ['tt1']);
   });
 
   test('a smart pick never displaces unwatched picks', () async {

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:logging/logging.dart';
 
 import '../downloads/models.dart';
+import '../ui/shared/title_format.dart';
 import 'models.dart';
 import 'planner.dart';
 
@@ -11,8 +12,19 @@ final _log = Logger('sentorr.library.budget');
 /// No room left in the download budget, and nothing could be deleted, or
 /// the viewer kept the budget as it was.
 class DownloadBudgetFull extends DownloadPlanException {
-  const DownloadBudgetFull()
-    : super('Not enough room left in the space for downloads.');
+  const DownloadBudgetFull([
+    super.message = 'Not enough room left in the space for downloads.',
+  ]);
+}
+
+/// The drive itself has no room, whatever the budget allows.
+class DownloadDiskFull extends DownloadBudgetFull {
+  DownloadDiskFull({required int needs, required int left})
+    : super(
+        'It needs ${sizeLabel(needs)}, but the drive with your download '
+        'folder has ${left <= 0 ? 'no room' : 'only ${sizeLabel(left)}'} left '
+        'for it. Free up space or change the folder in settings.',
+      );
 }
 
 /// Space downloads and copies take, by who asked for them.

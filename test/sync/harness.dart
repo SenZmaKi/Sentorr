@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +19,7 @@ import 'package:sentorr/sync/service.dart';
 import '../support/fake_following.dart';
 import '../support/fake_history.dart';
 import '../support/fake_library.dart';
+import '../support/fake_queue.dart';
 import '../support/fake_sync.dart';
 
 /// One Sentorr on loopback holding [library], whose [downloads] are in the
@@ -43,6 +46,9 @@ Future<ProviderContainer> syncDevice(
       ...followedSeriesOverrides(),
       ...libraryOverrides(library),
       downloadsProvider.overrideWith((ref) => Stream.value(downloads)),
+      downloadQueueProvider.overrideWithValue(
+        FakeQueue(Directory.systemTemp, downloads),
+      ),
       // Loopback fixtures have synthetic releases and no public torrent swarm.
       internetProbeProvider.overrideWithValue(
         internetProbe ?? () async => false,

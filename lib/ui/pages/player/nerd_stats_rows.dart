@@ -75,7 +75,10 @@ class NerdStatsSnapshot {
           'Video / audio codec',
           '${_d['video-codec']} / ${_d['audio-codec-name']}',
         ),
-        ('Hardware decoder', _d['hwdec-current']),
+        (
+          'Hardware decoder / output',
+          '${_d['hwdec-current']} / ${_d['current-vo']}',
+        ),
         (
           'Pixel format / transfer',
           '${_d['video-params/pixelformat']} / ${_d['video-params/gamma']}',

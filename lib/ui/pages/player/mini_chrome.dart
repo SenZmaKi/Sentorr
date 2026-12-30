@@ -116,12 +116,16 @@ class _MiniChromeState extends State<MiniChrome> {
                 AnimatedOpacity(
                   opacity: _shown ? 1 : 0,
                   duration: duration,
-                  child: IgnorePointer(
-                    ignoring: !_shown,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(color: context.player.scrim),
-                      child: LayoutBuilder(
-                        builder: (context, box) => _veil(context, box.biggest),
+                  child: ExcludeFocus(
+                    excluding: !_shown || context.input == InputMode.remote,
+                    child: IgnorePointer(
+                      ignoring: !_shown,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(color: context.player.scrim),
+                        child: LayoutBuilder(
+                          builder: (context, box) =>
+                              _veil(context, box.biggest),
+                        ),
                       ),
                     ),
                   ),

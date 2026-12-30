@@ -3,11 +3,12 @@ import 'package:flutter/material.dart';
 import '../../components/interactive.dart';
 import '../../components/scrolling_text.dart';
 import '../../components/surface.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 
 /// The app's floating surface (as menus and preview cards use), so panels
 /// over the picture read as part of Sentorr rather than a separate skin.
-class PlayerMenuSurface extends StatelessWidget {
+class PlayerMenuSurface extends StatefulWidget {
   const PlayerMenuSurface({
     super.key,
     required this.child,
@@ -20,14 +21,59 @@ class PlayerMenuSurface extends StatelessWidget {
   final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) => DepthBox(
-    style: context.depth.of(SurfaceDepth.floating),
-    radius: Radii.card,
-    border: Border.all(color: context.colors.borderStrong),
-    width: width,
-    padding: padding,
-    child: child,
-  );
+  State<PlayerMenuSurface> createState() => _PlayerMenuSurfaceState();
+}
+
+class _PlayerMenuSurfaceState extends State<PlayerMenuSurface> {
+  final _scope = FocusScopeNode(debugLabel: 'PlayerMenuSurface');
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ensureFocused());
+  }
+
+  @override
+  void didUpdateWidget(PlayerMenuSurface oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ensureFocused());
+  }
+
+  void _ensureFocused() {
+    if (!mounted || context.input != InputMode.remote) return;
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary != null && primary.ancestors.contains(_scope)) return;
+    final target = _scope.traversalDescendants.firstOrNull;
+    if (target != null) {
+      target.requestFocus();
+    } else {
+      _scope.requestFocus();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scope.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (context.input == InputMode.remote) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _ensureFocused());
+    }
+    return FocusScope(
+      node: _scope,
+      child: DepthBox(
+        style: context.depth.of(SurfaceDepth.floating),
+        radius: Radii.card,
+        border: Border.all(color: context.colors.borderStrong),
+        width: widget.width,
+        padding: widget.padding,
+        child: widget.child,
+      ),
+    );
+  }
 }
 
 /// One menu row: optional leading glyph, a label, then a value and chevron

@@ -46,6 +46,11 @@ class BarMore extends StatelessWidget {
       icon: Icons.screen_rotation_rounded,
       onPressed: () => actions.rotate(MediaQuery.orientationOf(context)),
     ),
+    BarControl.aspectRatio => MenuAction(
+      'Aspect ratio · ${ui.aspectMode.label}',
+      icon: ui.aspectMode.icon,
+      onPressed: actions.cycleAspectRatio,
+    ),
     BarControl.fullscreen => MenuAction(
       ui.fullscreen ? 'Exit full screen' : 'Full screen',
       icon: ui.fullscreen

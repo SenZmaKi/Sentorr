@@ -22,6 +22,7 @@ import '../title/season_download_button.dart';
 import '../../components/load_error.dart';
 import '../../components/section_header.dart';
 import '../../components/title_artwork.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/play_route.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
@@ -257,13 +258,15 @@ class _EpisodesPanelState extends ConsumerState<EpisodesPanel> {
         selected: current,
         code: code,
         name: t.title,
-        nameLink: TitleLink(
-          title: series,
-          episode: e,
-          season: season,
-          beforeOpen: widget.onBrowse,
-          child: CardTitle(t.title, large: true),
-        ),
+        nameLink: context.input == InputMode.remote
+            ? null
+            : TitleLink(
+                title: series,
+                episode: e,
+                season: season,
+                beforeOpen: widget.onBrowse,
+                child: CardTitle(t.title, large: true),
+              ),
         trailing: upcoming
             ? null
             : DownloadButton(
@@ -310,19 +313,21 @@ class _EpisodesPanelState extends ConsumerState<EpisodesPanel> {
               dense: context.playerLayout.handheld,
               selected: i == widget.queue.index,
               name: item.name,
-              nameLink: TitleLink(
-                title: item.series ?? item.title,
-                episode: item.isEpisode
-                    ? ImdbEpisode(
-                        title: item.title,
-                        seasonNumber: item.season,
-                        episodeNumber: item.episode,
-                      )
-                    : null,
-                season: item.season,
-                beforeOpen: widget.onBrowse,
-                child: CardTitle(item.name, large: true),
-              ),
+              nameLink: context.input == InputMode.remote
+                  ? null
+                  : TitleLink(
+                      title: item.series ?? item.title,
+                      episode: item.isEpisode
+                          ? ImdbEpisode(
+                              title: item.title,
+                              seasonNumber: item.season,
+                              episodeNumber: item.episode,
+                            )
+                          : null,
+                      season: item.season,
+                      beforeOpen: widget.onBrowse,
+                      child: CardTitle(item.name, large: true),
+                    ),
               trailing: DownloadButton(item: item),
               meta: [
                 if (item.title.rating != null)

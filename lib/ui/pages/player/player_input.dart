@@ -14,25 +14,155 @@ import '../../shared/layout/adaptive.dart';
 /// i mini player, Esc back. q toggles the episodes panel and ? lists the
 /// shortcuts. S opens settings, Shift+S saves a screenshot, O pops out,
 /// and Shift+X stops and closes playback.
-class PlayerShortcuts extends StatelessWidget {
+class PlayerShortcuts extends StatefulWidget {
   const PlayerShortcuts({
     super.key,
     required this.actions,
     required this.focusNode,
+    this.enabled = true,
     required this.child,
   });
 
   final PlayerActions actions;
   final FocusNode focusNode;
+  final bool enabled;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Focus(
-    focusNode: focusNode,
-    autofocus: true,
-    onKeyEvent: (node, event) => _handle(node.context!, event),
-    child: child,
-  );
+  State<PlayerShortcuts> createState() => _PlayerShortcutsState();
+}
+
+class _PlayerShortcutsState extends State<PlayerShortcuts> {
+  FocusNode? _lastControlFocus;
+  Offset? _lastControlCenter;
+  late PlayerPanel _lastPanel = widget.actions.ui.panel;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addListener(_rememberControlFocus);
+    HardwareKeyboard.instance.addHandler(_handleFallback);
+    widget.actions.ui.addListener(_onUiChanged);
+  }
+
+  @override
+  void didUpdateWidget(PlayerShortcuts oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.actions.ui != widget.actions.ui) {
+      oldWidget.actions.ui.removeListener(_onUiChanged);
+      _lastPanel = widget.actions.ui.panel;
+      widget.actions.ui.addListener(_onUiChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleFallback);
+    FocusManager.instance.removeListener(_rememberControlFocus);
+    widget.actions.ui.removeListener(_onUiChanged);
+    super.dispose();
+  }
+
+  /// Catches keys when unmounting bars or panels briefly leaves primary focus
+  /// on the enclosing route's FocusScopeNode instead of [widget.focusNode].
+  bool _handleFallback(KeyEvent event) {
+    if (!mounted || !widget.enabled) return false;
+    final ctx = widget.focusNode.context;
+    if (ctx == null) return false;
+    final route = ModalRoute.of(ctx);
+    if (route != null && !route.isCurrent) return false;
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary != null &&
+        (primary == widget.focusNode ||
+            primary.ancestors.contains(widget.focusNode))) {
+      return false;
+    }
+    return _handle(ctx, event) == KeyEventResult.handled;
+  }
+
+  void _onUiChanged() {
+    final ui = widget.actions.ui;
+    final panel = ui.panel;
+    final closedPanel =
+        _lastPanel != PlayerPanel.none && panel == PlayerPanel.none;
+    _lastPanel = panel;
+    if (!ui.controlsVisible) {
+      // BarVisibility excludes hidden bars from focus; claim primary focus on
+      // widget.focusNode immediately so keys and D-pad presses always reach it.
+      if (mounted && widget.enabled) {
+        FocusScope.of(context).requestFocus(widget.focusNode);
+      }
+      return;
+    }
+    if (closedPanel && mounted && context.input == InputMode.remote) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ui.controlsVisible) _restoreOrFocusFirstControl();
+      });
+    }
+  }
+
+  void _rememberControlFocus() {
+    if (!mounted || !widget.enabled) return;
+    final primary = FocusManager.instance.primaryFocus;
+    if (!widget.actions.ui.controlsVisible) {
+      if (primary != widget.focusNode &&
+          (widget.focusNode.context?.mounted ?? false)) {
+        FocusScope.of(context).requestFocus(widget.focusNode);
+      }
+      return;
+    }
+    if (widget.actions.ui.panel != PlayerPanel.none) return;
+    if (primary != null &&
+        primary != widget.focusNode &&
+        primary is! FocusScopeNode &&
+        (primary.context?.mounted ?? false) &&
+        primary.ancestors.contains(widget.focusNode)) {
+      _lastControlFocus = primary;
+      _lastControlCenter = primary.rect.center;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled) return widget.child;
+    return Focus(
+      focusNode: widget.focusNode,
+      autofocus: true,
+      skipTraversal: true,
+      onKeyEvent: (node, event) => _handle(node.context!, event),
+      child: widget.child,
+    );
+  }
+
+  void _restoreOrFocusFirstControl() {
+    final descendants = widget.focusNode.traversalDescendants
+        .where((node) => node.context?.mounted ?? false)
+        .toList();
+    if (descendants.isEmpty) return;
+    final last = _lastControlFocus;
+    if (last != null && descendants.contains(last)) {
+      last.requestFocus();
+      return;
+    }
+    // BarVisibility unmounts hidden bars after fade-out, creating fresh
+    // FocusNodes when woken. Match the control at the saved screen position.
+    if (_lastControlCenter case final center?) {
+      FocusNode? nearest;
+      var bestDistance = double.infinity;
+      for (final node in descendants) {
+        final d = (node.rect.center - center).distanceSquared;
+        if (d < bestDistance) {
+          bestDistance = d;
+          nearest = node;
+        }
+      }
+      if (nearest != null) {
+        nearest.requestFocus();
+        return;
+      }
+    }
+    descendants.first.requestFocus();
+  }
 
   KeyEventResult _handle(BuildContext context, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
@@ -44,23 +174,43 @@ class PlayerShortcuts extends StatelessWidget {
       return KeyEventResult.ignored;
     }
     final repeat = event is KeyRepeatEvent;
-    final a = actions;
+    final a = widget.actions;
+    final focusNode = widget.focusNode;
     final key = event.logicalKey;
     final shift = HardwareKeyboard.instance.isShiftPressed;
+    final wasVisible = a.ui.controlsVisible;
     a.ui.wake();
     if (context.input == InputMode.remote) {
+      final primary = FocusManager.instance.primaryFocus;
+      final onContainer =
+          primary == null ||
+          primary == focusNode ||
+          primary is FocusScopeNode ||
+          !primary.ancestors.contains(focusNode);
       // The D-pad navigates visible controls and menus. Seeking and volume
       // shortcuts belong to a keyboard, where arrows are not navigation.
       if (key == LogicalKeyboardKey.arrowLeft ||
           key == LogicalKeyboardKey.arrowRight ||
           key == LogicalKeyboardKey.arrowUp ||
           key == LogicalKeyboardKey.arrowDown) {
+        if (onContainer || !wasVisible) {
+          if (wasVisible) {
+            _restoreOrFocusFirstControl();
+          } else {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && focusNode.context != null) {
+                _restoreOrFocusFirstControl();
+              }
+            });
+          }
+          return KeyEventResult.handled;
+        }
         return KeyEventResult.ignored;
       }
       if ((key == LogicalKeyboardKey.select ||
               key == LogicalKeyboardKey.enter ||
               key == LogicalKeyboardKey.gameButtonA) &&
-          FocusManager.instance.primaryFocus == focusNode) {
+          onContainer) {
         if (event is! KeyRepeatEvent) a.togglePlay();
         return KeyEventResult.handled;
       }

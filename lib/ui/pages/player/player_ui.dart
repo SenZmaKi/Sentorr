@@ -2,15 +2,44 @@ import '../../../skip/models.dart';
 
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 import '../../shared/theme/theme.dart';
 import 'credits_countdown.dart';
 
+/// How the video frame fits the screen on TV.
+enum VideoAspectMode {
+  /// Default: preserves the video's native aspect ratio with letterbox bars.
+  original('Original', BoxFit.contain, Icons.aspect_ratio_rounded),
+
+  /// Scales proportionally until black bars disappear, cropping excess edges.
+  zoom('Zoom', BoxFit.cover, Icons.zoom_out_map_rounded),
+
+  /// Stretches to fill the entire screen without cropping any part of the video.
+  stretch('Fit to screen', BoxFit.fill, Icons.fit_screen_rounded);
+
+  const VideoAspectMode(this.label, this.boxFit, this.icon);
+
+  final String label;
+  final BoxFit boxFit;
+  final IconData icon;
+
+  VideoAspectMode get next =>
+      VideoAspectMode.values[(index + 1) % VideoAspectMode.values.length];
+}
+
 /// A floating panel over the video; one at a time.
 enum PlayerPanel { none, settings, queue, torrents }
 
-enum PlayerSettingsPage { root, speed, volume, audio, subtitles, sleep }
+enum PlayerSettingsPage {
+  root,
+  speed,
+  volume,
+  audio,
+  subtitles,
+  sleep,
+  decoder,
+}
 
 /// A brief acknowledgement in the middle of the picture, YouTube style:
 /// a glyph and optional words that fade out on their own.
@@ -55,6 +84,15 @@ class PlayerUi extends ChangeNotifier {
   final credits = CreditsCountdown();
   PlayerPanel _panel = PlayerPanel.none;
   PlayerFeedback? _feedback;
+  VideoAspectMode _aspectMode = VideoAspectMode.original;
+
+  VideoAspectMode get aspectMode => _aspectMode;
+
+  VideoAspectMode cycleAspectMode() {
+    _aspectMode = _aspectMode.next;
+    notifyListeners();
+    return _aspectMode;
+  }
 
   /// Volume to restore on unmute, 0–200%.
   double volumeBeforeMute = 100;

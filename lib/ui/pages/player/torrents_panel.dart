@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,6 +45,9 @@ class _TorrentsPanelState extends ConsumerState<TorrentsPanel> {
   late final _title = TextEditingController(
     text: widget.item.series?.title ?? widget.item.name,
   );
+  final _pickerKey = GlobalKey<TorrentPickerState>();
+  final _cancelFocus = FocusNode(debugLabel: 'TorrentsPanelCancel');
+  final _switchFocus = FocusNode(debugLabel: 'TorrentsPanelSwitch');
   CancelToken? _cancel;
   TorrentCandidate? _selected;
 
@@ -63,6 +67,8 @@ class _TorrentsPanelState extends ConsumerState<TorrentsPanel> {
   void dispose() {
     _cancel?.cancel();
     _title.dispose();
+    _cancelFocus.dispose();
+    _switchFocus.dispose();
     super.dispose();
   }
 
@@ -136,16 +142,53 @@ class _TorrentsPanelState extends ConsumerState<TorrentsPanel> {
               SizedBox(height: gap),
               DialogActions(
                 children: [
-                  SButton.ghost(label: 'Cancel', onPressed: widget.onClose),
-                  SButton.primary(
-                    label: 'Stream this torrent',
-                    icon: Icons.play_arrow_rounded,
-                    onPressed:
-                        selected == null ||
-                            selected.release.infoHash ==
-                                playing?.release.infoHash
-                        ? null
-                        : () => widget.onSwitch(selected, _searched),
+                  Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onKeyEvent: (_, event) {
+                      if (event is KeyDownEvent) {
+                        if (event.logicalKey == LogicalKeyboardKey.arrowLeft &&
+                            _pickerKey.currentState?.focusVisibleTorrent() ==
+                                true) {
+                          return KeyEventResult.handled;
+                        }
+                        if (event.logicalKey == LogicalKeyboardKey.arrowRight &&
+                            _switchFocus.canRequestFocus) {
+                          _switchFocus.requestFocus();
+                          return KeyEventResult.handled;
+                        }
+                      }
+                      return KeyEventResult.ignored;
+                    },
+                    child: SButton.ghost(
+                      label: 'Cancel',
+                      focusNode: _cancelFocus,
+                      onPressed: widget.onClose,
+                    ),
+                  ),
+                  Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onKeyEvent: (_, event) {
+                      if (event is KeyDownEvent &&
+                          event.logicalKey == LogicalKeyboardKey.arrowLeft &&
+                          _cancelFocus.canRequestFocus) {
+                        _cancelFocus.requestFocus();
+                        return KeyEventResult.handled;
+                      }
+                      return KeyEventResult.ignored;
+                    },
+                    child: SButton.primary(
+                      label: 'Stream this torrent',
+                      icon: Icons.play_arrow_rounded,
+                      focusNode: _switchFocus,
+                      onPressed:
+                          selected == null ||
+                              selected.release.infoHash ==
+                                  playing?.release.infoHash
+                          ? null
+                          : () => widget.onSwitch(selected, _searched),
+                    ),
                   ),
                 ],
               ),
@@ -180,6 +223,7 @@ class _TorrentsPanelState extends ConsumerState<TorrentsPanel> {
       );
     }
     return TorrentPicker(
+      key: _pickerKey,
       candidates: options.candidates,
       selected: _selected,
       onSelected: (c) => setState(() => _selected = c),
@@ -189,6 +233,15 @@ class _TorrentsPanelState extends ConsumerState<TorrentsPanel> {
       failed: _searched == null ? status?.failed ?? const {} : const {},
       title: _title,
       onSearch: (title) => unawaited(_search(title)),
+      onJumpToActions: () {
+        if (_selected != null &&
+            _selected?.release.infoHash != status?.torrent?.release.infoHash &&
+            _switchFocus.canRequestFocus) {
+          _switchFocus.requestFocus();
+        } else {
+          _cancelFocus.requestFocus();
+        }
+      },
     );
   }
 }

@@ -8,6 +8,7 @@ import '../../components/motion.dart';
 import '../../components/buttons.dart';
 import '../../components/skeleton.dart';
 import '../../components/player_control.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/picture_in_picture.dart';
 import '../../shared/screen_rotation.dart';
 import '../../shared/theme/theme.dart';
@@ -114,6 +115,7 @@ class BottomBar extends StatelessWidget {
       fixed: fixed,
       available: {
         if (ScreenRotation.supported(context)) BarControl.rotate,
+        if (context.input == InputMode.remote) BarControl.aspectRatio,
         BarControl.fullscreen,
         BarControl.settings,
         BarControl.captions,
@@ -238,6 +240,13 @@ class BottomBar extends StatelessWidget {
             tooltip: 'Rotate',
             onPressed: () => actions.rotate(MediaQuery.orientationOf(context)),
           ),
+        if (has(BarControl.aspectRatio))
+          PlayerControl(
+            icon: ui.aspectMode.icon,
+            tooltip: 'Aspect ratio: ${ui.aspectMode.label}',
+            selected: ui.aspectMode != VideoAspectMode.original,
+            onPressed: actions.cycleAspectRatio,
+          ),
         if (has(BarControl.fullscreen))
           PlayerControl(
             icon: ui.fullscreen
@@ -253,7 +262,8 @@ class BottomBar extends StatelessWidget {
   /// The clock at its widest for [duration], at the current text scale.
   static double _clockWidth(BuildContext context, Duration duration) {
     final sample = clockLabel(duration).replaceAll(RegExp(r'\d'), '0');
-    return _measure(context, '−$sample / $sample', context.type.timecode);
+    return _measure(context, '−$sample / $sample', context.type.timecode) +
+        Space.s16;
   }
 
   static double _badgeWidth(BuildContext context, String label) =>

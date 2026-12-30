@@ -51,21 +51,27 @@ class Clock extends ConsumerWidget {
                   .ignore(),
               semanticLabel: remaining ? 'Show elapsed time' : 'Show time left',
               focusColor: context.player.focus,
-              builder: (context, _) => Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(text: now),
-                    TextSpan(
-                      text: ' / ${clockLabel(duration)}',
-                      style: TextStyle(
-                        color: context.player.foregroundSecondary,
-                      ),
-                    ),
-                  ],
+              builder: (context, _) => Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Space.s8,
+                  vertical: Space.s4,
                 ),
-                style: style,
-                maxLines: 1,
-                overflow: TextOverflow.clip,
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(text: now),
+                      TextSpan(
+                        text: ' / ${clockLabel(duration)}',
+                        style: TextStyle(
+                          color: context.player.foregroundSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  style: style,
+                  maxLines: 1,
+                  overflow: TextOverflow.clip,
+                ),
               ),
             ),
           );

@@ -6,6 +6,9 @@ enum BarControl {
   /// Phones only, where turning the picture matters most.
   rotate,
   fullscreen,
+
+  /// TV remotes: cycles Original, Zoom, and Fit to screen.
+  aspectRatio,
   settings,
 
   /// The episodes chip: the queue's opener, which needs a label's room.

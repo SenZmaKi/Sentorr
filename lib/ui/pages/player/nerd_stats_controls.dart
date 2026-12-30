@@ -24,14 +24,28 @@ class StatsIconButton extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: tooltip,
-    onPressed: onPressed,
-    visualDensity: VisualDensity.compact,
-    color: color,
-    hoverColor: PlayerColors.dark.stateHover,
-    highlightColor: PlayerColors.dark.statePressed,
-    icon: Icon(icon, size: 18),
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Interactive(
+      onTap: onPressed,
+      semanticLabel: tooltip,
+      borderRadius: Radii.full,
+      focusColor: OverlayColors.focus,
+      builder: (context, s) => SizedBox.square(
+        dimension: 34,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: s.pressed
+                ? PlayerColors.dark.statePressed
+                : s.hovered
+                ? PlayerColors.dark.stateHover
+                : Colors.transparent,
+          ),
+          child: Center(child: Icon(icon, size: 18, color: color)),
+        ),
+      ),
+    ),
   );
 }
 

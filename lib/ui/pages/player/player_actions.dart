@@ -155,6 +155,12 @@ class PlayerActions {
   /// Phones: turns the screen from [current] to the other orientation.
   void rotate(Orientation current) => unawaited(ScreenRotation.rotate(current));
 
+  /// TV: cycles between Original, Zoom, and Fit to screen aspect modes.
+  void cycleAspectRatio() {
+    final next = ui.cycleAspectMode();
+    ui.flash(PlayerFeedback(next.icon, label: next.label));
+  }
+
   /// Opens the torrent picker; a pending automatic switch waits for the
   /// viewer's choice.
   void chooseTorrent() {

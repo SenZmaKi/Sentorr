@@ -32,6 +32,7 @@ import 'notifier.dart';
 import 'planning_cancel.dart';
 
 part 'planner_enqueue.dart';
+part 'planner_replace.dart';
 
 final _log = Logger('sentorr.library.planner');
 

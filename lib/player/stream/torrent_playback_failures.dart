@@ -30,21 +30,40 @@ extension _TorrentPlaybackFailures on TorrentPlayback {
       unawaited(_recoverPeer());
       return true;
     }
-    if (s.localFile != null) {
-      _generation++;
-      unawaited(_release());
-      status.value = s.copyWith(
-        stage: StreamStage.failed,
-        problem: hasMissingHeader(s.localFile!)
-            ? 'This file is incomplete or damaged. Verify and recover it '
-                  'to download the missing pieces.'
-            : "This video couldn't be played. The file may be damaged "
-                  'or use an unsupported format.',
-      );
+    if (s.localFile case final path?) {
+      _failLocal(path);
       return true;
     }
     _fail(_generation, item, s.torrent, const _Unplayable(), null);
     return true;
+  }
+
+  /// The downloaded file at [path] could not be played, whether it refused
+  /// to open or failed later. Keeps the file's identity, which is what
+  /// offers its recovery.
+  void _failLocal(String path) => _stopLocal(
+    path,
+    hasMissingHeader(path)
+        ? 'This file is incomplete or damaged. Verify and recover it '
+              'to download the missing pieces.'
+        : "This video couldn't be played. The file may be damaged "
+              'or use an unsupported format.',
+  );
+
+  void _failMissing(int generation, String path) {
+    if (_stale(generation)) return;
+    _log.warning('Not streaming $_item: its download is missing at $path');
+    _stopLocal(path, 'The downloaded file is missing.');
+  }
+
+  void _stopLocal(String path, String problem) {
+    _generation++;
+    unawaited(_release());
+    status.value = StreamStatus(
+      stage: StreamStage.failed,
+      localFile: path,
+      problem: problem,
+    );
   }
 
   /// Marks [candidate] failed and queues the next untried torrent, unless
@@ -99,17 +118,30 @@ extension _TorrentPlaybackFailures on TorrentPlayback {
       status.value = stopped;
       return;
     }
-    _autoSwitches++;
+    final delay = promptDelay();
+    if (delay != null) _autoSwitches++;
     _log.info(
-      'Switching to ${next.release.name} in ${TorrentPlayback.switchDelay.inSeconds}s '
-      '($_autoSwitches/${TorrentPlayback.maxAutoSwitches})',
+      delay == null
+          ? 'Offering ${next.release.name}; countdowns are off, so it waits '
+                'for the viewer'
+          : 'Switching to ${next.release.name} in ${delay.inSeconds}s '
+                '($_autoSwitches/${TorrentPlayback.maxAutoSwitches})',
     );
-    status.value = stopped.switching(
-      next,
-      DateTime.now().add(TorrentPlayback.switchDelay),
-    );
-    _switchTimer = Timer(TorrentPlayback.switchDelay, () {
-      if (!_stale(failedGeneration)) unawaited(_switch(next));
+    _promptSwitch(failedGeneration, stopped, next, delay);
+  }
+
+  /// Shows [next] over [stopped] and starts it after [delay], or leaves that
+  /// to the viewer when null.
+  void _promptSwitch(
+    int generation,
+    StreamStatus stopped,
+    TorrentCandidate next,
+    Duration? delay,
+  ) {
+    status.value = stopped.switching(next, delay);
+    if (delay == null) return;
+    _switchTimer = Timer(delay, () {
+      if (!_stale(generation)) unawaited(_switch(next));
     });
   }
 

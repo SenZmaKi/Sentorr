@@ -18,6 +18,7 @@ import 'bar_fit.dart';
 import 'bar_more.dart';
 import 'bar_parts.dart';
 import 'next_peek.dart';
+import 'play_state.dart';
 import 'player_layout.dart';
 import 'player_value.dart';
 import 'scrubber.dart';
@@ -129,9 +130,8 @@ class BottomBar extends StatelessWidget {
     final canOpenQueue = queue != null || resolving;
     return Row(
       children: [
-        PlayerValue(
-          stream: s.playing,
-          initial: player.state.playing,
+        PlayState(
+          engine: actions.engine,
           builder: (context, playing) => PlayerControl(
             icon: Icons.play_arrow_rounded,
             tooltip: playing ? 'Pause (k)' : 'Play (k)',
@@ -140,10 +140,15 @@ class BottomBar extends StatelessWidget {
           ),
         ),
         if (has(BarControl.previous))
-          QueueControl(
-            item: queue!.previous,
-            previous: true,
-            onPressed: actions.previous,
+          PlayerValue(
+            stream: s.position,
+            initial: player.state.position,
+            builder: (context, _) => QueueControl(
+              item: actions.engine.pastStart ? queue!.current : queue!.previous,
+              previous: true,
+              restarts: actions.engine.pastStart,
+              onPressed: actions.previous,
+            ),
           ),
         if (has(BarControl.next))
           QueueControl(
@@ -157,11 +162,18 @@ class BottomBar extends StatelessWidget {
           PlayerValue(
             stream: s.volume,
             initial: player.state.volume,
-            builder: (context, volume) =>
-                VolumeControl(volume: volume, actions: actions),
-          ),
-        const SizedBox(width: Space.s8),
-        Clock(player: player),
+            builder: (context, volume) => VolumeControl(
+              volume: volume,
+              actions: actions,
+              spare: fit.spare,
+              clockWidth: _clockWidth(context, duration),
+              clock: Clock(player: player),
+            ),
+          )
+        else ...[
+          const SizedBox(width: Space.s8),
+          Clock(player: player),
+        ],
         Expanded(
           child: has(BarControl.episodes)
               ? Align(

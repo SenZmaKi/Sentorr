@@ -10,18 +10,35 @@ import 'player_actions.dart';
 /// Mute toggle whose level slider slides out while pointed at or focused,
 /// as on YouTube. Scrolling over it adjusts the level.
 class VolumeControl extends StatefulWidget {
-  const VolumeControl({super.key, required this.volume, required this.actions});
+  const VolumeControl({
+    super.key,
+    required this.volume,
+    required this.actions,
+    required this.clock,
+    required this.clockWidth,
+    this.spare = double.infinity,
+  });
 
   /// 0–200%.
   final double volume;
   final PlayerActions actions;
+
+  /// The control after the slider. It steps aside for the slider when the
+  /// bar has less than the slider's width to [spare], so nothing else does.
+  final Widget clock;
+  final double clockWidth, spare;
 
   @override
   State<VolumeControl> createState() => _VolumeControlState();
 }
 
 class _VolumeControlState extends State<VolumeControl> {
-  static const _width = 88.0;
+  static const _full = 88.0;
+
+  bool get _roomy => widget.spare >= _full + Space.s8;
+  double get _width => _roomy
+      ? _full
+      : (widget.spare + widget.clockWidth - Space.s8).clamp(0, _full);
   bool _hovered = false;
   bool _focused = false;
 
@@ -34,8 +51,10 @@ class _VolumeControlState extends State<VolumeControl> {
 
   @override
   Widget build(BuildContext context) {
-    final duration = reduceMotion(context) ? Duration.zero : Motion.panel;
-    return MouseRegion(
+    final duration = reduceMotion(context) || !_roomy
+        ? Duration.zero
+        : Motion.panel;
+    final control = MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: Listener(
@@ -101,6 +120,14 @@ class _VolumeControlState extends State<VolumeControl> {
           ),
         ),
       ),
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        control,
+        const SizedBox(width: Space.s8),
+        if (_roomy || !_open) widget.clock,
+      ],
     );
   }
 }

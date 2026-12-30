@@ -2,8 +2,11 @@ import 'package:dio/dio.dart';
 
 import '../imdb/models.dart';
 import '../imdb/repository.dart';
+import '../titles/airing.dart';
 import 'models.dart';
 import 'season_episodes.dart';
+
+export '../titles/airing.dart' show airDate;
 
 /// The latest aired episode of a followed series and when its season began.
 class SeriesUpdate {
@@ -40,16 +43,6 @@ class SeriesUpdate {
     final n? => (season: season, episode: n),
     null => null,
   };
-}
-
-/// The moment an episode dated [date] counts as aired, the same for every
-/// viewer: once that day has ended in US Pacific time (its standard UTC−8,
-/// the latest US broadcast zone). Counting from local midnight would show
-/// viewers far ahead of US time episodes before they air. Null undated.
-DateTime? airDate(ImdbDate? date) {
-  final (year, month, day) = (date?.year, date?.month, date?.day);
-  if (year == null || month == null || day == null) return null;
-  return DateTime.utc(year, month, day + 1, 8);
 }
 
 /// The newest aired episode of [seriesId]. Walks back from the newest

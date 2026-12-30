@@ -191,8 +191,8 @@ void main() {
         ),
       );
       playback.subtitles.off();
+      playback.canAutoplay = () => false;
       native.state = native.state.copyWith(playing: false);
-      native.emitPlaying(false);
       await settlePlayback();
       playback.unplayable();
       await until(

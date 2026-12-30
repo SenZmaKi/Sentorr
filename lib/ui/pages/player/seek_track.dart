@@ -132,11 +132,15 @@ class SeekTimeBubble extends StatelessWidget {
   const SeekTimeBubble({
     required this.label,
     this.image,
+    this.stale = false,
     required this.x,
     required this.width,
   });
 
   final PreviewFrame? image;
+
+  /// [image] is of an earlier target, still up while this one's loads.
+  final bool stale;
   final String label;
   final double x, width;
 
@@ -179,11 +183,14 @@ class SeekTimeBubble extends StatelessWidget {
                   ),
                   child: AspectRatio(
                     aspectRatio: PlayerMetrics.previewAspectRatio,
-                    child: Image(
-                      image: PreviewImage(image!),
-                      fit: BoxFit.cover,
-                      gaplessPlayback: true,
-                      excludeFromSemantics: true,
+                    child: Opacity(
+                      opacity: stale ? 0.35 : 1,
+                      child: Image(
+                        image: PreviewImage(image!),
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                        excludeFromSemantics: true,
+                      ),
                     ),
                   ),
                 ),

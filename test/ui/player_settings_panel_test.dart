@@ -13,7 +13,9 @@ import 'package:sentorr/ui/pages/player/player_layout.dart';
 
 import '../support/fake_playback.dart';
 
+import 'package:sentorr/player/stream/audio_tracks.dart';
 import 'package:sentorr/player/stream/subtitles.dart';
+import 'package:sentorr/player/track_delay.dart';
 
 void main() {
   for (final size in [const Size(1000, 700), const Size(1920, 1080)]) {
@@ -130,6 +132,13 @@ class _Actions implements PlayerActions {
     this.volume = volume;
   }
 
+  @override
+  late final audio = PlaybackAudio(
+    captions.player,
+    preferredLanguage: () => '',
+  );
+  @override
+  late final delay = TrackDelay(captions.player, ValueNotifier(null));
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }

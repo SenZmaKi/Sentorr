@@ -42,7 +42,9 @@ video take the end of the audio match when there is one.
   starts after a 10 s countdown drawn as Play now's fill. Late detection or
   seeking into credits starts a fresh countdown so it can still be dismissed.
   Seeking within credits also restarts it. Early advancement waits
-  while Up next is hidden (compact layouts, mini player or an open panel).
+  while Up next is hidden (compact layouts, mini player or an open panel);
+  compact layouts and the mini player offer to cancel over the last 12 s.
+  With the sleep timer on End of video the card says so and never counts down.
   Without credits it keeps the previous timing (30 s before the end). Auto-play next off shows
   the card without a countdown and ends on the end screen.
 - When more of the episode follows the credits, nothing counts down over them:

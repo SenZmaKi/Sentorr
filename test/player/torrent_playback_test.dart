@@ -152,6 +152,7 @@ void main() {
       await playback.play(
         item,
         source: peer,
+        pinSource: true,
         start: const Duration(seconds: 42),
       );
       expect(native.opened.single.uri, peer.url.toString());
@@ -165,6 +166,21 @@ void main() {
       expect(lookups, 0);
     },
   );
+
+  test('a device chosen at launch still falls back when it drops', () async {
+    final peer = PeerFile(Uri.parse('http://127.0.0.1/peer'), 'Peer');
+    playback.dispose();
+    playback = makePlayback(
+      (_, excluded) async => excluded.contains(peer.url) ? null : peer,
+    );
+    await playback.play(item, source: peer);
+    native.state = native.state.copyWith(position: const Duration(seconds: 42));
+    expect(playback.unplayable(), isTrue);
+    await settlePlayback();
+    expect(engine.sources, hasLength(1));
+    expect(native.opened.last.start, const Duration(seconds: 42));
+    expect(playback.status.value!.stage, StreamStage.streaming);
+  });
 
   test('peer retry retains transferred sidecar and captions intent', () async {
     final peer = PeerFile(

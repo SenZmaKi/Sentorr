@@ -4,9 +4,18 @@ import 'package:logging/logging.dart';
 import '../collections/models.dart';
 import '../imdb/models.dart';
 import '../imdb/repository.dart';
+import '../titles/airing.dart';
 import 'models.dart';
 
 final _log = Logger('sentorr.player.queue');
+
+/// Part of a season: its aired episodes, where the listing continues, and
+/// the first episode still to air when it reached one.
+typedef _Listing = ({
+  List<PlaybackItem> items,
+  String? cursor,
+  ImdbEpisode? upcoming,
+});
 
 /// What the viewer asked to play.
 sealed class PlayRequest {
@@ -132,14 +141,35 @@ class QueueBuilder {
     }
   }
 
-  /// Appends the season after the last one loaded.
+  /// Appends the rest of the season being listed, else the one after it,
+  /// moving past seasons that add nothing.
   Future<PlayQueue> extend(PlayQueue queue, CancelToken cancel) async {
-    final season = queue.nextSeason;
     final series = queue.current.series;
-    if (season == null || series == null) return queue;
+    if (queue.nextSeason == null || series == null) return queue;
     final seasons = await _seasons(series.id);
-    final episodes = await _episodes(series, season, cancel);
-    return queue.extended(episodes, nextSeason: _after(seasons, season));
+    final known = {for (final item in queue.items) item.id};
+    var extended = queue;
+    while (extended.nextSeason != null && !cancel.isCancelled) {
+      final season = extended.nextSeason!;
+      final listing = await _episodes(
+        series,
+        season,
+        cancel,
+        from: extended.nextCursor,
+      );
+      extended = extended.extended(
+        // An unlisted episode the queue started on may still turn up.
+        [
+          for (final item in listing.items)
+            if (known.add(item.id)) item,
+        ],
+        nextSeason: _continues(listing, seasons, season),
+        nextCursor: listing.cursor,
+        upcoming: listing.upcoming,
+      );
+      if (extended.items.length > queue.items.length) break;
+    }
+    return extended;
   }
 
   Future<PlayQueue> _season(
@@ -149,32 +179,58 @@ class QueueBuilder {
     CancelToken cancel, {
     required PlaybackItem? startAt,
   }) async {
-    final items = await _episodes(series, season, cancel, find: startAt?.id);
+    final listing = await _episodes(series, season, cancel, find: startAt?.id);
+    final items = listing.items;
+    // Asked for by name, a season with nothing aired yet still opens.
+    if (items.isEmpty && startAt == null) {
+      if (listing.upcoming case final first?) {
+        items.add(_episode(series, first, season));
+      }
+    }
     var index = startAt == null
         ? 0
         : items.indexWhere((item) => item.id == startAt.id);
     if (index < 0) {
-      // The requested episode is missing from the listing; keep it playing.
-      items.insert(0, startAt!);
-      index = 0;
+      // Missing from the listing, or yet to air: keep it playing, in order.
+      final number = startAt!.episode;
+      index = number == null
+          ? 0
+          : items.indexWhere((item) => (item.episode ?? 0) > number);
+      if (index < 0) index = items.length;
+      items.insert(index, startAt);
     }
     if (items.isEmpty) throw StateError('Season $season has no episodes');
     return PlayQueue(
       items: items,
       index: index,
       kind: QueueKind.episodes,
-      nextSeason: _after(seasons, season),
+      nextSeason: _continues(listing, seasons, season),
+      nextCursor: listing.cursor,
+      upcoming: listing.upcoming,
     );
   }
 
-  Future<List<PlaybackItem>> _episodes(
+  /// The season to list next after [listing]; null when what follows has
+  /// not aired, since anything after it has not either.
+  int? _continues(_Listing listing, List<int> seasons, int season) =>
+      listing.upcoming != null
+      ? null
+      : listing.cursor != null
+      ? season
+      : _after(seasons, season);
+
+  /// Aired episodes of [season] in order, [from] a cursor or its start, up
+  /// to [_maxEpisodes] or the page holding the one to [find].
+  Future<_Listing> _episodes(
     ImdbTitle series,
     int season,
     CancelToken cancel, {
     String? find,
+    String? from,
   }) async {
     final items = <PlaybackItem>[];
-    String? cursor;
+    final now = DateTime.now();
+    var cursor = from;
     do {
       final page = await _imdb.getEpisodes(
         series.id,
@@ -183,7 +239,19 @@ class QueueBuilder {
         cursor: cursor,
         cancelToken: cancel,
       );
-      items.addAll(page.items.map((e) => _episode(series, e, season)));
+      for (final e in page.items) {
+        if (isUpcoming(e, now: now)) {
+          _log.info(
+            '${series.title} S$season is queued up to E${e.episodeNumber}, '
+            'which has not aired',
+          );
+          return (items: items, cursor: null, upcoming: e);
+        }
+        items.add(_episode(series, e, season));
+      }
+      if (page.nextCursor != null && page.nextCursor == cursor) {
+        throw const FormatException('Repeated episode page cursor');
+      }
       cursor = page.nextCursor;
     } while (cursor != null &&
         (items.length < _maxEpisodes ||
@@ -192,7 +260,7 @@ class QueueBuilder {
             (find != null &&
                 items.length < _maxListing &&
                 !items.any((item) => item.id == find))));
-    return items;
+    return (items: items, cursor: cursor, upcoming: null);
   }
 
   Future<List<int>> _seasons(String id) async =>

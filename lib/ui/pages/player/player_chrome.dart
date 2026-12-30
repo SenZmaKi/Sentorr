@@ -1,25 +1,21 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../player/engine.dart';
 import '../../../player/session.dart';
-import '../../../settings/notifier.dart';
-import '../../../skip/provider.dart';
 import '../../components/motion.dart';
 import '../../components/surface.dart';
 import '../../shared/theme/theme.dart';
 import 'bottom_bar.dart';
-import 'credits_countdown.dart';
 import 'bar_visibility.dart';
+import 'cancel_next.dart';
 import 'player_actions.dart';
 import 'player_ui.dart';
-import 'player_value.dart';
 import 'top_bar.dart';
 import 'panel_slot.dart';
 import 'player_panels.dart';
 import 'player_layout.dart';
 import 'skip_button.dart';
-import 'up_next_card.dart';
+import 'up_next_slot.dart';
 
 /// Everything drawn over the picture that comes and goes with activity:
 /// scrims, top and bottom bars, floating panels and the Up next card.
@@ -51,8 +47,9 @@ class PlayerChrome extends StatelessWidget {
     final duration = reduceMotion(context) ? Duration.zero : Motion.panel;
     Widget fade(Widget child) =>
         BarVisibility(visible: visible, duration: duration, child: child);
+    final canAdvance = queue?.next != null || session.resolving;
 
-    return Stack(
+    final stack = Stack(
       children: [
         Positioned(
           left: 0,
@@ -90,11 +87,17 @@ class PlayerChrome extends StatelessWidget {
         // Yields to an open panel, which occupies the same corner.
         // Shown on every layout: skipping an intro matters on phones too.
         if (!ended && ui.panel == PlayerPanel.none) SkipSlot(engine: engine),
-        if ((queue?.next != null || session.resolving) &&
-            !ended &&
-            layout.showUpNextCard &&
-            ui.panel == PlayerPanel.none)
-          _UpNextSlot(engine: engine, session: session, actions: actions),
+        if (canAdvance && !ended && ui.panel == PlayerPanel.none)
+          if (layout.showUpNextCard)
+            UpNextSlot(engine: engine, session: session, actions: actions)
+          else
+            Positioned(
+              right: Space.s24 + MediaQuery.paddingOf(context).right,
+              bottom: layout.barClearance(
+                floatingBars: context.player.floatingBars,
+              ),
+              child: CancelNext(engine: engine),
+            ),
         PanelSlot(
           popup: ui.settingsPopup,
           floatingBars: context.player.floatingBars,
@@ -106,6 +109,13 @@ class PlayerChrome extends StatelessWidget {
           ),
         ),
       ],
+    );
+    // Any control over the picture, not the picture itself, which is above.
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (focused) => ui.barsFocused = focused,
+      child: stack,
     );
   }
 }
@@ -158,114 +168,6 @@ class _BarBackdrop extends StatelessWidget {
               ? EdgeInsets.only(bottom: layout.topFade)
               : EdgeInsets.only(top: layout.bottomFade),
           child: child,
-        ),
-      ),
-    );
-  }
-}
-
-/// Shows [UpNextCard] over the closing seconds unless dismissed.
-class _UpNextSlot extends ConsumerWidget {
-  const _UpNextSlot({
-    required this.engine,
-    required this.session,
-    required this.actions,
-  });
-
-  final PlaybackEngine engine;
-  final PlayerSession session;
-  final PlayerActions actions;
-
-  // Long items have credits worth skipping; short ones only a moment.
-  static Duration _lead(Duration total) => total > const Duration(minutes: 10)
-      ? const Duration(seconds: 30)
-      : const Duration(seconds: 12);
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final ui = PlayerUiScope.of(context);
-    final detection = ref.watch(skipDetectionProvider);
-    final settings = ref.watch(settingsProvider.select((s) => s.skip));
-    final next = session.queue?.next;
-    final p = engine.player;
-    // Fixed above the bar whether or not it shows: a card that moves with
-    // the chrome would drag its hover preview along.
-    return Positioned(
-      // Clear of a landscape phone's cut-out on that side.
-      right: Space.s24 + MediaQuery.paddingOf(context).right,
-      bottom: context.playerLayout.barClearance(
-        floatingBars: context.player.floatingBars,
-      ),
-      child: ValueListenableBuilder(
-        valueListenable: detection.segments,
-        builder: (context, segments, _) => PlayerValue(
-          stream: p.stream.duration,
-          initial: p.state.duration,
-          builder: (context, total) => PlayerValue(
-            stream: p.stream.position,
-            initial: p.state.position,
-            builder: (context, position) {
-              final remaining = total - position;
-              final inCredits =
-                  detection.ready && segments.creditsAt(position) != null;
-              // Skip credits takes this corner until the episode resumes.
-              final resumes =
-                  detection.ready &&
-                  segments.resumesAfterCredits(position, total) != null;
-              final show =
-                  total > Duration.zero &&
-                  !ui.upNextDismissed &&
-                  !resumes &&
-                  remaining > Duration.zero &&
-                  (inCredits || remaining <= _lead(total));
-              // Counts down to the credits countdown's end when credits
-              // are known, otherwise to the end of the file.
-              final at = ui.credits.nextItemAt(
-                segments,
-                settings,
-                position,
-                duration: total,
-                seekGeneration: engine.seekGeneration,
-              );
-              final countdown = !settings.autoPlayNext
-                  ? null
-                  : at != null && inCredits
-                  ? (at - position < Duration.zero
-                        ? Duration.zero
-                        : at - position)
-                  : remaining;
-              final progress = countdown != null && at != null && inCredits
-                  ? 1 -
-                        countdown.inMilliseconds /
-                            creditsCountdown.inMilliseconds
-                  : null;
-              return AnimatedSwitcher(
-                duration: reduceMotion(context) ? Duration.zero : Motion.reveal,
-                switchInCurve: Motion.enter,
-                transitionBuilder: (child, a) => FadeTransition(
-                  opacity: a,
-                  child: SlideTransition(
-                    position: Tween(
-                      begin: const Offset(0.04, 0),
-                      end: Offset.zero,
-                    ).animate(a),
-                    child: child,
-                  ),
-                ),
-                child: show
-                    ? UpNextCard(
-                        key: ValueKey(next?.id ?? 'loading-next'),
-                        item: next,
-                        remaining: countdown,
-                        progress: progress,
-                        onPlay: actions.next,
-                        onDismiss: ui.dismissUpNext,
-                        onDock: actions.minimize,
-                      )
-                    : const SizedBox.shrink(),
-              );
-            },
-          ),
         ),
       ),
     );

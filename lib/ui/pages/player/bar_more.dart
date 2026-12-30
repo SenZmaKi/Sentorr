@@ -91,7 +91,7 @@ class BarMore extends StatelessWidget {
       onPressed: actions.toggleTorrents,
     ),
     BarControl.previous => MenuAction(
-      'Previous',
+      actions.engine.pastStart ? 'Restart' : 'Previous',
       icon: Icons.skip_previous_rounded,
       onPressed: actions.previous,
     ),

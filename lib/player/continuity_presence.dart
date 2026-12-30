@@ -168,7 +168,7 @@ void registerContinuityPlayer(Ref ref, PlaybackEngine engine) {
     if (!authorized() || current == null || current.id != session) {
       throw const SyncRefusal('Playback has changed. Try again.');
     }
-    await engine.player.pause();
+    await engine.intent.pause();
     // A source replacement while the native pause was pending must not
     // acknowledge a successful transfer of the old session.
     if (!ref.mounted || generation != getId()) {

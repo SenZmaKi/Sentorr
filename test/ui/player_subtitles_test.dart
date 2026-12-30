@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:sentorr/player/stream/audio_tracks.dart';
 import 'package:sentorr/player/stream/subtitles.dart';
+import 'package:sentorr/player/track_delay.dart';
 import 'package:sentorr/ui/components/player_control.dart';
 import 'package:sentorr/ui/pages/player/captions_control.dart';
 import 'package:sentorr/ui/pages/player/captions_view.dart';
@@ -23,6 +25,13 @@ class _Actions implements PlayerActions {
   final PlayerUi ui;
   @override
   void toggleSubtitles() => captions.toggle();
+  @override
+  late final audio = PlaybackAudio(
+    captions.player,
+    preferredLanguage: () => '',
+  );
+  @override
+  late final delay = TrackDelay(captions.player, ValueNotifier(null));
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }

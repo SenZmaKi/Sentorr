@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../imdb/models.dart';
 import '../../../imdb/providers.dart';
 import '../../../player/models.dart';
+import '../../../titles/airing.dart';
 import '../../../titles/episodes.dart';
 import '../../components/buttons.dart';
 import '../../components/collection_actions.dart';
@@ -75,7 +76,11 @@ class _EpisodesPanelState extends ConsumerState<EpisodesPanel> {
         ? null
         : ref.watch(titleDetailsProvider(series.id));
     final seasonsLoading = details?.isLoading == true && !details!.hasValue;
-    final seasons = details?.value?.seasons ?? [?_season];
+    // Offline, the queue holds what can still be played.
+    final seasons =
+        details?.value?.seasons ??
+        ({?_season, for (final i in widget.queue.items) ?i.season}.toList()
+          ..sort());
     final season = _season;
     final state = series != null && season != null
         ? ref.watch(seasonEpisodesProvider((series.id, season)))
@@ -87,7 +92,7 @@ class _EpisodesPanelState extends ConsumerState<EpisodesPanel> {
         series != null &&
         season != null &&
         state?.items.any(
-              (e) => e.releaseDate?.dateTime?.isAfter(DateTime.now()) == false,
+              (e) => airDate(e.releaseDate) != null && !isUpcoming(e),
             ) ==
             true;
     // Sized by the player's panel slot.
@@ -179,17 +184,20 @@ class _EpisodesPanelState extends ConsumerState<EpisodesPanel> {
           Expanded(
             child: episodes && state != null
                 ? _seasonList(series!, season!, state)
-                : QueueList(
-                    queue: widget.queue,
-                    currentKey: _currentKey,
-                    onJump: widget.onJump,
-                    onBrowse: widget.onBrowse,
-                  ),
+                : _queueList(),
           ),
         ],
       ),
     );
   }
+
+  Widget _queueList({int? season}) => QueueList(
+    queue: widget.queue,
+    season: season,
+    currentKey: _currentKey,
+    onJump: widget.onJump,
+    onBrowse: widget.onBrowse,
+  );
 
   Widget _seasonList(ImdbTitle series, int season, SeasonEpisodes state) {
     final notifier = ref.read(
@@ -207,17 +215,28 @@ class _EpisodesPanelState extends ConsumerState<EpisodesPanel> {
       );
     }
     if (state.items.isEmpty) {
-      return state.error != null
-          ? LoadError(
-              message: "Couldn't load season $season. Check your connection.",
-              onRetry: notifier.retry,
-            )
-          : Text(
-              'No episodes are listed for season $season yet.',
-              style: context.type.bodySmall.copyWith(
-                color: context.colors.foregroundSecondary,
-              ),
-            );
+      if (state.error != null) {
+        final failure = LoadError(
+          message: "Couldn't load season $season. Check your connection.",
+          onRetry: notifier.retry,
+        );
+        if (!widget.queue.items.any((i) => i.season == season)) return failure;
+        _revealCurrent();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: Space.s12,
+          children: [
+            failure,
+            Expanded(child: _queueList(season: season)),
+          ],
+        );
+      }
+      return Text(
+        'No episodes are listed for season $season yet.',
+        style: context.type.bodySmall.copyWith(
+          color: context.colors.foregroundSecondary,
+        ),
+      );
     }
     _revealCurrent();
     return ListView(
@@ -246,7 +265,7 @@ class _EpisodesPanelState extends ConsumerState<EpisodesPanel> {
     final t = e.title;
     final current = t.id == _current.id;
     final aired = e.releaseDate?.dateTime;
-    final upcoming = aired != null && aired.isAfter(DateTime.now());
+    final upcoming = isUpcoming(e);
     final code = episodeCode(e.seasonNumber ?? season, e.episodeNumber);
     final inQueue = widget.queue.items.indexWhere((i) => i.id == t.id);
     final VoidCallback? play = current || upcoming

@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../../../skip/provider.dart';
 import '../../../app/services.dart';
@@ -18,6 +20,8 @@ import 'nerd_stats_sections.dart';
 import 'stats_export.dart';
 import 'stats_recorder.dart';
 import 'stats_session.dart';
+
+final _log = Logger('sentorr.player.stats');
 
 /// A see-through readout over the picture, independent of auto-hiding
 /// playback chrome. A recording keeps sampling while the readout is hidden
@@ -103,29 +107,52 @@ class _NerdStatsState extends ConsumerState<NerdStats> {
     super.dispose();
   }
 
-  void _toggleRecording() {
+  Future<void> _toggleRecording() async {
     final current = _recorder.recording;
-    setState(
-      current == null || current.stopped ? _recorder.start : _recorder.stop,
-    );
+    if (current != null && !current.stopped) {
+      return setState(_recorder.stop);
+    }
+    await _replace(_recorder.start);
+  }
+
+  Future<void> _recent() => _replace(_recorder.recent);
+
+  /// Starts a recording over an earlier one, which goes to the diagnostics
+  /// folder first if it was never exported.
+  Future<void> _replace(VoidCallback begin) async {
+    final earlier = _recorder.recording;
+    if (earlier != null && !earlier.exported) {
+      File? kept;
+      try {
+        kept = await _recorder.keepIfUnexported();
+      } on Object catch (error) {
+        _log.warning('Could not keep the earlier stats recording', error);
+      }
+      if (!mounted) return;
+      if (kept == null) {
+        if (!await _confirmDiscard() || !mounted) return;
+      } else {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(content: Text('Earlier recording saved to ${kept.path}')),
+        );
+      }
+      // Pressed twice while saving: the first press already began.
+      if (!identical(_recorder.recording, earlier)) return;
+    }
+    setState(begin);
     widget.onRecordingChanged(true);
   }
 
-  void _recent() {
-    setState(_recorder.recent);
-    widget.onRecordingChanged(true);
-  }
+  Future<bool> _confirmDiscard() => confirm(
+    context,
+    title: 'Discard recording?',
+    message: "It hasn't been exported and can't be recovered.",
+    confirmLabel: 'Discard',
+  );
 
   Future<void> _discard() async {
     final recording = _recorder.recording;
-    if (recording != null &&
-        !recording.exported &&
-        !await confirm(
-          context,
-          title: 'Discard recording?',
-          message: "It hasn't been exported and can't be recovered.",
-          confirmLabel: 'Discard',
-        )) {
+    if (recording != null && !recording.exported && !await _confirmDiscard()) {
       return;
     }
     if (!mounted) return;

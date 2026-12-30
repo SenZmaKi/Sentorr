@@ -8,6 +8,7 @@ import '../../components/buttons.dart';
 import '../../components/section_header.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
+import 'delay_row.dart';
 import 'menu_rows.dart';
 import 'track_selection.dart';
 import 'track_labels.dart';
@@ -36,7 +37,12 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([widget.actions.captions, widget.actions.ui]),
+    listenable: Listenable.merge([
+      widget.actions.captions,
+      widget.actions.ui,
+      widget.actions.delay,
+      widget.actions.audio.failed,
+    ]),
     builder: (context, _) => _build(context),
   );
 
@@ -243,9 +249,18 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
       PlayerMenuRow(
         label: audioLabel(t),
         scrollLabel: true,
+        // Pressing it again tries again.
+        value: widget.actions.audio.failed.value == t.id
+            ? 'Couldn’t switch'
+            : null,
         selected: track.audio.id == t.id,
-        onTap: () => widget.actions.engine.streaming.audio.choose(t),
+        onTap: () => widget.actions.audio.choose(t),
       ),
+    DelayRow(
+      label: 'Audio delay',
+      value: widget.actions.delay.audio,
+      onChanged: widget.actions.delay.setAudio,
+    ),
   ];
 
   List<Widget> _subtitles(Tracks tracks, Track track) => [
@@ -280,6 +295,11 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
             ? null
             : () => widget.actions.captions.chooseFile(f.file.index),
       ),
+    DelayRow(
+      label: 'Subtitle delay',
+      value: widget.actions.delay.subtitles,
+      onChanged: widget.actions.delay.setSubtitles,
+    ),
   ];
 
   List<Widget> _sleep() {

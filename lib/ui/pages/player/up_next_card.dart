@@ -21,6 +21,7 @@ class UpNextCard extends StatelessWidget {
     required this.item,
     required this.remaining,
     this.progress,
+    this.stopping = false,
     required this.onPlay,
     required this.onDismiss,
     required this.onDock,
@@ -33,6 +34,9 @@ class UpNextCard extends StatelessWidget {
 
   /// How far the countdown has run, 0–1, drawn as Play now's fill.
   final double? progress;
+
+  /// The sleep timer ends playback with this item.
+  final bool stopping;
   final VoidCallback onPlay, onDismiss;
 
   /// Docks the player when the hover preview opens the title page.
@@ -94,7 +98,9 @@ class UpNextCard extends StatelessWidget {
                       TextSpan(
                         children: [
                           TextSpan(
-                            text: remaining == null
+                            text: stopping
+                                ? 'Sleep timer stops here'
+                                : remaining == null
                                 ? 'Up next'
                                 : 'Up next in ${clockLabel(remaining!)}',
                           ),

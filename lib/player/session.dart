@@ -28,6 +28,8 @@ class PlayerSession {
     this.options = const {},
     this.source,
     this.sourceItem,
+    this.pinSource = false,
+    this.rememberedItem,
   });
 
   final PlayRequest request;
@@ -39,7 +41,16 @@ class PlayerSession {
   /// The chosen copy when [itemId] is the item it was chosen for.
   PeerFile? sourceFor(String itemId) => itemId == sourceItem ? source : null;
 
-  /// Recovery prepares media paused until the viewer presses Play.
+  /// [source] alone may play, with no reconnect or fallback, until a handoff
+  /// is accepted.
+  final bool pinSource;
+
+  /// The item whose torrent is only what it last streamed from: a download
+  /// or a paired copy made since plays first. Null when the viewer chose it.
+  final String? rememberedItem;
+
+  /// Whether the session starts out wanting to play. Recovery and a handoff
+  /// prepare media paused until told to play; see [PlaybackIntent].
   final bool autoplay;
   final Map<String, Duration> starts;
 
@@ -64,7 +75,6 @@ class PlayerSession {
 
   PlayerSession copyWith({
     PlayQueue? queue,
-    bool? autoplay,
     Object? error,
     bool? resolving,
     Map<String, TorrentCandidate>? torrents,
@@ -73,7 +83,9 @@ class PlayerSession {
     request: request,
     source: source,
     sourceItem: sourceItem,
-    autoplay: autoplay ?? this.autoplay,
+    pinSource: pinSource,
+    rememberedItem: rememberedItem,
+    autoplay: autoplay,
     starts: starts,
     queue: queue ?? this.queue,
     error: error,
@@ -115,7 +127,8 @@ class PlayerSessionNotifier extends Notifier<PlayerSession?> {
   /// Opens the player on [request]; the first item plays as soon as it is
   /// known and the rest of the queue fills in behind it. A [queue] already
   /// built for the request is used as is. [torrent] is the release chosen
-  /// for the first item, from [options].
+  /// for the first item, from [options], or just [remembered] from last
+  /// time. [pinSource] holds playback to [source] alone.
   void play(
     PlayRequest request, {
     PlayQueue? queue,
@@ -124,6 +137,8 @@ class PlayerSessionNotifier extends Notifier<PlayerSession?> {
     Duration? start,
     bool autoplay = true,
     PeerFile? source,
+    bool pinSource = false,
+    bool remembered = false,
   }) {
     final cancel = _restart();
     final first = queue ?? _builder.immediate(request);
@@ -135,6 +150,8 @@ class PlayerSessionNotifier extends Notifier<PlayerSession?> {
       request: request,
       source: first == null ? null : source,
       sourceItem: source == null ? null : first?.current.id,
+      pinSource: pinSource,
+      rememberedItem: remembered && torrent != null ? first?.current.id : null,
       autoplay: autoplay,
       starts: {if (first != null && start != null) first.current.id: start},
       queue: first,
@@ -166,10 +183,6 @@ class PlayerSessionNotifier extends Notifier<PlayerSession?> {
     );
   }
 
-  void enableAutoplay() {
-    state = state?.copyWith(autoplay: true);
-  }
-
   void retry() {
     final s = state;
     if (s != null && s.queue == null) play(s.request);
@@ -189,6 +202,8 @@ class PlayerSessionNotifier extends Notifier<PlayerSession?> {
     }
   }
 
+  /// Moves to the next item, or once it is known when it is still being
+  /// fetched; [cancelAdvance] calls that off.
   void next() {
     final queue = state?.queue;
     if (queue == null) return;
@@ -196,8 +211,13 @@ class PlayerSessionNotifier extends Notifier<PlayerSession?> {
       jump(queue.index + 1);
     } else if (queue.canExtend) {
       _extend(queue, thenAdvance: true);
+    } else if (state!.resolving) {
+      _advanceFrom = queue.current.id;
     }
   }
+
+  /// Stays on the current item when a pending next one arrives.
+  void cancelAdvance() => _advanceFrom = null;
 
   void previous() {
     final queue = state?.queue;
@@ -213,7 +233,7 @@ class PlayerSessionNotifier extends Notifier<PlayerSession?> {
       'Queue moved to ${moved.current} (${index + 1}/${queue.items.length})',
     );
     state = s.copyWith(queue: moved, resolving: s.resolving);
-    // Fetch the next season while the last loaded episode plays.
+    // Fetch what follows while the last loaded episode plays.
     if (moved.next == null && moved.canExtend && !s.resolving) {
       _extend(moved, thenAdvance: false);
     }
@@ -251,12 +271,18 @@ class PlayerSessionNotifier extends Notifier<PlayerSession?> {
         resolving: false,
       );
       final resolved = state?.queue;
-      if (resolved != null && resolved.next == null && resolved.canExtend) {
-        _extend(resolved, thenAdvance: false);
+      if (resolved == null) return;
+      final advance = _advanceFrom == resolved.current.id;
+      if (resolved.next == null && resolved.canExtend) {
+        _extend(resolved, thenAdvance: advance);
+      } else {
+        _advanceFrom = null;
+        if (advance && resolved.next != null) jump(resolved.index + 1);
       }
     } catch (error, stack) {
       if (!ref.mounted || cancel != _cancel || _cancelled(error)) return;
       _log.warning('Could not build play queue', error, stack);
+      _advanceFrom = null;
       state = state?.copyWith(error: error, resolving: false);
     }
   }
@@ -286,7 +312,7 @@ class PlayerSessionNotifier extends Notifier<PlayerSession?> {
       if (advance && next.next != null) jump(next.index + 1);
     } catch (error, stack) {
       if (!ref.mounted || cancel != _cancel || _cancelled(error)) return;
-      _log.warning('Could not load the next season', error, stack);
+      _log.warning('Could not load the next episodes', error, stack);
       state = state?.copyWith(error: error, resolving: false);
     } finally {
       if (_extending == cancel) {
@@ -314,8 +340,8 @@ class PlayerSessionNotifier extends Notifier<PlayerSession?> {
     }
   }
 
-  /// [queue] with its next season, or with the series' later downloads
-  /// when that season cannot be fetched.
+  /// [queue] with what follows it, or with the series' later downloads
+  /// when that cannot be fetched.
   Future<PlayQueue> _extendOrDownloaded(
     PlayQueue queue,
     CancelToken cancel,

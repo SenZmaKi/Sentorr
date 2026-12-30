@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -57,8 +58,19 @@ class _LocalPlaybackProblemState extends ConsumerState<LocalPlaybackProblem> {
     }
   }
 
+  /// Nothing to verify: only a new download, or the file's return, helps.
+  bool get _missing => !File(widget.entry.path).existsSync();
+
   Future<void> _check() async {
     final generation = ++_generation;
+    if (_missing) {
+      _result = const IntegrityResult(
+        IntegrityState.damaged,
+        'The downloaded file is missing. It may have been moved or deleted, '
+        'or its drive may be disconnected.',
+      );
+      return;
+    }
     final result = await ref
         .read(libraryIntegrityProvider)
         .check(
@@ -126,13 +138,16 @@ class _LocalPlaybackProblemState extends ConsumerState<LocalPlaybackProblem> {
       onSkip: widget.onSkip,
       onChoose: widget.onChoose,
       chooseLabel: widget.chooseLabel,
-      onRetry: result?.state == IntegrityState.valid ? widget.onRetry : null,
+      onRetry:
+          !_recovering && (_missing || result?.state == IntegrityState.valid)
+          ? widget.onRetry
+          : null,
       recovery: !sameFile || _recovering || result == null
           ? null
           : result.state.recoverable
           ? SButton(
-              label: 'Recover missing pieces',
-              icon: Icons.build_rounded,
+              label: _missing ? 'Download again' : 'Recover missing pieces',
+              icon: _missing ? Icons.download_rounded : Icons.build_rounded,
               onPressed: _recover,
             )
           : result.state == IntegrityState.unavailable

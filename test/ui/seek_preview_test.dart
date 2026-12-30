@@ -14,7 +14,7 @@ import 'package:sentorr/ui/shared/theme/theme.dart';
 void main() {
   // A 240×136 BGRA thumbnail, as the extractor captures it.
   final image = PreviewFrame(Uint8List(240 * 136 * 4), 240, 136, 240 * 4);
-  testWidgets('chapter caption waits for the first thumbnail', (tester) async {
+  testWidgets('a chapter is named with or without a thumbnail', (tester) async {
     final extractor = _PendingExtractor();
     final previews = PreviewController(
       source: () => 'file:///preview.mp4',
@@ -47,7 +47,7 @@ void main() {
     await mouse.moveTo(rect.center + const Offset(1, 0));
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byType(SeekTimeBubble), findsOneWidget);
-    expect(find.textContaining('Intro ·'), findsNothing);
+    expect(find.textContaining('Intro ·'), findsOneWidget);
     expect(find.byType(Image), findsNothing);
     extractor.pending.complete(image);
     await tester.pumpAndSettle();

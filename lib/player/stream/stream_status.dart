@@ -20,8 +20,9 @@ enum StreamStage {
   /// Reopening a previously playing peer before trying another source.
   reconnecting,
 
-  /// A torrent failed; [StreamStatus.next] starts at [StreamStatus.retryAt]
-  /// unless the viewer picks another or holds the switch.
+  /// A torrent failed, or the one found is a compromise;
+  /// [StreamStatus.next] starts at [StreamStatus.retryAt] unless the viewer
+  /// picks another or holds the switch. Without a time it waits for them.
   switching,
   failed,
 }
@@ -38,6 +39,7 @@ class StreamStatus {
     this.failed = const {},
     this.next,
     this.retryAt,
+    this.retryDelay = Duration.zero,
     this.localFile,
     this.peer,
     this.receivedAtStart = 0,
@@ -57,9 +59,17 @@ class StreamStatus {
   /// Info hashes of torrents that already failed for this item.
   final Set<String> failed;
 
-  /// While [StreamStage.switching]: the torrent tried next, and when.
+  /// While [StreamStage.switching]: the torrent tried next, and when; no
+  /// time when only the viewer starts it.
   final TorrentCandidate? next;
   final DateTime? retryAt;
+
+  /// The whole wait that ends at [retryAt].
+  final Duration retryDelay;
+
+  /// Waiting on a torrent that compromises on what the viewer asked for,
+  /// rather than after one that failed.
+  bool get compromising => stage == StreamStage.switching && failed.isEmpty;
 
   /// The downloaded file playing instead of a torrent.
   final String? localFile;
@@ -140,6 +150,7 @@ class StreamStatus {
       // Only a switch carries these; leaving it drops them.
       next: resolved == StreamStage.switching ? next : null,
       retryAt: resolved == StreamStage.switching ? retryAt : null,
+      retryDelay: retryDelay,
       localFile: localFile,
       peer: peer,
       receivedAtStart: receivedAtStart ?? this.receivedAtStart,
@@ -147,13 +158,17 @@ class StreamStatus {
     );
   }
 
-  StreamStatus switching(TorrentCandidate next, DateTime at) => StreamStatus(
-    stage: StreamStage.switching,
-    torrent: torrent,
-    problem: problem,
-    options: options,
-    failed: failed,
-    next: next,
-    retryAt: at,
-  );
+  /// Starts [next] once [delay] has passed, or when the viewer says so if
+  /// null.
+  StreamStatus switching(TorrentCandidate next, Duration? delay) =>
+      StreamStatus(
+        stage: StreamStage.switching,
+        torrent: torrent,
+        problem: problem,
+        options: options,
+        failed: failed,
+        next: next,
+        retryAt: delay == null ? null : DateTime.now().add(delay),
+        retryDelay: delay ?? Duration.zero,
+      );
 }

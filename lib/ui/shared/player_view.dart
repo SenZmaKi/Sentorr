@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../../player/session.dart';
 import 'picture_in_picture.dart';
+
+final _log = Logger('sentorr.player.view');
 
 /// How the open player is presented.
 enum PlayerView {
@@ -60,12 +63,24 @@ class PlayerViewNotifier extends Notifier<PlayerView> {
     state = PlayerView.mini;
   }
 
-  Future<void> popOut() async {
-    if (state == PlayerView.popOut || !PictureInPicture.instance.supported) {
-      return;
-    }
+  /// False when the platform has no pop-out or refused to open it.
+  Future<bool> popOut() async {
+    final pip = PictureInPicture.instance;
+    if (state == PlayerView.popOut) return true;
+    if (!pip.supported) return false;
     final previous = state;
     state = PlayerView.popOut;
-    if (!await PictureInPicture.instance.enter()) state = previous;
+    try {
+      if (await pip.enter()) return true;
+      _log.info('The system refused to pop the player out');
+    } on Object catch (error, stack) {
+      _log.warning('Could not pop the player out', error, stack);
+      // Undoes whatever part of the window had already changed.
+      await pip.exit().catchError((Object error) {
+        _log.warning('Could not restore the window', error);
+      });
+    }
+    state = previous;
+    return false;
   }
 }

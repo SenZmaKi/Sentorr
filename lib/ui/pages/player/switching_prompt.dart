@@ -10,7 +10,10 @@ import 'player_layout.dart';
 
 /// A torrent failed to start and the next one follows shortly: what went
 /// wrong, which torrent is next, and the countdown, with the chance to
-/// choose instead or skip the wait. Any choice ends the countdown.
+/// choose instead or skip the wait. Any choice ends the countdown. Also asks
+/// about a torrent found for the queue that compromises on the viewer's
+/// preferences, as starting from a title page would. With countdowns off in
+/// settings, either waits for a choice.
 class SwitchingPrompt extends StatefulWidget {
   const SwitchingPrompt({
     super.key,
@@ -31,7 +34,7 @@ class _SwitchingPromptState extends State<SwitchingPrompt>
     with SingleTickerProviderStateMixin {
   late final _countdown = AnimationController(
     vsync: this,
-    duration: TorrentPlayback.switchDelay,
+    duration: widget.status.retryDelay,
   );
 
   @override
@@ -48,9 +51,14 @@ class _SwitchingPromptState extends State<SwitchingPrompt>
 
   /// Picks up wherever the playback's own timer stands.
   void _start() {
-    final total = TorrentPlayback.switchDelay.inMilliseconds;
-    final left = widget.status.retryAt!.difference(DateTime.now());
-    _countdown.forward(from: (1 - left.inMilliseconds / total).clamp(0.0, 1.0));
+    final at = widget.status.retryAt;
+    if (at == null) return _countdown.stop();
+    _countdown.duration = widget.status.retryDelay;
+    final total = widget.status.retryDelay.inMilliseconds;
+    final left = at.difference(DateTime.now());
+    _countdown.forward(
+      from: total <= 0 ? 1 : (1 - left.inMilliseconds / total).clamp(0.0, 1.0),
+    );
   }
 
   @override
@@ -64,6 +72,7 @@ class _SwitchingPromptState extends State<SwitchingPrompt>
     final c = context.colors;
     final type = context.type;
     final s = widget.status;
+    final compromise = s.compromising;
     final pad = context.playerLayout.handheld ? Space.s16 : Space.s24;
     // Scrolls rather than overflows in a phone held sideways.
     return Center(
@@ -84,13 +93,17 @@ class _SwitchingPromptState extends State<SwitchingPrompt>
                     spacing: Space.s8,
                     children: [
                       Icon(
-                        Icons.error_outline_rounded,
+                        compromise
+                            ? Icons.info_outline_rounded
+                            : Icons.error_outline_rounded,
                         size: IconSizes.control,
-                        color: c.error,
+                        color: compromise ? c.warning : c.error,
                       ),
                       Expanded(
                         child: Text(
-                          'This torrent couldn’t start',
+                          compromise
+                              ? 'No exact match for this one'
+                              : 'This torrent couldn’t start',
                           style: type.subtitle.copyWith(color: c.foreground),
                         ),
                       ),
@@ -107,13 +120,21 @@ class _SwitchingPromptState extends State<SwitchingPrompt>
                   AnimatedBuilder(
                     animation: _countdown,
                     builder: (context, _) {
+                      if (s.retryAt == null) {
+                        return Text(
+                          compromise ? 'Closest torrent' : 'Next torrent',
+                          style: type.label.copyWith(color: c.foreground),
+                        );
+                      }
                       final seconds =
-                          (TorrentPlayback.switchDelay.inMilliseconds *
+                          (s.retryDelay.inMilliseconds *
                                   (1 - _countdown.value) /
                                   1000)
                               .ceil();
                       return Text(
-                        'Trying the next torrent in ${seconds}s',
+                        compromise
+                            ? 'Playing the closest torrent in ${seconds}s'
+                            : 'Trying the next torrent in ${seconds}s',
                         style: type.label.copyWith(color: c.foreground),
                       );
                     },
@@ -125,8 +146,10 @@ class _SwitchingPromptState extends State<SwitchingPrompt>
                     overflow: TextOverflow.ellipsis,
                     style: type.technical.copyWith(color: c.foregroundMuted),
                   ),
-                  const SizedBox(height: Space.s16),
-                  ProgressTrack(progress: _countdown),
+                  if (s.retryAt != null) ...[
+                    const SizedBox(height: Space.s16),
+                    ProgressTrack(progress: _countdown),
+                  ],
                   const SizedBox(height: Space.s24),
                   DialogActions(
                     children: [
@@ -136,7 +159,7 @@ class _SwitchingPromptState extends State<SwitchingPrompt>
                         onPressed: widget.onChoose,
                       ),
                       SButton.primary(
-                        label: 'Try now',
+                        label: compromise ? 'Play now' : 'Try now',
                         icon: Icons.play_arrow_rounded,
                         onPressed: widget.onNow,
                       ),

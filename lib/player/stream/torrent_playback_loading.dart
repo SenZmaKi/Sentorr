@@ -11,7 +11,6 @@ extension _TorrentPlaybackLoading on TorrentPlayback {
     String? peer,
     bool buffered = false,
     Stream<TorrentStreamState>? transfers,
-    bool Function()? autoplay,
   }) async {
     _log.info('Playing $item from ${peer ?? uri.toFilePath()}');
     status.value = StreamStatus(
@@ -33,7 +32,7 @@ extension _TorrentPlaybackLoading on TorrentPlayback {
     try {
       await _player.open(
         Media(uri.toString(), start: start),
-        play: autoplay?.call() ?? canAutoplay(),
+        play: canAutoplay(),
       );
     } finally {
       if (_openingGeneration == generation) _openingGeneration = null;
@@ -92,7 +91,7 @@ extension _TorrentPlaybackLoading on TorrentPlayback {
         ]);
         if (_stale(generation)) return;
         await _openStream(generation, held.stream, resume);
-        _update(generation, (s) => s.copyWith(stage: StreamStage.streaming));
+        _streaming(generation, candidate);
         return;
       } on Object {
         // Let the normal playback failure/recovery path handle preparation errors.
@@ -159,9 +158,18 @@ extension _TorrentPlaybackLoading on TorrentPlayback {
     ]);
     if (_stale(generation)) return;
     await _openStream(generation, stream, resume);
-    _update(generation, (s) => s.copyWith(stage: StreamStage.streaming));
+    _streaming(generation, candidate);
     _log.info('Playing $item after ${clock.elapsedMilliseconds}ms');
   }
+
+  /// [candidate] opened, so an earlier failure of it no longer counts.
+  void _streaming(int generation, TorrentCandidate candidate) => _update(
+    generation,
+    (s) => s.copyWith(
+      stage: StreamStage.streaming,
+      failed: {...s.failed}..remove(candidate.release.infoHash),
+    ),
+  );
 
   /// Mirrors [session]'s transfer, logging its timeline and each start.
   void _watchTransfer(int generation, TorrentStreamSession session) {
@@ -255,8 +263,7 @@ extension _TorrentPlaybackLoading on TorrentPlayback {
         start: start,
         isCurrent: () => !_stale(generation),
         pieceTimeout: session.config.pieceTimeout,
-        canAutoplay: () =>
-            (_peerRecovery == null || _peerDesiredPlaying) && canAutoplay(),
+        canAutoplay: () => canAutoplay(),
       );
       if (!_stale(generation)) {
         final settings = _adapter.settings?.call();

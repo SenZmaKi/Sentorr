@@ -64,6 +64,8 @@ class PlayQueue {
     required this.kind,
     this.nextSeason,
     this.collection,
+    this.nextCursor,
+    this.upcoming,
   }) : items = List.unmodifiable(items),
        assert((kind == QueueKind.collection) == (collection != null)),
        assert(index >= 0 && index < items.length);
@@ -72,12 +74,20 @@ class PlayQueue {
   final int index;
   final QueueKind kind;
 
-  /// The season to append once the last loaded episode is reached.
+  /// The season to append from once the last loaded episode is reached: the
+  /// one still being listed while [nextCursor] is set, else the one after.
   final int? nextSeason;
 
   /// The collection the queue starts with; set when [kind] is
   /// [QueueKind.collection].
   final MovieCollection? collection;
+
+  /// Where [nextSeason]'s listing continues; null from its start.
+  final String? nextCursor;
+
+  /// The first episode still to air, where the queue ends; null when it
+  /// ends for another reason or its end is not loaded yet.
+  final ImdbEpisode? upcoming;
 
   PlaybackItem get current => items[index];
   PlaybackItem? get next => index + 1 < items.length ? items[index + 1] : null;
@@ -92,13 +102,22 @@ class PlayQueue {
     kind: kind,
     nextSeason: nextSeason,
     collection: collection,
+    nextCursor: nextCursor,
+    upcoming: upcoming,
   );
 
-  PlayQueue extended(List<PlaybackItem> more, {int? nextSeason}) => PlayQueue(
+  PlayQueue extended(
+    List<PlaybackItem> more, {
+    int? nextSeason,
+    String? nextCursor,
+    ImdbEpisode? upcoming,
+  }) => PlayQueue(
     items: [...items, ...more],
     index: index,
     kind: kind,
     nextSeason: nextSeason,
     collection: collection,
+    nextCursor: nextCursor,
+    upcoming: upcoming,
   );
 }

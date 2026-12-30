@@ -18,12 +18,16 @@ class QueueControl extends StatefulWidget {
     required this.item,
     required this.onPressed,
     this.previous = false,
+    this.restarts = false,
     this.loading = false,
   });
 
   /// Null when the next season is still to be fetched.
   final PlaybackItem? item;
   final bool previous;
+
+  /// Previous goes to the start of [item], the current one, first.
+  final bool restarts;
   final bool loading;
   final VoidCallback? onPressed;
 
@@ -38,7 +42,11 @@ class _QueueControlState extends State<QueueControl> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    final label = widget.previous ? 'Previous' : 'Next';
+    final label = widget.restarts
+        ? 'Restart'
+        : widget.previous
+        ? 'Previous'
+        : 'Next';
     final shortcut = widget.previous ? 'Shift+P' : 'Shift+N';
     return MouseRegion(
       onEnter: (_) => item != null || widget.loading ? _portal.show() : null,

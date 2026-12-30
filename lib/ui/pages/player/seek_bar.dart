@@ -25,9 +25,13 @@ class SeekBar extends StatefulWidget {
     required this.onSeek,
     this.onScrubbing,
     this.previews,
+    this.seeking,
   });
 
   final PreviewController? previews;
+
+  /// Whether the player is still working on a seek.
+  final bool Function()? seeking;
   final Duration position, duration;
   final List<({double start, double end})> downloaded;
 
@@ -68,11 +72,18 @@ class _SeekBarState extends State<SeekBar> with SingleTickerProviderStateMixin {
 
   void _seek(Duration target) {
     widget.onSeek(target);
+    _holdPending();
+    setState(() => _pending = target);
+  }
+
+  /// Gives a seek two seconds to land, and as long as it is still loading.
+  void _holdPending() {
     _pendingTimeout?.cancel();
     _pendingTimeout = Timer(const Duration(seconds: 2), () {
-      if (mounted) setState(() => _pending = null);
+      if (!mounted) return;
+      if (widget.seeking?.call() ?? false) return _holdPending();
+      setState(() => _pending = null);
     });
-    setState(() => _pending = target);
   }
 
   @override
@@ -131,6 +142,12 @@ class _SeekBarState extends State<SeekBar> with SingleTickerProviderStateMixin {
     final f = _drag;
     if (f == null) return;
     _seek(_at(f));
+    _cancelDrag();
+  }
+
+  /// Leaves playback where it is.
+  void _cancelDrag() {
+    if (_drag == null) return;
     setState(() => _drag = null);
     widget.onScrubbing?.call(false);
     _syncActive();
@@ -176,69 +193,72 @@ class _SeekBarState extends State<SeekBar> with SingleTickerProviderStateMixin {
                 setState(() => _hover = null);
                 _syncActive();
               },
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onHorizontalDragStart: enabled
-                    ? (d) => _startDrag(_fraction(d.localPosition, width))
-                    : null,
-                onHorizontalDragUpdate: enabled
-                    ? (d) {
-                        setState(
-                          () => _drag = _fraction(d.localPosition, width),
-                        );
-                        _syncActive();
-                      }
-                    : null,
-                onHorizontalDragEnd: enabled ? (_) => _endDrag() : null,
-                onHorizontalDragCancel: enabled ? _endDrag : null,
-                onTapUp: enabled
-                    ? (d) => _seek(_at(_fraction(d.localPosition, width)))
-                    : null,
-                child: SizedBox(
-                  // A finger needs the 48 band; the track stays thin.
-                  height: context.density.isTouch
-                      ? context.density.minTarget
-                      : Space.s24,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Positioned.fill(
-                        child: AnimatedBuilder(
-                          animation: _active,
-                          builder: (context, _) => CustomPaint(
-                            painter: SeekTrackPainter(
-                              colors: context.player,
-                              played: _played,
-                              downloaded: widget.downloaded,
-                              chapters: widget.chapters,
-                              hover: _drag == null ? _hover : null,
-                              active: _active.value,
-                              focused: _focused,
+              // The system taking the pointer away, e.g. for a call, ends an
+              // accepted drag as if released. This hears of it first.
+              child: Listener(
+                onPointerCancel: (_) => _cancelDrag(),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onHorizontalDragStart: enabled
+                      ? (d) => _startDrag(_fraction(d.localPosition, width))
+                      : null,
+                  onHorizontalDragUpdate: enabled
+                      ? (d) {
+                          setState(
+                            () => _drag = _fraction(d.localPosition, width),
+                          );
+                          _syncActive();
+                        }
+                      : null,
+                  onHorizontalDragEnd: enabled ? (_) => _endDrag() : null,
+                  onHorizontalDragCancel: enabled ? _cancelDrag : null,
+                  onTapUp: enabled
+                      ? (d) => _seek(_at(_fraction(d.localPosition, width)))
+                      : null,
+                  child: SizedBox(
+                    // A finger needs the 48 band; the track stays thin.
+                    height: context.density.isTouch
+                        ? context.density.minTarget
+                        : Space.s24,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned.fill(
+                          child: AnimatedBuilder(
+                            animation: _active,
+                            builder: (context, _) => CustomPaint(
+                              painter: SeekTrackPainter(
+                                colors: context.player,
+                                played: _played,
+                                downloaded: widget.downloaded,
+                                chapters: widget.chapters,
+                                hover: _drag == null ? _hover : null,
+                                active: _active.value,
+                                focused: _focused,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      if (preview != null && enabled)
-                        if (widget.previews == null)
-                          SeekTimeBubble(
-                            label: _bubbleLabel(preview),
-                            x: preview * width,
-                            width: width,
-                          )
-                        else
-                          ValueListenableBuilder(
-                            valueListenable: widget.previews!,
-                            builder: (context, image, _) => SeekTimeBubble(
-                              image: image,
-                              label: _bubbleLabel(
-                                preview,
-                                showChapter: image != null,
-                              ),
+                        if (preview != null && enabled)
+                          if (widget.previews == null)
+                            SeekTimeBubble(
+                              label: _bubbleLabel(preview),
                               x: preview * width,
                               width: width,
+                            )
+                          else
+                            ValueListenableBuilder(
+                              valueListenable: widget.previews!,
+                              builder: (context, image, _) => SeekTimeBubble(
+                                image: image,
+                                stale: widget.previews!.stale,
+                                label: _bubbleLabel(preview),
+                                x: preview * width,
+                                width: width,
+                              ),
                             ),
-                          ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -249,9 +269,9 @@ class _SeekBarState extends State<SeekBar> with SingleTickerProviderStateMixin {
     );
   }
 
-  String _bubbleLabel(double fraction, {bool showChapter = true}) {
+  String _bubbleLabel(double fraction) {
     final time = clockLabel(_at(fraction));
-    final chapter = showChapter ? chapterAt(widget.chapters, fraction) : null;
+    final chapter = chapterAt(widget.chapters, fraction);
     return chapter == null ? time : '${chapter.label} · $time';
   }
 

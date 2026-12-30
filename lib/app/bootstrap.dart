@@ -417,7 +417,7 @@ class AppRuntime with WidgetsBindingObserver {
   Future<void> pauseActivePlayback() async {
     try {
       if (container.read(playerSessionProvider) != null) {
-        await container.read(playbackEngineProvider).player.pause();
+        await container.read(playbackEngineProvider).intent.pause();
       }
     } catch (error, stack) {
       Logger('sentorr.app').warning('Could not pause playback', error, stack);
@@ -521,6 +521,8 @@ void _restorePlayback(ProviderContainer container, WatchEntry recovery) {
         request,
         autoplay: false,
         start: PlaybackRecovery.start(recovery, settings: streaming),
+        // It may have finished downloading since the checkpoint.
+        remembered: true,
         torrent: release == null
             ? null
             : TorrentCandidate(

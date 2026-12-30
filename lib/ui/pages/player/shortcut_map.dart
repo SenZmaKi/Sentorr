@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../shared/picture_in_picture.dart';
+
 /// One player command: how the legend writes it ([caps]) and which keys it
 /// lights on the keyboard ([keys], ids from `shortcut_keyboard.dart`).
 typedef PlayerShortcut = ({String action, List<String> caps, Set<String> keys});
 
 /// What [PlayerShortcuts] handles, grouped for reading; keep the two in step.
-const shortcutGroups = <(String, List<PlayerShortcut>)>[
+final shortcutGroups = <(String, List<PlayerShortcut>)>[
   (
     'Playback',
     [
@@ -21,12 +23,17 @@ const shortcutGroups = <(String, List<PlayerShortcut>)>[
         caps: ['0–9'],
         keys: {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9'},
       ),
+      (
+        action: 'Start or end, on the timeline',
+        caps: ['Home', 'End'],
+        keys: {},
+      ),
       (action: 'Playback speed', caps: ['R'], keys: {'r'}),
       (action: 'Sleep timer', caps: ['Z'], keys: {'z'}),
       (action: 'Slower or faster', caps: ['<', '>'], keys: {'shift', ',', '.'}),
       (action: 'Frame by frame (paused)', caps: [',', '.'], keys: {',', '.'}),
       (
-        action: 'Next or previous',
+        action: 'Next, or restart then previous',
         caps: ['Shift N', 'Shift P'],
         keys: {'shift', 'n', 'p'},
       ),
@@ -49,14 +56,15 @@ const shortcutGroups = <(String, List<PlayerShortcut>)>[
       (action: 'Mini player', caps: ['I'], keys: {'i'}),
       (action: 'Settings', caps: ['S'], keys: {'s'}),
       (action: 'Take screenshot', caps: ['Shift S'], keys: {'shift', 's'}),
-      (action: 'Pop out', caps: ['O'], keys: {'o'}),
+      if (PictureInPicture.instance.supported)
+        (action: 'Pop out', caps: ['O'], keys: {'o'}),
       (action: 'Close playback', caps: ['Shift X'], keys: {'shift', 'x'}),
       (action: 'Episodes', caps: ['Q'], keys: {'q'}),
       (action: 'Stats for nerds', caps: ['D'], keys: {'d'}),
       (action: 'Torrents', caps: ['T'], keys: {'t'}),
       (action: 'Keyboard shortcuts', caps: ['?'], keys: {'shift', '/'}),
       (
-        action: 'Close panel or leave full screen',
+        action: 'Close panel, leave full screen, then dock',
         caps: ['Esc'],
         keys: {'esc'},
       ),

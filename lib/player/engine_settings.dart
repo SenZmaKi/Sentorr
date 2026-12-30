@@ -10,12 +10,14 @@ import '../media/finder.dart';
 import '../settings/notifier.dart';
 import '../sync/shared_streams.dart';
 import '../torrents/engine.dart';
+import '../torrents/match.dart';
 import 'engine.dart';
 import 'lifecycle.dart';
 import 'preparation.dart';
 import 'stream/parked_stream.dart';
 import 'stream/reusable_torrent.dart';
 import 'stream/session_config.dart';
+import 'torrent_lookup.dart';
 import 'torrent_search.dart';
 
 final _log = Logger('sentorr.player');
@@ -47,8 +49,22 @@ PlaybackEngine createPlaybackEngine(Ref ref) => PlaybackEngine(
   offline: (item) => offlineSourceFor(ref, item),
   cached: (item) => ref.read(cachedPlaybackProvider)(item),
   peerLookup: ref.read(peerPlaybackProvider),
-  discover: (item, cancel) =>
-      ref.read(mediaFinderProvider).resolvePlayback(item, cancel),
+  discover: (item, cancel, {search = true}) => ref
+      .read(mediaFinderProvider)
+      .resolvePlayback(item, cancel, search: search),
+  compromise: (torrent) {
+    final preferences = torrentPreferencesFor(
+      ref.read(settingsProvider).torrents,
+    );
+    final match = TorrentMatch.forCandidate(torrent, preferences);
+    return match.exact
+        ? null
+        : match.concerns.map((c) => c.describe(preferences)).join(' ');
+  },
+  promptDelay: () {
+    final torrents = ref.read(settingsProvider).torrents;
+    return torrents.countDownToPlay ? torrents.autoActionDelay : null;
+  },
   parked: ref.read(parkedStreamsProvider),
   prepared: ref.read(preparedStreamsProvider),
   share: (stream) => _share(ref, stream),

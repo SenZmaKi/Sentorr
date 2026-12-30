@@ -23,8 +23,12 @@ final playbackEngineProvider = Provider.autoDispose<PlaybackEngine>((ref) {
   registerContinuityPlayer(ref, engine);
   registerDiscordPresence(ref, engine);
   var activeSession = ref.read(playerSessionProvider);
-  engine.streaming.canAutoplay = () => activeSession?.autoplay ?? true;
   ref.listen(playerSessionProvider, (_, session) => activeSession = session);
+  // Before any item opens: a recovered or handed-over session waits paused.
+  ref.listen(playerSessionProvider.select((s) => s?.request), (_, request) {
+    if (request == null) return;
+    engine.intent.wanted = ref.read(playerSessionProvider)!.autoplay;
+  }, fireImmediately: true);
   final tracking = trackPlayback(ref, engine, () => activeSession);
   engine.beforeDispose = tracking.dispose;
   ref.onDispose(engine.dispose);
@@ -54,6 +58,8 @@ final playbackEngineProvider = Provider.autoDispose<PlaybackEngine>((ref) {
             torrent: session?.torrents[item.id],
             options: session?.options[item.id],
             source: firstOpen ? session?.sourceFor(item.id) : null,
+            pinSource: session?.pinSource ?? false,
+            remembered: firstOpen && session?.rememberedItem == item.id,
             start: firstOpen ? session?.starts[item.id] ?? resume : resume,
           )
           .catchError((Object error, StackTrace stack) {

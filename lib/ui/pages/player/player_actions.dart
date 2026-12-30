@@ -5,7 +5,9 @@ import 'package:media_kit/media_kit.dart';
 
 import '../../../player/engine.dart';
 import '../../../settings/playback_preferences.dart';
+import '../../../player/stream/audio_tracks.dart';
 import '../../../player/stream/subtitles.dart';
+import '../../../player/track_delay.dart';
 import '../../../player/session.dart';
 import '../../../torrents/resolution_models.dart';
 import '../../shared/player_view.dart';
@@ -41,12 +43,16 @@ class PlayerActions {
 
   Player get _player => engine.player;
   PlaybackSubtitles get captions => engine.streaming.subtitles;
+  PlaybackAudio get audio => engine.streaming.audio;
+  TrackDelay get delay => engine.delay;
 
   void togglePlay({bool acknowledge = true}) {
-    final playing = _player.state.playing;
+    final playing = engine.intent.playing;
     // Replay from the end rather than resuming a finished item.
-    if (_player.state.completed) unawaited(engine.seek(Duration.zero));
-    unawaited(_player.playOrPause());
+    if (!playing && _player.state.completed) {
+      unawaited(engine.seek(Duration.zero));
+    }
+    unawaited(engine.intent.toggle());
     if (acknowledge) {
       ui.flash(
         PlayerFeedback(
@@ -88,18 +94,7 @@ class PlayerActions {
     setVolume(next, acknowledge: true);
   }
 
-  void toggleMute() {
-    final volume = _player.state.volume;
-    if (volume > 0) {
-      ui.volumeBeforeMute = volume;
-      setVolume(0, acknowledge: true);
-    } else {
-      setVolume(
-        ui.volumeBeforeMute == 0 ? 100 : ui.volumeBeforeMute,
-        acknowledge: true,
-      );
-    }
-  }
+  void toggleMute() => _flashVolume(engine.volume.toggleMute());
 
   void setRate(double rate) {
     unawaited(engine.setRate(rate));
@@ -181,16 +176,26 @@ class PlayerActions {
     final shown = showPlayerShortcuts(context);
     ui.closePanel();
     await shown;
-    if (resume) unawaited(_player.play());
+    if (resume) unawaited(engine.intent.resume());
   }
 
-  void next() => session.next();
+  /// The viewer's own move to another item plays it, even from a pause.
+  void next() {
+    engine.intent.wanted = true;
+    session.next();
+  }
+
+  void jump(int index) {
+    engine.intent.wanted = true;
+    session.jump(index);
+  }
 
   /// Restarts the current item when past its opening, else goes back one.
   void previous() {
     if (engine.pastStart || session.queue?.previous == null) {
       unawaited(engine.seek(Duration.zero));
     } else {
+      engine.intent.wanted = true;
       session.previous();
     }
   }
@@ -217,8 +222,20 @@ class PlayerActions {
 
   Future<void> popOut() async {
     ui.closePanel();
-    if (ui.fullscreen) ui.fullscreen = false;
-    await view.popOut();
+    if (await view.popOut()) {
+      ui.fullscreen = false;
+      return;
+    }
+    ui.flash(
+      PlayerFeedback(
+        Icons.picture_in_picture_alt_rounded,
+        label: 'Couldn’t pop out here',
+      ),
+    );
+    // A refusal can come after the window already left full screen.
+    if (ui.fullscreen) {
+      ui.fullscreen = await WindowManager.getInstance().isFullScreen;
+    }
   }
 
   Future<void> close() async {

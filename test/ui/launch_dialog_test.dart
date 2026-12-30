@@ -16,6 +16,7 @@ import 'package:sentorr/player/session.dart';
 import 'package:sentorr/player/stream/prepared_stream.dart';
 import 'package:sentorr/player/stream/offline_source.dart';
 import 'package:sentorr/settings/models.dart';
+import 'package:sentorr/torrents/filters.dart';
 import 'package:sentorr/torrents/models.dart';
 import 'package:sentorr/torrents/resolution_models.dart';
 import 'package:sentorr/torrents/providers.dart';
@@ -196,6 +197,54 @@ void main() {
     await tester.pumpAndSettle();
     final torrent = container.read(playerSessionProvider)!.torrents['tt1']!;
     expect(torrent.release.resolution, 720);
+  });
+
+  testWidgets('a key a focused control keeps still stops the countdown', (
+    tester,
+  ) async {
+    final container = await _pump(
+      tester,
+      (_) async => [fakeRelease(1), fakeRelease(2, resolution: 720)],
+    );
+    Focus.of(tester.element(find.text('Show 1 more'))).requestFocus();
+    await tester.pump();
+    expect(find.textContaining('Play in'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump(_autoActionDelay * 2);
+    expect(container.read(playerSessionProvider), isNull);
+    expect(find.text('Play'), findsOneWidget);
+  });
+
+  testWidgets('Play waits for a torrent the filters show', (tester) async {
+    final container = await _pump(
+      tester,
+      (_) async => [fakeRelease(1), fakeRelease(2, resolution: 720)],
+    );
+    await tester.tap(find.text('Show 1 more'));
+    await tester.pumpAndSettle();
+    final filters = container.read(torrentFiltersProvider.notifier);
+    filters.set(
+      container
+          .read(torrentFiltersProvider)
+          .copyWith(qualities: {QualityBand.hd}),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(TorrentOption), findsOneWidget);
+    await tester.tap(find.text('Play'), warnIfMissed: false);
+    await tester.pump();
+    expect(container.read(playerSessionProvider), isNull);
+    await tester.tap(find.byType(TorrentOption));
+    await tester.pump();
+    await tester.tap(find.text('Play'));
+    await tester.pumpAndSettle();
+    expect(
+      container
+          .read(playerSessionProvider)!
+          .torrents['tt1']!
+          .release
+          .resolution,
+      720,
+    );
   });
 
   testWidgets('more torrents can be sorted and filtered', (tester) async {

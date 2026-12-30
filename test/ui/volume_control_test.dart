@@ -25,7 +25,12 @@ void main() {
               const Positioned.fill(child: CenterFeedback()),
               Align(
                 alignment: Alignment.bottomLeft,
-                child: VolumeControl(volume: 100, actions: actions),
+                child: VolumeControl(
+                  volume: 100,
+                  actions: actions,
+                  clock: const SizedBox.shrink(),
+                  clockWidth: 0,
+                ),
               ),
             ],
           ),

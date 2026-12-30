@@ -36,7 +36,7 @@ SlotPanel? openPlayerPanel({
       child: EpisodesPanel(
         key: const ValueKey('queue'),
         queue: queue,
-        onJump: actions.session.jump,
+        onJump: actions.jump,
         onBrowse: actions.minimize,
         onClose: ui.closePanel,
       ),

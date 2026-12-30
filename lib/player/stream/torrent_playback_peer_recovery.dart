@@ -26,14 +26,6 @@ extension _TorrentPlaybackPeerRecovery on TorrentPlayback {
         _lastPosition = position;
       }
     });
-    _peerErrors = _player.stream.error.listen((_) {
-      if (_peerFile != null) _peerHadError = true;
-    });
-    _peerPlaying = _player.stream.playing.listen((playing) {
-      if (_peerRecovery == null && !_peerHadError) {
-        _peerDesiredPlaying = playing;
-      }
-    });
     _peerWatchdog = PeerStallWatchdog(
       grace: peerStallGrace,
       sample: () =>
@@ -81,7 +73,6 @@ extension _TorrentPlaybackPeerRecovery on TorrentPlayback {
     final owner = Object();
     _peerRecovery = owner;
     final resume = resumePosition;
-    final desired = _peerDesiredPlaying;
     var generation = await _begin();
     if (generation == null || !identical(_peerRecovery, owner)) return;
     bool current() => identical(_peerRecovery, owner) && !_stale(generation!);
@@ -114,7 +105,6 @@ extension _TorrentPlaybackPeerRecovery on TorrentPlayback {
                 resume,
                 peer: peer.deviceName,
                 buffered: peer.buffered,
-                autoplay: () => desired && canAutoplay(),
               );
               final loaded = status.value!;
               waiting('Waiting for video from ${peer.deviceName}');
@@ -123,12 +113,10 @@ extension _TorrentPlaybackPeerRecovery on TorrentPlayback {
                   !_stale(attemptGeneration) &&
                   clock.elapsed < timeout) {
                 final state = _player.state;
-                if ((!(desired && canAutoplay()) &&
-                        state.duration > Duration.zero) ||
+                if ((!canAutoplay() && state.duration > Duration.zero) ||
                     state.position > resume) {
                   status.value = loaded.copyWith(stage: StreamStage.streaming);
                   _lastPosition = state.position;
-                  _peerHadError = false;
                   return true;
                 }
                 await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -187,10 +175,7 @@ extension _TorrentPlaybackPeerRecovery on TorrentPlayback {
             resume,
             peer: replacement.deviceName,
             buffered: replacement.buffered,
-            autoplay: () => desired && canAutoplay(),
           ).timeout(const Duration(seconds: 4));
-          _peerHadError = false;
-          _peerDesiredPlaying = desired;
           return;
         } on Object catch (error) {
           _log.info('Peer ${replacement.deviceName} failed to open: $error');
@@ -213,7 +198,6 @@ extension _TorrentPlaybackPeerRecovery on TorrentPlayback {
           Uri.file(local.path),
           resume,
           transfers: local.transfers,
-          autoplay: () => desired && canAutoplay(),
         );
         _restorePeerCaptions(peer);
       } else {

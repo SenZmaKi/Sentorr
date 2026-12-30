@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../player/launch.dart';
 import '../../../settings/notifier.dart';
 import '../../../shared/net/online.dart';
+import '../../../torrents/providers.dart';
 import '../../../torrents/resolution_models.dart';
 import '../../components/buttons.dart';
 import '../../components/progress_track.dart';
@@ -50,6 +52,7 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
     super.initState();
     final settings = ref.read(settingsProvider).torrents;
     _countsDown = settings.countDownToPlay;
+    HardwareKeyboard.instance.addHandler(_onKey);
     _countdown = AnimationController(
       vsync: this,
       duration: settings.autoActionDelay,
@@ -71,6 +74,7 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
     _countdown.dispose();
     _title.dispose();
     super.dispose();
@@ -99,6 +103,13 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
 
   void _onCountdown(AnimationStatus status) {
     if (status == AnimationStatus.completed && _counting) _play();
+  }
+
+  /// Hears keys before the focused control does, which would keep Tab, the
+  /// D-pad and Select to itself.
+  bool _onKey(KeyEvent event) {
+    if (event is KeyDownEvent) _interrupt();
+    return false;
   }
 
   void _interrupt() {
@@ -141,10 +152,6 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
       onPointerSignal: (_) => _interrupt(),
       child: Focus(
         autofocus: true,
-        onKeyEvent: (_, _) {
-          _interrupt();
-          return KeyEventResult.ignored;
-        },
         // The host shows it as an adaptive sheet; the frame widens when
         // every torrent is listed.
         child: SheetFrame(
@@ -313,9 +320,19 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
     return SButton.primary(
       label: label,
       icon: Icons.play_arrow_rounded,
-      onPressed: _selected == null ? null : _play,
+      onPressed: _hidden(launch) ? null : _play,
     );
   }
+
+  /// Nothing is chosen, or the open list's filters hide what is: Play must
+  /// not start a torrent the viewer cannot see.
+  bool _hidden(PlaybackLaunch launch) =>
+      _selected == null ||
+      (_showAll &&
+          !ref
+              .watch(torrentFiltersProvider)
+              .apply(launch.resolution!.candidates)
+              .any((c) => identical(c, _selected)));
 
   void _search() => _launch.retry(title: _title.text);
 

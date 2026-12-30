@@ -105,6 +105,7 @@ class ContinuityPlayback {
         .play(
           request,
           source: source,
+          pinSource: true,
           start: session.position,
           autoplay: false,
         );
@@ -141,8 +142,7 @@ class ContinuityPlayback {
     await _engine!.seek(position);
     if (!current) throw StateError('Handoff cancelled');
     _engine!.streaming.allowPeerRecovery();
-    await _engine!.player.play();
-    if (current) ref.read(playerSessionProvider.notifier).enableAutoplay();
+    await _engine!.intent.play();
   }
 
   void close() {

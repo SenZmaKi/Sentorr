@@ -56,9 +56,6 @@ class PlayerUi extends ChangeNotifier {
   PlayerPanel _panel = PlayerPanel.none;
   PlayerFeedback? _feedback;
 
-  /// Volume to restore on unmute, 0–200%.
-  double volumeBeforeMute = 100;
-
   /// Chrome is pinned while paused, pointed at, or a panel is open.
   bool get controlsVisible =>
       _awake || !_playing || _hovering || _panel != PlayerPanel.none;
@@ -75,14 +72,27 @@ class PlayerUi extends ChangeNotifier {
   /// Any pointer or key activity shows chrome and restarts the idle timer.
   void wake() {
     _idle?.cancel();
-    _idle = Timer(PlayerMetrics.idle, () {
-      _awake = false;
-      notifyListeners();
-    });
+    _idle = Timer(
+      _barsFocused ? PlayerMetrics.idleFocused : PlayerMetrics.idle,
+      () {
+        _awake = false;
+        notifyListeners();
+      },
+    );
     if (!_awake) {
       _awake = true;
       notifyListeners();
     }
+  }
+
+  bool _barsFocused = false;
+
+  /// Keyboard or remote focus is on a control, which hiding would lose.
+  set barsFocused(bool value) {
+    if (value == _barsFocused) return;
+    _barsFocused = value;
+    // Focus leaves hidden bars; only the viewer moving it is activity.
+    if (_awake) wake();
   }
 
   set playing(bool value) {

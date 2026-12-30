@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
@@ -82,9 +84,21 @@ class MediaFinder {
     );
   }
 
+  /// What plays [item], in order: its download or kept stream, a paired
+  /// device's copy, then torrents. A finished download whose file is gone
+  /// comes before torrents, so nothing streams in its place unasked.
+  /// [search] off leaves torrents out, for a caller that already has one.
   Future<({OfflineSource? source, TorrentResolution? torrents})>
-  resolvePlayback(PlaybackItem item, CancelToken cancel) async {
-    final lookup = playback(item, cancel: cancel);
+  resolvePlayback(
+    PlaybackItem item,
+    CancelToken cancel, {
+    bool search = true,
+  }) async {
+    final lookup = playback(
+      item,
+      cancel: cancel,
+      search: search ? null : (_) => Completer<TorrentResolution>().future,
+    );
     try {
       final local = await lookup.local;
       if (local != null) return (source: local, torrents: null);
@@ -93,6 +107,11 @@ class MediaFinder {
         _log.info('${item.id}: no local copy; playing a paired device\'s');
         return (source: peer, torrents: null);
       }
+      if (missingDownloadFor(_ref, item) case final missing?) {
+        _log.info('${item.id}: download missing at ${missing.path}; asking');
+        return (source: missing, torrents: null);
+      }
+      if (!search) return (source: null, torrents: null);
       _log.info('${item.id}: no local or paired copy; searching torrents');
       return (source: null, torrents: await lookup.torrents);
     } finally {

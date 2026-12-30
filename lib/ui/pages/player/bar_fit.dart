@@ -34,16 +34,17 @@ enum BarControl {
 /// Which [available] controls fit in [width] once [fixed] (play, clock and
 /// any badges) is placed, by [BarControl.priority]. Controls that do not
 /// fit go to [overflow], in the bar's order, and a More control takes room
-/// from the rest; every control stays reachable.
-({Set<BarControl> shown, List<BarControl> overflow}) fitBar({
+/// from the rest; every control stays reachable. [spare] is the width left.
+({Set<BarControl> shown, List<BarControl> overflow, double spare}) fitBar({
   required Set<BarControl> available,
   required double width,
   required double fixed,
 }) {
   double total(Iterable<BarControl> cs) =>
       cs.fold(0, (sum, c) => sum + c.extent);
-  if (fixed + total(available) <= width) {
-    return (shown: available, overflow: const []);
+  final all = fixed + total(available);
+  if (all <= width) {
+    return (shown: available, overflow: const [], spare: width - all);
   }
   var room = width - fixed - PlayerMetrics.control;
   final shown = <BarControl>{};
@@ -58,5 +59,6 @@ enum BarControl {
       for (final c in BarControl.values)
         if (available.contains(c) && !shown.contains(c)) c,
     ],
+    spare: room,
   );
 }

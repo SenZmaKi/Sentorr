@@ -18,6 +18,10 @@ typedef MetadataFetcher = Future<Uint8List> Function(
   CancelToken cancel,
 );
 
+/// What the viewer would object to in a torrent, in their terms; null when
+/// it is what they asked for.
+typedef Compromise = String? Function(TorrentCandidate torrent);
+
 /// Picks where a new play comes from: the viewer's download, a paired
 /// device, a kept stream, or a torrent search.
 extension _TorrentPlaybackSources on TorrentPlayback {
@@ -28,15 +32,15 @@ extension _TorrentPlaybackSources on TorrentPlayback {
     TorrentResolution? options,
     Duration? start,
     PeerFile? source,
+    bool remembered = false,
   }) async {
     OfflineSource? saved;
-    if (source == null &&
-        torrent == null &&
-        options == null &&
-        discover != null) {
+    final look =
+        source == null && options == null && (torrent == null || remembered);
+    if (look && discover != null) {
       status.value = const StreamStatus(stage: StreamStage.finding);
       try {
-        final found = await discover!(item, _cancel!);
+        final found = await discover!(item, _cancel!, search: torrent == null);
         if (_stale(generation)) return;
         saved = found.source;
         options = found.torrents;
@@ -45,25 +49,22 @@ extension _TorrentPlaybackSources on TorrentPlayback {
         return;
       }
     } else {
-      saved =
-          source ?? (torrent == null && options == null ? offline(item) : null);
-      if (source == null &&
-          torrent == null &&
-          options == null &&
-          (saved == null || saved is PeerFile) &&
-          peerLookup != null) {
+      saved = source ?? (look ? offline(item) : null);
+      if (look && (saved == null || saved is PeerFile) && peerLookup != null) {
         saved = await peerLookup!(item, _failedPeers);
         if (_stale(generation)) return;
       }
     }
-    if (saved != null && await _playSaved(generation, item, saved, start)) {
-      return;
+    if (saved != null) {
+      if (torrent != null) {
+        _log.info('$item has a copy now; not reopening its torrent');
+      }
+      return _playSaved(generation, item, saved, start);
     }
     await _playSearched(generation, item, torrent, options, start);
   }
 
-  /// Plays [saved]; false when it is a finished file that has gone missing.
-  Future<bool> _playSaved(
+  Future<void> _playSaved(
     int generation,
     PlaybackItem item,
     OfflineSource saved,
@@ -71,7 +72,7 @@ extension _TorrentPlaybackSources on TorrentPlayback {
   ) async {
     switch (saved) {
       case LocalFile(:final path, :final transfers):
-        if (!File(path).existsSync()) return false;
+        if (!File(path).existsSync()) return _failMissing(generation, path);
         try {
           await _playLocal(
             generation,
@@ -81,8 +82,12 @@ extension _TorrentPlaybackSources on TorrentPlayback {
             transfers: transfers,
           );
         } catch (error, stack) {
-          _fail(generation, item, null, error, stack);
+          if (_stale(generation) || _cancelled(error)) return;
+          _log.warning('Could not open $item at $path', error, stack);
+          _failLocal(path);
         }
+      case MissingFile(:final path):
+        _failMissing(generation, path);
       case PeerFile():
         _peerFile = saved;
         try {
@@ -104,7 +109,6 @@ extension _TorrentPlaybackSources on TorrentPlayback {
         _log.info('Streaming $item from its download');
         await _streamSaved(generation, item, torrent, fileIndex, start);
     }
-    return true;
   }
 
   Future<void> _streamSaved(
@@ -147,17 +151,24 @@ extension _TorrentPlaybackSources on TorrentPlayback {
     );
     TorrentCandidate? candidate;
     try {
+      final warmed = prepared?.candidateFor(item.id);
       final found =
           options ??
-          (torrent == null && prepared?.candidateFor(item.id) == null
+          (torrent == null && warmed == null
               ? await find(item, _cancel!)
               : null);
       if (_stale(generation)) return;
-      candidate = torrent ?? prepared?.candidateFor(item.id) ?? found?.best;
+      candidate = torrent ?? warmed ?? found?.best;
       if (candidate == null) {
         throw const _Problem("Couldn't find a torrent for this.");
       }
       _update(generation, (s) => s.copyWith(options: found));
+      if (torrent == null && warmed == null) {
+        final concern = compromise?.call(candidate);
+        if (concern != null) {
+          return _offerCompromise(generation, item, candidate, concern, found);
+        }
+      }
       await _stream(generation, item, candidate, resume: start);
     } catch (error, stack) {
       // A torrent handed in without alternatives, e.g. one saved for
@@ -172,6 +183,37 @@ extension _TorrentPlaybackSources on TorrentPlayback {
       }
       _fail(generation, item, candidate, error, stack);
     }
+  }
+
+  /// Nobody reviewed [candidate], so it starts only once the viewer has had
+  /// a moment to choose instead, as a failed torrent's replacement does, or
+  /// accepts it where settings turn countdowns off.
+  void _offerCompromise(
+    int generation,
+    PlaybackItem item,
+    TorrentCandidate candidate,
+    String concern,
+    TorrentResolution? found,
+  ) {
+    final delay = promptDelay();
+    _log.info(
+      delay == null
+          ? 'Holding $item for the viewer to accept '
+                '${candidate.release.name}: $concern'
+          : 'Playing $item from ${candidate.release.name} in '
+                '${delay.inSeconds}s unless the viewer chooses: $concern',
+    );
+    _promptSwitch(
+      generation,
+      StreamStatus(
+        stage: StreamStage.failed,
+        torrent: candidate,
+        problem: concern,
+        options: found,
+      ),
+      candidate,
+      delay,
+    );
   }
 
   Future<void> _switch(

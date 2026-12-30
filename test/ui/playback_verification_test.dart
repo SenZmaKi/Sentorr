@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,7 +15,62 @@ import '../support/fake_library.dart';
 import '../support/fake_torrents.dart';
 import '../support/controlled_integrity.dart';
 
+/// A download that is on disk: a missing one is not verified.
+late File _file;
+
 void main() {
+  setUp(() {
+    final dir = Directory.systemTemp.createTempSync('sentorr_verification');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    _file = File('${dir.path}/movie.mkv')..createSync();
+  });
+
+  testWidgets('a missing download offers to fetch it again', (tester) async {
+    _file.deleteSync();
+    final entry = LibraryEntry(
+      item: PlaybackItem(title: fakeTitle(1)),
+      downloadId: 'download',
+      release: fakeRelease(1),
+      fileIndex: 0,
+      path: _file.path,
+      addedAt: DateTime(2026),
+    );
+    late ControlledIntegrity service;
+    var retries = 0, chosen = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...libraryOverrides([entry]),
+          libraryIntegrityProvider.overrideWith(
+            (ref) => service = ControlledIntegrity(ref),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildSentorrTheme(Brightness.dark),
+          home: Scaffold(
+            body: LocalPlaybackProblem(
+              entry: entry,
+              onReady: () {},
+              onBack: () {},
+              onRetry: () => retries++,
+              onChoose: () => chosen++,
+              chooseLabel: 'Search for torrents',
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('file is missing'), findsOneWidget);
+    await tester.tap(find.text('Try again'));
+    await tester.tap(find.text('Search for torrents'));
+    expect((retries, chosen), (1, 1));
+    await tester.tap(find.text('Download again'));
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pumpAndSettle();
+    expect(service.recoveries, 1);
+    expect(service.pending, isEmpty, reason: 'nothing to verify');
+  });
+
   testWidgets(
     'recovery record replacement resumes playback without another check',
     (tester) async {
@@ -22,7 +79,7 @@ void main() {
         downloadId: 'copy',
         release: fakeRelease(1),
         fileIndex: 0,
-        path: '/movie.mkv',
+        path: _file.path,
         addedAt: DateTime(2026),
       );
       late ControlledIntegrity service;
@@ -80,7 +137,7 @@ void main() {
       downloadId: 'download',
       release: fakeRelease(1),
       fileIndex: 0,
-      path: '/movie.mkv',
+      path: _file.path,
       addedAt: DateTime(2026),
     );
     late ControlledIntegrity service;
@@ -136,7 +193,7 @@ void main() {
           downloadId: 'download',
           release: fakeRelease(1),
           fileIndex: 0,
-          path: '/movie.mkv',
+          path: _file.path,
           addedAt: DateTime(2026),
         );
         late ControlledIntegrity service;

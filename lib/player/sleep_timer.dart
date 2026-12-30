@@ -19,13 +19,11 @@ class SleepTimer {
   final bool endOfItem;
 }
 
-/// What the timer pauses, and whether it plays again; the open player's.
-typedef SleepTarget = ({Future<void> Function() pause, Stream<bool> playing});
-
-final sleepTargetProvider = Provider.autoDispose<SleepTarget>((ref) {
-  final player = ref.watch(playbackEngineProvider).player;
-  return (pause: player.pause, playing: player.stream.playing);
-});
+/// What the timer pauses: the open player, until the viewer presses Play.
+/// An item that finishes loading meanwhile, e.g. the next episode, waits too.
+final sleepTargetProvider = Provider.autoDispose<Future<void> Function()>(
+  (ref) => ref.watch(playbackEngineProvider).intent.pause,
+);
 
 /// Pauses playback when the timer runs out. Lives with the player page.
 final sleepTimerProvider =
@@ -35,19 +33,10 @@ final sleepTimerProvider =
 
 class SleepTimerNotifier extends Notifier<SleepTimer?> {
   Timer? _timer;
-  StreamSubscription<bool>? _resumed;
-  bool _holding = false;
-
-  /// After the timer ran out, until the viewer presses Play: an item that
-  /// finishes loading meanwhile, e.g. the next episode, stays paused.
-  bool get holdsAutoplay => _holding;
 
   @override
   SleepTimer? build() {
-    ref.onDispose(() {
-      _timer?.cancel();
-      _resumed?.cancel();
-    });
+    ref.onDispose(() => _timer?.cancel());
     return null;
   }
 
@@ -77,27 +66,15 @@ class SleepTimerNotifier extends Notifier<SleepTimer?> {
 
   void _expire() {
     state = null;
-    _holding = true;
     final log = Logger('sentorr.player.sleep');
     log.info('Sleep timer ran out; pausing until Play is pressed');
-    final target = ref.read(sleepTargetProvider);
     unawaited(
-      target
-          .pause()
+      ref
+          .read(sleepTargetProvider)()
           .catchError(
             (Object error, StackTrace stack) =>
                 log.warning('Sleep timer could not pause', error, stack),
-          )
-          .whenComplete(() {
-            if (!ref.mounted || !_holding) return;
-            // Only playing after the pause took hold is the viewer's own.
-            _resumed?.cancel();
-            _resumed = target.playing.where((playing) => playing).listen((_) {
-              _holding = false;
-              _resumed?.cancel();
-              _resumed = null;
-            });
-          }),
+          ),
     );
   }
 }

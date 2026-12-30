@@ -118,7 +118,10 @@ ProgressTracker _progressTracker(Ref ref, PlaybackEngine engine) {
 Future<void> Function() _warmNext(Ref ref, PlaybackEngine engine) {
   final warmup = NextTorrentWarmup(
     prepared: ref.read(preparedStreamsProvider),
-    available: (item) => offlineSourceFor(ref, item) != null,
+    // A missing download stops to ask rather than stream; see MissingFile.
+    available: (item) =>
+        offlineSourceFor(ref, item) != null ||
+        missingDownloadFor(ref, item) != null,
     find: (item, cancel) async {
       final resolution = await ref.read(torrentSearchProvider)(
         item,

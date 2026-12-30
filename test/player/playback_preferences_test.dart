@@ -9,13 +9,73 @@ import 'package:sentorr/settings/repository.dart';
 import 'package:sentorr/shared/persistence/json_file_store.dart';
 import 'package:sentorr/player/stream/audio_tracks.dart';
 import 'package:sentorr/player/stream/subtitles.dart';
+import 'package:sentorr/player/volume.dart';
 
 import '../support/audio_player.dart' show AudioPlayer;
 import '../support/caption_player.dart' show CaptionPlayer;
 import '../support/fake_playback.dart';
 
+class _VolumePlayer extends FakePlayback {
+  @override
+  Future<void> setVolume(double volume) async =>
+      state = state.copyWith(volume: volume);
+}
+
+class _RefusingPlayer extends AudioPlayer {
+  bool refuse = true;
+  @override
+  Future<void> setAudioTrack(AudioTrack track) async {
+    if (refuse && track.id == '2') throw StateError('no decoder');
+    await super.setAudioTrack(track);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('unmuting restores the level after a restart', () async {
+    final native = _VolumePlayer();
+    final player = Player(platformPlayer: native);
+    var saved = const PlaybackPreferences(volume: 175);
+    PlaybackVolume open() =>
+        PlaybackVolume(player, saved, (change) => saved = change(saved));
+    var volume = open();
+    await volume.initialize(saved.volume);
+    expect(volume.toggleMute(), 0);
+    await settlePlayback();
+    expect(saved.volume, 0);
+    saved = PlaybackPreferences.fromJson(saved.toJson());
+    volume = open();
+    await volume.initialize(saved.volume);
+    expect(volume.toggleMute(), 175);
+    await settlePlayback();
+    expect(saved.volume, 175);
+    await player.dispose();
+  });
+
+  test('a refused audio track is reported and not remembered', () async {
+    final native = _RefusingPlayer();
+    final player = Player(platformPlayer: native);
+    final remembered = <String>[];
+    final audio = PlaybackAudio(
+      player,
+      preferredLanguage: () => '',
+      onChoose: (track) => remembered.add(track.id),
+    );
+    audio.opened();
+    const track = AudioTrack('2', 'French', 'fra');
+    audio.choose(track);
+    await settlePlayback();
+    expect(audio.failed.value, '2');
+    expect(remembered, isEmpty);
+    native.refuse = false;
+    audio.choose(track);
+    await settlePlayback();
+    expect(audio.failed.value, isNull);
+    expect(remembered, ['2']);
+    audio.dispose();
+    await player.dispose();
+  });
 
   test(
     'missing saved audio falls back to language without reusing its ID',

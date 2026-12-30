@@ -69,6 +69,7 @@ class Scrubber extends ConsumerWidget {
               downloaded: downloaded,
               chapters: _chapters(found, duration),
               onSeek: actions.engine.seek,
+              seeking: () => actions.engine.buffering.value,
               onScrubbing: (on) => ui.hovering = on,
             ),
           ),

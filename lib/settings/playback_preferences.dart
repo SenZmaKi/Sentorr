@@ -81,17 +81,23 @@ class PlaybackPreferences {
 
   const PlaybackPreferences({
     this.volume = 100,
+    this.volumeBeforeMute = 100,
     this.speed = 1,
     this.items = const {},
   });
   final double volume, speed;
+
+  /// The level unmuting goes back to; never 0.
+  final double volumeBeforeMute;
   final Map<String, ItemPlaybackPreferences> items;
   PlaybackPreferences copyWith({
     double? volume,
+    double? volumeBeforeMute,
     double? speed,
     Map<String, ItemPlaybackPreferences>? items,
   }) => PlaybackPreferences(
     volume: volume ?? this.volume,
+    volumeBeforeMute: volumeBeforeMute ?? this.volumeBeforeMute,
     speed: speed ?? this.speed,
     items: items ?? this.items,
   );
@@ -117,6 +123,7 @@ class PlaybackPreferences {
 
     return PlaybackPreferences(
       volume: number('volume', 100, 0, maxVolume),
+      volumeBeforeMute: number('volumeBeforeMute', 100, 1, maxVolume),
       speed: number('speed', 1, 0.25, 2),
       items: {
         if (value['items'] is Map<String, dynamic>)
@@ -128,6 +135,7 @@ class PlaybackPreferences {
   }
   Map<String, dynamic> toJson() => {
     'volume': volume,
+    'volumeBeforeMute': volumeBeforeMute,
     'speed': speed,
     'items': items.map((key, value) => MapEntry(key, value.toJson())),
   };

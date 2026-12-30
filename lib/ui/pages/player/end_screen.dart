@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../imdb/models.dart';
 import '../../../player/models.dart';
 import '../../components/artwork_frame.dart';
 import '../../components/buttons.dart';
@@ -22,13 +23,24 @@ class EndScreen extends StatelessWidget {
     this.resolving = false,
     this.error,
     this.onRetry,
+    this.upcoming,
   });
 
   final PlaybackItem? next;
+
+  /// The first episode not out yet, when the queue stops short of it.
+  final ImdbEpisode? upcoming;
   final bool resolving;
   final Object? error;
   final VoidCallback? onRetry;
   final VoidCallback onPlayNext, onReplay, onBack;
+
+  String? get _airs {
+    final episode = upcoming, date = upcoming?.releaseDate?.dateTime;
+    if (episode == null || date == null) return null;
+    final code = episodeCode(episode.seasonNumber, episode.episodeNumber);
+    return '$code airs ${dateLabel(date)}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -125,7 +137,7 @@ class EndScreen extends StatelessWidget {
                         next?.name ??
                             (failed
                                 ? 'Try checking again.'
-                                : 'Nothing left to play.'),
+                                : _airs ?? 'Nothing left to play.'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: context.type.subtitle.copyWith(

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 
 import '../../../player/models.dart';
@@ -11,6 +10,7 @@ import '../../shared/layout/adaptive.dart';
 import '../../shared/pop_out_window.dart';
 import '../../shared/theme/theme.dart';
 import 'bottom_bar.dart';
+import 'play_state.dart';
 import 'player_actions.dart';
 import 'player_value.dart';
 import 'seek_track.dart';
@@ -21,7 +21,8 @@ import 'downloaded_track.dart';
 /// what is playing; a phone's small card shrinks them. Popped out, the
 /// whole picture drags the window. Touch has no hover: a tap reveals the
 /// veil (hiding after [PlayerMetrics.idle], counted from the last press)
-/// and a tap on the veil hides it; Expand brings the player back.
+/// and a tap on the veil hides it; Expand brings the player back. A remote
+/// moves focus onto the controls, which holds the veil open.
 class MiniChrome extends StatefulWidget {
   const MiniChrome({
     super.key,
@@ -77,20 +78,10 @@ class _MiniChromeState extends State<MiniChrome> {
     final a = widget.actions;
     final duration = reduceMotion(context) ? Duration.zero : Motion.hover;
     return Focus(
-      canRequestFocus: context.input == InputMode.remote,
+      // The controls take focus, not the card around them.
+      canRequestFocus: false,
       onFocusChange: (focused) {
         if (context.input == InputMode.remote) _show(focused);
-      },
-      onKeyEvent: (_, event) {
-        if (context.input != InputMode.remote || event is KeyUpEvent) {
-          return KeyEventResult.ignored;
-        }
-        if (event.logicalKey == LogicalKeyboardKey.select ||
-            event.logicalKey == LogicalKeyboardKey.enter) {
-          if (event is! KeyRepeatEvent) a.expand();
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
       },
       child: MouseRegion(
         onEnter: (_) => _show(true),
@@ -146,7 +137,6 @@ class _MiniChromeState extends State<MiniChrome> {
   /// label goes; too narrow for three, only play keeps the middle.
   Widget _veil(BuildContext context, Size size) {
     final a = widget.actions;
-    final p = widget.player;
     final item = widget.item;
     final small = size.height < _roomy;
     final control = small ? _smallControl : PlayerMetrics.control;
@@ -189,9 +179,8 @@ class _MiniChromeState extends State<MiniChrome> {
                       tooltip: 'Back 10 seconds',
                       onPressed: () => a.seekBy(-PlayerActions.seekStep),
                     ),
-                  PlayerValue(
-                    stream: p.stream.playing,
-                    initial: p.state.playing,
+                  PlayState(
+                    engine: a.engine,
                     builder: (context, playing) => PlayerControl(
                       size: control,
                       icon: playing

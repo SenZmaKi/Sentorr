@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
 
@@ -30,6 +31,9 @@ class PlaybackAudio {
   TrackPreference? _preference;
   Future<void> _commands = Future.value();
 
+  /// The viewer's last choice, when the player refused it.
+  final failed = ValueNotifier<String?>(null);
+
   void opened() {
     _language = trackLanguage(preferredLanguage(), null);
     _preference = saved?.call();
@@ -40,6 +44,7 @@ class PlaybackAudio {
   Future<void> reset() {
     _generation++;
     _opened = _explicit = false;
+    failed.value = null;
     _applied = null;
     _language = null;
     _preference = null;
@@ -50,8 +55,8 @@ class PlaybackAudio {
 
   void choose(AudioTrack track) {
     _explicit = true;
-    onChoose?.call(TrackPreference(track.id, track.title, track.language));
-    _select(track);
+    failed.value = null;
+    _select(track, chosen: true);
   }
 
   void _applyDefault() {
@@ -89,26 +94,46 @@ class PlaybackAudio {
     if (match != null && match.id != _applied) _select(match);
   }
 
-  void _select(AudioTrack track) {
+  /// Only a choice the player took is remembered for the next time.
+  void _select(AudioTrack track, {bool chosen = false}) {
     _applied = track.id;
     final generation = _generation;
     _commands = _commands.then((_) async {
       if (generation != _generation || _applied != track.id) return;
       try {
         await player.setAudioTrack(track);
+        if (!chosen) return;
+        if (await _refused(track)) throw StateError('still on another track');
+        if (generation == _generation && _applied == track.id) {
+          onChoose?.call(
+            TrackPreference(track.id, track.title, track.language),
+          );
+        }
       } on Object catch (error) {
         Logger('sentorr.player.tracks').info(
           'Could not select audio ${track.id} (${track.language}): $error',
         );
         if (generation == _generation && _applied == track.id) {
           _applied = null;
+          if (chosen) failed.value = track.id;
         }
       }
     });
   }
 
+  /// libmpv declines a track without an error; its selection tells.
+  Future<bool> _refused(AudioTrack track) async {
+    final native = player.platform;
+    if (native is! NativePlayer) return false;
+    final selected = await native
+        .getProperty('aid')
+        .timeout(const Duration(seconds: 1), onTimeout: () => '');
+    return selected.isNotEmpty && selected != track.id;
+  }
+
   void dispose() {
     _generation++;
     unawaited(_tracks.cancel());
+    failed.dispose();
   }
 }

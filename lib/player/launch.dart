@@ -247,7 +247,11 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
                   .resolve(query, preferences: preferences, cancelToken: token);
             },
           );
-      final offline = await lookup.local ?? await lookup.peer;
+      final offline =
+          await lookup.local ??
+          await lookup.peer ??
+          // Having asked to stream, the viewer is past being asked again.
+          (skipPeer ? null : missingDownloadFor(ref, item));
       if (cancel != _cancel || !ref.mounted) {
         lookup.close();
         return;
@@ -268,8 +272,13 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
           return;
         }
       } else if (offline != null) {
-        // Downloaded or downloading: the player uses that, no search.
-        _log.info('Playing $item from its download');
+        // Downloaded or downloading: the player uses that, no search. It
+        // also explains a finished file that has gone missing.
+        _log.info(
+          offline is MissingFile
+              ? 'The download of $item is missing at ${offline.path}'
+              : 'Playing $item from its download',
+        );
         final queue = _prepared;
         final request = state!.request;
         this.cancel();

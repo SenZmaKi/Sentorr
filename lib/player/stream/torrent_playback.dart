@@ -51,6 +51,8 @@ class TorrentPlayback {
     required this.find,
     required this.outputReady,
     required this.fetchMetadata,
+    this.compromise,
+    Duration? Function()? promptDelay,
     OfflineLookup? offline,
     CachedLookup? cached,
     this.peerLookup,
@@ -64,7 +66,8 @@ class TorrentPlayback {
     StreamingSettings Function()? bufferSettings,
     void Function(ItemPlaybackPreferences Function(ItemPlaybackPreferences))?
     saveSelection,
-  }) : parked = parked ?? ParkedStreams(),
+  }) : promptDelay = promptDelay ?? (() => switchDelay),
+       parked = parked ?? ParkedStreams(),
        offline = offline ?? ((_) => null),
        cached = cached ?? ((_) async => null),
        _player = player,
@@ -95,8 +98,7 @@ class TorrentPlayback {
     );
   }
 
-  /// How long a failed torrent's replacement waits; as long as an exact
-  /// match waits on Play, so both pauses feel the same.
+  /// How long a prompt about the next torrent waits without a setting.
   static const switchDelay = Duration(seconds: 4);
 
   /// Automatic switches after each viewer choice; past them the viewer
@@ -128,6 +130,13 @@ class TorrentPlayback {
   final TorrentFinder find;
   final MetadataFetcher fetchMetadata;
 
+  /// Judges a torrent found without the viewer, e.g. for the next episode.
+  final Compromise? compromise;
+
+  /// How long the viewer gets to answer before a failed torrent's
+  /// replacement, or a compromise, goes ahead; null to wait for the answer.
+  final Duration? Function() promptDelay;
+
   /// Where a session waits, paused, after the player closes.
   final ParkedStreams parked;
   final PreparedStreams? prepared;
@@ -149,11 +158,8 @@ class TorrentPlayback {
   Object? _peerRecovery;
   PeerFile? _fallbackOrigin;
   Duration? _lastPosition, _peerSeekTarget;
-  bool _peerDesiredPlaying = false, _peerHadError = false;
   late final PeerStallWatchdog _peerWatchdog;
   late final StreamSubscription<Duration> _peerPositions;
-  late final StreamSubscription<bool> _peerPlaying;
-  late final StreamSubscription<String> _peerErrors;
   Duration get resumePosition =>
       _lastPosition ?? _start ?? _player.state.position;
   void allowPeerRecovery() => _pinnedSource = false;
@@ -163,7 +169,8 @@ class TorrentPlayback {
   /// preparation runs alongside it; opening media waits for it.
   final Future<void> Function() outputReady;
 
-  /// Read when media is ready, since focus can change during preparation.
+  /// Whether media starts as it opens. Read when it is ready, since the
+  /// viewer or focus can change it during preparation.
   bool Function() canAutoplay = () => true;
 
   final status = ValueNotifier<StreamStatus?>(null);
@@ -205,7 +212,9 @@ class TorrentPlayback {
   int get generation => _generation;
 
   /// Streams [item] from [torrent], or the best of [options], or the best
-  /// [find] returns, from [start] when given.
+  /// [find] returns, from [start] when given. [source] is tried first, and
+  /// nothing else is while [pinSource] holds, until [allowPeerRecovery]. A
+  /// [remembered] torrent gives way to a copy on this or a paired device.
   Future<void> play(
     PlaybackItem item, {
     TorrentCandidate? torrent,
@@ -213,6 +222,8 @@ class TorrentPlayback {
     Duration? start,
     Set<Uri> failedPeers = const {},
     PeerFile? source,
+    bool pinSource = false,
+    bool remembered = false,
   }) async {
     _peerRecovery = null;
     _peerWatchdog.reset();
@@ -223,9 +234,7 @@ class TorrentPlayback {
     if (generation == null) return;
     _item = item;
     _peerFile = null;
-    _peerHadError = false;
-    _peerDesiredPlaying = canAutoplay();
-    _pinnedSource = source != null;
+    _pinnedSource = pinSource && source != null;
     _failedPeers = {...failedPeers};
     _start = start;
     _autoSwitches = 0;
@@ -243,6 +252,7 @@ class TorrentPlayback {
       options: options,
       start: start,
       source: source,
+      remembered: remembered,
     );
   }
 
@@ -280,8 +290,6 @@ class TorrentPlayback {
     _peerRecovery = null;
     _peerWatchdog.dispose();
     unawaited(_peerPositions.cancel());
-    unawaited(_peerPlaying.cancel());
-    unawaited(_peerErrors.cancel());
     _generation++;
     _errors.dispose();
     _switchTimer?.cancel();

@@ -19,12 +19,15 @@ import 'cache_ranges.dart';
 import 'buffering.dart';
 import 'playback_event_feed.dart';
 import 'playback_events.dart';
+import 'playback_intent.dart';
 import 'stream/prepared_stream.dart';
 import 'hot_restart.dart';
 import 'lifecycle.dart';
 import 'stream/offline_source.dart';
 import 'stream/parked_stream.dart';
 import 'stream/torrent_playback.dart';
+import 'track_delay.dart';
+import 'volume.dart';
 
 export 'engine_provider.dart' show playbackEngineProvider;
 
@@ -38,6 +41,8 @@ class PlaybackEngine {
     required TorrentEngine torrents,
     required SessionConfig configFor,
     required TorrentFinder find,
+    Compromise? compromise,
+    Duration? Function()? promptDelay,
     required MetadataFetcher fetchMetadata,
     PlayerLifecycle? lifecycle,
     OfflineLookup? offline,
@@ -65,6 +70,8 @@ class PlaybackEngine {
       engine: torrents,
       configFor: configFor,
       find: find,
+      compromise: compromise,
+      promptDelay: promptDelay,
       fetchMetadata: fetchMetadata,
       offline: offline,
       cached: cached,
@@ -83,10 +90,13 @@ class PlaybackEngine {
         await video.platform.future;
       },
     );
+    intent = PlaybackIntent(player, streaming);
     final preferences =
         bufferSettings?.call().playback ?? const PlaybackPreferences();
+    volume = PlaybackVolume(player, preferences, savePreferences);
+    delay = TrackDelay(player, streaming.status);
     _preferencesReady = Future.wait([
-      _initializeVolume(preferences.volume),
+      volume.initialize(preferences.volume),
       player.setRate(preferences.speed),
     ]);
     _errors = player.stream.error.listen(
@@ -136,6 +146,11 @@ class PlaybackEngine {
   int get seekGeneration => _seekGeneration;
   late final Future<void> _restartReady;
   late final TorrentPlayback streaming;
+
+  /// Whether the viewer wants playback running; play and pause through it.
+  late final PlaybackIntent intent;
+  late final PlaybackVolume volume;
+  late final TrackDelay delay;
   late final VideoController video = VideoController(player);
   String? _opened;
   Object? _openedRequest;
@@ -148,13 +163,16 @@ class PlaybackEngine {
   PlayerStream get stream => player.stream;
 
   /// Streams [item] from [torrent], the release the viewer chose from
-  /// [options], or the best one found for it, from [start] when given.
+  /// [options], or the best one found for it, from [start] when given. See
+  /// [TorrentPlayback.play] for [source] and [remembered].
   Future<void> open(
     PlaybackItem item, {
     TorrentCandidate? torrent,
     TorrentResolution? options,
     Duration? start,
     PeerFile? source,
+    bool pinSource = false,
+    bool remembered = false,
     Object? requestKey,
   }) async {
     final chosen = torrent?.release.infoHash.toLowerCase();
@@ -185,6 +203,8 @@ class PlaybackEngine {
       options: options,
       start: start,
       source: source,
+      pinSource: pinSource,
+      remembered: remembered,
     );
   }
 
@@ -255,27 +275,8 @@ class PlaybackEngine {
     );
   }
 
-  Future<void> _initializeVolume(double volume) async {
-    final native = player.platform;
-    if (native is NativePlayer) {
-      await native.setProperty(
-        'volume-max',
-        PlaybackPreferences.maxVolume.toStringAsFixed(0),
-      );
-      final limit = await native.getProperty('volume-max');
-      if (double.tryParse(limit) != PlaybackPreferences.maxVolume) {
-        _log.warning('Could not set native volume limit: $limit');
-      }
-    }
-    await player.setVolume(volume);
-  }
-
   /// Volume is a percentage of the original level, up to 200%.
-  Future<void> setVolume(double volume) async {
-    final next = volume.clamp(0, PlaybackPreferences.maxVolume).toDouble();
-    await player.setVolume(next);
-    savePreferences?.call((p) => p.copyWith(volume: next));
-  }
+  Future<void> setVolume(double level) => volume.set(level);
 
   Future<void> dispose() => _disposal ??= _dispose();
 
@@ -288,6 +289,8 @@ class PlaybackEngine {
     streaming.park,
     buffering.close,
     cacheRanges.dispose,
+    intent.dispose,
+    delay.dispose,
     streaming.dispose,
     () => _restartReady,
     player.dispose,

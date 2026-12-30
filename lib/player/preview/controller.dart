@@ -28,6 +28,9 @@ class PreviewController extends ValueNotifier<PreviewFrame?> {
   final void Function(Map<String, Object?>)? onDiagnostic;
   final _requested = Stopwatch();
   bool get busy => _busy;
+
+  /// The image shown is of an earlier target than the one asked for.
+  bool get stale => value != null && _shown != _wanted;
   int get cacheBytes => _bytes;
   void _emit(String event, [Map<String, Object?> data = const {}]) =>
       onDiagnostic?.call({'event': event, ...data});
@@ -66,7 +69,8 @@ class PreviewController extends ValueNotifier<PreviewFrame?> {
         : extractionTime.inMicroseconds / 1000 / attempts,
   };
 
-  /// Hold the last image from this video until a replacement is ready.
+  /// Hold the last image from this video until a replacement is ready or
+  /// cannot be had.
   void request(Duration? time) {
     if (_closed) return;
     final uri = source();
@@ -243,6 +247,7 @@ class PreviewController extends ValueNotifier<PreviewFrame?> {
       failures++;
       if (_misses.length >= 128) _misses.remove(_misses.keys.first);
       _misses[key] = DateTime.now();
+      if (_wanted == key) _clearImage();
     }
     _busy = false;
     if (!_closed && _wanted != key) {

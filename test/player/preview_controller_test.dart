@@ -153,36 +153,39 @@ void main() {
     },
   );
 
-  testWidgets('extraction failures retain the image until the pointer leaves', (
-    tester,
-  ) async {
-    final extractor = FakeExtractor();
-    final controller = PreviewController(
-      source: () => 'local',
-      allowed: () => true,
-      extractor: extractor,
-    );
-    controller.request(const Duration(seconds: 11));
-    await tester.pump(const Duration(milliseconds: 181));
-    extractor.pending.last.complete(frame([1]));
-    await tester.pump();
-    controller.request(const Duration(seconds: 16));
-    await tester.pump(const Duration(milliseconds: 181));
-    expect(controller.value?.pixels, [1]);
-    extractor.pending.last.complete(null);
-    await tester.pump();
-    expect(controller.value?.pixels, [1]);
-    controller.request(const Duration(seconds: 11));
-    expect(controller.value?.pixels, [1]);
-    controller.request(const Duration(seconds: 21));
-    await tester.pump(const Duration(milliseconds: 181));
-    controller.request(null);
-    expect(controller.value, isNull);
-    extractor.pending.last.complete(frame([3]));
-    await tester.pump();
-    expect(controller.value, isNull);
-    controller.dispose();
-  });
+  testWidgets(
+    'an old image is marked stale, and goes when its successor fails',
+    (tester) async {
+      final extractor = FakeExtractor();
+      final controller = PreviewController(
+        source: () => 'local',
+        allowed: () => true,
+        extractor: extractor,
+      );
+      controller.request(const Duration(seconds: 11));
+      await tester.pump(const Duration(milliseconds: 181));
+      extractor.pending.last.complete(frame([1]));
+      await tester.pump();
+      controller.request(const Duration(seconds: 16));
+      await tester.pump(const Duration(milliseconds: 181));
+      expect(controller.value?.pixels, [1]);
+      expect(controller.stale, isTrue);
+      extractor.pending.last.complete(null);
+      await tester.pump();
+      expect(controller.value, isNull);
+      controller.request(const Duration(seconds: 11));
+      expect(controller.value?.pixels, [1]);
+      expect(controller.stale, isFalse);
+      controller.request(const Duration(seconds: 21));
+      await tester.pump(const Duration(milliseconds: 181));
+      controller.request(null);
+      expect(controller.value, isNull);
+      extractor.pending.last.complete(frame([3]));
+      await tester.pump();
+      expect(controller.value, isNull);
+      controller.dispose();
+    },
+  );
 
   testWidgets('precise requests retain the pointer timestamp', (tester) async {
     final extractor = FakeExtractor();

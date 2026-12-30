@@ -97,6 +97,15 @@ void main() {
     expect(session.queue!.current.id, items[2].id);
   });
 
+  test('a called-off Next keeps the item when its season arrives', () async {
+    session.next();
+    session.cancelAdvance();
+    builder.pending.single.complete(initial.extended(items.skip(2).toList()));
+    await settlePlayback();
+    expect(session.queue!.current.id, initial.current.id);
+    expect(session.queue!.next!.id, items[2].id);
+  });
+
   test(
     'Previous cancels pending advancement while retaining fetched season',
     () async {

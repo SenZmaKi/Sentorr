@@ -18,6 +18,13 @@ class LocalFile extends OfflineSource {
   final Stream<TorrentStreamState>? transfers;
 }
 
+/// A finished download whose file is no longer on disk. Playback stops on it
+/// so the viewer chooses between recovering and streaming.
+class MissingFile extends OfflineSource {
+  const MissingFile(this.path);
+  final String path;
+}
+
 /// A download in progress: stream its torrent's file, sharing the transfer.
 class DownloadTorrent extends OfflineSource {
   const DownloadTorrent(this.torrent, this.fileIndex);
@@ -104,8 +111,11 @@ typedef PeerLookup = Future<PeerFile?> Function(
   Set<Uri> excluded,
 );
 
+/// Finds what the viewer already has of an item, then torrents unless
+/// `search` is off because one is already known.
 typedef PlaybackDiscovery =
     Future<({OfflineSource? source, TorrentResolution? torrents})> Function(
       PlaybackItem item,
-      CancelToken cancel,
-    );
+      CancelToken cancel, {
+      bool search,
+    });

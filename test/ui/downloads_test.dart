@@ -26,6 +26,9 @@ import 'package:sentorr/ui/pages/download_review/review_host.dart';
 import 'package:sentorr/ui/pages/download_review/review_row.dart';
 import 'package:sentorr/ui/pages/downloads/downloads_page.dart';
 import 'package:sentorr/ui/pages/player/episodes_panel.dart';
+import 'package:sentorr/ui/components/cards/episode_row.dart';
+import 'package:sentorr/ui/pages/player/queue_list.dart';
+import 'package:sentorr/ui/components/title_artwork.dart';
 import 'package:sentorr/ui/pages/title/title_episodes.dart';
 import 'package:sentorr/ui/shared/title_route.dart';
 import 'package:sentorr/ui/pages/torrent_picker/torrent_option.dart';
@@ -281,6 +284,37 @@ void main() {
     expect(top('Pirates'), lessThan(top('Title 31')));
     expect(top('Title 31'), lessThan(top('Title 32')));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a season that cannot be listed shows its queued episodes', (
+    tester,
+  ) async {
+    final jumps = <int>[];
+    await _pump(
+      tester,
+      QueueList(
+        queue: PlayQueue(
+          items: [
+            _episode(1),
+            PlaybackItem(
+              title: ImdbTitle(id: 'tt77', title: 'Second season'),
+              series: _series,
+              season: 2,
+              episode: 1,
+            ),
+          ],
+          index: 0,
+          kind: QueueKind.episodes,
+        ),
+        season: 2,
+        currentKey: GlobalKey(),
+        onJump: jumps.add,
+      ),
+    );
+    expect(find.byType(EpisodeRow), findsOneWidget);
+    await tester.tap(find.byType(TitleBackdrop));
+    await tester.pumpAndSettle();
+    expect(jumps, [1]);
   });
 
   testWidgets('preview and player pickers share live episode download state', (

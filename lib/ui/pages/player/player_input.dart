@@ -19,18 +19,26 @@ class PlayerShortcuts extends StatelessWidget {
     super.key,
     required this.actions,
     required this.focusNode,
+    this.enabled = true,
     required this.child,
   });
 
   final PlayerActions actions;
   final FocusNode focusNode;
+
+  /// Off while docked: keys and focus belong to the app beneath, and to the
+  /// card's own controls for a remote.
+  final bool enabled;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => Focus(
     focusNode: focusNode,
-    autofocus: true,
-    onKeyEvent: (node, event) => _handle(node.context!, event),
+    autofocus: enabled,
+    canRequestFocus: enabled,
+    // Never null: the node would keep its last handler.
+    onKeyEvent: (node, event) =>
+        enabled ? _handle(node.context!, event) : KeyEventResult.ignored,
     child: child,
   );
 

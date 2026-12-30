@@ -89,6 +89,22 @@ OfflineSource? offlineSourceFor(Ref ref, PlaybackItem item) {
   };
 }
 
+/// Where [item]'s finished download should be when its file is gone, e.g.
+/// moved or on an unplugged drive; null when it is there or not finished.
+MissingFile? missingDownloadFor(Ref ref, PlaybackItem item) {
+  final entry = ref.read(libraryProvider.notifier).entry(item.id);
+  if (entry == null) return null;
+  final download = ref
+      .read(downloadsProvider)
+      .value
+      ?.where((d) => d.id == entry.downloadId)
+      .firstOrNull;
+  final finished = download?.hasFinishedDownloading ?? true;
+  return finished && !File(entry.path).existsSync()
+      ? MissingFile(entry.path)
+      : null;
+}
+
 /// The episodes of [request]'s series that are downloaded, in air order, on
 /// the requested episode or the requested season's first; for a movie, it
 /// among the downloaded films of its collection. The queue to play when

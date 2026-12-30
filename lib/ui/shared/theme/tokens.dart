@@ -92,6 +92,10 @@ abstract final class PlayerMetrics {
 
   /// Idle time before controls hide during playback.
   static const Duration idle = Duration(seconds: 3);
+
+  /// The same while keyboard or remote focus is on a control: there is no
+  /// pointer to rest on it while reading its label.
+  static const Duration idleFocused = Duration(seconds: 12);
 }
 
 abstract final class FontFamilies {

@@ -35,17 +35,22 @@ bool onlyElsewhere(WidgetRef ref, PlaybackItem item) {
 }
 
 /// A movie's queue as rows: its collection numbered in release order, then
-/// what plays once that is done. The playing one is marked.
+/// what plays once that is done. For a series, the queued episodes stand in
+/// for a season that cannot be listed. The playing one is marked.
 class QueueList extends StatelessWidget {
   const QueueList({
     super.key,
     required this.queue,
     required this.currentKey,
     required this.onJump,
+    this.season,
     this.onBrowse,
   });
 
   final PlayQueue queue;
+
+  /// Only the episodes of this season; null for the whole queue.
+  final int? season;
 
   /// Put on the playing row, for scrolling it into view.
   final Key currentKey;
@@ -59,9 +64,13 @@ class QueueList extends StatelessWidget {
     final rest = collection.isEmpty
         ? -1
         : queue.items.indexWhere((i) => !collection.contains(i.id));
+    final shown = [
+      for (final (i, item) in queue.items.indexed)
+        if (season == null || item.season == season) (i, item),
+    ];
     return ListView(
       children: [
-        for (final (i, item) in queue.items.indexed) ...[
+        for (final (i, item) in shown) ...[
           if (i == rest)
             Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -77,7 +86,7 @@ class QueueList extends StatelessWidget {
                 ),
               ),
             )
-          else if (i > 0)
+          else if (i != shown.first.$1)
             const Divider(),
           _QueueRow(
             item,

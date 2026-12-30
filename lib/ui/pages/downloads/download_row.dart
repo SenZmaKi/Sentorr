@@ -59,6 +59,7 @@ class DownloadRow extends ConsumerWidget {
     );
     return DownloadRowFrame(
       item: entry.item,
+      selectionId: entry.id,
       status: leaving
           ? (
               Icons.delete_outline_rounded,

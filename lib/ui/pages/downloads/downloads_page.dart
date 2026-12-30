@@ -19,8 +19,12 @@ import '../../../sync/elsewhere.dart';
 import '../../../titles/episodes.dart';
 import '../../components/buttons.dart';
 import '../../components/navigation.dart';
+import '../../components/selection/selection.dart';
+import '../../components/selection/selection_host.dart';
+import '../../components/selection/selection_item.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/open_folder.dart';
+import '../../shared/selection_downloads.dart';
 import '../../shared/theme/theme.dart';
 import '../page_scaffold.dart';
 import 'complete_tab.dart';
@@ -165,7 +169,21 @@ class DownloadsPage extends ConsumerWidget {
                     known.hasValue &&
                     (busy || views.isNotEmpty || comingCount + thereCount > 0),
               );
-    return LayoutBuilder(
+    // One on its way out is past choosing for.
+    final leaving = ref.watch(pendingRemovalsProvider);
+    final selectable = [
+      for (final id in switch (tab) {
+        DownloadsTab.ongoing => shownOrder(ongoing, collections),
+        DownloadsTab.complete => shownOrder(
+          complete,
+          collections,
+          bySeries: true,
+        ),
+        DownloadsTab.smart => shownOrder(smart, const {}),
+      })
+        if (!leaving.containsKey(id)) id,
+    ];
+    final page = LayoutBuilder(
       builder: (context, box) {
         final compact = LayoutSize(box.biggest).compact;
         return PageScaffold(
@@ -173,23 +191,33 @@ class DownloadsPage extends ConsumerWidget {
           children: [
             Row(
               children: [
-                SegmentedTabs(
-                  value: tab,
-                  segments: {
-                    DownloadsTab.ongoing: _label(
-                      'Ongoing',
-                      ongoing.length + reviews + pending + comingCount,
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    // Three tabs outgrow a phone beside the buttons.
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: SegmentedTabs(
+                        value: tab,
+                        segments: {
+                          DownloadsTab.ongoing: _label(
+                            'Ongoing',
+                            ongoing.length + reviews + pending + comingCount,
+                          ),
+                          DownloadsTab.complete: _label(
+                            'Complete',
+                            complete.length + thereCount,
+                          ),
+                          if (showSmart)
+                            DownloadsTab.smart: _label('Smart', smart.length),
+                        },
+                        onChanged: ref.read(downloadsTabProvider.notifier).pick,
+                      ),
                     ),
-                    DownloadsTab.complete: _label(
-                      'Complete',
-                      complete.length + thereCount,
-                    ),
-                    if (showSmart)
-                      DownloadsTab.smart: _label('Smart', smart.length),
-                  },
-                  onChanged: ref.read(downloadsTabProvider.notifier).pick,
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: Space.s8),
+                SelectButton(labelled: !compact),
                 if (tab == DownloadsTab.complete && complete.isNotEmpty)
                   compact
                       ? SIconButton(
@@ -226,6 +254,14 @@ class DownloadsPage extends ConsumerWidget {
           ],
         );
       },
+    );
+    return SelectionHost(
+      child: SelectionSource(
+        group: tab,
+        ids: selectable,
+        actions: downloadSelectionActions,
+        child: page,
+      ),
     );
   }
 

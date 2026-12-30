@@ -5,12 +5,15 @@ import '../../../imdb/models.dart';
 import '../../../titles/episodes.dart';
 import '../../components/chips.dart';
 import '../../components/section_header.dart';
+import '../../components/selection/selection.dart';
+import '../../components/selection/selection_item.dart';
 import '../../components/skeleton.dart';
 import '../../shared/theme/theme.dart';
 import 'season_download_button.dart';
 import 'season_watched_button.dart';
 import 'episode_list.dart';
 import 'not_listed.dart';
+import 'title_selection.dart';
 
 /// A series' episodes, one season at a time: season chips, then the
 /// season's episodes in air order, paged on request.
@@ -98,6 +101,7 @@ class _TitleEpisodesState extends ConsumerState<TitleEpisodes> {
             mainAxisSize: MainAxisSize.min,
             spacing: Space.s4,
             children: [
+              const SelectButton(),
               SeasonWatchedButton(
                 series: widget.series,
                 season: _season,
@@ -107,7 +111,7 @@ class _TitleEpisodesState extends ConsumerState<TitleEpisodes> {
             ],
           )
         : SizedBox(
-            width: context.density.iconButton * 2 + Space.s4,
+            width: context.density.iconButton * 3 + Space.s4 * 2,
             height: context.density.iconButton,
             child: episodes.loading
                 ? const Padding(
@@ -116,64 +120,80 @@ class _TitleEpisodesState extends ConsumerState<TitleEpisodes> {
                   )
                 : null,
           );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionHeader(
-          icon: Icons.video_library_outlined,
-          title: 'Episodes',
-          subtitle: widget.seasons.length == 1
-              ? 'Season $_season'
-              : '${widget.seasons.length} seasons',
-          count: total == null ? null : '$total in season $_season',
-        ),
-        ...[
-          const SizedBox(height: Space.s16),
-          // The season's download sits at the end of its chips, beside
-          // the column of episode downloads below.
-          Row(
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  // Room for the chips' outset focus rings.
-                  padding: const EdgeInsets.all(Space.s4),
-                  child: Row(
-                    spacing: Space.s8,
-                    children: [
-                      for (final n in widget.seasons)
-                        SChip(
-                          label: 'Season $n',
-                          selected: n == _season,
-                          onTap: () => setState(() {
-                            _season = n;
-                            _picked = true;
-                          }),
-                        ),
-                    ],
+    final choices = episodeChoices(widget.series, _season, episodes.items);
+    return SelectionSource(
+      group: key,
+      ids: [for (final item in choices) item.id],
+      actions: (ref, ids) => episodeSelectionActions(
+        ref,
+        widget.series,
+        choices,
+        ids,
+        preview: (id) =>
+            switch (episodes.items.where((e) => e.title.id == id).firstOrNull) {
+              final e? => (_) => episodeCard(ref, widget.series, e, _season),
+              null => null,
+            },
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionHeader(
+            icon: Icons.video_library_outlined,
+            title: 'Episodes',
+            subtitle: widget.seasons.length == 1
+                ? 'Season $_season'
+                : '${widget.seasons.length} seasons',
+            count: total == null ? null : '$total in season $_season',
+          ),
+          ...[
+            const SizedBox(height: Space.s16),
+            // The season's download sits at the end of its chips, beside
+            // the column of episode downloads below.
+            Row(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    // Room for the chips' outset focus rings.
+                    padding: const EdgeInsets.all(Space.s4),
+                    child: Row(
+                      spacing: Space.s8,
+                      children: [
+                        for (final n in widget.seasons)
+                          SChip(
+                            label: 'Season $n',
+                            selected: n == _season,
+                            onTap: () => setState(() {
+                              _season = n;
+                              _picked = true;
+                            }),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              ...[
-                const SizedBox(width: Space.s8),
-                // Lines up with the episode rows' download buttons.
-                Padding(
-                  padding: const EdgeInsets.only(right: Space.s12),
-                  child: download,
-                ),
+                ...[
+                  const SizedBox(width: Space.s8),
+                  // Lines up with the episode rows' download buttons.
+                  Padding(
+                    padding: const EdgeInsets.only(right: Space.s12),
+                    child: download,
+                  ),
+                ],
               ],
-            ],
+            ),
+          ],
+          const SizedBox(height: Space.s12),
+          if (_missing(episodes) case final missing?) NotListed(missing),
+          EpisodeList(
+            series: widget.series,
+            season: _season,
+            state: episodes,
+            episodeId: _picked ? null : widget.episodeId,
           ),
         ],
-        const SizedBox(height: Space.s12),
-        if (_missing(episodes) case final missing?) NotListed(missing),
-        EpisodeList(
-          series: widget.series,
-          season: _season,
-          state: episodes,
-          episodeId: _picked ? null : widget.episodeId,
-        ),
-      ],
+      ),
     );
   }
 }

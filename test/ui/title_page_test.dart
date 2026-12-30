@@ -13,6 +13,7 @@ import 'package:sentorr/collections/providers.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:sentorr/watching/models.dart';
 import 'package:sentorr/player/models.dart';
+import 'package:sentorr/lists/mark_watched.dart';
 import 'package:sentorr/library/models.dart';
 import 'package:sentorr/downloads/models.dart';
 import 'package:sentorr/downloads/manager.dart';
@@ -417,6 +418,70 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
     }
     expect(planner.planned, ['tt911', 'tt912']);
+  });
+
+  testWidgets('selected episodes download together and mark up to the last', (
+    tester,
+  ) async {
+    final planner = FakePlanner();
+    final queue = DownloadQueue(FakeTorrents(), _SeasonQueueRepository());
+    final container = await _pump(
+      tester,
+      size: const Size(390, 844),
+      state: [
+        ...watchListsOverrides(),
+        ...followedSeriesOverrides(),
+        ...syncOverrides(),
+        ...libraryOverrides(),
+        ...watchHistoryOverrides(),
+        downloadPlannerProvider.overrideWithValue(planner),
+        downloadQueueProvider.overrideWithValue(queue),
+        downloadsProvider.overrideWith((ref) => Stream.value(const [])),
+        torrentSearchProvider.overrideWithValue(FakeSearch().call),
+      ],
+    );
+    final series = _imdb.trending[1];
+    await queue.cancelBatch('${series.id}:season:1');
+    container.read(openRoutesProvider.notifier).open(series);
+    await tester.pumpAndSettle();
+    Future<void> selectAll() async {
+      await tester.ensureVisible(find.byTooltip('Select'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Select'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Select all'));
+      await tester.pumpAndSettle();
+    }
+
+    await selectAll();
+    expect(tester.takeException(), isNull);
+    // Back ends selecting and stays on the page.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(container.read(openRoutesProvider), hasLength(1));
+    expect(find.text('2 selected'), findsNothing);
+
+    await selectAll();
+    await tester.tap(find.text('Mark watched up to S1 E2'));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(episodeSeenProvider((series.id, (season: 1, episode: 2)))),
+      isTrue,
+    );
+
+    // The page moved on to where the viewer now is.
+    await tester.tap(find.text('Season 1'));
+    await tester.pumpAndSettle();
+    await selectAll();
+    expect(find.textContaining('Mark watched'), findsNothing);
+    await tester.tap(find.text('Download'));
+    for (var i = 0; i < 40 && planner.planned.length < 2; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    // Though their season was cancelled before.
+    expect(planner.planned, ['tt911', 'tt912']);
+    expect(queue.batchCancelled('${series.id}:season:1'), isFalse);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a recommendation stacks; Back and Escape unwind', (

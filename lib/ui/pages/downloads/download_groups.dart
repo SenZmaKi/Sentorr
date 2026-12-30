@@ -117,6 +117,23 @@ List<(String?, List<DownloadView>)> seriesGroups(
   ];
 }
 
+/// The ids of [views] as a tab lists them: grouped by series first where
+/// [bySeries], as Complete is.
+List<String> shownOrder(
+  List<DownloadView> views,
+  DownloadCollections collections, {
+  bool bySeries = false,
+}) => [
+  for (final group
+      in bySeries
+          ? [
+              for (final (_, all) in seriesGroups(views, collections))
+                ...seasonGroups(all, collections),
+            ]
+          : seasonGroups(views, collections))
+    for (final v in group) v.entry.id,
+];
+
 int totalBytes(List<DownloadView> views) =>
     views.fold(0, (sum, v) => sum + sizeOf(v.entry, v.download, v.state));
 

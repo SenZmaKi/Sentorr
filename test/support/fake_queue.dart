@@ -41,6 +41,17 @@ class FakeQueue extends DownloadQueue {
     return 'new-${enqueued.length}';
   }
 
+  final paused = <String>[];
+
+  /// Downloads whose pause fails.
+  final unpausable = <String>{};
+
+  @override
+  Future<void> pause(String id) async {
+    if (unpausable.contains(id)) throw StateError('Could not pause');
+    paused.add(id);
+  }
+
   @override
   Future<void> resume(String id) async => resumed.add(id);
 

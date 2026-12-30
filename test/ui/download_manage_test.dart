@@ -21,6 +21,7 @@ import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/shared/persistence/json_file_store.dart';
 import 'package:sentorr/sync/served_files.dart';
 import 'package:sentorr/ui/components/group_download_button.dart';
+import 'package:sentorr/ui/pages/downloads/download_row.dart';
 import 'package:sentorr/ui/pages/downloads/downloads_page.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
 import 'package:sentorr/ui/shared/title_route.dart';
@@ -568,5 +569,113 @@ void main() {
     await tester.tap(find.text('Delete season'));
     await tester.pumpAndSettle();
     expect(deleted, 1);
+  });
+
+  group('several selected', () {
+    Future<void> select(WidgetTester tester, List<LibraryEntry> entries) async {
+      await tester.tap(find.text('Select'));
+      await tester.pumpAndSettle();
+      for (final e in entries) {
+        await tester.tap(
+          find.byWidgetPredicate((w) => w is DownloadRow && w.entry.id == e.id),
+        );
+        await tester.pumpAndSettle();
+      }
+    }
+
+    testWidgets('are deleted across groups, one replaced meanwhile kept', (
+      tester,
+    ) async {
+      final film = entry(1), episode = entry(2, episode: true);
+      final other = entry(3), left = entry(4);
+      await pump(
+        tester,
+        [film, episode, other, left],
+        [
+          for (final n in [1, 2, 3, 4])
+            download(n, DownloadStatus.completed, done: 100),
+        ],
+      );
+      await select(tester, [film, episode, other]);
+      expect(find.text('3 selected'), findsOneWidget);
+      expect(find.text('Pause'), findsNothing);
+      await tester.tap(find.text('Delete downloads'));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete 3 downloads?'), findsOneWidget);
+      expect(find.textContaining('300 MB'), findsOneWidget);
+      // Asked for anew while the question was open.
+      await container
+          .read(libraryProvider.notifier)
+          .add(
+            LibraryEntry(
+              item: other.item,
+              downloadId: 'new',
+              release: other.release,
+              fileIndex: 0,
+              path: other.path,
+              addedAt: other.addedAt,
+              origin: other.origin,
+            ),
+          );
+      await tester.tap(find.text('Delete 3 downloads'));
+      await cleanup(
+        tester,
+        until: () => container.read(libraryProvider).length == 2,
+      );
+      expect(
+        {for (final e in container.read(libraryProvider)) e.id},
+        {other.id, left.id},
+      );
+      expect(File(film.path).existsSync(), isFalse);
+      expect(File(other.path).existsSync(), isTrue);
+      expect(find.textContaining('selected'), findsNothing);
+    });
+
+    testWidgets('pause those waiting first, past one that fails', (
+      tester,
+    ) async {
+      final entries = [entry(1), entry(2), entry(3)];
+      await pump(tester, entries, [
+        download(1, DownloadStatus.downloading),
+        download(2, DownloadStatus.queued),
+        download(3, DownloadStatus.paused),
+      ]);
+      queue.unpausable.add('d2');
+      await select(tester, entries);
+      expect(find.text('Resume 1'), findsOneWidget);
+      await tester.tap(find.text('Pause 2'));
+      await tester.pumpAndSettle();
+      expect(queue.paused, ['d1']);
+      queue.unpausable.clear();
+      queue.paused.clear();
+      await select(tester, entries);
+      await tester.tap(find.text('Pause 2'));
+      await tester.pumpAndSettle();
+      expect(queue.paused, ['d2', 'd1']);
+    });
+
+    testWidgets('are cancelled, one that just finished kept', (tester) async {
+      final first = entry(1), second = entry(2);
+      await pump(
+        tester,
+        [first, second],
+        [
+          download(1, DownloadStatus.downloading),
+          download(2, DownloadStatus.downloading),
+        ],
+      );
+      await select(tester, [first, second]);
+      await tester.tap(find.text('Cancel downloads'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('The 100 MB already here'), findsOneWidget);
+      queue.put(download(1, DownloadStatus.completed, done: 100));
+      await tester.tap(find.text('Cancel 2 downloads'));
+      await cleanup(
+        tester,
+        until: () => container.read(libraryProvider).length == 1,
+      );
+      expect(container.read(libraryProvider).single.id, first.id);
+      expect(File(first.path).existsSync(), isTrue);
+    });
   });
 }

@@ -12,6 +12,7 @@ import 'download_groups.dart';
 import 'elsewhere_section.dart';
 import 'pending_rows.dart';
 import 'review_section.dart';
+import 'route_notice.dart';
 import 'season_header.dart';
 
 /// Downloads on their way: episodes waiting on a choice, seasons whose
@@ -70,6 +71,7 @@ class OngoingTab extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const RouteNotice(),
         const ReviewSection(),
         if (views.isNotEmpty || planning > 0 || seasons.isNotEmpty)
           Padding(

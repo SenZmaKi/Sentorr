@@ -29,6 +29,7 @@ import 'player_chrome.dart';
 import 'player_dock.dart';
 import 'player_ending.dart';
 import 'player_failure.dart';
+import 'route_problem.dart';
 import 'player_input.dart';
 import 'player_layout.dart';
 import 'player_panels.dart';
@@ -252,7 +253,8 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                                             StreamStage.streaming) &&
                                     stream?.stage != StreamStage.failed
                                 ? IgnorePointer(
-                                    child: OpeningCover(
+                                    child: StreamOpeningCover(
+                                      stream: stream,
                                       subject:
                                           session.current?.title ??
                                           session.request.subject,

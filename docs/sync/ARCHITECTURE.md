@@ -21,7 +21,7 @@ nobody else holds anyone's history.
 | Other devices' downloads in the UI | `elsewhere_button.dart` in `lib/ui/components/`; `elsewhere_section.dart`, `elsewhere_row.dart` in `lib/ui/pages/downloads/` |
 | Streaming a peer's file | `lib/sync/media_proxy.dart`, `PeerFile` in `lib/player/stream/offline_source.dart` |
 | Wiring | `lib/sync/service.dart`; started from `lib/app/bootstrap.dart` |
-| UI | Settings → Devices (`devices_section.dart`, `pairing_sheet.dart`) |
+| UI | Settings → Sync & backup (`devices_section.dart`, `pairing_sheet.dart`) |
 
 ## What syncs
 
@@ -90,7 +90,8 @@ shows its address and the joiner can type it in.
 
 Pairing callers are not authenticated yet, so the host binds the reveal and
 confirmation to the address that started, accepts one confirmation per
-attempt, refuses a certificate TLS cannot load, and reads at most 64 KiB per
+attempt (a joiner that closes while waiting sends one refusal after it, which
+ends the attempt), refuses a certificate TLS cannot load, and reads at most 64 KiB per
 step within 20 s, four steps at a time, refusing a start before reading its
 body while pairing is closed. A pairing that ends while its save is in
 progress is undone rather than trusted.
@@ -107,6 +108,11 @@ progress is undone rather than trusted.
   immediately cuts it off. The removal takes effect in memory before it is saved, and
   an edit saving meanwhile cannot bring the device back. Paired records whose
   certificate no longer loads are skipped on startup.
+- Unpairing also sends `POST /v1/unpair`, so the other device drops the
+  pairing too. It is best effort: a build without the route answers 404, and a
+  device that was away is refused with 403 on its next sync and shows that it
+  is no longer paired. No format version changes. A joiner that closed pairing
+  just as the host accepted sends the same request.
 - Requests that time out are aborted, so a late write never reaches the
   peer, and JSON replies are capped (32 MiB; 64 KiB for hello and pairing).
   Exchanges with a revision outside 0..2^53 are refused before merging.

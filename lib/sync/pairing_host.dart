@@ -154,6 +154,11 @@ mixin _PairingHost on Notifier<PairingState> {
     // Cancelled or timed out here first.
     if (joiner == null || joiner.code == null) return {'accepted': false};
     _checkSource(joiner, from);
+    // Closed there while waiting for the viewer here.
+    if (joiner.confirming && body['accepted'] == false) {
+      _fail('${joiner.name} cancelled pairing');
+      return {'accepted': false};
+    }
     // One answer per attempt; a repeat cannot pair it twice.
     if (joiner.confirming) throw const SyncRefusal('Already confirming');
     joiner.confirming = true;

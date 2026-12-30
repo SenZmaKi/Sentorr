@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/player/launch.dart';
@@ -52,5 +55,52 @@ void main() {
       (container.read(openRoutesProvider).single as TitleRoute).title.id,
       title.id,
     );
+  });
+
+  testWidgets('a slow lookup gives way to what was chosen since', (
+    tester,
+  ) async {
+    final slow = fakeTitle(2, series: true), other = fakeTitle(4, series: true);
+    final lookups = {
+      for (final t in [slow, other]) t.id: Completer<PickUp?>(),
+    };
+    final container = ProviderContainer(
+      overrides: [
+        for (final MapEntry(:key, :value) in lookups.entries)
+          pickUpProvider(key).overrideWith((ref) => value.future),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Consumer(
+            builder: (context, ref, _) => Column(
+              children: [
+                for (final t in [slow, other])
+                  TextButton(
+                    onPressed: () => ref.playOrPickUp(t),
+                    child: Text(t.title),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    List<String> opened() => [
+      for (final r in container.read(openRoutesProvider))
+        (r as TitleRoute).title.id,
+    ];
+    await tester.tap(find.text(slow.title));
+    await tester.tap(find.text(other.title));
+    lookups[other.id]!.complete(const PickUp(season: 1));
+    await tester.pump();
+    expect(opened(), [other.id]);
+    lookups[slow.id]!.complete(const PickUp(season: 1));
+    await tester.pump();
+    expect(opened(), [other.id]);
+    expect(container.read(playbackLaunchProvider), isNull);
   });
 }

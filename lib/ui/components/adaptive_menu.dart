@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -6,7 +8,7 @@ import '../shared/theme/theme.dart';
 import 'adaptive_sheet.dart';
 import 'buttons.dart';
 import 'menu.dart';
-import 'hover_preview.dart';
+import 'preview_host.dart';
 
 /// Opens and closes an [AdaptiveMenu], whichever form it takes.
 abstract interface class AdaptiveMenuController {
@@ -58,6 +60,23 @@ class _AdaptiveMenuState extends State<AdaptiveMenu>
   /// The latest entries, so an open sheet shows toggles as they change.
   late final _entries = ValueNotifier(widget.entries);
   bool _sheetOpen = false;
+  VoidCallback? _release;
+
+  /// Lets the preview around the menu go, once the chosen action has run:
+  /// that waits for the frame after the menu closes, and may open something
+  /// of its own.
+  void _closed() {
+    final release = _release;
+    _release = null;
+    if (release == null) return;
+    SchedulerBinding.instance.scheduleFrame();
+    SchedulerBinding.instance.endOfFrame.then((_) => release());
+  }
+
+  void _run(MenuAction a) {
+    if (mounted && !a.staysOpen) PreviewHost.acted(context);
+    a.onPressed();
+  }
 
   @override
   void didUpdateWidget(AdaptiveMenu old) {
@@ -70,6 +89,8 @@ class _AdaptiveMenuState extends State<AdaptiveMenu>
 
   @override
   void dispose() {
+    // Not while the tree is being taken down.
+    if (_release case final release?) scheduleMicrotask(release);
     _entries.dispose();
     super.dispose();
   }
@@ -84,7 +105,8 @@ class _AdaptiveMenuState extends State<AdaptiveMenu>
     setState(() => _sheetOpen = true);
     showAdaptiveSheet<void>(
       context,
-      builder: (context) => _SheetMenu(title: widget.title, entries: _entries),
+      builder: (context) =>
+          _SheetMenu(title: widget.title, entries: _entries, onRun: _run),
     ).whenComplete(() {
       if (mounted) setState(() => _sheetOpen = false);
     });
@@ -103,8 +125,8 @@ class _AdaptiveMenuState extends State<AdaptiveMenu>
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) => MenuAnchor(
       controller: _anchor,
-      onOpen: () => HoverPreview.keepOpen(context, true),
-      onClose: () => HoverPreview.keepOpen(context, false),
+      onOpen: () => _release ??= PreviewHost.hold(context),
+      onClose: _closed,
       alignmentOffset: const Offset(-menuBleed, Space.s4 - menuBleed),
       style: menuAnchorStyle,
       menuChildren: [
@@ -122,7 +144,7 @@ class _AdaptiveMenuState extends State<AdaptiveMenu>
                   checked: a.checked,
                   destructive: a.destructive,
                   closeOnActivate: !a.staysOpen,
-                  onPressed: a.onPressed,
+                  onPressed: () => _run(a),
                 ),
             ],
           ),
@@ -136,10 +158,15 @@ class _AdaptiveMenuState extends State<AdaptiveMenu>
 /// The menu as a sheet: a scrolling list of touch-height rows. Commands
 /// close the sheet before they run, so a confirmation they open stays.
 class _SheetMenu extends StatelessWidget {
-  const _SheetMenu({required this.title, required this.entries});
+  const _SheetMenu({
+    required this.title,
+    required this.entries,
+    required this.onRun,
+  });
 
   final String? title;
   final ValueNotifier<List<MenuAction>> entries;
+  final ValueChanged<MenuAction> onRun;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -175,9 +202,8 @@ class _SheetMenu extends StatelessWidget {
                       destructive: a.destructive,
                       closeOnActivate: false,
                       onPressed: () {
-                        if (a.staysOpen) return a.onPressed();
-                        Navigator.of(context).pop();
-                        a.onPressed();
+                        if (!a.staysOpen) Navigator.of(context).pop();
+                        onRun(a);
                       },
                     ),
                   ),

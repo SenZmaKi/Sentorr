@@ -41,7 +41,8 @@ class ListButton extends ConsumerWidget {
             stayOpen: false,
             onPressed: () => lists.set(title, s),
           ),
-        if (status == WatchStatus.watching) ..._episodeActions(ref),
+        if (status == WatchStatus.watching || status == WatchStatus.rewatching)
+          ..._episodeActions(ref),
         if (status != null)
           MenuAction(
             'Remove from lists',
@@ -75,40 +76,53 @@ class ListButton extends ConsumerWidget {
     final mode = ref.watch(
       settingsProvider.select((s) => s.following.autoDownload),
     );
+    final alerts = ref.watch(
+      settingsProvider.select((s) => s.notifications.notifyNewEpisodes),
+    );
     final notifier = ref.read(followedSeriesProvider.notifier);
-    final downloads = ref.read(autoDownloadsProvider).enabledFor(followed);
+    final auto = ref.read(autoDownloadsProvider);
+    final downloads = auto.enabledFor(followed);
     return [
       MenuAction(
-        'Notify about new episodes',
+        alerts
+            ? 'Notify about new episodes'
+            : 'Notify about new episodes (off in settings)',
         checked: followed.notify,
         onPressed: () => notifier.setNotify(title.id, !followed.notify),
       ),
       if (mode != AutoDownload.off)
         MenuAction(
-          'Download new episodes',
+          'Download new episodes on this device',
           checked: downloads,
           onPressed: () async {
             await notifier.setAutoDownload(title.id, !downloads);
-            if (!downloads) {
-              unawaited(ref.read(autoDownloadsProvider).check(title.id));
-            }
+            if (!downloads) unawaited(auto.check(title.id));
           },
+        ),
+      if (mode != AutoDownload.off && followed.autoDownload != null)
+        MenuAction(
+          'Use the default for downloads',
+          icon: Icons.settings_backup_restore_rounded,
+          stayOpen: true,
+          onPressed: () => notifier.setAutoDownload(title.id, null),
         ),
     ];
   }
 }
 
-/// Takes [title] off the viewer's lists once confirmed.
+/// Takes [title] off the viewer's lists once confirmed, even when what
+/// asked is gone by then.
 Future<void> removeFromLists(
   BuildContext context,
   WidgetRef ref,
   ImdbTitle title,
 ) async {
+  final lists = ref.read(watchListsProvider.notifier);
   final ok = await confirm(
     context,
     title: 'Remove ${title.title} from your lists?',
     message: 'Any new-episode notifications and downloads set for it stop too.',
     confirmLabel: 'Remove',
   );
-  if (ok) await ref.read(watchListsProvider.notifier).set(title, null);
+  if (ok) await lists.set(title, null);
 }

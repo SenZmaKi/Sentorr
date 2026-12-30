@@ -201,6 +201,8 @@ class TorrentResolver {
       );
     }
     candidates.sort((a, b) {
+      final unknown = a.release.languageUnknown;
+      if (unknown != b.release.languageUnknown) return unknown ? 1 : -1;
       final score = b.score.compareTo(a.score);
       if (score != 0) return score;
       final seeds = b.release.seeders.compareTo(a.release.seeders);

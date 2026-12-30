@@ -23,7 +23,7 @@ void main() {
         languages: {'en'},
       ),
       name: 'Breaking.Bad.S01E01.[English Subs].1080p',
-      matches: false,
+      matches: true,
     ),
     (
       query: TorrentQuery(
@@ -33,7 +33,7 @@ void main() {
         languages: {'en'},
       ),
       name: 'Breaking.Bad.S01E01.Subtitles.English.1080p',
-      matches: false,
+      matches: true,
     ),
     (
       query: breakingBad,
@@ -174,7 +174,7 @@ void main() {
         languages: {'en'},
       ),
       name: 'Breaking.Bad.S01E01.MULTI.1080p',
-      matches: false,
+      matches: true,
     ),
     (
       query: TorrentQuery(
@@ -184,7 +184,7 @@ void main() {
         languages: {'en'},
       ),
       name: 'Breaking.Bad.S01E01.1080p',
-      matches: false,
+      matches: true,
     ),
     (
       query: TorrentQuery(
@@ -194,7 +194,7 @@ void main() {
         languages: {'en'},
       ),
       name: 'The.English.S01E01.1080p',
-      matches: false,
+      matches: true,
     ),
   ];
   for (final c in cases) {

@@ -8,10 +8,16 @@ import 'numbering.dart';
 import 'profiles.dart';
 
 class AnimeReleaseCheck {
-  const AnimeReleaseCheck({this.rejection, this.mapping, this.isPack = false});
+  const AnimeReleaseCheck({
+    this.rejection,
+    this.mapping,
+    this.isPack = false,
+    this.audio = AudioMatch.wanted,
+  });
   final TorrentRejection? rejection;
   final AnimeEpisodeMapping? mapping;
   final bool isPack;
+  final AudioMatch audio;
 }
 
 class AnimeSearchTarget {
@@ -147,21 +153,19 @@ class AnimeTorrentQuery {
       }
       if (mapping == null) return reject(TorrentRejection.episodeMismatch);
     }
-    if (original.languages.isNotEmpty) {
-      final subtitles = elements.getAll(ElementCategory.subtitles).join(' ');
-      final audio = [
+    final subtitles = elements.getAll(ElementCategory.subtitles).join(' ');
+    final audio = matchAudio(
+      original.languages,
+      [
         ...elements.getAll(ElementCategory.audioTerm),
         if (!RegExp(r'sub', caseSensitive: false).hasMatch(subtitles))
           ...elements.getAll(ElementCategory.language),
-      ].join(' ').toLowerCase();
-      if (!original.languages.any(
-        (language) => languageTokens(language).any(
-          (token) => RegExp('\\b${RegExp.escape(token)}\\b').hasMatch(audio),
-        ),
-      )) {
-        return reject(TorrentRejection.languageUnconfirmed);
-      }
+      ].join(' '),
+      unnamed: 'ja',
+    );
+    if (audio == AudioMatch.other) {
+      return reject(TorrentRejection.languageUnconfirmed);
     }
-    return AnimeReleaseCheck(mapping: mapping, isPack: pack);
+    return AnimeReleaseCheck(mapping: mapping, isPack: pack, audio: audio);
   }
 }

@@ -203,6 +203,8 @@ class NyaaSource extends SpecializedTorrentSource {
           isSeasonPack: query.isSeasonPack || (check?.isPack ?? false),
           episodeMapping: check?.mapping,
           isSeriesPack: query.searchSeriesPacks,
+          languageUnknown:
+              (check?.audio ?? releaseAudio(query, name)) == AudioMatch.unknown,
         ),
       );
     }

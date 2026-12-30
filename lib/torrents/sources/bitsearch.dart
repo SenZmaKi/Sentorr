@@ -131,6 +131,7 @@ class BitsearchSource implements DiagnosticTorrentSource {
           resolution: resolutionOf(name),
           isSeasonPack: query.isSeasonPack,
           isSeriesPack: query.searchSeriesPacks,
+          languageUnknown: releaseAudio(query, name) == AudioMatch.unknown,
         ),
       );
     }

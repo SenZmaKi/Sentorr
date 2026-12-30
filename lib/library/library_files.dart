@@ -9,7 +9,7 @@ final _log = Logger('sentorr.library.files');
 
 final _hash = RegExp(r'^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64}|[A-Za-z2-7]{32})$');
 
-/// Deletes [entry]'s file, its torrent's resume state once no entry of
+/// Deletes [entry]'s file and saved subtitles, its torrent's resume state once no entry of
 /// [others] shares it, and the folders it leaves empty below [root].
 Future<void> deleteLibraryFile(
   LibraryEntry entry, {
@@ -19,6 +19,12 @@ Future<void> deleteLibraryFile(
   final file = File(entry.path);
   try {
     if (await file.exists()) await file.delete();
+    for (final name in entry.subtitles ?? const <String>[]) {
+      // Only ever a file beside the video, whatever the record says.
+      if (p.basename(name) != name || p.extension(name) != '.srt') continue;
+      final subtitle = File(p.join(file.parent.path, name));
+      if (await subtitle.exists()) await subtitle.delete();
+    }
     final directory = entry.item.series == null
         ? file.parent.path
         : file.parent.parent.path;

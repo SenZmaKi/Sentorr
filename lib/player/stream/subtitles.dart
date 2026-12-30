@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
@@ -6,6 +7,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:path/path.dart' as p;
 import 'package:torrent_stream/torrent_stream.dart';
 
+import '../../library/subtitle_names.dart';
 import '../track_labels.dart';
 import '../../settings/playback_preferences.dart';
 
@@ -127,6 +129,36 @@ class PlaybackSubtitles extends ChangeNotifier {
     if (saved != null) _explicit = false;
     notifyListeners();
     return _commands;
+  }
+
+  /// Lists subtitle [saved] beside the playing download [video]. Again as
+  /// more arrive: those already listed keep their place and selection.
+  void showSaved(String video, List<File> saved) {
+    final known = {for (final f in files) f.path};
+    final added = [
+      for (final file in saved)
+        if (!known.contains(file.path))
+          if (file.statSync() case final stat
+              when stat.type == FileSystemEntityType.file && stat.size > 0)
+            (file.path, stat.size),
+    ];
+    if (added.isEmpty) return;
+    files = [
+      ...files,
+      for (final (n, (path, size)) in added.indexed)
+        SubtitleDownload(
+          TorrentStreamFile(
+            index: files.length + n,
+            path: '${savedSubtitleLabel(path, video)}.srt',
+            length: size,
+            isPadFile: false,
+          ),
+          bytes: size,
+          path: path,
+        ),
+    ];
+    notifyListeners();
+    _apply();
   }
 
   void watch(TorrentStreamSession session, List<TorrentStreamFile> sidecars) {

@@ -145,6 +145,8 @@ extension _TorrentPlaybackLifecycle on TorrentPlayback {
     final local = _local;
     _local = false;
     final session = _session, transfer = _transfer;
+    final peerSubtitles = _peerSubtitles;
+    _peerSubtitles = null;
     _downloadAhead?.close();
     _downloadAhead = null;
     _session = null;
@@ -160,6 +162,7 @@ extension _TorrentPlaybackLifecycle on TorrentPlayback {
         if (transfer != null) transfer.cancel,
         if (session != null) session.close,
         if (pending != null) pending.close,
+        if (peerSubtitles != null) () => _deleteSubtitles(peerSubtitles),
       ]);
     }
     return subtitlesReady.then((_) => _cleanup.pending);

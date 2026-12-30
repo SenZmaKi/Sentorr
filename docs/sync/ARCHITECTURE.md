@@ -179,6 +179,12 @@ episode in the player's episodes panel goes through the launch instead of
 jumping within the queue, so it asks too. mpv
 can't pin a self-signed certificate, so `MediaProxy` serves a loopback URL
 with a token and forwards each range request over the pinned connection.
+
+Subtitle files beside a finished download come from `/v1/subtitles/<imdb id>`
+(`lib/sync/peer_subtitles.dart`) once the video opens. The player keeps them in a
+temporary folder until it stops. Devices without the route answer 404 and play
+without them, so no format version changes. Partial streams don't offer them.
+
 Active and parked torrent sessions with verified bytes, and retained torrents
 whose recorded files still exist, publish separate `streams` offers in the
 library. Dormant caches carry `cached: true` and zero advertised buffered bytes

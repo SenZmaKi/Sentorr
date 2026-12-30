@@ -121,6 +121,46 @@ void main() {
     },
   );
 
+  test("a device's subtitles are listed, kept while reconnecting and "
+      'deleted after', () async {
+    var probes = 0;
+    final peer = PeerFile(
+      Uri.parse('http://127.0.0.1/peer'),
+      'MacBook',
+      available: () async => ++probes > 1,
+      subtitles: () async => [
+        (label: '2_English', bytes: [49, 10]),
+        (label: '../../evil', bytes: [50, 10]),
+      ],
+    );
+    await start(peer);
+    final captions = playback.subtitles;
+    await until(() => captions.files.length == 2);
+    expect(captions.files.first.label, '2_English');
+    final first = File(captions.files.first.path!);
+    expect(first.readAsBytesSync(), [49, 10]);
+    expect(
+      File(captions.files.last.path!).parent.path,
+      first.parent.path,
+      reason: 'a name never leads out of the folder',
+    );
+
+    native.onOpen = () => scheduleMicrotask(() {
+      native.state = native.state.copyWith(
+        position: const Duration(seconds: 43),
+        duration: const Duration(minutes: 10),
+      );
+    });
+    playback.unplayable();
+    await until(() => native.opened.length == 2 && captions.files.length == 2);
+    final again = File(captions.files.first.path!);
+    expect(first.parent.existsSync(), isFalse);
+    expect(again.existsSync(), isTrue);
+
+    await playback.close();
+    expect(again.parent.existsSync(), isFalse);
+  });
+
   test('permanent outage loads the exact torrent/file at saved position and retains controls', () async {
     final peer = PeerFile(
       Uri.parse('http://127.0.0.1/peer'),

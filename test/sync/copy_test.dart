@@ -11,8 +11,12 @@ import 'package:sentorr/library/layout.dart';
 import 'package:sentorr/library/models.dart';
 import 'package:sentorr/library/notifier.dart';
 import 'package:sentorr/player/models.dart';
+import 'package:sentorr/player/stream/offline_source.dart';
 import 'package:sentorr/sync/copies.dart';
+import 'package:sentorr/sync/peer_source.dart';
+import 'package:sentorr/sync/peer_subtitles.dart';
 import 'package:sentorr/sync/peers.dart';
+import 'package:sentorr/sync/service.dart';
 import 'package:sentorr/torrents/models.dart';
 
 import '../support/fake_imdb.dart';
@@ -92,6 +96,27 @@ void main() {
     await phone.read(peersProvider.notifier).syncWith(idOf(laptop));
     return (laptop, phone);
   }
+
+  test('sends the subtitles beside a download to a paired device', () async {
+    final (laptop, phone) = await devices();
+    File(p.join(temp.path, 'laptop', 'E1.fr.srt')).writeAsBytesSync([0xe9, 10]);
+    File(p.join(temp.path, 'laptop', 'Other.srt')).writeAsBytesSync([1]);
+    final source =
+        phone.read(
+              Provider(
+                (ref) =>
+                    sharedPeerSource(ref, ref.read(peersProvider), _episode(1)),
+              ),
+            )!
+            as PeerFile;
+    final subtitles = await source.subtitles!();
+    expect(subtitles.map((s) => s.label), ['fr']);
+    expect(subtitles.single.bytes, [0xe9, 10], reason: 'not re-encoded');
+
+    final service = phone.read(syncServiceProvider);
+    expect(await fetchPeerSubtitles(service, idOf(laptop), 'tt102'), isEmpty);
+    expect(await fetchPeerSubtitles(service, idOf(laptop), 'tt999'), isEmpty);
+  });
 
   test(
     'copies a season\'s episodes a paired device has, resuming one',

@@ -4,6 +4,7 @@ import '../player/stream/offline_source.dart';
 import '../torrents/resolution_models.dart';
 import 'client.dart';
 import 'payload.dart';
+import 'peer_subtitles.dart';
 import 'service.dart';
 
 final _log = Logger('sentorr.sync.peer');
@@ -38,6 +39,10 @@ PeerFile? peerFileForOffer(
       requiresFileSelection: false,
     ),
     fileIndex: media.fileIndex,
+    // Only a finished download has its subtitles saved beside it.
+    subtitles: buffered
+        ? null
+        : () => fetchPeerSubtitles(service, deviceId, media.id),
     available: () async {
       final route = service.proxy.route(deviceId);
       if (route == null) return false;

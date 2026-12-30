@@ -5,10 +5,13 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:path/path.dart' as p;
 import 'package:torrent_stream/torrent_stream.dart';
 
 import '../../torrents/models.dart';
 import '../../library/file_damage.dart';
+import '../../library/layout.dart';
+import '../../library/subtitle_names.dart';
 import '../../settings/streaming_settings.dart';
 import '../../settings/playback_preferences.dart';
 import '../../torrents/resolution_models.dart';
@@ -34,6 +37,7 @@ part 'torrent_playback_lifecycle.dart';
 part 'torrent_playback_loading.dart';
 part 'torrent_playback_failures.dart';
 part 'torrent_playback_peer_recovery.dart';
+part 'torrent_playback_peer_subtitles.dart';
 part 'torrent_playback_sources.dart';
 
 final _log = Logger('sentorr.player.stream');
@@ -117,6 +121,19 @@ class TorrentPlayback {
       _session?.setDownloadAheadMinutes(minutes);
     }
     await _adapter.updateBuffers();
+  }
+
+  /// Lists subtitles saved beside the download that is playing; called again
+  /// once more were saved.
+  Future<void> showSavedSubtitles() async {
+    final generation = _generation, video = status.value?.localFile;
+    if (video == null || status.value?.peer != null) return;
+    try {
+      final saved = await subtitlesBeside(video);
+      if (!_stale(generation)) subtitles.showSaved(video, saved);
+    } on FileSystemException catch (error) {
+      _log.info('Could not list subtitles beside $video: ${error.message}');
+    }
   }
 
   final Player _player;
@@ -207,6 +224,9 @@ class TorrentPlayback {
 
   /// A downloaded file is open in the player instead of a session.
   bool _local = false;
+
+  /// Holds a paired device's subtitles while its download plays.
+  Directory? _peerSubtitles;
   Timer? _switchTimer;
   int _generation = 0, _autoSwitches = 0;
   int get generation => _generation;

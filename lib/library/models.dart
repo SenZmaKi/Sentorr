@@ -37,6 +37,7 @@ class LibraryEntry {
     this.reason,
     this.verifiedAt,
     this.bytes,
+    this.subtitles,
   });
 
   final PlaybackItem item;
@@ -62,6 +63,10 @@ class LibraryEntry {
   /// The file's full size, counted against the download budget before it
   /// finishes. Null for entries from before budgets.
   final int? bytes;
+
+  /// Subtitle files saved beside [path] from its torrent, by name, to delete
+  /// with it. Null until the torrent was looked at for any.
+  final List<String>? subtitles;
 
   /// The torrent's save folder, which keeps its resume state: the title
   /// folder, above an episode's season folder. See [layoutFor].
@@ -97,6 +102,7 @@ class LibraryEntry {
     reason: origin == LibraryOrigin.smart ? reason : null,
     verifiedAt: verifiedAt,
     bytes: bytes,
+    subtitles: subtitles,
   );
 
   /// This entry, its file found intact at [at].
@@ -111,6 +117,22 @@ class LibraryEntry {
     reason: reason,
     verifiedAt: at,
     bytes: bytes,
+    subtitles: subtitles,
+  );
+
+  /// This entry, with subtitle files [names] saved beside it.
+  LibraryEntry withSubtitles(List<String> names) => LibraryEntry(
+    item: item,
+    downloadId: downloadId,
+    release: release,
+    fileIndex: fileIndex,
+    path: path,
+    addedAt: addedAt,
+    origin: origin,
+    reason: reason,
+    verifiedAt: verifiedAt,
+    bytes: bytes,
+    subtitles: names,
   );
 
   String get id => item.id;
@@ -132,6 +154,7 @@ class LibraryEntry {
     'reason': ?reason,
     'verifiedAt': ?verifiedAt?.toUtc().toIso8601String(),
     'bytes': ?bytes,
+    'subtitles': ?subtitles,
   };
 
   /// Null when [json] is not an entry, so one bad record is skipped rather
@@ -184,6 +207,10 @@ class LibraryEntry {
           ?.toLocal(),
       bytes: switch (_int(json['bytes'])) {
         final bytes? when bytes > 0 => bytes,
+        _ => null,
+      },
+      subtitles: switch (json['subtitles']) {
+        final List<Object?> names => [...names.whereType<String>()],
         _ => null,
       },
     );

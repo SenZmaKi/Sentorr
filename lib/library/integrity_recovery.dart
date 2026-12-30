@@ -42,6 +42,7 @@ extension _IntegrityRecovery on LibraryIntegrity {
         origin: entry.origin,
         reason: entry.reason,
         bytes: entry.bytes,
+        subtitles: entry.subtitles,
       ),
     );
   }

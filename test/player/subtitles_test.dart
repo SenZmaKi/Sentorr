@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -406,5 +407,27 @@ void main() {
     await progress(100);
     expect(captions.files.single.ready, true);
     expect(native.selected.where((t) => t.uri), isEmpty);
+  });
+
+  test('subtitles saved beside a download show, and later ones join', () async {
+    final folder = await Directory.systemTemp.createTemp('sentorr-saved-');
+    addTearDown(() => folder.delete(recursive: true));
+    final video = '${folder.path}/Movie (2024).mkv';
+    final french = File('${folder.path}/Movie (2024).fr.srt');
+    final english = File('${folder.path}/Movie (2024).en.srt');
+    await french.writeAsString('fr');
+    await english.writeAsString('en');
+    await captions.reset();
+    captions.opened();
+    captions.showSaved(video, [french]);
+    captions.on();
+    await settlePlayback();
+    expect(captions.selected?.path, french.path);
+    expect(captions.visible, isTrue);
+
+    captions.chooseFile(0);
+    captions.showSaved(video, [english, french]);
+    expect(captions.files.map((f) => f.label), ['fr', 'en']);
+    expect(captions.selected?.path, french.path);
   });
 }

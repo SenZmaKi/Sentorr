@@ -39,6 +39,9 @@ class CachedPlayback extends OfflineSource {
   final int? fileIndex;
 }
 
+/// One of the subtitle files a paired device has beside a download.
+typedef PeerSubtitle = ({String label, List<int> bytes});
+
 /// A finished download on a paired device, served over the local network.
 class PeerFile extends OfflineSource {
   const PeerFile(
@@ -49,6 +52,7 @@ class PeerFile extends OfflineSource {
     this.captionTitle,
     this.captionsEnabled,
     this.available,
+    this.subtitles,
     this.torrent,
     this.fileIndex,
     this.cached,
@@ -61,6 +65,9 @@ class PeerFile extends OfflineSource {
 
   /// Re-probes the exact source using the latest discovered address.
   final Future<bool> Function()? available;
+
+  /// Fetches the subtitle files beside it on that device.
+  final Future<List<PeerSubtitle>> Function()? subtitles;
   final TorrentCandidate? torrent;
   final int? fileIndex;
 
@@ -77,6 +84,7 @@ class PeerFile extends OfflineSource {
     deviceName,
     buffered: buffered,
     available: available,
+    subtitles: subtitles,
     torrent: torrent,
     fileIndex: fileIndex,
     cached: cached,
@@ -91,6 +99,7 @@ class PeerFile extends OfflineSource {
         deviceName,
         buffered: buffered,
         available: available,
+        subtitles: subtitles,
         torrent: torrent,
         fileIndex: fileIndex,
         cached: cached,

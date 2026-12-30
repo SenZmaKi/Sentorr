@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
+import '../library/notifier.dart';
 import '../lists/notifier.dart';
 import '../settings/notifier.dart';
 import '../watching/notifier.dart';
@@ -22,6 +23,13 @@ final playbackEngineProvider = Provider.autoDispose<PlaybackEngine>((ref) {
   followPlaybackSettings(ref, engine);
   registerContinuityPlayer(ref, engine);
   registerDiscordPresence(ref, engine);
+  // Subtitles saved for a download while it plays show up at once.
+  ref.listen(libraryProvider, (_, library) {
+    final id = engine.streaming.item?.id;
+    if (library.any((e) => e.id == id && e.subtitles?.isNotEmpty == true)) {
+      unawaited(engine.streaming.showSavedSubtitles());
+    }
+  });
   var activeSession = ref.read(playerSessionProvider);
   ref.listen(playerSessionProvider, (_, session) => activeSession = session);
   // Before any item opens: a recovered or handed-over session waits paused.

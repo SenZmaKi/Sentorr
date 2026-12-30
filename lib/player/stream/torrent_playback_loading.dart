@@ -40,7 +40,11 @@ extension _TorrentPlaybackLoading on TorrentPlayback {
     if (!_stale(generation)) {
       audio.opened();
       subtitles.opened();
+      if (peer == null) unawaited(showSavedSubtitles());
       final peerSource = _peerFile;
+      if (peer != null && peerSource != null) {
+        unawaited(_showPeerSubtitles(generation, peerSource));
+      }
       if (peerSource?.captionData case final data?) {
         subtitles.restoreExternal(
           data,

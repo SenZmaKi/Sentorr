@@ -60,6 +60,11 @@ abstract interface class BufferedSyncRoutes {
   );
 }
 
+/// The subtitle files beside a finished download; null when not shared.
+abstract interface class SubtitleRoutes {
+  Future<Map<String, dynamic>?> subtitles(PairedDevice device, String itemId);
+}
+
 abstract interface class ContinuityRoutes {
   Future<Map<String, dynamic>> continuity(PairedDevice device);
   Future<Map<String, dynamic>> takePlayback(

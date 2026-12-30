@@ -40,6 +40,7 @@ import '../lists/seed.dart';
 import '../library/budget.dart';
 import '../library/download_alerts.dart';
 import '../library/integrity_audit.dart';
+import '../library/subtitles.dart';
 import '../library/notifier.dart';
 import '../library/planner.dart';
 import '../library/queue_reconciliation.dart';
@@ -346,6 +347,7 @@ class AppRuntime with WidgetsBindingObserver {
       reconnect.attach(container);
       container.read(offlineWarmupProvider);
       container.read(integrityAuditProvider).start();
+      container.read(librarySubtitlesProvider).start();
       final recovery = await container.read(playbackRecoveryProvider).load();
       if (recovery != null) {
         // Offline, a stream would only open to an empty player: restore it

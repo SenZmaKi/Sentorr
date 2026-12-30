@@ -163,6 +163,21 @@ class SyncServer {
             throw const SyncRefusal('Gone', status: 404);
           }
           await (buffered as BufferedSyncRoutes).buffered(request, device, id);
+        case ('GET', ['v1', 'subtitles', final id]):
+          final handler = routes;
+          final found = handler is SubtitleRoutes
+              ? await (handler as SubtitleRoutes).subtitles(device, id)
+              : null;
+          if (found == null) {
+            throw const SyncRefusal('Gone', status: HttpStatus.notFound);
+          }
+          if (routes.paired(device.fingerprint) == null) {
+            throw const SyncRefusal(
+              'Not paired with this device',
+              status: HttpStatus.forbidden,
+            );
+          }
+          await sendJson(request, found);
         case ('GET' || 'HEAD', ['v1', 'media', final id]):
           final shared = routes.media(device, id);
           if (shared == null || !await shared.file.exists()) {

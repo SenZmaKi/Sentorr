@@ -15,6 +15,7 @@ import 'identity.dart';
 import 'media_proxy.dart';
 import 'models.dart';
 import 'pairing.dart';
+import 'peer_subtitles.dart';
 import 'peers.dart';
 import 'server.dart';
 import 'shared_library.dart';
@@ -49,6 +50,7 @@ class SyncService
     implements
         SyncRoutes,
         BufferedSyncRoutes,
+        SubtitleRoutes,
         BoundPairingRoutes,
         ContinuityRoutes,
         ContinuityCaptionRoutes {
@@ -195,6 +197,15 @@ class SyncService
   @override
   SharedFile? media(PairedDevice device, String itemId) =>
       sharedFile(_ref, itemId);
+
+  @override
+  Future<Map<String, dynamic>?> subtitles(
+    PairedDevice device,
+    String itemId,
+  ) async {
+    final shared = sharedFile(_ref, itemId);
+    return shared == null ? null : encodeSubtitles(shared.file.path);
+  }
 
   @override
   Future<void> buffered(

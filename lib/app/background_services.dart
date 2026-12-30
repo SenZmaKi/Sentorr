@@ -5,6 +5,7 @@ import '../following/auto_downloads.dart';
 import '../following/release_alerts.dart';
 import '../library/integrity_audit.dart';
 import '../library/offline_warmup.dart';
+import '../library/subtitles.dart';
 import '../shared/cleanup.dart';
 import '../smart_downloads/controller.dart';
 
@@ -19,4 +20,5 @@ Future<void> stopBackgroundServices(ProviderContainer container) => cleanupAll([
   // It has no handle of its own; disposing it ends its warm-up loop.
   () => container.invalidate(offlineWarmupProvider),
   () => container.read(integrityAuditProvider).dispose(),
+  () => container.read(librarySubtitlesProvider).dispose(),
 ]);

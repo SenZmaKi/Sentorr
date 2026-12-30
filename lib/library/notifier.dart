@@ -148,7 +148,8 @@ class LibraryNotifier extends Notifier<List<LibraryEntry>> {
             if (!current(entry)) return false;
           }
           await deleteLibraryFile(
-            entry,
+            // As it now is: its subtitles may have arrived since.
+            this.entry(entry.id) ?? entry,
             others: state,
             root: ref.read(downloadsDirectoryProvider),
           );

@@ -36,6 +36,7 @@ class FakeQueue extends DownloadQueue {
   Future<String> enqueue(
     TorrentDownloadJob job, {
     bool Function()? cancelled,
+    bool paused = false,
   }) async {
     enqueued.add(job);
     return 'new-${enqueued.length}';

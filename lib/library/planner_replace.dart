@@ -1,6 +1,6 @@
 part of 'planner.dart';
 
-extension ReplaceStalledDownload on DownloadPlanner {
+extension ReplaceDownload on DownloadPlanner {
   /// Swaps [entry]'s torrent, which sends nothing, for the best other one in
   /// the same quality, once that one is seen to send data. Tried torrents
   /// join [tried], up to [limit] in all. False leaves the download as it
@@ -30,108 +30,168 @@ extension ReplaceStalledDownload on DownloadPlanner {
       if (!stalled()) return false;
       final hash = candidate.release.infoHash.toLowerCase();
       tried.add(hash);
-      final owner = 'probe:${item.id}';
-      final engine = _ref.read(torrentEngineProvider);
-      var held = false;
       try {
-        final metadata = await _ref
-            .read(torrentMetadataProvider)
-            .fetch(candidate.release, CancelToken());
-        await engine.add(
-          TorrentSource.metadata(
-            metadata,
-            expectedInfoHash: hash,
-            trackers: candidate.release.trackers,
-          ),
-          owner: owner,
-          directory: _ref.read(torrentDirectoryProvider),
+        final swapped = await _trying(
+          candidate,
+          item,
+          owner: 'probe:${item.id}',
+          probe: probe,
+          then: (metadata) async {
+            if (!stalled()) return false;
+            try {
+              await _swap(entry, candidate, metadata, still: stalled);
+              return true;
+            } on Object catch (error) {
+              _log.info('Left $item on ${entry.release.name}: $error');
+              return false;
+            }
+          },
         );
-        held = true;
-        if (!await _delivers(engine, candidate, item, owner, probe)) {
-          _log.info('${candidate.release.name} sends nothing either');
-          continue;
-        }
-        if (!stalled()) return false;
-        // Held until queued, so what the probe received is kept.
-        return await _swap(entry, candidate, metadata);
+        if (swapped != null) return swapped;
+        _log.info('${candidate.release.name} sends nothing either');
       } on Object catch (error) {
         _log.info('Could not try ${candidate.release.name}: $error');
-      } finally {
-        if (held) {
-          await engine
-              .release(hash, owner)
-              .catchError(
-                (Object error) =>
-                    _log.warning('Could not release $owner', error),
-              );
-        }
       }
     }
     return false;
   }
 
-  /// Whether [candidate] sends any of [item]'s file within [probe].
-  Future<bool> _delivers(
-    TorrentEngine engine,
-    TorrentCandidate candidate,
-    PlaybackItem item,
-    String owner,
-    Duration probe,
-  ) async {
-    final release = candidate.release;
-    final hash = release.infoHash.toLowerCase();
-    final file = playableFile(
-      await engine.metadata(hash, timeout: probe),
-      item,
-      pack: candidate.requiresFileSelection,
-      seriesPack: release.isSeriesPack,
-      episodeMapping: release.episodeMapping,
+  /// Moves [entry]'s download to [candidate], the viewer's pick, at any
+  /// progress and quality, once that is seen to send data. Its own torrent
+  /// carries on until then; [onCommit] tells when it is about to go, after
+  /// which [cancel] no longer stops the change. Throws, leaving the download
+  /// as it was, when the pick sends nothing or can't be downloaded.
+  Future<void> changeTorrent(
+    LibraryEntry entry,
+    TorrentCandidate candidate, {
+    required CancelToken cancel,
+    void Function()? onCommit,
+    Duration probe = const Duration(seconds: 60),
+  }) async {
+    final item = entry.item;
+    _log.info(
+      'Changing $item from ${entry.release.name} to ${candidate.release.name}',
     );
-    if (file == null) return false;
-    final before = engine.torrent(hash)?.receivedBytes ?? 0;
-    final received = engine.states
-        .map((_) => engine.torrent(hash)?.receivedBytes ?? 0)
-        .firstWhere((bytes) => bytes > before)
-        .then((_) => true)
-        .timeout(probe, onTimeout: () => false);
-    received.ignore();
-    await engine.want(hash, owner, {file.index});
-    return received;
+    if (whyNotReplaceable(entry) case final reason?) {
+      throw DownloadPlanException(reason);
+    }
+    final done = await _trying(
+      candidate,
+      item,
+      owner: 'switch:${item.id}',
+      probe: probe,
+      cancel: cancel,
+      then: (metadata) async {
+        await _swap(
+          entry,
+          candidate,
+          metadata,
+          cancel: cancel,
+          onCommit: onCommit,
+        );
+        return true;
+      },
+    );
+    if (done == null) {
+      throw const DownloadPlanException(
+        'That torrent sent nothing. Your download stays on the one it had.',
+      );
+    }
   }
 
-  Future<bool> _swap(
+  /// Why [entry]'s torrent can't be changed now, in the viewer's terms;
+  /// null when it can. [planned] when its replacement is what is planned.
+  String? whyNotReplaceable(LibraryEntry entry, {bool planned = false}) {
+    final library = _ref.read(libraryProvider.notifier);
+    if (!entry.sameFile(library.entry(entry.id)) ||
+        _ref.read(pendingRemovalsProvider).containsKey(entry.id)) {
+      return 'This download was removed or replaced meanwhile.';
+    }
+    if (_ref.read(copyingProvider).containsKey(entry.id)) {
+      return 'It is being copied from another device.';
+    }
+    if (!planned && _ref.read(planningProvider).contains(entry.id)) {
+      return 'It is already being moved to another torrent.';
+    }
+    if (library.stateOf(entry) is Downloaded) {
+      return 'It has already finished downloading.';
+    }
+    if (_ref.read(servedFilesProvider).serving(entry.path)) {
+      return 'A paired device is streaming it. Stop it there first.';
+    }
+    if (fileInUse(_ref, entry) != null) {
+      return 'It is being streamed. Stop watching it first.';
+    }
+    return null;
+  }
+
+  /// Queues [entry]'s item from [candidate] in its place, paused if it was.
+  /// Everything that can refuse it is asked before the old download goes;
+  /// nothing is left to be deleted later when it can't go now.
+  Future<void> _swap(
     LibraryEntry entry,
     TorrentCandidate candidate,
-    Uint8List metadata,
-  ) async {
+    Uint8List metadata, {
+    bool Function()? still,
+    CancelToken? cancel,
+    void Function()? onCommit,
+  }) async {
     final item = entry.item;
     final library = _ref.read(libraryProvider.notifier);
     final planning = _ref.read(planningProvider.notifier);
     final queue = _ref.read(downloadQueueProvider);
-    if (_ref.read(planningProvider).contains(item.id)) return false;
+    if (whyNotReplaceable(entry) case final reason?) {
+      throw DownloadPlanException(reason);
+    }
     final old = _download(entry.downloadId);
-    // A token of its own, so queueing does not restart a cancelled season.
-    final cancel = CancelToken();
+    // A token of its own, so queueing does not restart a cancelled season,
+    // and cancelling has no effect once the old download is going.
+    final queueing = CancelToken();
+    var committed = false, paused = false;
+    unawaited(
+      cancel?.whenCancel.then((error) {
+        if (!committed) queueing.cancel(error.error);
+      }),
+    );
     planning.start(item.id);
     try {
-      await library.removeEntries([entry], unfinished: true);
-      // It finished or started playing meanwhile: it stays, and must not be
-      // deleted later with nothing replacing it.
-      if (library.entry(item.id) != null) {
-        library.keep(item.id);
-        return false;
-      }
       try {
         await _enqueue(
           item,
           candidate,
           origin: entry.origin,
           reason: entry.reason,
-          cancel: cancel,
+          cancel: queueing,
           existingMetadata: metadata,
+          paused: () => paused,
+          makeWay: () async {
+            // The queue would refuse it, after the old one was gone.
+            final reason = _batchCancelled(item)
+                ? 'Its season was cancelled meanwhile.'
+                : whyNotReplaceable(entry, planned: true);
+            if (reason != null || !(still?.call() ?? true)) {
+              throw DownloadPlanException(reason ?? 'It is downloading again.');
+            }
+            committed = true;
+            onCommit?.call();
+            paused = switch (library.stateOf(entry)) {
+              Downloading(status: OfflineProgress.paused) => true,
+              _ => false,
+            };
+            await library.removeEntries([entry], unfinished: true);
+            // It finished or started playing as it went: it stays, and must
+            // not be deleted later with nothing replacing it.
+            if (library.entry(item.id) != null) {
+              library.keep(item.id);
+              throw const DownloadPlanException(
+                'It finished or started playing meanwhile, so it stays.',
+              );
+            }
+          },
         );
       } on Object catch (error) {
-        if (library.entry(item.id) != null) rethrow;
+        if (library.entry(item.id) != null || _batchCancelled(item)) rethrow;
+        if (!committed) rethrow;
         _log.warning('Could not replace $item; restoring its torrent', error);
         await _enqueue(
           item,
@@ -145,26 +205,26 @@ extension ReplaceStalledDownload on DownloadPlanner {
           ),
           origin: entry.origin,
           reason: entry.reason,
-          cancel: cancel,
+          cancel: CancelToken(),
           existingMetadata: old?.job.torrentData,
           fileIndex: entry.fileIndex,
+          paused: () => paused,
           // It had its room before; refusing now would lose the download.
           checkDisk: false,
         );
-        return false;
+        rethrow;
       } finally {
         // Back where it stood, rather than behind everything queued since.
         final now = library.entry(item.id);
         final place = queue.items.indexWhere((d) => d.id == entry.downloadId);
-        if (now != null && place >= 0) {
+        if (now != null && now.downloadId != entry.downloadId && place >= 0) {
           await queue.reorder(now.downloadId, place);
         }
       }
       _log.info(
-        'Replaced stalled ${entry.release.name} with '
-        '${candidate.release.name} for $item',
+        'Replaced ${entry.release.name} with ${candidate.release.name} '
+        'for $item',
       );
-      return true;
     } finally {
       planning.end(item.id);
     }

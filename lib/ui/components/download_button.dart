@@ -5,6 +5,7 @@ import '../../library/download_place.dart';
 import '../../library/models.dart';
 import '../../library/notifier.dart';
 import '../../library/pending_downloads.dart';
+import '../../library/torrent_changes.dart';
 import '../../player/models.dart';
 import '../../sync/elsewhere.dart';
 import '../pages/downloads/downloads_tabs.dart';
@@ -72,6 +73,7 @@ class DownloadButton extends ConsumerWidget {
       state,
       removal: removal,
       pending: asked,
+      change: ref.watch(torrentChangesProvider.select((all) => all[item.id])),
     );
     Widget trigger(VoidCallback? onTap) => DownloadFace(
       glyph: look.glyph,
@@ -90,6 +92,7 @@ class DownloadButton extends ConsumerWidget {
         () => ref.retryDownload(context, entry),
       ),
       _ when !menu => trigger(() => ref.showDownloads(DownloadedItem(item.id))),
+      _ when actions.isEmpty => trigger(null),
       _ => ActionMenu(
         actions: actions,
         builder: (context, menu) =>

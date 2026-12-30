@@ -26,7 +26,9 @@ import '../torrents/models.dart';
 import '../player/torrent_lookup.dart';
 import '../torrents/resolution_models.dart';
 import '../torrents/providers.dart';
+import '../sync/served_files.dart';
 import 'budget.dart';
+import 'file_use.dart';
 import 'layout.dart';
 import 'models.dart';
 import 'notifier.dart';
@@ -34,6 +36,7 @@ import 'planning_cancel.dart';
 
 part 'planner_enqueue.dart';
 part 'planner_retry.dart';
+part 'planner_probe.dart';
 part 'planner_replace.dart';
 
 final _log = Logger('sentorr.library.planner');

@@ -6,12 +6,15 @@ import '../../../downloads/models.dart';
 import '../../../downloads/rules.dart';
 import '../../../library/models.dart';
 import '../../../library/notifier.dart';
+import '../../../library/torrent_changes.dart';
 import '../../../settings/notifier.dart';
 import '../../../shared/errors/error_reports.dart';
 import '../../../smart_downloads/controller.dart';
 import '../../../sync/elsewhere.dart';
 import '../../components/buttons.dart';
 import '../../components/confirm_dialog.dart';
+import '../../components/download_menu.dart';
+import '../../components/menu.dart';
 import '../../components/progress_track.dart';
 import '../../shared/download_actions.dart';
 import '../../shared/theme/theme.dart';
@@ -47,6 +50,9 @@ class DownloadRow extends ConsumerWidget {
       pendingRemovalsProvider.select((all) => all[entry.id]),
     );
     final leaving = removal != null && removal.entry.sameFile(entry);
+    final change = ref.watch(
+      torrentChangesProvider.select((all) => all[entry.id]),
+    );
     final hash = download?.infoHash;
     final facts = transferFacts(
       entry,
@@ -68,6 +74,14 @@ class DownloadRow extends ConsumerWidget {
                   : 'Deleted once done: ${removal.waitsFor}',
               RowTone.neutral,
             )
+          : change != null
+          ? (
+              Icons.swap_horiz_rounded,
+              change.cancel == null
+                  ? 'Changing torrent'
+                  : 'Trying another torrent',
+              RowTone.info,
+            )
           : rowStatus(state, download),
       facts: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -79,7 +93,7 @@ class DownloadRow extends ConsumerWidget {
           ],
         ],
       ),
-      note: _note,
+      note: change == null ? _note : 'To ${change.torrent.name}',
       onTap: () => ref.playDownload(entry),
       actions: leaving
           ? [
@@ -88,6 +102,15 @@ class DownloadRow extends ConsumerWidget {
                   icon: Icons.undo_rounded,
                   tooltip: "Don't delete",
                   onPressed: () => ref.undoDelete(entry),
+                ),
+            ]
+          : change != null
+          ? [
+              if (change.cancel case final cancel?)
+                SIconButton(
+                  icon: Icons.undo_rounded,
+                  tooltip: 'Keep current torrent',
+                  onPressed: cancel,
                 ),
             ]
           : entry.origin == LibraryOrigin.smart
@@ -139,8 +162,21 @@ class DownloadRow extends ConsumerWidget {
     onPressed: () => ref.keepDownload(entry),
   );
 
+  /// On a phone a transfer's lesser actions fold into a menu, so its name
+  /// and status keep their room.
+  bool get _folds => switch (state) {
+    Downloading(:final status) => compact && status != OfflineProgress.copying,
+    _ => false,
+  };
+
+  Widget _changeTorrent(BuildContext context, WidgetRef ref) => SIconButton(
+    icon: Icons.swap_horiz_rounded,
+    tooltip: 'Change torrent',
+    onPressed: () => ref.changeTorrent(context, entry),
+  );
+
   List<Widget> _actions(BuildContext context, WidgetRef ref) => [
-    if (entry.automatic && state is! DownloadFailed) _keep(ref),
+    if (entry.automatic && state is! DownloadFailed && !_folds) _keep(ref),
     ...switch (state) {
       Downloading(status: OfflineProgress.copying) => [
         SIconButton(
@@ -162,11 +198,24 @@ class DownloadRow extends ConsumerWidget {
             tooltip: 'Pause download',
             onPressed: () => ref.pauseDownload(entry),
           ),
-        SIconButton(
-          icon: Icons.close_rounded,
-          tooltip: 'Cancel download',
-          onPressed: () => ref.cancelDownload(context, entry),
-        ),
+        if (_folds)
+          ActionMenu(
+            title: itemLabel(entry.item),
+            actions: downloadMenu(context, ref, state),
+            builder: (context, menu) => SIconButton(
+              icon: Icons.more_vert_rounded,
+              tooltip: 'More actions',
+              onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+            ),
+          )
+        else ...[
+          _changeTorrent(context, ref),
+          SIconButton(
+            icon: Icons.close_rounded,
+            tooltip: 'Cancel download',
+            onPressed: () => ref.cancelDownload(context, entry),
+          ),
+        ],
       ],
       Downloaded() => [
         if (download case final d? when sharing(d))
@@ -191,7 +240,7 @@ class DownloadRow extends ConsumerWidget {
           onPressed: () => ref.deleteDownload(context, entry),
         ),
       ],
-      DownloadFailed(:final resumable, :final partialBytes) => [
+      DownloadFailed(:final resumable) => [
         if (ref.watch(elsewhereOfProvider(entry.id)) case final held?
             when held.finished)
           SIconButton(
@@ -204,13 +253,7 @@ class DownloadRow extends ConsumerWidget {
           tooltip: 'Try again',
           onPressed: () => ref.retryDownload(context, entry),
         ),
-        if (resumable)
-          SIconButton(
-            icon: Icons.manage_search_rounded,
-            tooltip: 'Choose another torrent',
-            onPressed: () =>
-                ref.replaceDownload(context, entry, partialBytes: partialBytes),
-          ),
+        if (resumable) _changeTorrent(context, ref),
         SIconButton(
           icon: Icons.close_rounded,
           tooltip: 'Remove',

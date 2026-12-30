@@ -38,7 +38,11 @@ returns a job to its queue position. `reorder(id, newIndex)` uses the final
 zero-based position. `cancel` preserves files unless `deleteFiles: true`.
 Completion and failure release slots and holds. Failed jobs retry with
 `resume`, going on from what arrived; choosing another torrent instead deletes
-it only as the replacement is queued. A download that receives nothing for five
+it only as the replacement is queued. "Change torrent" (`torrentChangesProvider`)
+moves an unfinished or failed download to one the viewer picks: the old torrent
+carries on until the new one sends data, then its partial file goes and the new
+one takes its place, still paused if it was. A file being streamed is refused.
+A download that receives nothing for five
 minutes keeps running without holding its slot, and `DownloadItem.detail` says
 why one waits or what it is doing. `stopSharing` ends one finished download's
 seeding, keeping its file. `clearHistory` removes terminal records, preserving files. Seeding

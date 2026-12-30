@@ -10,11 +10,14 @@ import '../../library/download_review.dart';
 import '../../library/models.dart';
 import '../../library/notifier.dart';
 import '../../library/pending_downloads.dart';
+import '../../library/planner.dart';
 import '../../library/season_download.dart';
+import '../../library/torrent_changes.dart';
 import '../../smart_downloads/controller.dart';
 import '../../sync/copies.dart';
 import '../../titles/episodes.dart';
 import '../components/confirm_dialog.dart';
+import '../pages/downloads/change_torrent_dialog.dart';
 import 'download_actions.dart';
 import 'download_removal.dart';
 import 'title_format.dart';
@@ -106,27 +109,24 @@ extension DownloadManagement on WidgetRef {
     });
   }
 
-  /// Finds another torrent for failed [entry]. What arrived stays until
-  /// its replacement is about to download.
-  Future<void> replaceDownload(
-    BuildContext context,
-    LibraryEntry entry, {
-    int partialBytes = 0,
-  }) async {
-    if (partialBytes > 0 &&
-        !await confirm(
-          context,
-          title: 'Choose another torrent?',
-          message:
-              'The ${sizeLabel(partialBytes)} already downloaded of '
-              '${itemLabel(entry.item)} is deleted once another torrent is '
-              'chosen. Try again goes on from it instead.',
-          confirmLabel: 'Choose torrent',
-          destructive: false,
-        )) {
-      return;
-    }
-    if (context.mounted) await download(context, entry.item);
+  /// Lets the viewer pick another torrent for unfinished or failed [entry].
+  /// What arrived stays until the new one sends data; a file being streamed
+  /// is left alone, and they are told so.
+  Future<void> changeTorrent(BuildContext context, LibraryEntry entry) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    await reported(
+      "Couldn't change the torrent of ${itemLabel(entry.item)}",
+      () async {
+        if (container.read(changeRefusalProvider)(entry) case final reason?) {
+          throw DownloadPlanException(reason);
+        }
+        final torrent = await askForTorrent(context, entry);
+        if (torrent == null) return;
+        await container
+            .read(torrentChangesProvider.notifier)
+            .change(entry, torrent);
+      },
+    );
   }
 
   /// Ends sharing [entry]'s finished download; its file stays.

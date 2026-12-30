@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:libtorrent_dart/libtorrent_dart.dart';
 import 'package:path/path.dart' as p;
@@ -13,6 +14,7 @@ import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/library/notifier.dart';
 import 'package:sentorr/library/models.dart';
 import 'package:sentorr/library/planner.dart';
+import 'package:sentorr/library/torrent_changes.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/player/torrent_search.dart';
 import 'package:sentorr/settings/models.dart';
@@ -62,7 +64,11 @@ void main() {
   );
 
   /// A torrent of its own video, whose tracker knows a seeder when [seeded].
-  Future<TorrentRelease> release(String name, {required bool seeded}) async {
+  Future<TorrentRelease> release(
+    String name, {
+    required bool seeded,
+    int resolution = 1080,
+  }) async {
     final folder = await Directory('${root.path}/seed-$name').create();
     final file = await File('${folder.path}/Film.2019.1080p.$name.mkv')
         .writeAsBytes(
@@ -96,7 +102,7 @@ void main() {
       torrentUrls: [Uri.parse('$base/$name.torrent')],
       seeders: 50,
       sizeBytes: 1024 * 1024 + 9,
-      resolution: 1080,
+      resolution: resolution,
     );
   }
 
@@ -267,5 +273,134 @@ void main() {
     expect(container.read(pendingRemovalsProvider), isEmpty);
     await container.read(libraryProvider.notifier).removeDeferred();
     expect(before.sameFile(container.read(libraryProvider).single), isTrue);
+  }, timeout: const Timeout(Duration(seconds: 90)));
+
+  group("the viewer's pick", () {
+    late TorrentRelease dead, alive;
+    late DownloadPlanner planner;
+    late LibraryEntry before;
+    const probe = Duration(seconds: 8);
+
+    setUp(() async {
+      dead = await release('dead', seeded: false);
+      alive = await release('alive', seeded: true, resolution: 2160);
+      found = [];
+      planner = container.read(downloadPlannerProvider);
+      await planner.download(item, torrent: _candidate(dead));
+      before = container.read(libraryProvider).single;
+    });
+
+    void untouched() {
+      expect(before.sameFile(container.read(libraryProvider).single), isTrue);
+      expect(container.read(pendingRemovalsProvider), isEmpty);
+      expect(container.read(planningProvider), isEmpty);
+    }
+
+    test('of another quality takes over, paused if it was, in place', () async {
+      final queue = container.read(downloadQueueProvider);
+      final other = PlaybackItem(
+        title: ImdbTitle(id: 'tt2', title: 'Other'),
+      );
+      await planner.download(
+        other,
+        torrent: _candidate(await release('other', seeded: false)),
+      );
+      await queue.pause(before.downloadId);
+      var committed = false;
+      await planner.changeTorrent(
+        before,
+        _candidate(alive),
+        cancel: CancelToken(),
+        onCommit: () => committed = true,
+        probe: probe,
+      );
+      expect(committed, isTrue);
+      final after = container.read(libraryProvider.notifier).entry(item.id)!;
+      expect(after.release.infoHash, alive.infoHash);
+      expect(after.origin, before.origin);
+      expect(queue.items.first.id, after.downloadId);
+      expect(queue.items.first.status, DownloadStatus.paused);
+      await queue.resume(after.downloadId);
+      await _until(
+        () => container.read(offlineStateProvider(item.id)) is Downloaded,
+      );
+    });
+
+    test('that sends nothing leaves the download as it was', () async {
+      final silent = await release('silent', seeded: false);
+      await expectLater(
+        planner.changeTorrent(
+          before,
+          _candidate(silent),
+          cancel: CancelToken(),
+          probe: const Duration(seconds: 2),
+        ),
+        throwsA(isA<DownloadPlanException>()),
+      );
+      untouched();
+      await _until(() => engine.torrents.length == 1);
+    });
+
+    test('is refused while the file is streamed, deleting nothing', () async {
+      final cancel = CancelToken();
+      Future<void> change() => planner.changeTorrent(
+        before,
+        _candidate(alive),
+        cancel: cancel,
+        probe: probe,
+      );
+      final streamed = throwsA(
+        isA<DownloadPlanException>().having(
+          (e) => e.message,
+          'message',
+          contains('streaming it'),
+        ),
+      );
+      await ServedFiles.shared.during(before.path, () async {
+        await expectLater(change(), streamed);
+      });
+      // Streamed only once the new torrent is being tried.
+      final trying = change();
+      await ServedFiles.shared.during(
+        before.path,
+        () => expectLater(trying, streamed),
+      );
+      untouched();
+      await container.read(libraryProvider.notifier).removeDeferred();
+      untouched();
+    });
+
+    test('cancelled while it is tried changes nothing', () async {
+      final silent = await release('silent', seeded: false);
+      final cancel = CancelToken();
+      final change = planner.changeTorrent(
+        before,
+        _candidate(silent),
+        cancel: cancel,
+        probe: probe,
+      );
+      final stopped = expectLater(change, throwsA(isA<DioException>()));
+      await _until(() => engine.torrents.length == 2);
+      cancel.cancel();
+      await stopped;
+      untouched();
+      await _until(() => engine.torrents.length == 1);
+    });
+
+    test('is dropped when the download is removed meanwhile', () async {
+      final changes = container.read(torrentChangesProvider.notifier);
+      final silent = await release('silent', seeded: false);
+      final change = changes.change(before, _candidate(silent));
+      await expectLater(
+        changes.change(before, _candidate(alive)),
+        throwsA(isA<DownloadPlanException>()),
+      );
+      await _until(() => engine.torrents.length == 2);
+      await container.read(libraryProvider.notifier).remove(item.id);
+      await change;
+      expect(container.read(libraryProvider), isEmpty);
+      expect(container.read(torrentChangesProvider), isEmpty);
+      await _until(() => engine.torrents.isEmpty);
+    });
   }, timeout: const Timeout(Duration(seconds: 90)));
 }

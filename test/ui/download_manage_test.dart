@@ -15,13 +15,16 @@ import 'package:sentorr/library/models.dart';
 import 'package:sentorr/library/notifier.dart';
 import 'package:sentorr/library/pending_downloads.dart';
 import 'package:sentorr/library/planner.dart';
+import 'package:sentorr/library/torrent_changes.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/player/torrent_search.dart';
 import 'package:sentorr/settings/models.dart';
+import 'package:sentorr/shared/errors/error_reports.dart';
 import 'package:sentorr/shared/persistence/json_file_store.dart';
 import 'package:sentorr/sync/served_files.dart';
 import 'package:sentorr/ui/components/group_download_button.dart';
 import 'package:sentorr/ui/pages/downloads/download_row.dart';
+import 'package:sentorr/ui/components/buttons.dart';
 import 'package:sentorr/ui/pages/downloads/downloads_page.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
 import 'package:sentorr/ui/shared/title_route.dart';
@@ -46,8 +49,15 @@ void main() {
   late FakeQueue queue;
   late StreamController<List<DownloadItem>> published;
   late ProviderContainer container;
+  String? refusal;
+  late List<String> changed;
+  late Completer<void> changing;
+  void Function()? commit;
 
   setUp(() {
+    refusal = null;
+    changed = [];
+    changing = Completer();
     root = Directory.systemTemp.createTempSync('sentorr-manage-');
     queue = FakeQueue(root);
     published = StreamController.broadcast();
@@ -100,8 +110,9 @@ void main() {
     List<LibraryEntry> library,
     List<DownloadItem> downloads, {
     Map<String, String> places = const {},
+    Size size = const Size(1280, 900),
   }) async {
-    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     queue.held = downloads;
@@ -115,8 +126,29 @@ void main() {
         ...libraryOverrides(library),
         collectionPlaces(places),
         imdbRepositoryProvider.overrideWithValue(FakeImdbRepository()),
-        torrentSearchProvider.overrideWithValue(FakeSearch().call),
+        torrentSearchProvider.overrideWithValue(
+          FakeSearch(
+            fallback: [
+              fakeRelease(1),
+              fakeRelease(7, name: 'Another 2160p'),
+            ],
+          ).call,
+        ),
         downloadPlannerProvider.overrideWithValue(FakePlanner()),
+        changeRefusalProvider.overrideWithValue((_) => refusal),
+        changeTorrentProvider.overrideWithValue((
+          entry,
+          torrent, {
+          required cancel,
+          onCommit,
+        }) async {
+          changed.add(torrent.release.infoHash);
+          commit = onCommit;
+          await Future.any([
+            changing.future,
+            cancel.whenCancel.then((error) => throw error),
+          ]);
+        }),
         downloadsProvider.overrideWith((ref) async* {
           yield queue.items;
           yield* published.stream;
@@ -676,6 +708,86 @@ void main() {
       );
       expect(container.read(libraryProvider).single.id, first.id);
       expect(File(first.path).existsSync(), isTrue);
+    });
+  });
+
+  group('changing torrent', () {
+    Future<void> pick(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Change torrent'));
+      await tester.pumpAndSettle();
+      final use = find.widgetWithText(SButton, 'Use this torrent');
+      expect(find.text('Current torrent'), findsOneWidget);
+      expect(find.textContaining('already downloaded is deleted'), findsOne);
+      // The one it is on can't be chosen.
+      await tester.tap(find.text(fakeRelease(1).name));
+      await tester.pumpAndSettle();
+      expect(tester.widget<SButton>(use).onPressed, isNull);
+      await tester.tap(find.text('Another 2160p'));
+      await tester.pumpAndSettle();
+      await tester.tap(use);
+      await tester.pumpAndSettle();
+    }
+
+    for (final status in [DownloadStatus.paused, DownloadStatus.failed]) {
+      testWidgets('a ${status.name} download shows it and can keep its own', (
+        tester,
+      ) async {
+        await pump(tester, [entry(1)], [download(1, status)]);
+        await pick(tester);
+        expect(changed, [fakeRelease(7).infoHash]);
+        expect(find.text('Trying another torrent'), findsOneWidget);
+        expect(find.byTooltip('Change torrent'), findsNothing);
+        await tester.tap(find.byTooltip('Keep current torrent'));
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Change torrent'), findsOneWidget);
+        expect(container.read(libraryProvider), hasLength(1));
+      });
+    }
+
+    testWidgets('can no longer be stopped once the old one goes', (
+      tester,
+    ) async {
+      // Made in the test's own zone, so it completes between its frames.
+      changing = Completer();
+      await pump(tester, [entry(1)], [download(1, DownloadStatus.downloading)]);
+      await pick(tester);
+      commit!();
+      await tester.pumpAndSettle();
+      expect(find.text('Changing torrent'), findsOneWidget);
+      expect(find.byTooltip('Keep current torrent'), findsNothing);
+      changing.complete();
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Change torrent'), findsOneWidget);
+    });
+
+    testWidgets('on a phone it is under More actions', (tester) async {
+      await pump(
+        tester,
+        [entry(1)],
+        [download(1, DownloadStatus.downloading)],
+        size: const Size(390, 844),
+      );
+      expect(find.byTooltip('Change torrent'), findsNothing);
+      await tester.tap(find.byTooltip('More actions'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cancel download'), findsOneWidget);
+      await tester.tap(find.text('Change torrent'));
+      await tester.pumpAndSettle();
+      expect(find.text('Use this torrent'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('one being streamed says so instead of asking', (tester) async {
+      final reports = <ErrorReport>[];
+      final listening = ErrorReports.stream.listen(reports.add);
+      addTearDown(listening.cancel);
+      refusal = 'It is being streamed. Stop watching it first.';
+      await pump(tester, [entry(1)], [download(1, DownloadStatus.downloading)]);
+      await tester.tap(find.byTooltip('Change torrent'));
+      await tester.pumpAndSettle();
+      expect(find.text('Use this torrent'), findsNothing);
+      expect(reports.map((r) => r.message), contains(refusal));
+      expect(changed, isEmpty);
     });
   });
 }

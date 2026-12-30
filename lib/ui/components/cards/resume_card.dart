@@ -18,6 +18,7 @@ class ResumeCard extends StatelessWidget {
     required this.artwork,
     required this.progress,
     this.nextEpisode = false,
+    this.nextLabel = 'Next episode',
     this.position,
     this.runtime,
     this.chip,
@@ -39,6 +40,9 @@ class ResumeCard extends StatelessWidget {
   /// An unstarted episode following one the viewer finished: the bar
   /// offers to start it instead of resuming.
   final bool nextEpisode;
+
+  /// What the bar calls it then, e.g. `Next movie`.
+  final String nextLabel;
 
   /// Where the viewer stopped and the file's length, as the player shows.
   final Duration? position, runtime;
@@ -77,7 +81,7 @@ class ResumeCard extends StatelessWidget {
         onTap: onTap,
         excludeChildSemantics: titleLink == null && metaLink == null,
         semanticLabel: [
-          nextEpisode ? 'Play next episode of $title' : 'Resume $title',
+          nextEpisode ? '$nextLabel: play $title' : 'Resume $title',
           if (!nextEpisode && left != null) '${clockLabel(left)} left',
         ].join(', '),
         builder: (context, s) => Column(
@@ -113,6 +117,7 @@ class ResumeCard extends StatelessWidget {
                     bottom: Space.s8,
                     child: _PlayerBar(
                       started: !nextEpisode,
+                      nextLabel: nextLabel,
                       progress: progress,
                       position: position,
                       runtime: runtime,
@@ -137,6 +142,7 @@ class ResumeCard extends StatelessWidget {
 class _PlayerBar extends StatelessWidget {
   const _PlayerBar({
     required this.started,
+    required this.nextLabel,
     required this.progress,
     required this.position,
     required this.runtime,
@@ -146,6 +152,7 @@ class _PlayerBar extends StatelessWidget {
 
   /// False for a fresh episode: no position, clock or remaining time.
   final bool started;
+  final String nextLabel;
   final double progress;
   final Duration? position, runtime, left;
   final bool active;
@@ -178,7 +185,7 @@ class _PlayerBar extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    started ? 'Resume' : 'Next episode',
+                    started ? 'Resume' : nextLabel,
                     style: type.label.copyWith(
                       color: OverlayColors.foreground,
                       fontWeight: FontWeight.w600,

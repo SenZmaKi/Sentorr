@@ -3,8 +3,11 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
+import '../collections/models.dart';
+import '../collections/providers.dart';
 import '../downloads/manager.dart';
 import '../downloads/models.dart';
+import '../imdb/models.dart';
 import '../player/models.dart';
 import '../player/queue_builder.dart';
 import '../player/stream/offline_source.dart';
@@ -87,9 +90,10 @@ OfflineSource? offlineSourceFor(Ref ref, PlaybackItem item) {
 }
 
 /// The episodes of [request]'s series that are downloaded, in air order, on
-/// the requested episode or the requested season's first: the queue to
-/// play when the episode list cannot be fetched, e.g. offline. Null for a
-/// movie, or when nothing of the series is downloaded.
+/// the requested episode or the requested season's first; for a movie, it
+/// among the downloaded films of its collection. The queue to play when
+/// the full one cannot be fetched, e.g. offline. Null when nothing more is
+/// downloaded.
 PlayQueue? downloadedQueue(Ref ref, PlayRequest request) {
   switch (request) {
     case PlayEpisode(:final series, :final episode, :final season):
@@ -118,8 +122,15 @@ PlayQueue? downloadedQueue(Ref ref, PlayRequest request) {
         index: start < 0 ? 0 : start,
         kind: QueueKind.episodes,
       );
-    case PlayTitle():
-      return null;
+    case PlayTitle(:final title):
+      final collection = _downloadedCollection(ref, title);
+      if (collection == null) return null;
+      return PlayQueue(
+        items: [for (final t in collection.titles) PlaybackItem(title: t)],
+        index: collection.titles.indexWhere((t) => t.id == title.id),
+        kind: QueueKind.collection,
+        collection: collection,
+      );
   }
 }
 
@@ -136,17 +147,42 @@ PlayQueue? withDownloadedAfter(Ref ref, PlayQueue queue) {
   return more.isEmpty ? null : queue.extended(more);
 }
 
-List<PlaybackItem> _downloadedEpisodes(Ref ref, String seriesId) {
+/// [movie] and the downloaded films of its collection; null when there are
+/// no others.
+MovieCollection? _downloadedCollection(Ref ref, ImdbTitle movie) {
+  final places = ref.read(collectionsProvider)?.places ?? const {};
+  final place = places[movie.id];
+  if (place == null) return null;
+  final others = _downloaded(
+    ref,
+    (item) => item.id != movie.id && places[item.id]?.id == place.id,
+  );
+  if (others.isEmpty) return null;
+  final titles = [movie, for (final item in others) item.title]
+    ..sort((a, b) => CollectionPlace.compare(places[a.id]!, places[b.id]!));
+  return MovieCollection(
+    id: place.id,
+    name: place.name,
+    titles: titles,
+    released: {for (final t in titles) t.id},
+  );
+}
+
+List<PlaybackItem> _downloadedEpisodes(Ref ref, String seriesId) =>
+    _downloaded(ref, (item) => item.series?.id == seriesId)..sort(_airOrder);
+
+/// Finished downloads that [wanted] accepts.
+List<PlaybackItem> _downloaded(Ref ref, bool Function(PlaybackItem) wanted) {
   final downloads = {
     for (final d in ref.read(downloadsProvider).value ?? <DownloadItem>[])
       d.id: d,
   };
   return [
     for (final e in ref.read(libraryProvider))
-      if (e.item.series?.id == seriesId &&
+      if (wanted(e.item) &&
           offlineStateOf(e, downloads[e.downloadId]) is Downloaded)
         e.item,
-  ]..sort(_airOrder);
+  ];
 }
 
 int _airOrder(PlaybackItem a, PlaybackItem b) {

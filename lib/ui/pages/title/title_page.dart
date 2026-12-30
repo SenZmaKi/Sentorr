@@ -3,6 +3,7 @@ import '../../components/pick_up_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../collections/providers.dart';
 import '../../../imdb/models.dart';
 import '../../../imdb/providers.dart';
 import '../../../player/models.dart';
@@ -18,6 +19,7 @@ import '../../shared/theme/theme.dart';
 import '../../shared/title_route.dart';
 import '../../shared/play_route.dart';
 import 'cast_column.dart';
+import 'title_collection.dart';
 import 'title_episodes.dart';
 import 'title_episodes_loading.dart';
 import 'title_hero.dart';
@@ -25,7 +27,7 @@ import 'title_shelves.dart';
 import '../../shared/layout/adaptive.dart';
 
 /// Everything about one title: a hero carrying its details, cast, episodes
-/// for series, related titles and reviews. Opens over the current
+/// for series, the rest of a movie's collection, related titles and reviews. Opens over the current
 /// destination; Back, from the system or the shell's [BackGesture], and
 /// the hero's Back button return to it.
 class TitlePage extends ConsumerStatefulWidget {
@@ -88,6 +90,9 @@ class _TitlePageState extends ConsumerState<TitlePage> {
     final details = ref.watch(titleDetailsProvider(_title.id));
     final online = ref.watch(onlineProvider);
     final d = details.value;
+    final collection = _title.canHaveEpisodes == true
+        ? null
+        : ref.watch(movieCollectionProvider(_title.id)).value;
     final loading = d == null && details.isLoading;
     final seasons = [...?d?.seasons.where((n) => n >= 0)]..sort();
     final pickUp = ref.watch(pickUpProvider(_title.id));
@@ -189,6 +194,10 @@ class _TitlePageState extends ConsumerState<TitlePage> {
                           ],
                         )
                       : episodes,
+                ),
+              if (collection != null)
+                padded(
+                  TitleCollection(titleId: _title.id, collection: collection),
                 ),
               if (loading)
                 RecommendationsShelf(titles: null, layout: shelves)

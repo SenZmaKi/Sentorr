@@ -1,8 +1,12 @@
 import 'package:dio/dio.dart';
+import 'package:logging/logging.dart';
 
+import '../collections/models.dart';
 import '../imdb/models.dart';
 import '../imdb/repository.dart';
 import 'models.dart';
+
+final _log = Logger('sentorr.player.queue');
 
 /// What the viewer asked to play.
 sealed class PlayRequest {
@@ -35,10 +39,14 @@ class PlayEpisode extends PlayRequest {
   ImdbTitle get subject => episode.title;
 }
 
-/// Turns a request into a queue: a season of episodes, or a movie followed by
-/// recommendations, the way a viewer would keep watching.
+/// Turns a request into a queue: a season of episodes, or a movie within
+/// its collection and then recommendations, the way a viewer would keep
+/// watching.
 class QueueBuilder {
-  QueueBuilder(this._imdb, this._details);
+  QueueBuilder(this._imdb, this._details, {this.collection});
+
+  /// How long the queue waits to learn a movie's collection.
+  static const _collectionWait = Duration(seconds: 10);
 
   static const _maxEpisodes = 100;
 
@@ -48,6 +56,9 @@ class QueueBuilder {
 
   final ImdbRepository _imdb;
   final Future<ImdbTitleDetails> Function(String id) _details;
+
+  /// The collection a movie belongs to; null where none are known.
+  final Future<MovieCollection?> Function(String id)? collection;
 
   /// A queue that can start playing before anything is fetched, or null when
   /// the first item is not yet known (a series' first episode).
@@ -77,14 +88,25 @@ class QueueBuilder {
             seasons.firstWhere((s) => s > 0, orElse: () => seasons[0]);
         return _season(title, first, seasons, cancel, startAt: null);
       case PlayTitle(:final title):
+        // Both at once; the collection never fails, only goes missing.
+        final collecting = _collection(title.id);
         final details = await _details(title.id);
-        final next = details.recommendations.items
-            .where((t) => t.canHaveEpisodes != true && t.id != title.id)
+        final collection = await collecting;
+        final films = [
+          for (final t in collection?.titles ?? [details.title])
+            if (t.id == title.id || collection!.released.contains(t.id)) t,
+        ];
+        final queued = {for (final t in films) t.id};
+        final more = details.recommendations.items
+            .where((t) => t.canHaveEpisodes != true && !queued.contains(t.id))
             .take(_maxRecommendations);
         return PlayQueue(
-          items: [_movie(details.title), for (final t in next) _movie(t)],
-          index: 0,
-          kind: QueueKind.recommendations,
+          items: [for (final t in films.followedBy(more)) _movie(t)],
+          index: films.indexWhere((t) => t.id == title.id),
+          kind: collection == null
+              ? QueueKind.recommendations
+              : QueueKind.collection,
+          collection: collection,
         );
       case PlayEpisode(:final series, :final episode, :final season):
         final number = episode.seasonNumber ?? season ?? 1;
@@ -96,6 +118,17 @@ class QueueBuilder {
           cancel,
           startAt: _episode(series, episode, number),
         );
+    }
+  }
+
+  /// [id]'s collection, or null when it has none or is not known in time:
+  /// the queue then carries on with recommendations alone.
+  Future<MovieCollection?> _collection(String id) async {
+    try {
+      return await collection?.call(id).timeout(_collectionWait);
+    } catch (error) {
+      _log.info('Queueing $id without its collection: $error');
+      return null;
     }
   }
 

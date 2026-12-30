@@ -6,6 +6,7 @@ import '../../components/player_control.dart';
 import 'bar_fit.dart';
 import 'player_actions.dart';
 import 'player_ui.dart';
+import 'queue_list.dart';
 
 /// The bar's overflow: the [controls] it had no room for, as a menu (a
 /// bottom sheet on a touch phone), so every action stays reachable.
@@ -59,7 +60,7 @@ class BarMore extends StatelessWidget {
       onPressed: () => ui.toggle(PlayerPanel.settings),
     ),
     BarControl.episodes => MenuAction(
-      queue?.kind == QueueKind.episodes ? 'Episodes' : 'Up next',
+      queueLabel(queue?.kind),
       icon: Icons.video_library_outlined,
       onPressed: () => ui.toggle(PlayerPanel.queue),
     ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../collections/next.dart';
 import '../../../home/catalog_rows.dart';
 import '../../../home/downloaded.dart';
 import '../../../home/more_like.dart';
@@ -90,6 +91,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
     ref
       ..invalidate(continueWatchingProvider)
+      ..invalidate(nextInCollectionsProvider)
       ..invalidate(moreLikeProvider)
       ..invalidate(seriesUpdatesProvider);
   }

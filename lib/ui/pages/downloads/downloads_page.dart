@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../collections/providers.dart';
 import '../../../downloads/manager.dart';
 import '../../../downloads/models.dart';
 import '../../../following/auto_downloads.dart';
@@ -92,6 +93,12 @@ class DownloadsPage extends ConsumerWidget {
       for (final v in views)
         if (v.state is Downloaded && v.entry.origin != LibraryOrigin.smart) v,
     ];
+    // Counted over both tabs, so a movie stays in its collection as the
+    // others finish.
+    final collections = downloadCollections([
+      ...ongoing,
+      ...complete,
+    ], ref.watch(collectionPlacesProvider));
     final showSmart =
         smart.isNotEmpty ||
         ref.watch(settingsProvider.select((s) => s.smart.enabled));
@@ -160,6 +167,7 @@ class DownloadsPage extends ConsumerWidget {
             switch (tab) {
               DownloadsTab.ongoing => OngoingTab(
                 views: ongoing,
+                collections: collections,
                 planning: planning,
                 seasons: seasons,
                 elsewhere: held(finished: false),
@@ -167,6 +175,7 @@ class DownloadsPage extends ConsumerWidget {
               ),
               DownloadsTab.complete => CompleteTab(
                 views: complete,
+                collections: collections,
                 elsewhere: held(finished: true),
                 compact: compact,
               ),

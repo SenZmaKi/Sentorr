@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/app/services.dart';
+import 'package:sentorr/collections/models.dart';
+import 'package:sentorr/collections/providers.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:sentorr/watching/models.dart';
 import 'package:sentorr/player/models.dart';
@@ -22,7 +24,10 @@ import 'package:sentorr/library/planner.dart';
 import 'package:sentorr/player/torrent_search.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/ui/components/app_shell.dart';
+import 'package:sentorr/lists/models.dart';
+import 'package:sentorr/lists/notifier.dart';
 import 'package:sentorr/ui/components/cards/episode_row.dart';
+import 'package:sentorr/ui/components/download_button.dart';
 import 'package:sentorr/ui/components/cards/poster_card.dart';
 import 'package:sentorr/ui/components/cards/preview_card.dart';
 import 'package:sentorr/ui/components/cards/review_card.dart';
@@ -32,6 +37,7 @@ import 'package:sentorr/ui/pages/home/home_page.dart';
 import 'package:sentorr/ui/pages/search/search_page.dart';
 import 'package:sentorr/ui/pages/settings/settings_page.dart';
 import 'package:sentorr/ui/pages/person/person_page.dart';
+import 'package:sentorr/ui/pages/title/title_collection.dart';
 import 'package:sentorr/ui/pages/title/title_page.dart';
 import 'package:sentorr/ui/pages/title/episode_destination.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
@@ -163,6 +169,80 @@ final _posterArt = find
     .first;
 
 void main() {
+  for (final size in const [Size(390, 844), Size(1440, 1000)]) {
+    testWidgets('a movie shows its collection and downloads the released '
+        'ones at ${size.width} wide', (tester) async {
+      final planner = FakePlanner();
+      final titles = [fakeTitle(3), fakeTitle(1), fakeTitle(5)];
+      final container = await _pump(
+        tester,
+        size: size,
+        state: [
+          ...watchListsOverrides(),
+          ...followedSeriesOverrides(),
+          ...syncOverrides(),
+          ...libraryOverrides(),
+          ...watchHistoryOverrides(),
+          downloadPlannerProvider.overrideWithValue(planner),
+          torrentSearchProvider.overrideWithValue(FakeSearch().call),
+          downloadsProvider.overrideWith((ref) => Stream.value(const [])),
+          movieCollectionProvider('tt1').overrideWith(
+            (ref) async => MovieCollection(
+              id: 295,
+              name: 'Pirates Collection',
+              titles: titles,
+              released: {'tt3', 'tt1'},
+            ),
+          ),
+        ],
+      );
+      container.read(openRoutesProvider.notifier).open(fakeTitle(1));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Pirates Collection'),
+        200,
+        scrollable: _page,
+      );
+      await tester.pumpAndSettle();
+      final shelf = find.byType(TitleCollection);
+      Finder inShelf(Finder f) => find.descendant(of: shelf, matching: f);
+      expect(inShelf(find.textContaining('This movie')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Each movie is a row, numbered in release order; the last is not out.
+      expect(inShelf(find.byType(EpisodeRow)), findsNWidgets(3));
+      expect(inShelf(find.textContaining('Coming 2026')), findsOneWidget);
+      expect(inShelf(find.byType(DownloadButton)), findsNWidgets(2));
+
+      final lists = container.read(watchListsProvider.notifier);
+      await tester.tap(inShelf(find.byTooltip('Mark this collection watched')));
+      await tester.pumpAndSettle();
+      expect(lists.statusOf('tt3'), WatchStatus.completed);
+      expect(lists.statusOf('tt1'), WatchStatus.completed);
+      expect(lists.statusOf('tt5'), isNull);
+      expect(inShelf(find.textContaining('Watched')), findsNWidgets(2));
+      await tester.tap(inShelf(find.byTooltip('Plan to watch the rest')));
+      await tester.pumpAndSettle();
+      expect(lists.statusOf('tt5'), WatchStatus.planned);
+      await tester.tap(
+        inShelf(find.byTooltip('Mark this collection unwatched')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mark unwatched'));
+      await tester.pumpAndSettle();
+      expect(lists.statusOf('tt1'), isNull);
+      expect(lists.statusOf('tt5'), WatchStatus.planned);
+
+      await tester.tap(inShelf(find.byTooltip('Download this collection')));
+      for (var i = 0; i < 40 && planner.planned.length < 2; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      expect(planner.planned, ['tt3', 'tt1']);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets(
     'episode deep link selects its season, scrolls and pulses the row',
     (tester) async {

@@ -66,6 +66,31 @@ class ImdbRepository {
     return _parse(() => map.titlePage(data['topMeterTitles']).items);
   }
 
+  /// Summaries of [ids], in their order; those IMDb lacks or that cannot be
+  /// watched are left out.
+  Future<List<ImdbTitle>> getTitles(
+    List<String> ids, {
+    CancelToken? cancelToken,
+  }) async {
+    ids.forEach(_id);
+    final found = <String, ImdbTitle>{};
+    for (var start = 0; start < ids.length; start += 50) {
+      final data = await _client.query('SentorrTitles', titlesQuery, {
+        'ids': ids.skip(start).take(50).toList(),
+      }, cancelToken: cancelToken);
+      final titles = _parse(
+        () => [
+          for (final t in map.array(data['titles']))
+            if (map.object(t) case final json?) map.title(json),
+        ],
+      );
+      for (final t in titles) {
+        if (t.isWatchable) found[t.id] = t;
+      }
+    }
+    return [for (final id in ids) ?found[id]];
+  }
+
   Future<ImdbPage<ImdbTitle>> searchTitles(
     ImdbSearchFilters filters, {
     int limit = 20,

@@ -1,35 +1,48 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../collections/models.dart';
+import '../../../collections/providers.dart';
 import '../../../lists/models.dart';
 import '../../components/cards/card_parts.dart';
 import '../../components/cards/poster_card.dart';
 import '../../components/grid_cascade.dart';
 import '../../components/motion.dart';
+import 'collection_poster.dart';
 import 'list_poster.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_icons.dart';
 
-/// Poster grid of one list's [entries], or a note on how to fill it.
-class ListGrid extends ConsumerWidget {
+/// Poster grid of one list's [entries], or a note on how to fill it. Movies
+/// of one collection fold into a single poster that opens to show them.
+class ListGrid extends ConsumerStatefulWidget {
   const ListGrid({super.key, required this.status, required this.entries});
 
   final WatchStatus status;
   final List<ListEntry> entries;
 
+  @override
+  ConsumerState<ListGrid> createState() => _ListGridState();
+}
+
+class _ListGridState extends ConsumerState<ListGrid> {
   // Matches the search grid so posters read the same size everywhere.
   static double _tileWidth(double width) =>
       LayoutSize(Size(width, 0))
           .pick(compact: 176.0, medium: 160.0, expanded: 176.0, large: 200.0);
   static const _gap = Space.s16;
 
+  /// Collections showing their movies, by id.
+  final _open = <int>{};
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (entries.isEmpty) return _Empty(status);
+  Widget build(BuildContext context) {
+    if (widget.entries.isEmpty) return _Empty(widget.status);
     final lines = CardLines(MediaQuery.textScalerOf(context));
     // Posters already in place stay put as the list changes around them.
     final cascade = GridCascade(RevealMemory.maybeOf(context) ?? {});
+    final tiles = _tiles(ref.watch(collectionPlacesProvider));
     return LayoutBuilder(
       builder: (context, box) {
         final width = box.maxWidth;
@@ -47,16 +60,56 @@ class ListGrid extends ConsumerWidget {
             mainAxisSpacing: Space.s24,
             mainAxisExtent: tile * 3 / 2 + PosterCard.textHeight(lines),
           ),
-          itemCount: entries.length,
+          itemCount: tiles.length,
           itemBuilder: (context, i) => cascade.tile(
-            key: (status, entries[i].title.id),
+            key: (widget.status, tiles[i].$1),
             index: i,
             columns: columns,
-            child: ListPoster(entry: entries[i]),
+            child: tiles[i].$2,
           ),
         );
       },
     );
+  }
+
+  /// Each tile and what tells it apart. A collection takes the place of its
+  /// first movie on the list, its movies following while it is open.
+  List<(Object, Widget)> _tiles(Map<String, CollectionPlace> places) {
+    final groups = groupByCollection(
+      widget.entries,
+      (e) => e.title.canHaveEpisodes == true ? null : e.id,
+      places,
+    ).groups;
+    final groupOf = {
+      for (final g in groups)
+        for (final e in g.items) e.id: g,
+    };
+    final placed = <int>{};
+    final tiles = <(Object, Widget)>[];
+    for (final e in widget.entries) {
+      final group = groupOf[e.id];
+      if (group == null) {
+        tiles.add((e.id, ListPoster(entry: e)));
+      } else if (placed.add(group.id)) {
+        final open = _open.contains(group.id);
+        tiles.add((
+          group.id,
+          CollectionPoster(
+            group: group,
+            open: open,
+            onToggle: () => setState(
+              () => open ? _open.remove(group.id) : _open.add(group.id),
+            ),
+          ),
+        ));
+        if (open) {
+          tiles.addAll([
+            for (final e in group.items) (e.id, ListPoster(entry: e)),
+          ]);
+        }
+      }
+    }
+    return tiles;
   }
 }
 

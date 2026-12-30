@@ -34,7 +34,9 @@ class OfflineSpotlight extends ConsumerWidget {
           facts: spotlightFacts(show, compact: context.screen.compact),
           genres: show.genres.take(3).toList(),
           synopsis: show.plot ?? '',
-          badge: count > 1 ? '$count episodes downloaded' : 'Downloaded',
+          badge: count > 1
+              ? '$count ${episode == null ? 'movies' : 'episodes'} downloaded'
+              : 'Downloaded',
           badgeIcon: Icons.download_done_rounded,
           artwork: FeaturedArtwork(
             titles: shows,

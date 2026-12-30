@@ -229,6 +229,25 @@ void main() {
     expect(c.read(planningProvider), isEmpty);
   });
 
+  test('cancelling movies stops those not queued yet', () async {
+    planner.gate = Completer<void>();
+    final c = container();
+    final reviews = c.read(downloadReviewsProvider.notifier);
+    final movies = [
+      for (final n in [31, 32]) PlaybackItem(title: fakeTitle(n)),
+    ];
+    final done = reviews.review(movies);
+    await settle();
+    expect(c.read(downloadReviewsProvider), isEmpty, reason: 'confirmed');
+    // Another request's downloads are none of its business.
+    reviews.cancelItems({'tt31'});
+    reviews.cancelItems({'tt31', 'tt32'});
+    planner.gate!.complete();
+    expect(await done, isEmpty);
+    await settle();
+    expect(planner.planned, isEmpty);
+  });
+
   test('a pack lacking an episode is not searched again', () async {
     final pack = fakeCandidate(fakeRelease(9, pack: true));
     planner.missing = {'tt912'};

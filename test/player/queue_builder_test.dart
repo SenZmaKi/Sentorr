@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sentorr/collections/models.dart';
 import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/player/queue_builder.dart';
 
@@ -54,6 +55,51 @@ void main() {
     );
     expect(queue.current.episode, 180);
     expect(queue.items[queue.index + 1].episode, 181);
+  });
+
+  group('a movie', () {
+    final titles = [for (var i = 1; i <= 8; i++) fakeTitle(i)];
+    final imdb = FakeImdbRepository(trending: titles);
+    final collection = MovieCollection(
+      id: 1,
+      name: 'Collection',
+      titles: [titles[1], titles[0], titles[5], titles[6]],
+      released: {'tt2', 'tt1', 'tt6'},
+    );
+    Future<List<String>> queued(
+      Future<MovieCollection?> Function(String id) collection,
+    ) async {
+      final queue = await QueueBuilder(
+        imdb,
+        (id) => imdb.getTitleDetails(id),
+        collection: collection,
+      ).resolve(PlayTitle(titles[0]), CancelToken());
+      expect(queue.current.id, 'tt1');
+      return [for (final i in queue.items) i.id];
+    }
+
+    test('plays within its collection, then what is like it', () async {
+      // Earlier films stay reachable, as earlier episodes do; tt7 is not
+      // out yet.
+      expect(await queued((_) async => collection), [
+        'tt2',
+        'tt1',
+        'tt6',
+        'tt3',
+        'tt4',
+        'tt5',
+      ]);
+    });
+
+    test('still queues recommendations when its collection fails', () async {
+      expect(await queued((_) async => throw StateError('down')), [
+        'tt1',
+        'tt2',
+        'tt3',
+        'tt4',
+        'tt5',
+      ]);
+    });
   });
 
   test('a long season from its start loads a bounded window', () async {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../collections/models.dart';
 import '../../../downloads/models.dart';
 import '../../../following/models.dart';
 import '../../../library/models.dart';
@@ -13,17 +14,46 @@ typedef DownloadView = ({
   OfflineState state,
 });
 
-/// [views] by season, each in episode order; a movie is its own group.
-List<List<DownloadView>> seasonGroups(List<DownloadView> views) {
+/// The collection each downloaded movie shares with another, by IMDb id.
+typedef DownloadCollections = Map<String, CollectionGroup<DownloadView>>;
+
+DownloadCollections downloadCollections(
+  Iterable<DownloadView> views,
+  Map<String, CollectionPlace> places,
+) => {
+  for (final group in groupByCollection(
+    views,
+    (v) => v.entry.item.isEpisode ? null : v.entry.id,
+    places,
+  ).groups)
+    for (final v in group.items) v.entry.id: group,
+};
+
+/// [views] by season, each in episode order, and by collection, in release
+/// order; any other movie is its own group.
+List<List<DownloadView>> seasonGroups(
+  List<DownloadView> views, [
+  DownloadCollections collections = const {},
+]) {
   final groups = <String, List<DownloadView>>{};
   for (final v in views) {
     final item = v.entry.item;
     final key = item.series == null
-        ? item.id
+        ? switch (collections[item.id]) {
+            final collection? => 'collection:${collection.id}',
+            null => item.id,
+          }
         : '${item.series!.id}:season:${item.season}';
     groups.putIfAbsent(key, () => []).add(v);
   }
   for (final group in groups.values) {
+    if (collections[group.first.entry.id] case final collection?) {
+      final order = [for (final v in collection.items) v.entry.id];
+      group.sort(
+        (a, b) => order.indexOf(a.entry.id) - order.indexOf(b.entry.id),
+      );
+      continue;
+    }
     group.sort(
       (a, b) =>
           (a.entry.item.episode ?? 0).compareTo(b.entry.item.episode ?? 0),
@@ -32,11 +62,19 @@ List<List<DownloadView>> seasonGroups(List<DownloadView> views) {
   return groups.values.toList();
 }
 
-/// Movies first, ungrouped; then each series, its episodes in order.
-List<(String?, List<DownloadView>)> seriesGroups(List<DownloadView> views) {
+/// Movies first, ungrouped; then each collection, then each series, its
+/// episodes in order.
+List<(String?, List<DownloadView>)> seriesGroups(
+  List<DownloadView> views, [
+  DownloadCollections collections = const {},
+]) {
   final movies = [
     for (final v in views)
-      if (!v.entry.item.isEpisode) v,
+      if (!v.entry.item.isEpisode && !collections.containsKey(v.entry.id)) v,
+  ];
+  final together = [
+    for (final v in views)
+      if (collections.containsKey(v.entry.id)) v,
   ];
   final series = <String, List<DownloadView>>{};
   for (final v in views) {
@@ -47,6 +85,8 @@ List<(String?, List<DownloadView>)> seriesGroups(List<DownloadView> views) {
   int episode(DownloadView v) => v.entry.item.episode ?? 0;
   return [
     if (movies.isNotEmpty) (null, movies),
+    for (final group in seasonGroups(together, collections))
+      (collections[group.first.entry.id]!.name, group),
     for (final MapEntry(:key, :value) in series.entries)
       (
         key,

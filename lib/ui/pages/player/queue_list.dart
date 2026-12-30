@@ -1,0 +1,158 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../collections/watched.dart';
+import '../../../imdb/models.dart';
+import '../../../library/models.dart';
+import '../../../library/notifier.dart';
+import '../../../player/models.dart';
+import '../../../sync/elsewhere.dart';
+import '../../components/cards/card_parts.dart';
+import '../../components/cards/episode_row.dart';
+import '../../components/download_button.dart';
+import '../../components/elsewhere_button.dart';
+import '../../components/title_artwork.dart';
+import '../../components/title_link.dart';
+import '../../shared/play_route.dart';
+import '../../shared/theme/theme.dart';
+import '../../shared/title_format.dart';
+import 'player_layout.dart';
+
+/// What the player calls its queue.
+String queueLabel(QueueKind? kind) => switch (kind) {
+  QueueKind.episodes => 'Episodes',
+  QueueKind.collection => 'Collection',
+  QueueKind.recommendations || null => 'Up next',
+};
+
+/// Whether [item] would play from a paired device's copy. Picking it then
+/// goes through the launch, which offers streaming instead, rather than
+/// jumping within the queue, which would play the copy without asking.
+bool onlyElsewhere(WidgetRef ref, PlaybackItem item) {
+  final here = ref.read(offlineStateProvider(item.id));
+  if (here is Downloaded || here is Downloading) return false;
+  return ref.read(elsewhereOfProvider(item.id))?.finished ?? false;
+}
+
+/// A movie's queue as rows: its collection numbered in release order, then
+/// what plays once that is done. The playing one is marked.
+class QueueList extends StatelessWidget {
+  const QueueList({
+    super.key,
+    required this.queue,
+    required this.currentKey,
+    required this.onJump,
+    this.onBrowse,
+  });
+
+  final PlayQueue queue;
+
+  /// Put on the playing row, for scrolling it into view.
+  final Key currentKey;
+  final ValueChanged<int> onJump;
+  final VoidCallback? onBrowse;
+
+  @override
+  Widget build(BuildContext context) {
+    final collection = {...?queue.collection?.titles.map((t) => t.id)};
+    // Films lead the queue, so the first other item starts the rest.
+    final rest = collection.isEmpty
+        ? -1
+        : queue.items.indexWhere((i) => !collection.contains(i.id));
+    return ListView(
+      children: [
+        for (final (i, item) in queue.items.indexed) ...[
+          if (i == rest)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Space.s12,
+                Space.s24,
+                Space.s12,
+                Space.s8,
+              ),
+              child: Text(
+                'After the collection',
+                style: context.type.label.copyWith(
+                  color: context.colors.foregroundSecondary,
+                ),
+              ),
+            )
+          else if (i > 0)
+            const Divider(),
+          _QueueRow(
+            item,
+            key: i == queue.index ? currentKey : null,
+            number: collection.contains(item.id) ? i + 1 : null,
+            current: i == queue.index,
+            onJump: () => onJump(i),
+            onBrowse: onBrowse,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _QueueRow extends ConsumerWidget {
+  const _QueueRow(
+    this.item, {
+    super.key,
+    required this.number,
+    required this.current,
+    required this.onJump,
+    this.onBrowse,
+  });
+
+  final PlaybackItem item;
+
+  /// Its place in the collection; null outside one.
+  final int? number;
+  final bool current;
+  final VoidCallback onJump;
+  final VoidCallback? onBrowse;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => EpisodeRow(
+    compact: true,
+    dense: context.playerLayout.handheld,
+    selected: current,
+    code: number == null ? null : '$number',
+    name: item.name,
+    nameLink: TitleLink(
+      title: item.series ?? item.title,
+      episode: item.isEpisode
+          ? ImdbEpisode(
+              title: item.title,
+              seasonNumber: item.season,
+              episodeNumber: item.episode,
+            )
+          : null,
+      season: item.season,
+      beforeOpen: onBrowse,
+      child: CardTitle(item.name, large: true),
+    ),
+    trailing: DownloadButton(item: item),
+    meta: [
+      if (number != null)
+        if (yearLabel(item.title) case final year?) MetaItem(year),
+      if (item.title.rating != null)
+        MetaItem(
+          item.title.rating!.toStringAsFixed(1),
+          icon: Icons.star_rounded,
+          technical: true,
+        ),
+      if (number == null && item.title.genres.isNotEmpty)
+        MetaItem(item.title.genres.take(2).join(', ')),
+      ?elsewhereFact(ref, item.id),
+      if (number != null && ref.watch(movieSeenProvider(item.id)))
+        const MetaItem('Watched', icon: Icons.check_rounded),
+    ],
+    plot: item.title.plot,
+    duration: item.runtime == null ? null : stampLabel(item.runtime!),
+    artwork: TitleBackdrop(title: item.title),
+    semanticLabel: current ? 'Now playing: ${item.name}' : 'Play ${item.name}',
+    onTap: current
+        ? null
+        : () => onlyElsewhere(ref, item) ? ref.playItem(item) : onJump(),
+  );
+}

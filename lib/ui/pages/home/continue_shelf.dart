@@ -7,6 +7,8 @@ import '../../../shared/net/online.dart';
 import '../../../following/notifier.dart';
 import '../../../titles/pick_up.dart';
 import '../../../imdb/models.dart';
+import '../../../lists/models.dart';
+import '../../../lists/notifier.dart';
 import '../../../watching/notifier.dart';
 import '../../components/buttons.dart';
 import '../../components/cards/card_parts.dart';
@@ -110,6 +112,11 @@ class ContinueWatchingShelf extends ConsumerWidget {
           meta: [
             if (entry.isEpisode)
               MetaItem(entry.title.title)
+            else if (row.collection case final collection?)
+              MetaItem(
+                'Next in $collection',
+                icon: Icons.video_library_outlined,
+              )
             else ...[
               MetaItem(kindLabel(show), icon: kindIcon(show)),
               if (show.genres.isNotEmpty)
@@ -121,6 +128,7 @@ class ContinueWatchingShelf extends ConsumerWidget {
               : kindLabel(show),
           chipIcon: kindIcon(show),
           nextEpisode: entry.position == Duration.zero,
+          nextLabel: entry.isEpisode ? 'Next episode' : 'Next movie',
           progress: entry.progress,
           position: entry.position,
           runtime: entry.duration,
@@ -138,6 +146,22 @@ class ContinueWatchingShelf extends ConsumerWidget {
                     confirmLabel: 'Remove',
                   );
                   if (ok) await history.remove(entry.key);
+                }
+              : editable && row.collection != null
+              ? () async {
+                  final ok = await confirm(
+                    context,
+                    title: 'Not watching ${show.title}?',
+                    message:
+                        'It moves to your Dropped list, and the rest of '
+                        '${row.collection} is no longer suggested.',
+                    confirmLabel: 'Drop',
+                  );
+                  if (ok) {
+                    await ref
+                        .read(watchListsProvider.notifier)
+                        .set(show, WatchStatus.dropped);
+                  }
                 }
               : null,
           preview: entry.isEpisode ? null : _preview(ref, show),

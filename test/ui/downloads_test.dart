@@ -3,8 +3,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/app/services.dart';
+import 'package:sentorr/collections/models.dart';
 import 'package:sentorr/downloads/manager.dart';
 import 'package:sentorr/downloads/models.dart';
 import 'package:sentorr/downloads/queue.dart';
@@ -29,10 +31,13 @@ import 'package:sentorr/ui/shared/title_route.dart';
 import 'package:sentorr/ui/pages/torrent_picker/torrent_option.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
 
+import '../support/fake_collections.dart';
 import '../support/fake_download_torrents.dart';
 import '../support/fake_following.dart';
+import '../support/fake_history.dart';
 import '../support/fake_imdb.dart';
 import '../support/fake_library.dart';
+import '../support/fake_lists.dart';
 import '../support/fake_sync.dart';
 import '../support/fake_planner.dart';
 import '../support/fake_search.dart';
@@ -82,6 +87,7 @@ Future<FakePlanner> _pump(
   FakeSearch? search,
   bool reviewMatches = true,
   bool countDown = true,
+  List<Override> state = const [],
 }) async {
   tester.view.physicalSize = Size(_width, 900);
   tester.view.devicePixelRatio = 1;
@@ -142,6 +148,7 @@ Future<FakePlanner> _pump(
         ),
       ),
       downloadsDirectoryProvider.overrideWithValue(root.path),
+      ...state,
     ],
   );
   addTearDown(container.dispose);
@@ -181,6 +188,101 @@ Future<void> _finishCleanup(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('the player lists a movie within its collection', (tester) async {
+    final titles = [
+      for (final n in [31, 32, 33]) fakeTitle(n),
+    ];
+    final jumps = <int>[];
+    await _pump(
+      tester,
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: 480,
+          child: EpisodesPanel(
+            queue: PlayQueue(
+              items: [
+                for (final t in [...titles, fakeTitle(40)])
+                  PlaybackItem(title: t),
+              ],
+              index: 1,
+              kind: QueueKind.collection,
+              collection: MovieCollection(
+                id: 295,
+                name: 'Pirates',
+                titles: titles,
+                released: {'tt31', 'tt32', 'tt33'},
+              ),
+            ),
+            onJump: jumps.add,
+            onClose: () {},
+          ),
+        ),
+      ),
+      state: [...watchListsOverrides(), ...watchHistoryOverrides()],
+    );
+    expect(find.text('Collection'), findsOneWidget);
+    expect(find.text('Pirates'), findsOneWidget);
+    expect(find.text('Now playing'), findsOneWidget);
+    expect(find.byTooltip('Download this collection'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel(RegExp('^Play Title 31')));
+    await tester.pumpAndSettle();
+    expect(jumps, [0]);
+    await tester.scrollUntilVisible(
+      find.text('After the collection'),
+      100,
+      scrollable: find
+          .descendant(
+            of: find.byType(EpisodesPanel),
+            matching: find.byType(Scrollable),
+          )
+          .last,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('downloaded movies group by collection in both tabs', (
+    tester,
+  ) async {
+    PlaybackItem film(int n) => PlaybackItem(title: fakeTitle(n));
+    await _pump(
+      tester,
+      const DownloadsPage(),
+      library: [
+        _entry(film(32), 'd32'),
+        _entry(film(33), 'd33'),
+        _entry(film(31), 'd31'),
+        _entry(film(34), 'd34'),
+      ],
+      downloads: [
+        _download('d31', DownloadStatus.completed, done: 100),
+        _download('d32', DownloadStatus.completed, done: 100),
+        _download('d33', DownloadStatus.paused, done: 50),
+        _download('d34', DownloadStatus.completed, done: 100),
+      ],
+      state: [
+        collectionPlaces({
+          'tt31': '2003-01-01',
+          'tt32': '2006-01-01',
+          'tt33': '2007-01-01',
+        }),
+      ],
+    );
+    // One left to finish, headed by where the whole collection stands.
+    expect(find.text('Pirates'), findsOneWidget);
+    expect(find.text('2 of 3 downloaded'), findsOneWidget);
+    expect(find.byTooltip('Resume collection'), findsOneWidget);
+    expect(find.text('Title 33'), findsOneWidget);
+
+    await tester.tap(find.textContaining('Complete'));
+    await tester.pumpAndSettle();
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top('Title 34'), lessThan(top('Pirates')));
+    expect(top('Pirates'), lessThan(top('Title 31')));
+    expect(top('Title 31'), lessThan(top('Title 32')));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('preview and player pickers share live episode download state', (
     tester,
   ) async {

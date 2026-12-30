@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sentorr/collections/next.dart';
 import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/smart_downloads/candidates.dart';
@@ -48,7 +49,10 @@ WatchEntry _watched(ImdbTitle t, {required double fraction}) => WatchEntry.of(
 );
 
 void main() {
-  Future<List<(String, String)>> picks({Set<String> skip = const {}}) async => [
+  Future<List<(String, String)>> picks({
+    Set<String> skip = const {},
+    List<NextFilm> films = const [],
+  }) async => [
     await for (final p in smartCandidates(
       imdb: _imdb,
       history: [
@@ -59,11 +63,21 @@ void main() {
         following(_a, episode: 1, watchedAt: _now),
         following(_b, episode: 1, watchedAt: _now.subtract(_day)),
       ],
+      films: films,
       skip: (item) => skip.contains(item.id),
       now: _now,
     ))
       (p.item.id, p.reason),
   ];
+
+  test('the next film of a collection comes before similar movies', () async {
+    final all = await picks(
+      films: [(title: fakeTitle(9), collection: 'Pirates', at: _now)],
+    );
+    final at = all.indexOf(('tt9', 'Next in Pirates'));
+    expect(all[at - 1].$2, 'Next episode');
+    expect(all[at + 1].$1, 'tt5');
+  });
 
   test('continuing, then next episodes in turn, then similar movies', () async {
     expect(await picks(), [

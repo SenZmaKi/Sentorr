@@ -6,17 +6,19 @@ import '../../shared/title_format.dart';
 import 'download_groups.dart';
 import 'elsewhere_section.dart';
 
-/// Downloads on this device: movies first, then each series under its
-/// name, a season's episodes together in order.
+/// Downloads on this device: movies first, then each collection and series
+/// under its name, a season's episodes together in order.
 class CompleteTab extends StatelessWidget {
   const CompleteTab({
     super.key,
     required this.views,
+    this.collections = const {},
     this.elsewhere = const [],
     required this.compact,
   });
 
   final List<DownloadView> views;
+  final DownloadCollections collections;
 
   /// Paired devices' finished downloads that this device lacks.
   final List<DeviceHoldings> elsewhere;
@@ -48,7 +50,7 @@ class CompleteTab extends StatelessWidget {
             style: context.type.bodySmall.copyWith(color: c.foregroundMuted),
           ),
         ),
-        for (final (name, group) in seriesGroups(views)) ...[
+        for (final (name, group) in seriesGroups(views, collections)) ...[
           const SizedBox(height: Space.s24),
           if (name != null)
             Padding(
@@ -58,7 +60,7 @@ class CompleteTab extends StatelessWidget {
                 style: context.type.subtitle.copyWith(color: c.foreground),
               ),
             ),
-          for (final season in seasonGroups(group)) ...[
+          for (final season in seasonGroups(group, collections)) ...[
             if (season.first.entry.item.isEpisode)
               _SeasonLabel(season)
             else

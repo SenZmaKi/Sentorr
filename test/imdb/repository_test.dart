@@ -36,6 +36,34 @@ void main() {
   });
   tearDown(() => dio.close());
 
+  test(
+    'titles come back in the order asked, unwatchable ones left out',
+    () async {
+      Map<String, Object?> title(String id, String type) => {
+        'id': id,
+        'titleText': {'text': id},
+        'titleType': {'id': type, 'text': type, 'canHaveEpisodes': false},
+      };
+      payload = {
+        'data': {
+          'titles': [
+            title('tt2', 'movie'),
+            title('tt3', 'videoGame'),
+            null,
+            title('tt1', 'movie'),
+          ],
+        },
+      };
+      final titles = await repository.getTitles(['tt1', 'tt2', 'tt3', 'tt4']);
+      expect([for (final t in titles) t.id], ['tt1', 'tt2']);
+      expect((request.data as Map)['variables'], {
+        'ids': ['tt1', 'tt2', 'tt3', 'tt4'],
+      });
+      expect(await repository.getTitles(const []), isEmpty);
+      expect(calls, 1);
+    },
+  );
+
   test('combined movie detail decodes sparse episode metadata and polymorphic credits', () async {
     payload = evidence('title-combined-movie');
     // Append a known image page to the earlier research projection.

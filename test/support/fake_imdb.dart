@@ -52,6 +52,12 @@ class FakeImdbRepository implements ImdbRepository {
   }) async => trending.take(limit).toList();
 
   @override
+  Future<List<ImdbTitle>> getTitles(
+    List<String> ids, {
+    CancelToken? cancelToken,
+  }) async => [for (final id in ids) ...trending.where((t) => t.id == id)];
+
+  @override
   Future<ImdbPage<ImdbTitle>> searchTitles(
     ImdbSearchFilters filters, {
     int limit = 20,

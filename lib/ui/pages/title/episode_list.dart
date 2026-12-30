@@ -18,8 +18,8 @@ import '../../components/title_artwork.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import '../../shared/play_route.dart';
-import '../../shared/layout/adaptive.dart';
 import 'episode_destination.dart';
+import 'row_columns.dart';
 
 class EpisodeList extends ConsumerWidget {
   const EpisodeList({
@@ -33,10 +33,6 @@ class EpisodeList extends ConsumerWidget {
   final int season;
   final SeasonEpisodes state;
   final String? episodeId;
-
-  /// Narrowest an episode column gets before the list drops a column: a
-  /// still, two lines of synopsis and the download action side by side.
-  static const _minColumnWidth = 480.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -60,63 +56,32 @@ class EpisodeList extends ConsumerWidget {
               ),
             );
     }
-    return LayoutBuilder(
-      builder: (context, box) {
-        // As many columns as fit rows of a comfortable reading width.
-        final columns =
-            ((box.maxWidth + Space.s16) / (_minColumnWidth + Space.s16))
-                .floor()
-                .clamp(1, 2);
-        final compact = LayoutSize(box.biggest).compact;
-        final rows = [
-          for (final e in state.items)
-            if (e.title.id == episodeId)
-              EpisodeDestination(
-                key: ValueKey('episode-destination-${e.title.id}'),
-                child: _row(ref, e, compact: compact),
-              )
-            else
-              _row(ref, e, compact: compact),
-        ];
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < rows.length; i += columns) ...[
-              if (i > 0) const Divider(),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: Space.s16,
-                children: [
-                  for (var j = i; j < i + columns; j++)
-                    Expanded(
-                      child: j < rows.length ? rows[j] : const SizedBox(),
-                    ),
-                ],
+    return RowColumns(
+      rows: (compact) => [
+        for (final e in state.items)
+          if (e.title.id == episodeId)
+            EpisodeDestination(
+              key: ValueKey('episode-destination-${e.title.id}'),
+              child: _row(ref, e, compact: compact),
+            )
+          else
+            _row(ref, e, compact: compact),
+      ],
+      footer: state.error != null
+          ? LoadError(
+              message: "Couldn't load more episodes.",
+              onRetry: notifier.retry,
+            )
+          : state.hasMore
+          ? Center(
+              child: SButton(
+                label: 'Show more episodes',
+                icon: Icons.expand_more_rounded,
+                loading: state.loadingMore,
+                onPressed: notifier.loadMore,
               ),
-            ],
-            if (state.error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: Space.s16),
-                child: LoadError(
-                  message: "Couldn't load more episodes.",
-                  onRetry: notifier.retry,
-                ),
-              )
-            else if (state.hasMore)
-              Padding(
-                padding: const EdgeInsets.only(top: Space.s16),
-                child: Center(
-                  child: SButton(
-                    label: 'Show more episodes',
-                    icon: Icons.expand_more_rounded,
-                    loading: state.loadingMore,
-                    onPressed: notifier.loadMore,
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
+            )
+          : null,
     );
   }
 

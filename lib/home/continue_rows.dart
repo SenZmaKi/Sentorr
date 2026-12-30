@@ -1,18 +1,29 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../collections/next.dart';
 import '../following/notifier.dart';
 import '../imdb/models.dart';
+import '../player/models.dart';
 import '../titles/pick_up.dart';
 import '../watching/models.dart';
 import 'watch_activity.dart';
 
 /// Keeps known resume cards visible while individual series resolve.
 class ContinueRow {
-  const ContinueRow(this.title, {required this.at, this.entry, this.error});
+  const ContinueRow(
+    this.title, {
+    required this.at,
+    this.entry,
+    this.error,
+    this.collection,
+  });
   final ImdbTitle title;
   final DateTime at;
   final WatchEntry? entry;
   final Object? error;
+
+  /// Set for a movie not started yet: the collection it is next in.
+  final String? collection;
 }
 
 final continueRowsProvider = Provider<List<ContinueRow>>((ref) {
@@ -56,6 +67,22 @@ final continueRowsProvider = Provider<List<ContinueRow>>((ref) {
         ),
       );
     }
+  }
+  // Films decide for themselves what is set aside: planning one is no
+  // reason to stop offering it.
+  for (final film in ref.watch(nextInCollectionsProvider).value ?? const []) {
+    if (rows.containsKey(film.title.id)) continue;
+    rows[film.title.id] = ContinueRow(
+      film.title,
+      at: film.at,
+      collection: film.collection,
+      entry: WatchEntry.of(
+        PlaybackItem(title: film.title),
+        position: Duration.zero,
+        duration: Duration(seconds: film.title.runtimeSeconds ?? 0),
+        at: film.at,
+      ),
+    );
   }
   return rows.values.toList()..sort((a, b) => b.at.compareTo(a.at));
 });

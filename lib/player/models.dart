@@ -1,3 +1,4 @@
+import '../collections/models.dart';
 import '../imdb/models.dart';
 
 /// One thing the player can play: a movie or a single episode.
@@ -48,6 +49,9 @@ enum QueueKind {
   /// Consecutive episodes of one series, in air order.
   episodes,
 
+  /// A movie's collection in release order, then recommendations.
+  collection,
+
   /// A movie followed by recommendations to keep watching.
   recommendations,
 }
@@ -59,7 +63,9 @@ class PlayQueue {
     required this.index,
     required this.kind,
     this.nextSeason,
+    this.collection,
   }) : items = List.unmodifiable(items),
+       assert((kind == QueueKind.collection) == (collection != null)),
        assert(index >= 0 && index < items.length);
 
   final List<PlaybackItem> items;
@@ -68,6 +74,10 @@ class PlayQueue {
 
   /// The season to append once the last loaded episode is reached.
   final int? nextSeason;
+
+  /// The collection the queue starts with; set when [kind] is
+  /// [QueueKind.collection].
+  final MovieCollection? collection;
 
   PlaybackItem get current => items[index];
   PlaybackItem? get next => index + 1 < items.length ? items[index + 1] : null;
@@ -81,6 +91,7 @@ class PlayQueue {
     index: i.clamp(0, items.length - 1),
     kind: kind,
     nextSeason: nextSeason,
+    collection: collection,
   );
 
   PlayQueue extended(List<PlaybackItem> more, {int? nextSeason}) => PlayQueue(
@@ -88,5 +99,6 @@ class PlayQueue {
     index: index,
     kind: kind,
     nextSeason: nextSeason,
+    collection: collection,
   );
 }

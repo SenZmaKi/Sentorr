@@ -15,18 +15,22 @@ import 'planning_cancel.dart';
 
 final _log = Logger('sentorr.library.season');
 
-/// Episodes of a season that could not be queued, by their item.
+/// Downloads asked for together that could not be queued, by their item: a
+/// season's episodes, or [movies].
 class SeasonDownloadException implements Exception {
-  const SeasonDownloadException(this.failed, this.total);
+  const SeasonDownloadException(this.failed, this.total, {this.movies = false});
   final Map<PlaybackItem, Object> failed;
   final int total;
+  final bool movies;
 
   @override
   String toString() => failed.length == total
       ? (failed.values.first is DownloadPlanException
             ? '${failed.values.first}'
-            : "Couldn't find torrents for this season.")
-      : "${failed.length} of $total episodes couldn't be downloaded.";
+            : "Couldn't find torrents for "
+                  "${movies ? 'these movies' : 'this season'}.")
+      : "${failed.length} of $total ${movies ? 'movies' : 'episodes'} "
+            "couldn't be downloaded.";
 }
 
 /// An episode and the torrent chosen for it.

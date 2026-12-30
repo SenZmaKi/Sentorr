@@ -6,24 +6,27 @@ import '../../../imdb/models.dart';
 import '../../../sync/elsewhere.dart';
 import '../../../titles/episodes.dart';
 import '../../shared/theme/theme.dart';
+import 'collection_header.dart';
 import 'download_groups.dart';
 import 'elsewhere_section.dart';
 import 'review_section.dart';
 import 'season_header.dart';
 
 /// Downloads on their way: episodes waiting on a choice, seasons whose
-/// torrents are being found, then transfers grouped by season.
+/// torrents are being found, then transfers grouped by season or collection.
 class OngoingTab extends ConsumerWidget {
   const OngoingTab({
     super.key,
     required this.views,
     required this.planning,
     required this.seasons,
+    this.collections = const {},
     this.elsewhere = const [],
     required this.compact,
   });
 
   final List<DownloadView> views;
+  final DownloadCollections collections;
 
   /// Items whose torrents are being found, not yet listed.
   final int planning;
@@ -75,9 +78,16 @@ class OngoingTab extends ConsumerWidget {
                 v.entry.item.season == season,
           ))
             SeasonHeader(series: series, season: season),
-        for (final group in seasonGroups(views)) ...[
+        for (final group in seasonGroups(views, collections)) ...[
           if (group.first.entry.item.series case final series?)
             SeasonHeader(series: series, season: group.first.entry.item.season!)
+          else if (collections[group.first.entry.id] case final collection?)
+            CollectionHeader(
+              id: collection.id,
+              name: collection.name,
+              first: collection.items.first.entry.item.title,
+              movies: {for (final v in collection.items) v.entry.id},
+            )
           else
             const SizedBox(height: Space.s8),
           DownloadRows(group, compact: compact),

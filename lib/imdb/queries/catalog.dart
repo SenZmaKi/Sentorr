@@ -7,6 +7,13 @@ query SentorrTrending($first: Int!) {
 }
 ''' +
     titleSummaryFragment;
+const titlesQuery =
+    r'''
+query SentorrTitles($ids: [ID!]!) {
+ titles(ids: $ids) { ...SentorrTitleSummary }
+}
+''' +
+    titleSummaryFragment;
 const searchTitlesQuery =
     r'''
 query SentorrSearch($first: Int!, $after: String,

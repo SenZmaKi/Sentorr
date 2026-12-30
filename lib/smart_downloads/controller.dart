@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../app/services.dart';
+import '../collections/next.dart';
 import '../downloads/background_hold.dart';
 import '../downloads/manager.dart';
 import '../following/notifier.dart';
@@ -222,11 +223,14 @@ class SmartDownloads {
         !downloadable(_ref, item.id) ||
         _ref.read(libraryProvider.notifier).entry(item.id) != null ||
         isWatched(item, watched, followed);
+    final films = await _ref.read(nextInCollectionsProvider.future);
+    if (cancel.isCancelled || !_ref.mounted) return;
     var attempts = 0;
     await for (final pick in smartCandidates(
       imdb: _ref.read(imdbRepositoryProvider),
       history: history,
       series: series,
+      films: films,
       skip: skip,
     )) {
       if (cancel.isCancelled || !_ref.mounted) return;

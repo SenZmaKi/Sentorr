@@ -36,9 +36,9 @@ class EndScreen extends StatelessWidget {
     final pending = resolving && next == null;
     final failed = !pending && next == null && error != null;
     final heading = pending
-        ? 'Checking next episode'
+        ? 'Checking what’s next'
         : failed
-        ? 'Couldn’t load the next episode'
+        ? 'Couldn’t load what’s next'
         : next == null
         ? "You're all caught up"
         : 'Up next';
@@ -125,7 +125,7 @@ class EndScreen extends StatelessWidget {
                         next?.name ??
                             (failed
                                 ? 'Try checking again.'
-                                : 'No more episodes available.'),
+                                : 'Nothing left to play.'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: context.type.subtitle.copyWith(
@@ -146,7 +146,7 @@ class EndScreen extends StatelessWidget {
                       width: 160,
                       child: SButton.primary(
                         label: pending
-                            ? 'Checking next episode'
+                            ? 'Checking what’s next'
                             : failed
                             ? 'Retry'
                             : next == null

@@ -60,6 +60,11 @@ class AppPaths {
   /// devices.
   File get tmdbIdsFile =>
       File(path.join(rootDirectory.path, 'cache', 'metadata', 'tmdb_ids.json'));
+
+  /// Which movies belong to which TMDB collection.
+  File get collectionsFile => File(
+    path.join(rootDirectory.path, 'cache', 'metadata', 'collections.json'),
+  );
   File get sourceDirectoryFile =>
       File(path.join(rootDirectory.path, 'state', 'source-directory.json'));
   File get sourceDirectoryFetchStateFile => File(

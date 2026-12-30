@@ -16,6 +16,7 @@ import '../torrents/match.dart';
 import '../torrents/resolution_models.dart';
 import 'notifier.dart';
 import 'planner.dart';
+import 'planning_cancel.dart';
 import 'review_models.dart';
 import 'season_download.dart';
 
@@ -36,6 +37,9 @@ class DownloadReviews extends Notifier<List<DownloadReview>> {
   var _next = 0;
   final _runs = <int, _Run>{};
 
+  /// Confirmed movies being queued now, by what stops them.
+  final _queueing = <CancelToken, Set<String>>{};
+
   @override
   List<DownloadReview> build() {
     ref.onDispose(() {
@@ -43,6 +47,9 @@ class DownloadReviews extends Notifier<List<DownloadReview>> {
         run.cancel.cancel();
         // Callers stop waiting, as on cancel.
         if (!run.done.isCompleted) run.done.complete(const []);
+      }
+      for (final cancel in _queueing.keys) {
+        cancel.cancel('Reviews disposed');
       }
     });
     return const [];
@@ -152,17 +159,31 @@ class DownloadReviews extends Notifier<List<DownloadReview>> {
       } else {
         final planner = ref.read(downloadPlannerProvider);
         final failed = <PlaybackItem, Object>{};
+        final cancel = CancelToken();
+        _queueing[cancel] = {for (final pick in picks) pick.item.id};
         for (final pick in picks) {
+          if (cancel.isCancelled) break;
           try {
-            if (await queuePick(planner, pick) != null) queued.add(pick.item);
+            final torrent = await whilePlanning(
+              queuePick(planner, pick, cancel: cancel),
+              cancel,
+            );
+            if (torrent != null) queued.add(pick.item);
           } catch (error) {
+            if (cancel.isCancelled) break;
             _log.info('Could not queue ${pick.item}: $error');
             failed[pick.item] = error;
           }
         }
+        _queueing.remove(cancel);
+        if (cancel.isCancelled) return run.done.complete(const []);
         if (failed.length == 1 && picks.length == 1) throw failed.values.first;
         if (failed.isNotEmpty) {
-          throw SeasonDownloadException(failed, picks.length);
+          throw SeasonDownloadException(
+            failed,
+            picks.length,
+            movies: picks.every((p) => !p.item.isEpisode),
+          );
         }
       }
       run.done.complete(queued);
@@ -183,6 +204,19 @@ class DownloadReviews extends Notifier<List<DownloadReview>> {
   void cancelSeason(String seriesId, int season) {
     final r = forSeason(seriesId, season);
     if (r != null) cancel(r.id);
+  }
+
+  /// Stops finding and queueing downloads asked for together, where all of
+  /// them are among [ids]. Those already queued stay.
+  void cancelItems(Set<String> ids) {
+    for (final r in state) {
+      if (!r.isSeason && r.entries.every((e) => ids.contains(e.item.id))) {
+        cancel(r.id);
+      }
+    }
+    for (final MapEntry(key: cancel, value: items) in _queueing.entries) {
+      if (ids.containsAll(items)) cancel.cancel('Downloads cancelled');
+    }
   }
 
   bool get _reviewing => ref.read(settingsProvider).downloads.reviewMatches;

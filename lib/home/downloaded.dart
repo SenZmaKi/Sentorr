@@ -1,5 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../collections/models.dart';
+import '../collections/providers.dart';
+import '../collections/watched.dart';
 import '../downloads/manager.dart';
 import '../downloads/models.dart';
 import '../imdb/models.dart';
@@ -29,26 +32,48 @@ final playableOfflineProvider = Provider.family<bool, String>(
       ref.watch(elsewhereOfProvider(id))?.finished == true,
 );
 
-/// A downloaded movie or series, and the file Play starts for it.
+/// A downloaded movie or series, and the file Play starts for it. Films of
+/// one collection count together, shown as the one to watch next.
 typedef OfflinePick = ({ImdbTitle show, LibraryEntry next, int count});
 
 /// The offline spotlight: up to five downloaded movies and series, most
 /// recently downloaded first.
 final offlineSpotlightProvider = Provider<List<OfflinePick>>((ref) {
   final byShow = <String, List<LibraryEntry>>{};
+  final places = ref.watch(collectionPlacesProvider);
   for (final e in ref.watch(finishedDownloadsProvider)) {
-    byShow.putIfAbsent((e.item.series ?? e.item.title).id, () => []).add(e);
+    final show = switch (places[e.id]) {
+      final place? => 'collection:${place.id}',
+      null => (e.item.series ?? e.item.title).id,
+    };
+    byShow.putIfAbsent(show, () => []).add(e);
   }
   final history = {for (final w in ref.watch(watchHistoryProvider)) w.key: w};
   return [
     for (final MapEntry(key: id, value: entries) in byShow.entries.take(5))
-      (
-        show: entries.first.item.series ?? entries.first.item.title,
-        next: _next(entries, history[id]),
-        count: entries.length,
-      ),
+      if (entries.first.item.series case final series?)
+        (show: series, next: _next(entries, history[id]), count: entries.length)
+      else if (_nextFilm(
+            entries,
+            places,
+            (id) => ref.watch(movieSeenProvider(id)),
+          )
+          case final next)
+        (show: next.item.title, next: next, count: entries.length),
   ];
 });
+
+/// The first film in release order not [seen] yet, else the first.
+LibraryEntry _nextFilm(
+  List<LibraryEntry> films,
+  Map<String, CollectionPlace> places,
+  bool Function(String id) seen,
+) {
+  if (films.length == 1) return films.single;
+  final sorted = [...films]
+    ..sort((a, b) => CollectionPlace.compare(places[a.id]!, places[b.id]!));
+  return sorted.firstWhere((e) => !seen(e.id), orElse: () => sorted.first);
+}
 
 /// The episode being watched if it is here, else the first downloaded one
 /// after it, else the first downloaded.

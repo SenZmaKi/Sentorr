@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../app/services.dart';
+import '../collections/providers.dart';
 import '../imdb/providers.dart';
 import '../library/playback.dart';
 import '../torrents/resolution_models.dart';
@@ -86,6 +87,7 @@ final queueBuilderProvider = Provider<QueueBuilder>(
   (ref) => QueueBuilder(
     ref.watch(imdbRepositoryProvider),
     (id) => ref.read(titleDetailsProvider(id).future),
+    collection: (id) => ref.read(movieCollectionProvider(id).future),
   ),
 );
 
@@ -294,8 +296,8 @@ class PlayerSessionNotifier extends Notifier<PlayerSession?> {
     }
   }
 
-  /// The queue for [request], or its downloaded episodes when the episode
-  /// list cannot be fetched, e.g. offline.
+  /// The queue for [request], or what is downloaded of its series or
+  /// collection when that cannot be fetched, e.g. offline.
   Future<PlayQueue> _resolveOrDownloaded(
     PlayRequest request,
     CancelToken cancel,
@@ -307,7 +309,7 @@ class PlayerSessionNotifier extends Notifier<PlayerSession?> {
           ? null
           : downloadedQueue(ref, request);
       if (downloaded == null) rethrow;
-      _log.info('Queueing downloaded episodes instead', error);
+      _log.info('Queueing downloads instead', error);
       return downloaded;
     }
   }

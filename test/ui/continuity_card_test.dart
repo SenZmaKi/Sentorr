@@ -7,12 +7,14 @@ import 'package:sentorr/player/session.dart';
 import 'package:sentorr/sync/continuity/notifier.dart';
 import 'package:sentorr/sync/continuity/session.dart';
 import 'package:sentorr/sync/payload.dart';
+import 'package:sentorr/sync/peers.dart';
 import 'package:sentorr/ui/pages/home/continuity_card.dart';
 import 'package:sentorr/ui/pages/home/home_layout.dart';
 import 'package:sentorr/ui/shared/layout/layout_size.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
 
 import '../support/fake_imdb.dart';
+import '../support/fake_sync.dart';
 import '../support/fake_torrents.dart';
 
 class _Offers extends ContinuityOffers {
@@ -97,5 +99,39 @@ void main() {
       ),
     );
     expect(find.text('Continue here'), findsNothing);
+  });
+
+  testWidgets('a device gone out of reach says so and can be put away', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...syncOverrides(),
+          peersProvider.overrideWith(() => FixedPeers(const {})),
+          continuityOffersProvider.overrideWith(_Offers.new),
+          playerSessionProvider.overrideWith(() => _Session(false)),
+        ],
+        child: MaterialApp(
+          theme: buildSentorrTheme(Brightness.dark),
+          home: Scaffold(
+            body: HomeLayout(
+              layout: LayoutSize(const Size(800, 600)),
+              textScaler: TextScaler.noScaling,
+              child: const ContinuityCard(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Continue here'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('MacBook is no longer in reach'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Dismiss'));
+    await tester.pumpAndSettle();
+    expect(find.byType(IconButton), findsNothing);
   });
 }

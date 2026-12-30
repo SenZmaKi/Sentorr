@@ -32,9 +32,22 @@ class ContinuityCard extends ConsumerWidget {
             if (transfer.hasError)
               Padding(
                 padding: const EdgeInsets.only(bottom: Space.s8),
-                child: Text(
-                  'Couldn’t continue here. ${transfer.error}',
-                  style: context.type.bodySmall,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Couldn’t continue here. ${transfer.error}',
+                        style: context.type.bodySmall,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Dismiss',
+                      onPressed: ref
+                          .read(continuityTransferProvider.notifier)
+                          .dismissError,
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
                 ),
               ),
             for (final offer in offers) ...[

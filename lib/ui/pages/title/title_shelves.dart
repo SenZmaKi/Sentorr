@@ -2,22 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../imdb/models.dart';
-import '../../../imdb/providers.dart';
-import '../../../titles/reviews.dart';
+import '../../../titles/cast.dart';
+import '../../../titles/paged.dart';
 import '../../components/cards/card_parts.dart';
 import '../../components/cards/card_skeleton.dart';
 import '../../components/cards/person_card.dart';
 import '../../components/cards/poster_card.dart';
-import '../../components/cards/review_card.dart';
-import '../../components/cards/review_card_skeleton.dart';
 import '../../components/cards/title_poster.dart';
-import '../../components/chips.dart';
 import '../../components/content_column.dart';
 import '../../components/shelf.dart';
+import '../../components/shelf_more.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_route.dart';
 import '../../shared/play_route.dart';
-import 'review_dialog.dart';
 import '../../shared/layout/adaptive.dart';
 
 /// Shared row geometry for the title page.
@@ -49,10 +46,17 @@ class TitleShelfLayout {
 }
 
 class CastShelf extends ConsumerWidget {
-  const CastShelf({super.key, required this.cast, required this.layout});
+  const CastShelf({
+    super.key,
+    required this.titleId,
+    required this.cast,
+    required this.layout,
+  });
+
+  final String titleId;
 
   /// Null while details load: headshot skeletons hold the row.
-  final List<ImdbCredit>? cast;
+  final Paged<ImdbCredit>? cast;
   final TitleShelfLayout layout;
 
   @override
@@ -62,22 +66,29 @@ class CastShelf extends ConsumerWidget {
     return Shelf(
       icon: Icons.people_alt_outlined,
       title: 'Cast',
-      count: cast == null ? null : '${cast.length}',
+      count: cast?.countLabel,
       gutter: layout.insets.side,
       tileWidth: layout.personWidth,
       artworkHeight: a,
       tileHeight: a + PersonCard.textHeight(layout.lines),
-      itemCount: cast?.length ?? 8,
+      itemCount: cast == null ? 8 : cast.items.length + (cast.hasMore ? 1 : 0),
       reveal: cast != null,
       itemBuilder: (context, i) {
         if (cast == null) return PersonSkeleton(avatar: a);
-        final c = cast[i];
+        if (i == cast.items.length) {
+          return ShelfMore(
+            paged: cast,
+            onMore: ref.read(castProvider(titleId).notifier).loadMore,
+            skeleton: PersonSkeleton(avatar: a),
+          );
+        }
+        final c = cast.items[i];
         return PersonCard(
           avatar: a,
           name: c.person.name,
           image: c.person.image,
           role: c.characters.isEmpty ? null : c.characters.join(' / '),
-          onTap: () => ref.openPerson(c.person),
+          onTap: () => ref.openPerson(c.person, categoryId: c.categoryId),
         );
       },
     );
@@ -116,70 +127,6 @@ class RecommendationsShelf extends ConsumerWidget {
               onOpen: () => ref.openTitle(titles[i]),
               onPlay: () => ref.playOrPickUp(titles[i]),
             ),
-    );
-  }
-}
-
-/// Viewer reviews, spoilers hidden unless the viewer asks for them. Absent
-/// when there are none or they cannot be reached; skeletons reserve loading space.
-class ReviewsShelf extends ConsumerWidget {
-  const ReviewsShelf({super.key, required this.titleId, required this.layout});
-
-  final String titleId;
-  final TitleShelfLayout layout;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final spoilers = ref.watch(showSpoilersProvider);
-    final async = ref.watch(
-      titleReviewsProvider((id: titleId, spoilers: spoilers)),
-    );
-    final shown = [
-      for (final r in async.value ?? const <ImdbReview>[])
-        if ((r.content ?? '').isNotEmpty) r,
-    ];
-    // Once spoilers are on, keep the row (and its toggle) even while they
-    // load or when there are none, so they can be turned off again.
-    final loading = async.isLoading;
-    if (shown.isEmpty && !spoilers && !loading) {
-      return const SizedBox.shrink();
-    }
-    final h = ReviewCard.height(layout.lines);
-    return LayoutBuilder(
-      builder: (context, constraints) => Shelf(
-        icon: Icons.rate_review_outlined,
-        title: 'Reviews',
-        count: shown.isEmpty ? null : '${shown.length}',
-        action: SChip(
-          label: 'Show spoilers',
-          selected: spoilers,
-          onTap: () => ref.read(showSpoilersProvider.notifier).set(!spoilers),
-        ),
-        gutter: layout.insets.side,
-        tileWidth: layout.reviewWidth,
-        tileHeight: h,
-        artworkHeight: h,
-        // Fill the available row and keep another tile beyond its edge.
-        itemCount: loading
-            ? (constraints.maxWidth / (layout.reviewWidth + Space.s16)).ceil() +
-                  1
-            : shown.length,
-        reveal: !loading,
-        itemBuilder: (context, i) {
-          if (loading) return const ReviewCardSkeleton();
-          final r = shown[i];
-          return ReviewCard(
-            headline: r.title ?? 'Review',
-            excerpt: r.content!,
-            score: r.rating,
-            byline: reviewByline(r),
-            likes: r.upVotes,
-            dislikes: r.downVotes,
-            spoiler: r.spoiler == true,
-            onTap: () => showReview(context, r),
-          );
-        },
-      ),
     );
   }
 }

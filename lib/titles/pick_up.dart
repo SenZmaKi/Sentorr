@@ -176,6 +176,40 @@ FollowedSeries? _rewatch(WatchEntry? last) {
         );
 }
 
+/// Whether [entry]'s episode was marked watched since it was left partway.
+bool _doneWith(WatchEntry entry, FollowedSeries followed) {
+  final at = FollowedSeries.numberOf(entry.item);
+  return at != null &&
+      followed.seen(at) &&
+      !entry.updatedAt.isAfter(followed.watchedAt);
+}
+
+/// Where the viewer left item [id] partway; null when they never started
+/// it, finished it, or marked it watched since.
+final partlyWatchedProvider = Provider.autoDispose.family<WatchEntry?, String>((
+  ref,
+  id,
+) {
+  final entry = ref.watch(
+    watchHistoryProvider.select(
+      (all) => all.where((e) => e.id == id).firstOrNull,
+    ),
+  );
+  if (entry == null ||
+      entry.position <= Duration.zero ||
+      entry.progress >= FollowedSeries.caughtUpFraction) {
+    return null;
+  }
+  final followed = ref.watch(
+    followedSeriesProvider.select(
+      (all) => all.where((s) => s.id == entry.key).firstOrNull,
+    ),
+  );
+  return followed != null && !followed.manual && _doneWith(entry, followed)
+      ? null
+      : entry;
+});
+
 /// Resume information needs no metadata request.
 PickUp? localPickUp(WatchEntry? entry, FollowedSeries? followed) {
   PickUp resume(WatchEntry e) =>
@@ -185,12 +219,8 @@ PickUp? localPickUp(WatchEntry? entry, FollowedSeries? followed) {
   }
   if (entry != null) {
     final at = FollowedSeries.numberOf(entry.item);
-    // Marked watched since it was left partway, it is done with.
-    final done =
-        at != null &&
-        followed.seen(at) &&
-        !entry.updatedAt.isAfter(followed.watchedAt);
-    if (!done && (at == null || compareEpisodes(at, followed.reached) >= 0)) {
+    if (!_doneWith(entry, followed) &&
+        (at == null || compareEpisodes(at, followed.reached) >= 0)) {
       return resume(entry);
     }
   }

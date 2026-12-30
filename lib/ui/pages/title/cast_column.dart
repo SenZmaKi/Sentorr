@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../imdb/models.dart';
+import '../../../titles/cast.dart';
+import '../../../titles/paged.dart';
 import '../../components/app_image.dart';
 import '../../components/buttons.dart';
 import '../../components/interactive.dart';
@@ -13,25 +15,38 @@ import '../../shared/title_route.dart';
 
 /// The cast as a vertical list, for the side column beside a series'
 /// episodes on large layouts. The first few show; the rest on request.
-class CastColumn extends StatefulWidget {
-  const CastColumn({super.key, required this.cast});
+class CastColumn extends ConsumerStatefulWidget {
+  const CastColumn({super.key, required this.titleId, required this.cast});
 
   /// Width of the side column on the title page.
   static const double width = 320;
 
-  final List<ImdbCredit> cast;
+  final String titleId;
+  final Paged<ImdbCredit> cast;
 
   @override
-  State<CastColumn> createState() => _CastColumnState();
+  ConsumerState<CastColumn> createState() => _CastColumnState();
 }
 
-class _CastColumnState extends State<CastColumn> {
+class _CastColumnState extends ConsumerState<CastColumn>
+    with AutomaticKeepAliveClientMixin {
   static const _shown = 10;
   bool _all = false;
 
+  // Stays open while the page scrolls away.
+  @override
+  bool get wantKeepAlive => _all;
+
+  void _expand(bool all) {
+    setState(() => _all = all);
+    updateKeepAlive();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final cast = widget.cast;
+    super.build(context);
+    final paged = widget.cast;
+    final cast = paged.items;
     final shown = _all ? cast : cast.take(_shown).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -39,21 +54,39 @@ class _CastColumnState extends State<CastColumn> {
         SectionHeader(
           icon: Icons.people_alt_outlined,
           title: 'Cast',
-          count: '${cast.length}',
+          count: paged.countLabel,
         ),
         const SizedBox(height: Space.s16),
         for (final c in shown) _CastRow(c),
-        if (cast.length > _shown)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: SButton.ghost(
-              label: _all ? 'Show fewer' : 'Show all',
-              icon: _all
-                  ? Icons.expand_less_rounded
-                  : Icons.expand_more_rounded,
-              onPressed: () => setState(() => _all = !_all),
-            ),
-          ),
+        Wrap(
+          children: [
+            if (_all && paged.hasMore)
+              SButton.ghost(
+                label: paged.error == null
+                    ? 'Show more'
+                    : "Couldn't load more. Try again",
+                icon: paged.error == null
+                    ? Icons.expand_more_rounded
+                    : Icons.refresh,
+                loading: paged.loadingMore,
+                onPressed: ref
+                    .read(castProvider(widget.titleId).notifier)
+                    .loadMore,
+              ),
+            if (cast.length > _shown)
+              SButton.ghost(
+                label: _all
+                    ? 'Show fewer'
+                    : paged.hasMore
+                    ? 'Show more'
+                    : 'Show all',
+                icon: _all
+                    ? Icons.expand_less_rounded
+                    : Icons.expand_more_rounded,
+                onPressed: () => _expand(!_all),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -75,7 +108,7 @@ class _CastRow extends ConsumerWidget {
         ? null
         : credit.characters.join(' / ');
     return Interactive(
-      onTap: () => ref.openPerson(credit.person),
+      onTap: () => ref.openPerson(credit.person, categoryId: credit.categoryId),
       semanticLabel: [credit.person.name, ?role].join(', '),
       builder: (context, s) => AnimatedContainer(
         duration: Motion.hover,

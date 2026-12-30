@@ -1,24 +1,31 @@
-import '../../components/pick_up_button.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../collections/providers.dart';
 import '../../../imdb/models.dart';
 import '../../../imdb/providers.dart';
+import '../../../library/models.dart';
+import '../../../library/notifier.dart';
 import '../../../player/models.dart';
 import '../../../player/prefetch.dart';
 import '../../../player/queue_builder.dart';
+import '../../../titles/airing.dart';
+import '../../../titles/cast.dart';
 import '../../../titles/pick_up.dart';
 import '../../components/download_button.dart';
 import '../../components/list_button.dart';
 import '../../../shared/net/online.dart';
 import '../../components/load_error.dart';
 import '../../components/motion.dart';
+import '../../components/pick_up_button.dart';
+import '../../components/upcoming_button.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_route.dart';
 import '../../shared/play_route.dart';
+import '../player/mini_clearance.dart';
 import 'cast_column.dart';
+import 'downloaded_episodes.dart';
+import 'reviews_shelf.dart';
 import 'title_collection.dart';
 import 'title_episodes.dart';
 import 'title_episodes_loading.dart';
@@ -54,35 +61,39 @@ class _TitlePageState extends ConsumerState<TitlePage> {
 
   void _back() => ref.read(openRoutesProvider.notifier).back();
 
-  void _showEpisodes() {
-    final target = _episodesKey.currentContext;
-    if (target == null) return;
-    Scrollable.ensureVisible(
+  /// Brings the episodes into layout: the list builds its sections lazily,
+  /// so one far below does not exist until scrolled near.
+  Future<BuildContext?> _reachEpisodes() async {
+    while (mounted &&
+        _episodesKey.currentContext == null &&
+        _scroll.hasClients) {
+      final position = _scroll.position;
+      final next = (position.pixels + position.viewportDimension).clamp(
+        0.0,
+        position.maxScrollExtent,
+      );
+      if (next <= position.pixels) break;
+      _scroll.jumpTo(next);
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    return _episodesKey.currentContext;
+  }
+
+  Future<void> _showEpisodes() async {
+    final target = await _reachEpisodes();
+    if (!mounted || target == null || !target.mounted) return;
+    await Scrollable.ensureVisible(
       target,
       duration: reduceMotion(context) ? Duration.zero : Motion.artwork,
       curve: Motion.change,
     );
   }
 
+  /// A linked episode's row scrolls to itself once it is laid out.
   void _seekEpisodeSection() {
     if (_seekingEpisode || widget.route.episodeId == null) return;
     _seekingEpisode = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      // ListView lays out sections lazily. Bring the episode section into
-      // layout first; its destination row then scrolls to the exact episode.
-      while (mounted &&
-          _episodesKey.currentContext == null &&
-          _scroll.hasClients) {
-        final position = _scroll.position;
-        final next = (position.pixels + position.viewportDimension).clamp(
-          0.0,
-          position.maxScrollExtent,
-        );
-        if (next <= position.pixels) break;
-        _scroll.jumpTo(next);
-        await WidgetsBinding.instance.endOfFrame;
-      }
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reachEpisodes());
   }
 
   @override
@@ -94,12 +105,28 @@ class _TitlePageState extends ConsumerState<TitlePage> {
         ? null
         : ref.watch(movieCollectionProvider(_title.id)).value;
     final loading = d == null && details.isLoading;
-    final seasons = [...?d?.seasons.where((n) => n >= 0)]..sort();
+    final title = d?.title ?? _title;
+    // Specials come last: a series starts at its first season.
+    final numbers = [...?d?.seasons]..sort();
+    final seasons = [
+      ...numbers.where((n) => n > 0),
+      if (numbers.contains(0)) 0,
+    ];
+    // What is known offline: the episodes that are here.
+    final downloaded = d == null && !loading && _title.canHaveEpisodes == true
+        ? ref.watch(downloadedEpisodesProvider(_title.id))
+        : const <PlaybackItem>[];
+    final upcoming =
+        isUpcomingTitle(title, released: d?.releaseDate) &&
+        ref.watch(offlineStateProvider(title.id)) is NotDownloaded;
     final pickUp = ref.watch(pickUpProvider(_title.id));
     final pick = ref.watch(pickUpPresentationProvider(_title.id));
-    if (!pickUp.isLoading && !pickUp.hasError && pick?.caughtUp != true) {
+    if (!pickUp.isLoading &&
+        !pickUp.hasError &&
+        pick?.caughtUp != true &&
+        !upcoming) {
       final request = pick?.item == null
-          ? PlayTitle(d?.title ?? _title)
+          ? PlayTitle(title)
           : requestFor(pick!.item!);
       ref.watch(mediaTorrentPrefetchProvider(PrefetchRequest(request)));
     }
@@ -115,15 +142,18 @@ class _TitlePageState extends ConsumerState<TitlePage> {
               layout: LayoutSize(box.biggest),
             );
             final gutter = shelves.gutter;
-            final cast = [...?d?.credits.items.where((c) => c.kind == 'Cast')];
+            final cast = d == null ? null : ref.watch(castProvider(title.id));
+            final hasCast = cast != null && cast.items.isNotEmpty;
             Widget padded(Widget child) =>
                 Padding(padding: shelves.insets.horizontal, child: child);
             // Large layouts keep the cast beside a series' episodes rather
             // than as a row above them.
             final castBeside =
-                shelves.layout.large && cast.isNotEmpty && seasons.isNotEmpty;
+                shelves.layout.large && hasCast && seasons.isNotEmpty;
             final episodes = loading && _title.canHaveEpisodes == true
                 ? TitleEpisodesLoading(key: _episodesKey)
+                : downloaded.isNotEmpty
+                ? DownloadedEpisodes(key: _episodesKey, episodes: downloaded)
                 : seasons.isEmpty
                 ? null
                 : TitleEpisodes(
@@ -136,23 +166,30 @@ class _TitlePageState extends ConsumerState<TitlePage> {
             final sections = <Widget>[
               padded(
                 TitleHero(
-                  title: d?.title ?? _title,
+                  title: title,
                   details: d,
                   onBack: _back,
-                  onPlay: () => ref.playOrPickUp(d?.title ?? _title),
-                  playAction: PickUpButton(
-                    titleId: _title.id,
-                    onCaughtUp: _showEpisodes,
-                    onPressed: () => ref.playOrPickUp(d?.title ?? _title),
-                  ),
-                  onEpisodes: seasons.isEmpty ? null : _showEpisodes,
+                  playAction: upcoming
+                      ? UpcomingButton(title, released: d?.releaseDate)
+                      : PickUpButton(
+                          titleId: _title.id,
+                          onCaughtUp: _showEpisodes,
+                          onPressed: () => ref.playOrPickUp(title),
+                        ),
+                  onEpisodes: seasons.isEmpty && downloaded.isEmpty
+                      ? null
+                      : _showEpisodes,
                   actions: [
-                    ListButton(title: d?.title ?? _title),
+                    ListButton(title: title),
                     // A series downloads by episode, from its episodes.
-                    if ((d?.title ?? _title).canHaveEpisodes != true &&
-                        d != null)
+                    if (title.canHaveEpisodes != true &&
+                        !upcoming &&
+                        (d != null ||
+                            title.canHaveEpisodes == false ||
+                            ref.watch(offlineStateProvider(title.id))
+                                is! NotDownloaded))
                       DownloadButton(
-                        item: PlaybackItem(title: d.title),
+                        item: PlaybackItem(title: title),
                         labelled: true,
                       ),
                   ],
@@ -176,9 +213,9 @@ class _TitlePageState extends ConsumerState<TitlePage> {
               // series will put its cast beside the episodes instead.
               if (loading &&
                   !(shelves.layout.large && _title.canHaveEpisodes == true))
-                CastShelf(cast: null, layout: shelves)
-              else if (cast.isNotEmpty && !castBeside)
-                CastShelf(cast: cast, layout: shelves),
+                CastShelf(titleId: title.id, cast: null, layout: shelves)
+              else if (hasCast && !castBeside)
+                CastShelf(titleId: title.id, cast: cast, layout: shelves),
               if (episodes != null)
                 padded(
                   castBeside
@@ -189,7 +226,7 @@ class _TitlePageState extends ConsumerState<TitlePage> {
                             Expanded(child: episodes),
                             SizedBox(
                               width: CastColumn.width,
-                              child: CastColumn(cast: cast),
+                              child: CastColumn(titleId: title.id, cast: cast),
                             ),
                           ],
                         )
@@ -210,7 +247,10 @@ class _TitlePageState extends ConsumerState<TitlePage> {
             ];
             return ListView(
               controller: _scroll,
-              padding: EdgeInsets.only(top: gutter, bottom: gutter * 2),
+              padding: EdgeInsets.only(
+                top: gutter,
+                bottom: gutter * 2 + miniPlayerClearance(context, ref),
+              ),
               children: [
                 // Shelves span the page; everything else is padded into
                 // the content column.

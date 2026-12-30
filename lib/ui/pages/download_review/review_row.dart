@@ -100,10 +100,7 @@ class ReviewRow extends StatelessWidget {
                           technical: r.resolution != null,
                         ),
                         MetaItem(sizeLabel(r.sizeBytes), technical: true),
-                        MetaItem(
-                          '${groupedCount(r.seeders)} seeders',
-                          technical: true,
-                        ),
+                        MetaItem(seedersLabel(r), technical: true),
                         if (r.isPack)
                           MetaItem(
                             r.isSeriesPack ? 'Series batch' : 'Whole season',

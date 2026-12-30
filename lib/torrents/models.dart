@@ -5,6 +5,18 @@ enum TorrentSourceId { pirateBay, yts, bitsearch, nyaa }
 
 enum TorrentSearchStyle { scene, longForm, crossForm }
 
+/// How far a source's seeder number can be believed. Adapters mark the counts
+/// they know are unreliable and `SeederCheck` looks those up on trackers.
+enum SeederCount {
+  exact,
+
+  /// The site stops counting at this number; there may be far more.
+  capped,
+
+  /// The site's numbers are often wrong, in either direction.
+  untrusted,
+}
+
 /// Search intent is separate from release metadata. Episode zero is a valid special.
 class TorrentQuery {
   TorrentQuery({
@@ -96,6 +108,7 @@ class TorrentRelease {
     this.isSeasonPack = false,
     this.isSeriesPack = false,
     this.episodeMapping,
+    this.seederCount = SeederCount.exact,
   }) : torrentUrls = List.unmodifiable(torrentUrls);
   final TorrentSourceId source;
   final String name, infoHash;
@@ -113,12 +126,29 @@ class TorrentRelease {
   /// HTTP metadata locations, retained across duplicate search results.
   final List<Uri> torrentUrls;
   final int seeders, sizeBytes;
+  final SeederCount seederCount;
   final int? resolution;
   final DateTime? uploadedAt;
   final bool isSeasonPack;
   final bool isSeriesPack;
   final AnimeEpisodeMapping? episodeMapping;
   bool get isPack => isSeasonPack || isSeriesPack;
+
+  /// This release with [seeders] confirmed.
+  TorrentRelease withSeeders(int seeders) => TorrentRelease(
+    source: source,
+    name: name,
+    infoHash: infoHash,
+    magnet: magnet,
+    torrentUrls: torrentUrls,
+    seeders: seeders,
+    sizeBytes: sizeBytes,
+    resolution: resolution,
+    uploadedAt: uploadedAt,
+    isSeasonPack: isSeasonPack,
+    isSeriesPack: isSeriesPack,
+    episodeMapping: episodeMapping,
+  );
 
   /// Keep the strongest swarm's description and all metadata locations.
   TorrentRelease merge(TorrentRelease other) {
@@ -140,6 +170,7 @@ class TorrentRelease {
       ),
       torrentUrls: {...best.torrentUrls, ...torrentUrls, ...other.torrentUrls},
       seeders: best.seeders,
+      seederCount: best.seederCount,
       sizeBytes: best.sizeBytes,
       resolution: best.resolution,
       uploadedAt: best.uploadedAt,

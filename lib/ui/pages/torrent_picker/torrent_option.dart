@@ -123,7 +123,7 @@ class TorrentOption extends StatelessWidget {
                       technical: true,
                     ),
                     MetaItem(
-                      '${groupedCount(r.seeders)} seeders',
+                      seedersLabel(r),
                       icon: Icons.group_outlined,
                       technical: true,
                     ),

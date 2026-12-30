@@ -14,6 +14,9 @@ class YtsSource implements DiagnosticTorrentSource {
   }) : _endpoint = endpoint,
        client = SourceClient(dio);
   final SourceClient client;
+
+  /// YTS reports no more seeders than this however many there are.
+  static const seederCap = 100;
   final String _endpoint;
   final String Function()? endpointResolver;
   String get endpoint => endpointResolver?.call() ?? _endpoint;
@@ -98,6 +101,9 @@ class YtsSource implements DiagnosticTorrentSource {
             magnet: magnetFor(hash, name),
             torrentUrls: [?torrentHttpUrl(row['url'], Uri.parse(endpoint))],
             seeders: seeds,
+            seederCount: seeds >= seederCap
+                ? SeederCount.capped
+                : SeederCount.exact,
             sizeBytes: size,
             resolution: resolutionOf('${row['quality']}'),
             uploadedAt: unixDate(row['date_uploaded_unix']),

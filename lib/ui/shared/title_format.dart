@@ -1,4 +1,5 @@
 import '../../imdb/models.dart';
+import '../../torrents/models.dart';
 
 const _months = [
   'Jan',
@@ -120,6 +121,11 @@ String? etaLabel(int remaining, double bytesPerSecond) {
 
 String groupedCount(int n) =>
     n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+
+/// `100+ seeders` when the site stops counting there.
+String seedersLabel(TorrentRelease r) =>
+    '${groupedCount(r.seeders)}'
+    '${r.seederCount == SeederCount.capped ? '+' : ''} seeders';
 
 /// How long a title runs: a movie's runtime, or a series' season count
 /// once its details are known.

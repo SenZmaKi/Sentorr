@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../shared/layout/adaptive.dart';
 import '../shared/theme/theme.dart';
 import 'interactive.dart';
 import 'surface.dart';
@@ -17,6 +18,8 @@ class SButton extends StatelessWidget {
     this.loading = false,
     this.labelContent,
     this.progress,
+    this.autofocus = false,
+    this.focusNode,
   });
 
   const SButton.primary({
@@ -27,6 +30,8 @@ class SButton extends StatelessWidget {
     this.loading = false,
     this.labelContent,
     this.progress,
+    this.autofocus = false,
+    this.focusNode,
   }) : variant = ButtonVariant.primary,
        leading = null;
 
@@ -38,6 +43,8 @@ class SButton extends StatelessWidget {
     this.loading = false,
     this.labelContent,
     this.progress,
+    this.autofocus = false,
+    this.focusNode,
   }) : variant = ButtonVariant.ghost,
        leading = null;
 
@@ -49,6 +56,8 @@ class SButton extends StatelessWidget {
     this.loading = false,
     this.labelContent,
     this.progress,
+    this.autofocus = false,
+    this.focusNode,
   }) : variant = ButtonVariant.destructive,
        leading = null;
 
@@ -56,6 +65,8 @@ class SButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final ButtonVariant variant;
   final IconData? icon;
+  final bool autofocus;
+  final FocusNode? focusNode;
 
   /// Drawn in place of [icon], e.g. a progress ring; sized as an icon.
   final Widget? leading;
@@ -73,9 +84,13 @@ class SButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final raised = context.depth.of(SurfaceDepth.raised);
+    final remote = context.input == InputMode.remote;
     return Interactive(
       // Loading keeps the context but blocks duplicate activation.
       onTap: loading ? null : onPressed,
+      autofocus: autofocus,
+      focusNode: focusNode,
+      paintFocusHighlight: variant != ButtonVariant.primary,
       semanticLabel: loading ? '$label, busy' : label,
       builder: (context, s) {
         final disabled = !s.enabled && !loading;
@@ -86,8 +101,10 @@ class SButton extends StatelessWidget {
           case ButtonVariant.primary:
             final fill = s.pressed
                 ? c.actionPressed
-                : s.hovered
-                ? c.actionHover
+                : s.hovered || s.focused
+                ? c.action
+                : remote
+                ? c.action.withValues(alpha: 0.78)
                 : c.action;
             style = DepthStyle(
               fill: fill,
@@ -96,6 +113,12 @@ class SButton extends StatelessWidget {
                   : raised.shadows,
             );
             fg = c.onAction;
+            if (s.focused) {
+              border = Border.all(
+                color: c.onAction.withValues(alpha: s.pressed ? 0.55 : 0.35),
+                width: 1.5,
+              );
+            }
           case ButtonVariant.secondary:
             style = s.pressed
                 ? raised.pressed(c.statePressed)

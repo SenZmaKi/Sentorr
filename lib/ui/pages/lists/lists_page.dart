@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../lists/models.dart';
 import '../../../lists/notifier.dart';
 import '../../components/content_column.dart';
+import '../../components/focus_column.dart';
 import '../../components/motion.dart';
 import '../../shared/layout/layout_size.dart';
 import '../../shared/theme/theme.dart';
@@ -64,12 +65,17 @@ class ListsPage extends ConsumerWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(width: rail, child: const ListRail()),
+                  FocusColumn(
+                    stackedRows: true,
+                    child: SizedBox(width: rail, child: const ListRail()),
+                  ),
                   SizedBox(width: gap),
                   const Expanded(
-                    child: SingleChildScrollView(
-                      padding: EdgeInsets.only(bottom: Space.s24),
-                      child: _Section(),
+                    child: FocusColumn(
+                      child: SingleChildScrollView(
+                        padding: EdgeInsets.only(bottom: Space.s24),
+                        child: _Section(),
+                      ),
                     ),
                   ),
                 ],
@@ -96,7 +102,11 @@ class _Section extends ConsumerWidget {
       switchOutCurve: Motion.change,
       layoutBuilder: (current, previous) => Stack(
         alignment: Alignment.topCenter,
-        children: [...previous, ?current],
+        children: [
+          for (final p in previous)
+            ExcludeFocus(child: IgnorePointer(child: p)),
+          ?current,
+        ],
       ),
       // Each visit to a section is fresh, so its entrance plays again.
       child: RevealMemory(

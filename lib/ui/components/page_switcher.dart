@@ -12,8 +12,13 @@ class PageSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
     duration: reduceMotion(context) ? Duration.zero : Motion.reveal,
-    layoutBuilder: (current, previous) =>
-        Stack(fit: StackFit.expand, children: [...previous, ?current]),
+    layoutBuilder: (current, previous) => Stack(
+      fit: StackFit.expand,
+      children: [
+        for (final p in previous) ExcludeFocus(child: IgnorePointer(child: p)),
+        ?current,
+      ],
+    ),
     transitionBuilder: (child, animation) => FadeTransition(
       opacity: animation.drive(CurveTween(curve: Motion.change)),
       child: SlideTransition(

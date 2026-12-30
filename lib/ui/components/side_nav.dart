@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../player/session.dart';
+import '../shared/player_view.dart';
 import '../shared/theme/theme.dart';
 import 'app_shell.dart';
 import 'motion.dart';
@@ -9,7 +12,7 @@ import 'update_navigation_action.dart';
 
 /// Slim rail on the canvas: the app mark, then one icon-over-label target
 /// per destination. A single raised pill glides to the current page.
-class SideNav extends StatelessWidget {
+class SideNav extends ConsumerWidget {
   const SideNav({super.key, required this.current, required this.onSelect});
 
   final AppDestination current;
@@ -19,8 +22,11 @@ class SideNav extends StatelessWidget {
   static const _gap = Space.s8;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     const item = RailNavItem.size;
+    final miniPlaying =
+        ref.watch(playerSessionProvider.select((s) => s != null)) &&
+        ref.watch(playerViewProvider) == PlayerView.mini;
     return SizedBox(
       width: width,
       child: Column(
@@ -72,6 +78,18 @@ class SideNav extends StatelessWidget {
                             ),
                           ),
                         const UpdateNavigationAction(rail: true),
+                        if (miniPlaying)
+                          Padding(
+                            padding: const EdgeInsets.only(top: _gap),
+                            child: RailNavItem(
+                              icon: Icons.play_circle_fill_rounded,
+                              label: 'Playing',
+                              selected: false,
+                              onTap: ref
+                                  .read(playerViewProvider.notifier)
+                                  .expand,
+                            ),
+                          ),
                       ],
                     ),
                   ],

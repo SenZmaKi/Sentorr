@@ -126,7 +126,8 @@ class _ReviewDialogState extends ConsumerState<ReviewDialog>
       onPointerDown: (_) => _interrupt(),
       onPointerSignal: (_) => _interrupt(),
       child: Focus(
-        autofocus: true,
+        canRequestFocus: false,
+        skipTraversal: true,
         onKeyEvent: (_, _) {
           _interrupt();
           return KeyEventResult.ignored;
@@ -272,6 +273,7 @@ class _ReviewDialogState extends ConsumerState<ReviewDialog>
       primary: SButton.primary(
         label: label,
         icon: Icons.download_rounded,
+        autofocus: true,
         onPressed: r.blocked || count == 0 ? null : _confirm,
       ),
     );

@@ -12,6 +12,7 @@ class SToggle extends StatelessWidget {
     required this.value,
     required this.onChanged,
     required this.semanticLabel,
+    this.focusNode,
   });
 
   final bool value;
@@ -19,6 +20,7 @@ class SToggle extends StatelessWidget {
   /// Null disables the switch.
   final ValueChanged<bool>? onChanged;
   final String semanticLabel;
+  final FocusNode? focusNode;
 
   static const _width = 40.0, _height = 24.0, _thumb = 18.0;
 
@@ -30,6 +32,7 @@ class SToggle extends StatelessWidget {
     return Semantics(
       toggled: value,
       child: Interactive(
+        focusNode: focusNode,
         onTap: enabled ? () => onChanged!(!value) : null,
         semanticLabel: semanticLabel,
         borderRadius: Radii.full,
@@ -61,11 +64,18 @@ class SToggle extends StatelessWidget {
                   curve: Curves.easeOut,
                   left: value ? _width - _thumb - 3 : 3,
                   child: value
-                      ? Container(
+                      ? AnimatedContainer(
+                          duration: Motion.hover,
                           width: _thumb,
                           height: _thumb,
                           decoration: BoxDecoration(
-                            color: c.onAction,
+                            color: s.hovered || s.focused
+                                ? Color.lerp(
+                                    c.onAction,
+                                    c.action,
+                                    s.pressed ? 0.56 : 0.44,
+                                  )!
+                                : c.onAction,
                             shape: BoxShape.circle,
                           ),
                         )

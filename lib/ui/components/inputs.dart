@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../shared/layout/adaptive.dart';
 import '../shared/theme/theme.dart';
 import 'surface.dart';
+import 'tv_keyboard.dart';
 
 /// Raised text input with a 2-unit focus border and inline error text.
 class STextField extends StatefulWidget {
@@ -57,7 +59,11 @@ class STextField extends StatefulWidget {
 
 class _STextFieldState extends State<STextField> {
   FocusNode? _ownFocus;
+  TextEditingController? _ownController;
   FocusNode get _focus => widget.focusNode ?? (_ownFocus ??= FocusNode());
+  TextEditingController get _controller =>
+      widget.controller ?? (_ownController ??= TextEditingController());
+  bool _keyboardOpen = false;
 
   @override
   void initState() {
@@ -73,18 +79,75 @@ class _STextFieldState extends State<STextField> {
     _focus.addListener(_onFocus);
   }
 
-  void _onFocus() => setState(() {});
+  void _onFocus() {
+    if (_focus.hasFocus && mounted && context.input == InputMode.remote) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          Scrollable.ensureVisible(
+            context,
+            alignment: 0.35,
+            duration: const Duration(milliseconds: 180),
+          );
+        }
+      });
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _openTvKeyboard() async {
+    if (_keyboardOpen) return;
+    _keyboardOpen = true;
+    final submitLabel = switch (widget.textInputAction) {
+      TextInputAction.search => 'Search',
+      _ => 'Done',
+    };
+    final result = await showTvKeyboard(
+      context,
+      initialText: _controller.text,
+      hint: widget.hint ?? widget.semanticLabel,
+      submitLabel: submitLabel,
+      numericOnly: widget.keyboardType == TextInputType.number,
+      obscureText: widget.obscureText,
+    );
+    _keyboardOpen = false;
+    if (!mounted) return;
+    if (result != null) {
+      _controller.value = TextEditingValue(
+        text: result,
+        selection: TextSelection.collapsed(offset: result.length),
+      );
+      widget.onChanged?.call(result);
+      widget.onSubmitted?.call(result);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
+  }
+
+  KeyEventResult _handleRemoteKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.select ||
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.gameButtonA) {
+      _openTvKeyboard();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
 
   @override
   void dispose() {
     _focus.removeListener(_onFocus);
     _ownFocus?.dispose();
+    _ownController?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final remote = context.input == InputMode.remote;
     final hasError = widget.errorText != null;
     final focused = _focus.hasFocus;
     final borderColor = hasError
@@ -95,6 +158,37 @@ class _STextFieldState extends State<STextField> {
     final textStyle =
         (widget.technical ? context.type.technical : context.type.bodySmall)
             .copyWith(color: c.foreground);
+    final field = TextField(
+      controller: _controller,
+      focusNode: remote ? null : _focus,
+      readOnly: remote,
+      showCursor: !remote,
+      style: textStyle,
+      textAlign: widget.textAlign,
+      cursorColor: c.foreground,
+      cursorWidth: 1.5,
+      onChanged: widget.onChanged,
+      onSubmitted: widget.onSubmitted,
+      keyboardType: widget.keyboardType,
+      inputFormatters: widget.inputFormatters,
+      textInputAction: widget.textInputAction,
+      obscureText: widget.obscureText,
+      decoration: InputDecoration.collapsed(
+        hintText: widget.hint,
+        hintStyle: textStyle.copyWith(color: c.foregroundMuted),
+      ),
+    );
+    final input = remote
+        ? Focus(
+            focusNode: _focus,
+            onKeyEvent: _handleRemoteKey,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _openTvKeyboard,
+              child: ExcludeFocus(child: IgnorePointer(child: field)),
+            ),
+          )
+        : field;
     return SizedBox(
       width: widget.width,
       child: Column(
@@ -124,24 +218,7 @@ class _STextFieldState extends State<STextField> {
                   child: Semantics(
                     label: widget.semanticLabel,
                     textField: true,
-                    child: TextField(
-                      controller: widget.controller,
-                      focusNode: _focus,
-                      style: textStyle,
-                      textAlign: widget.textAlign,
-                      cursorColor: c.foreground,
-                      cursorWidth: 1.5,
-                      onChanged: widget.onChanged,
-                      onSubmitted: widget.onSubmitted,
-                      keyboardType: widget.keyboardType,
-                      inputFormatters: widget.inputFormatters,
-                      textInputAction: widget.textInputAction,
-                      obscureText: widget.obscureText,
-                      decoration: InputDecoration.collapsed(
-                        hintText: widget.hint,
-                        hintStyle: textStyle.copyWith(color: c.foregroundMuted),
-                      ),
-                    ),
+                    child: input,
                   ),
                 ),
                 if (widget.trailing != null) ...[

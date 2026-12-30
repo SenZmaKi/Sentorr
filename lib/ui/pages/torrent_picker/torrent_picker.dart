@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../torrents/providers.dart';
@@ -23,6 +24,7 @@ class TorrentPicker extends ConsumerStatefulWidget {
     this.failed = const {},
     this.title,
     this.onSearch,
+    this.onJumpToActions,
   });
 
   /// Best first, as the resolver ranked them.
@@ -38,12 +40,74 @@ class TorrentPicker extends ConsumerStatefulWidget {
   final TextEditingController? title;
   final ValueChanged<String>? onSearch;
 
+  /// Called on TV remotes when pressing Right on a torrent row to jump
+  /// straight to the host's bottom action buttons.
+  final VoidCallback? onJumpToActions;
+
   @override
-  ConsumerState<TorrentPicker> createState() => _TorrentPickerState();
+  ConsumerState<TorrentPicker> createState() => TorrentPickerState();
 }
 
-class _TorrentPickerState extends ConsumerState<TorrentPicker> {
+class TorrentPickerState extends ConsumerState<TorrentPicker> {
   bool _filtersOpen = false;
+  final _listFocus = FocusNode(debugLabel: 'TorrentPickerList');
+  final _scrollKey = GlobalKey();
+  FocusNode? _lastTorrentFocus;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addListener(_trackFocus);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeListener(_trackFocus);
+    _listFocus.dispose();
+    super.dispose();
+  }
+
+  void _trackFocus() {
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary != null && primary.ancestors.contains(_listFocus)) {
+      _lastTorrentFocus = primary;
+    }
+  }
+
+  /// Moves focus back to the most recently focused visible torrent row (or
+  /// the first currently visible torrent row in the scroll viewport).
+  bool focusVisibleTorrent() {
+    final renderObject = _scrollKey.currentContext?.findRenderObject();
+    Rect? viewport;
+    if (renderObject is RenderBox && renderObject.hasSize) {
+      viewport = renderObject.localToGlobal(Offset.zero) & renderObject.size;
+    }
+    bool isVisible(FocusNode node) {
+      if (node.context == null || !node.canRequestFocus) return false;
+      if (viewport == null) return true;
+      return viewport.overlaps(node.rect);
+    }
+
+    final last = _lastTorrentFocus;
+    if (last != null &&
+        last.ancestors.contains(_listFocus) &&
+        isVisible(last)) {
+      last.requestFocus();
+      return true;
+    }
+    for (final node in _listFocus.traversalDescendants) {
+      if (isVisible(node)) {
+        node.requestFocus();
+        return true;
+      }
+    }
+    final fallback = _listFocus.traversalDescendants.firstOrNull;
+    if (fallback != null) {
+      fallback.requestFocus();
+      return true;
+    }
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -95,16 +159,36 @@ class _TorrentPickerState extends ConsumerState<TorrentPicker> {
       if (shown.isEmpty)
         _NoneShown(onClear: () => setFilters(filters.cleared()))
       else
-        for (final (i, candidate) in shown.indexed) ...[
-          if (i > 0) Divider(height: 1, color: c.borderSubtle),
-          TorrentOption(
-            candidate: candidate,
-            best: identical(candidate, best),
-            selected: identical(candidate, widget.selected),
-            mark: _mark(candidate),
-            onTap: () => widget.onSelected(candidate),
+        Focus(
+          focusNode: _listFocus,
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: (_, event) {
+            if (event is KeyDownEvent &&
+                event.logicalKey == LogicalKeyboardKey.arrowRight &&
+                widget.onJumpToActions != null) {
+              widget.onJumpToActions!();
+              return KeyEventResult.handled;
+            }
+            return KeyEventResult.ignored;
+          },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, candidate) in shown.indexed) ...[
+                if (i > 0) Divider(height: 1, color: c.borderSubtle),
+                TorrentOption(
+                  candidate: candidate,
+                  best: identical(candidate, best),
+                  selected: identical(candidate, widget.selected),
+                  mark: _mark(candidate),
+                  onTap: () => widget.onSelected(candidate),
+                ),
+              ],
+            ],
           ),
-        ],
+        ),
     ];
     // With room, the search and toolbar stay put above the list; in a short
     // host (a phone on its side) they scroll away with it so the list
@@ -112,6 +196,7 @@ class _TorrentPickerState extends ConsumerState<TorrentPicker> {
     return LayoutBuilder(
       builder: (context, box) => box.maxHeight < _pinnedHeaderMin
           ? ListView(
+              key: _scrollKey,
               shrinkWrap: true,
               padding: EdgeInsets.zero,
               children: [...header, ...list],
@@ -123,6 +208,7 @@ class _TorrentPickerState extends ConsumerState<TorrentPicker> {
                 ...header,
                 Flexible(
                   child: ListView(
+                    key: _scrollKey,
                     shrinkWrap: true,
                     padding: EdgeInsets.zero,
                     children: list,

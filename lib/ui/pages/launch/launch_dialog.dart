@@ -32,6 +32,9 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
   /// must not be the first to, since it reads settings.
   late final AnimationController _countdown;
   final _title = TextEditingController();
+  final _pickerKey = GlobalKey<TorrentPickerState>();
+  final _cancelFocus = FocusNode(debugLabel: 'LaunchCancel');
+  final _playFocus = FocusNode(debugLabel: 'LaunchPlay');
 
   /// The paired device or the result last applied.
   Object? _shown;
@@ -67,7 +70,17 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
   void dispose() {
     _countdown.dispose();
     _title.dispose();
+    _cancelFocus.dispose();
+    _playFocus.dispose();
     super.dispose();
+  }
+
+  void _jumpToActions() {
+    if (_selected != null && _playFocus.canRequestFocus) {
+      _playFocus.requestFocus();
+    } else {
+      _cancelFocus.requestFocus();
+    }
   }
 
   /// Takes in a new result; picks its best candidate and, for a paired
@@ -134,7 +147,8 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
       onPointerDown: (_) => _interrupt(),
       onPointerSignal: (_) => _interrupt(),
       child: Focus(
-        autofocus: true,
+        canRequestFocus: false,
+        skipTraversal: true,
         onKeyEvent: (_, _) {
           _interrupt();
           return KeyEventResult.ignored;
@@ -170,6 +184,11 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
                 animation: _countdown,
                 builder: (context, _) => LaunchActions(
                   onCancel: _launch.cancel,
+                  cancelFocusNode: _cancelFocus,
+                  primaryFocusNode: _playFocus,
+                  onCancelLeft: _showAll
+                      ? () => _pickerKey.currentState?.focusVisibleTorrent()
+                      : null,
                   secondary: launch.peer == null
                       ? null
                       : SButton(
@@ -244,11 +263,13 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
         if (_showAll)
           Flexible(
             child: TorrentPicker(
+              key: _pickerKey,
               candidates: all,
               selected: _selected,
               onSelected: (c) => setState(() => _selected = c),
               title: _title,
               onSearch: (_) => _search(),
+              onJumpToActions: _jumpToActions,
             ),
           )
         else ...[
@@ -307,6 +328,8 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
     return SButton.primary(
       label: label,
       icon: Icons.play_arrow_rounded,
+      autofocus: true,
+      focusNode: _playFocus,
       onPressed: _selected == null ? null : _play,
     );
   }

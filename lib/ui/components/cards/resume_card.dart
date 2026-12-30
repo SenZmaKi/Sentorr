@@ -74,6 +74,7 @@ class ResumeCard extends StatelessWidget {
       preview: preview,
       child: Interactive(
         borderRadius: Radii.card,
+        focusOutset: const EdgeInsets.all(6),
         onTap: onTap,
         excludeChildSemantics: titleLink == null && metaLink == null,
         semanticLabel: [

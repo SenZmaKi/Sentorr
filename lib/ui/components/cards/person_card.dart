@@ -42,6 +42,7 @@ class PersonCard extends StatelessWidget {
     return Interactive(
       onTap: onTap,
       borderRadius: Radii.card,
+      focusOutset: const EdgeInsets.all(6),
       semanticLabel: [name, ?role].join(', '),
       builder: (context, state) => Column(
         children: [

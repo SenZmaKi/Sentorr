@@ -41,6 +41,7 @@ Future<bool> confirm(
               children: [
                 SButton.ghost(
                   label: cancelLabel,
+                  autofocus: true,
                   onPressed: () => Navigator.pop(context, false),
                 ),
                 destructive

@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../torrents/resolution_models.dart';
 import '../../components/buttons.dart';
@@ -199,20 +200,73 @@ class LaunchActions extends StatelessWidget {
     required this.onCancel,
     this.secondary,
     this.primary,
+    this.cancelFocusNode,
+    this.primaryFocusNode,
+    this.onCancelLeft,
   });
 
   final VoidCallback onCancel;
   final SButton? secondary, primary;
+  final FocusNode? cancelFocusNode;
+  final FocusNode? primaryFocusNode;
+  final VoidCallback? onCancelLeft;
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    alignment: WrapAlignment.end,
-    spacing: Space.s8,
-    runSpacing: Space.s8,
-    children: [
-      SButton.ghost(label: 'Cancel', onPressed: onCancel),
-      ?secondary,
-      ?primary,
-    ],
-  );
+  Widget build(BuildContext context) {
+    final cancelFocus = cancelFocusNode;
+    final primaryFocus = primaryFocusNode;
+    Widget cancelButton = SButton.ghost(
+      label: 'Cancel',
+      autofocus: primary == null,
+      focusNode: cancelFocus,
+      onPressed: onCancel,
+    );
+    if (onCancelLeft != null || primaryFocus != null) {
+      cancelButton = Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: (_, event) {
+          if (event is KeyDownEvent) {
+            if (event.logicalKey == LogicalKeyboardKey.arrowLeft &&
+                onCancelLeft != null) {
+              onCancelLeft!();
+              return KeyEventResult.handled;
+            }
+            if (event.logicalKey == LogicalKeyboardKey.arrowRight &&
+                secondary == null &&
+                primaryFocus != null &&
+                primaryFocus.canRequestFocus) {
+              primaryFocus.requestFocus();
+              return KeyEventResult.handled;
+            }
+          }
+          return KeyEventResult.ignored;
+        },
+        child: cancelButton,
+      );
+    }
+    Widget? primaryButton = primary;
+    if (primaryButton != null && secondary == null && cancelFocus != null) {
+      primaryButton = Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: (_, event) {
+          if (event is KeyDownEvent &&
+              event.logicalKey == LogicalKeyboardKey.arrowLeft &&
+              cancelFocus.canRequestFocus) {
+            cancelFocus.requestFocus();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: primaryButton,
+      );
+    }
+    return Wrap(
+      alignment: WrapAlignment.end,
+      spacing: Space.s8,
+      runSpacing: Space.s8,
+      children: [cancelButton, ?secondary, ?primaryButton],
+    );
+  }
 }

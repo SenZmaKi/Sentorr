@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../components/app_shell.dart';
 
 import '../../components/buttons.dart';
+import '../../components/focus_column.dart';
 import '../../components/inputs.dart';
 import '../../components/page_switcher.dart';
 import '../../components/section_header.dart';
@@ -170,29 +171,37 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget _sidebarLayout(double sidebar, double gap) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      SizedBox(
-        width: sidebar,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _searchField(),
-            const SizedBox(height: Space.s16),
-            Expanded(
-              child: SingleChildScrollView(
-                child: SettingsNav(
-                  active: _query.isEmpty ? _category : null,
-                  onSelect: (c) {
-                    _clearQuery();
-                    setState(() => _category = c);
-                  },
+      FocusColumn(
+        stackedRows: true,
+        child: SizedBox(
+          width: sidebar,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _searchField(),
+              const SizedBox(height: Space.s16),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: SettingsNav(
+                    active: _query.isEmpty ? _category : null,
+                    onSelect: (c) {
+                      _clearQuery();
+                      setState(() => _category = c);
+                    },
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
       SizedBox(width: gap),
-      Expanded(child: _query.isNotEmpty ? _results() : _categories(_category)),
+      Expanded(
+        child: FocusColumn(
+          stackedRows: true,
+          child: _query.isNotEmpty ? _results() : _categories(_category),
+        ),
+      ),
     ],
   );
 

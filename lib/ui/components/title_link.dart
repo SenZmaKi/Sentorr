@@ -53,11 +53,12 @@ class TitleLink extends ConsumerWidget {
       child: Interactive(
         button: false,
         borderRadius: Radii.chip,
+        focusOutset: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
         semanticLabel: 'More info about ${episode?.title.title ?? title.title}',
         onTap: open,
         builder: (context, state) => DefaultTextStyle.merge(
           style: TextStyle(
-            decoration: state.hovered || state.focused
+            decoration: state.hovered
                 ? TextDecoration.underline
                 : TextDecoration.none,
           ),

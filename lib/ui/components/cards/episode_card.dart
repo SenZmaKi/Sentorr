@@ -63,6 +63,7 @@ class EpisodeCard extends StatelessWidget {
       preview: preview,
       child: Interactive(
         borderRadius: Radii.card,
+        focusOutset: const EdgeInsets.all(6),
         onTap: onTap,
         excludeChildSemantics: seriesLink == null && nameLink == null,
         semanticLabel: 'Play $series${code == null ? '' : ' $code'}, $name',

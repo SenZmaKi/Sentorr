@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -31,8 +33,9 @@ class InteractionState {
   final bool enabled;
 }
 
-/// Shared hover/press/focus/keyboard behavior with the central focus ring:
-/// 2 units wide, 2 units outside the component boundary.
+/// Shared hover/press/focus/keyboard behavior with a fitted focus highlight
+/// that stays strictly within the component boundary so parent clips never
+/// cut it off, and pulses slightly brighter on press/activation.
 class Interactive extends StatefulWidget {
   const Interactive({
     super.key,
@@ -44,6 +47,10 @@ class Interactive extends StatefulWidget {
     this.button = true,
     this.focusColor,
     this.excludeChildSemantics = true,
+    this.autofocus = false,
+    this.focusNode,
+    this.paintFocusHighlight = true,
+    this.focusOutset = EdgeInsets.zero,
   });
 
   final Widget Function(BuildContext context, InteractionState state) builder;
@@ -52,6 +59,16 @@ class Interactive extends StatefulWidget {
   final String? semanticLabel;
   final bool? selected;
   final bool button;
+  final bool autofocus;
+  final FocusNode? focusNode;
+
+  /// False when the builder renders its own fitted focus treatment (e.g. a
+  /// solid light primary button).
+  final bool paintFocusHighlight;
+
+  /// Optional breathing room expanding the painted focus highlight around
+  /// unpadded text links or media cards (where shelves/grids allocate bleed).
+  final EdgeInsets focusOutset;
 
   /// Overlay contexts (player) supply their own focus role.
   final Color? focusColor;
@@ -66,15 +83,34 @@ class Interactive extends StatefulWidget {
 class _InteractiveState extends State<Interactive> {
   bool _hovered = false;
   bool _pressed = false;
+  bool _keyPressed = false;
   bool _focused = false;
+  Timer? _pressTimer;
 
   bool get _enabled => widget.onTap != null;
 
   @override
+  void dispose() {
+    _pressTimer?.cancel();
+    super.dispose();
+  }
+
+  void _activate() {
+    if (!_enabled) return;
+    _pressTimer?.cancel();
+    setState(() => _keyPressed = true);
+    _pressTimer = Timer(const Duration(milliseconds: 140), () {
+      if (mounted) setState(() => _keyPressed = false);
+    });
+    widget.onTap?.call();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final activePress = _enabled && (_pressed || _keyPressed);
     final state = InteractionState(
       hovered: _enabled && _hovered,
-      pressed: _enabled && _pressed,
+      pressed: activePress,
       focused: _focused,
       enabled: _enabled,
     );
@@ -86,6 +122,8 @@ class _InteractiveState extends State<Interactive> {
       label: widget.semanticLabel,
       child: FocusableActionDetector(
         enabled: _enabled,
+        autofocus: widget.autofocus,
+        focusNode: widget.focusNode,
         mouseCursor: _enabled
             ? SystemMouseCursors.click
             : SystemMouseCursors.basic,
@@ -115,7 +153,10 @@ class _InteractiveState extends State<Interactive> {
         },
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) => widget.onTap?.call(),
+            onInvoke: (_) {
+              _activate();
+              return null;
+            },
           ),
         },
         child: GestureDetector(
@@ -125,11 +166,15 @@ class _InteractiveState extends State<Interactive> {
           onTapCancel: _enabled ? () => setState(() => _pressed = false) : null,
           onTap: widget.onTap,
           child: CustomPaint(
-            foregroundPainter: _FocusRingPainter(
-              visible: _focused,
-              color: ring,
-              radius: widget.borderRadius,
-            ),
+            foregroundPainter: widget.paintFocusHighlight
+                ? FocusHighlightPainter(
+                    visible: _focused,
+                    pressed: activePress,
+                    color: ring,
+                    radius: widget.borderRadius,
+                    outset: widget.focusOutset,
+                  )
+                : null,
             // A semantic label replaces the visual text so it isn't read twice.
             child: widget.semanticLabel == null || !widget.excludeChildSemantics
                 ? widget.builder(context, state)
@@ -141,33 +186,62 @@ class _InteractiveState extends State<Interactive> {
   }
 }
 
-class _FocusRingPainter extends CustomPainter {
-  _FocusRingPainter({
+class FocusHighlightPainter extends CustomPainter {
+  FocusHighlightPainter({
     required this.visible,
+    required this.pressed,
     required this.color,
     required this.radius,
+    this.outset = EdgeInsets.zero,
   });
 
   final bool visible;
+  final bool pressed;
   final Color color;
   final double radius;
+  final EdgeInsets outset;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (!visible) return;
-    const gap = Borders.focus;
-    const width = Borders.focus;
-    final rect = (Offset.zero & size).inflate(gap + width / 2);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, Radius.circular(radius + gap + width / 2)),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = width
-        ..color = color,
+    if (!visible || size.isEmpty) return;
+    final bounds = outset.inflateRect(Offset.zero & size);
+    final extraRadius = (outset.horizontal + outset.vertical) / 4;
+    final clampedRadius = (radius + extraRadius).clamp(
+      0.0,
+      bounds.shortestSide / 2,
     );
+    final outer = RRect.fromRectAndRadius(
+      bounds,
+      Radius.circular(clampedRadius),
+    );
+    canvas.drawRRect(
+      outer,
+      Paint()
+        ..style = PaintingStyle.fill
+        ..color = color.withValues(alpha: pressed ? 0.32 : 0.20),
+    );
+    const stroke = 1.25;
+    if (bounds.shortestSide > stroke * 2) {
+      final inset = bounds.deflate(stroke / 2);
+      final innerRadius = (clampedRadius - stroke / 2).clamp(
+        0.0,
+        inset.shortestSide / 2,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(inset, Radius.circular(innerRadius)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke
+          ..color = color.withValues(alpha: pressed ? 0.72 : 0.45),
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(_FocusRingPainter old) =>
-      old.visible != visible || old.color != color || old.radius != radius;
+  bool shouldRepaint(FocusHighlightPainter old) =>
+      old.visible != visible ||
+      old.pressed != pressed ||
+      old.color != color ||
+      old.radius != radius ||
+      old.outset != outset;
 }

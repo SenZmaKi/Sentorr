@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import '../artwork_frame.dart';
 import '../hover_preview.dart';
@@ -51,6 +52,7 @@ class PosterCard extends StatelessWidget {
       preview: preview,
       child: Interactive(
         borderRadius: Radii.card,
+        focusOutset: const EdgeInsets.all(6),
         onTap: onTap,
         semanticLabel: semanticLabel,
         excludeChildSemantics: false,
@@ -67,7 +69,7 @@ class PosterCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     spacing: Space.s8,
                     children: [
-                      if (onPlay != null)
+                      if (onPlay != null && context.input != InputMode.remote)
                         Interactive(
                           onTap: onPlay,
                           semanticLabel: 'Play $title',

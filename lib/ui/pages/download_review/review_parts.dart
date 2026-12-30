@@ -172,7 +172,11 @@ class ReviewActions extends StatelessWidget {
       runSpacing: Space.s8,
       children: [
         if (onCancel != null)
-          SButton.ghost(label: 'Cancel', onPressed: onCancel),
+          SButton.ghost(
+            label: 'Cancel',
+            autofocus: primary == null,
+            onPressed: onCancel,
+          ),
         ?primary,
       ],
     );

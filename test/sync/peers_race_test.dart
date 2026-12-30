@@ -191,7 +191,7 @@ void main() {
     expect(container.read(watchHistoryProvider), isEmpty);
     expect(
       container.read(peersProvider)[peer.id]!.error,
-      contains('invalid sync exchange'),
+      contains('could not read'),
     );
   });
 
@@ -233,7 +233,8 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(client.calls, hasLength(1));
     await container.read(syncServiceProvider).unpair(peer.id);
-    client.calls.single.$2.complete(_payload(item: 1));
+    expect(client.calls.map((c) => c.$1), ['/v1/sync', '/v1/unpair']);
+    client.calls.first.$2.complete(_payload(item: 1));
     await pending;
     expect(container.read(watchHistoryProvider), isEmpty);
     expect(container.read(peersProvider), isEmpty);

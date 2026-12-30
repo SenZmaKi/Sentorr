@@ -84,25 +84,30 @@ class TheIntroDbClient {
       );
       final json = response.data;
       if (json is! Map<String, dynamic>) return const EpisodeSegments();
-      final found = {
-        for (final (key, kind) in const [
-          ('intro', SegmentKind.intro),
-          ('recap', SegmentKind.recap),
-          ('credits', SegmentKind.credits),
-        ])
-          kind: ?_segment(json[key], kind),
-      };
+      final credits = _segments(json['credits'], SegmentKind.credits);
       // Some submissions mark opening credits as the credits, which would
       // offer the next episode as this one starts.
       final length = json['group_duration_ms'];
-      final credits = found[SegmentKind.credits];
-      if (credits != null &&
-          length is int &&
-          credits.start.inMilliseconds < length / 2) {
-        _log.info('TheIntroDB credits for $imdbId start at $credits; ignored');
-        found.remove(SegmentKind.credits);
+      if (length is int) {
+        credits.removeWhere((s) {
+          final opening = s.start.inMilliseconds < length / 2;
+          if (opening) {
+            _log.info('TheIntroDB credits for $imdbId start at $s; ignored');
+          }
+          return opening;
+        });
       }
-      return EpisodeSegments(found);
+      return EpisodeSegments({
+        SegmentKind.intro: ?_segments(
+          json['intro'],
+          SegmentKind.intro,
+        ).firstOrNull,
+        SegmentKind.recap: ?_segments(
+          json['recap'],
+          SegmentKind.recap,
+        ).firstOrNull,
+        SegmentKind.credits: ?credits.firstOrNull,
+      }, _resumed(credits));
     } on DioException catch (error) {
       if (CancelToken.isCancel(error)) rethrow;
       // 404 is how it says it has nothing for this item.
@@ -116,14 +121,32 @@ class TheIntroDbClient {
     }
   }
 
-  /// The first of a list; a null start is the beginning and a null end is
-  /// the end of the media, which only credits may have.
-  Segment? _segment(Object? json, SegmentKind kind) {
-    if (json is! List || json.firstOrNull is! Map<String, dynamic>) {
-      return null;
+  /// Credits rolling again after the first ones end, as around a mid-credits
+  /// scene. Overlapping entries are other takes on the same credits.
+  List<Segment> _resumed(List<Segment> credits) {
+    var end = credits.firstOrNull?.end;
+    final rolls = <Segment>[];
+    for (final s
+        in credits.skip(1).toList()
+          ..sort((a, b) => a.start.compareTo(b.start))) {
+      if (end == null) break;
+      if (s.start < end) continue;
+      rolls.add(s);
+      end = s.end;
     }
-    final first = json.first as Map<String, dynamic>;
-    final start = first['start_ms'] ?? 0, end = first['end_ms'];
+    return rolls;
+  }
+
+  /// A null start is the beginning and a null end is the end of the media,
+  /// which only credits may have. Malformed entries are dropped.
+  List<Segment> _segments(Object? json, SegmentKind kind) => [
+    if (json is List)
+      for (final entry in json) ?_segment(entry, kind),
+  ];
+
+  Segment? _segment(Object? json, SegmentKind kind) {
+    if (json is! Map<String, dynamic>) return null;
+    final start = json['start_ms'] ?? 0, end = json['end_ms'];
     if (start is! int || (end == null && kind != SegmentKind.credits)) {
       return null;
     }

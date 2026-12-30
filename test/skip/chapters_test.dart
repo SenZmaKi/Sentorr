@@ -33,8 +33,26 @@ void main() {
     expect(kind('End Credits'), SegmentKind.credits);
     expect(kind('Recap'), SegmentKind.recap);
     expect(kind('Post-Credits Scene'), SegmentKind.postCredits);
+    expect(kind('Mid-Credits Scene'), SegmentKind.postCredits);
+    expect(kind('After Credits'), SegmentKind.postCredits);
+    expect(kind('After the Credits'), SegmentKind.postCredits);
     expect(kind('Chapter 3'), isNull);
     expect(kind('Development'), isNull);
+  });
+
+  test('credits and scenes that alternate are all kept', () {
+    final segments = segmentsFromChapters([
+      (time: 100, title: 'Credits'),
+      (time: 120, title: 'Mid-credits scene'),
+      (time: 150, title: 'Credits'),
+      (time: 200, title: 'Post-credits scene'),
+    ], s(230));
+    expect(segments[SegmentKind.credits]!.start, s(100));
+    expect(segments[SegmentKind.postCredits]!.start, s(120));
+    expect(segments.later.map((x) => (x.kind, x.start, x.end)), [
+      (SegmentKind.credits, s(150), s(200)),
+      (SegmentKind.postCredits, s(200), s(230)),
+    ]);
   });
 
   test('the last chapter runs to the end of the file', () {

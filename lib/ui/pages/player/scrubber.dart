@@ -38,7 +38,7 @@ class Scrubber extends ConsumerWidget {
     final total = duration.inMilliseconds;
     if (total <= 0) return const [];
     return [
-      for (final s in segments.byKind.values)
+      for (final s in segments.all)
         (
           start: s.start.inMilliseconds / total,
           end: (s.end ?? duration).inMilliseconds / total,

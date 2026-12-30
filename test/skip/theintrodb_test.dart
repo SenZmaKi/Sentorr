@@ -103,6 +103,30 @@ void main() {
     expect(found.byKind.keys, {SegmentKind.intro});
   });
 
+  test(
+    'credits that resume after a scene are kept, overlaps are not',
+    () async {
+      final api = JsonAdapter(
+        (_) => (
+          200,
+          {
+            'group_duration_ms': 1000000,
+            'credits': [
+              {'start_ms': 0, 'end_ms': 60000},
+              {'start_ms': 800000, 'end_ms': 850000},
+              {'start_ms': 900000, 'end_ms': null},
+              {'start_ms': 805000, 'end_ms': 852000},
+            ],
+          },
+        ),
+      );
+      final found = await client(api, movie).segments('tt1', episode: false);
+      expect(found[SegmentKind.credits]!.start, const Duration(seconds: 800));
+      expect(found.later.single.start, const Duration(seconds: 900));
+      expect(found.later.single.end, isNull);
+    },
+  );
+
   test('an episode TMDB cannot place is never guessed at', () async {
     final api = JsonAdapter((_) => (200, {}));
     for (final ref in [

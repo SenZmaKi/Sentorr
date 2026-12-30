@@ -195,6 +195,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
       detection.segments.value,
       ref.read(settingsProvider).skip,
       position,
+      duration: _engine.state.duration,
       seekGeneration: _engine.seekGeneration,
       // Compact layouts, mini players and open panels hide Up next.
       // Keep playing until the end unless the viewer can dismiss it.

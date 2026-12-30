@@ -12,7 +12,7 @@ import 'player_layout.dart';
 import 'player_ui.dart';
 import 'player_value.dart';
 
-/// Over an intro or recap, offers to jump past it. With auto-skip on, the
+/// Over an intro, recap or credits, offers to jump past it. With auto-skip on, the
 /// button fills as it counts down and skips on its own unless the viewer
 /// chooses to watch; the countdown holds while playback is paused.
 class SkipButton extends StatefulWidget {
@@ -212,7 +212,8 @@ class _SkipButtonState extends State<SkipButton>
   }
 }
 
-/// Places [SkipButton] above the bar while an intro or recap plays.
+/// Places [SkipButton] above the bar while an intro or recap plays, or
+/// credits with more of the episode after them.
 class SkipSlot extends ConsumerWidget {
   const SkipSlot({super.key, required this.engine});
 
@@ -242,14 +243,24 @@ class SkipSlot extends ConsumerWidget {
             initial: p.state.position,
             builder: (context, position) {
               final itemId = engine.streaming.item?.id;
-              final segment = segments.at(position);
+              final credits = segments.creditsAt(position);
+              final segment = credits ?? segments.at(position);
               final kind = segment?.kind;
+              final end = credits == null
+                  ? segment?.end
+                  : segments.resumesAfterCredits(position, p.state.duration);
+              final offered = switch (kind) {
+                SegmentKind.intro ||
+                SegmentKind.recap => !ui.skipHandled(kind!),
+                // Credits can roll more than once, so each roll is offered.
+                SegmentKind.credits => end != null,
+                _ => false,
+              };
               final show =
                   detection.ready &&
                   segment != null &&
-                  (kind == SegmentKind.intro || kind == SegmentKind.recap) &&
-                  !ui.skipHandled(kind!) &&
-                  (segment.end == null || segment.end! - position > _minimum);
+                  offered &&
+                  (end == null || end - position > _minimum);
               final auto =
                   show && kind == SegmentKind.intro && settings.autoSkipIntro;
               return AnimatedSwitcher(
@@ -257,7 +268,7 @@ class SkipSlot extends ConsumerWidget {
                 switchInCurve: Motion.enter,
                 child: show
                     ? SkipButton(
-                        key: ValueKey('${kind.name}@${segment.start}'),
+                        key: ValueKey('${kind!.name}@${segment.start}'),
                         kind: kind,
                         autoDelay: auto
                             ? Duration(seconds: settings.autoSkipDelaySeconds)
@@ -268,14 +279,12 @@ class SkipSlot extends ConsumerWidget {
                           // after a seek or a decision to watch.
                           if (!detection.ready ||
                               engine.streaming.item?.id != itemId ||
-                              ui.skipHandled(kind) ||
+                              (credits == null && ui.skipHandled(kind)) ||
                               !segment.contains(p.state.position)) {
                             return;
                           }
                           ui.handleSkip(kind);
-                          if (segment.end case final end?) {
-                            engine.seek(end);
-                          }
+                          if (end != null) engine.seek(end);
                         },
                         onWatch: () => ui.handleSkip(kind),
                       )

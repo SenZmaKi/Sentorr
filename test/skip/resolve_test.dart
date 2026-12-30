@@ -94,6 +94,36 @@ void main() {
       expect(credits.start, s(3706));
     });
 
+    test('video trusted over audio still takes the audio end', () {
+      final credits = resolveSegments(
+        {
+          SkipSource.audio: only(audio),
+          SkipSource.video: only(
+            seg(SegmentKind.credits, 3720, null, SkipSource.video),
+          ),
+        },
+        [SkipSource.video, SkipSource.audio],
+      )[SegmentKind.credits]!;
+      expect(credits.start, s(3720));
+      expect(credits.end, audio.end);
+    });
+
+    test('later credits come only from the chosen source', () {
+      final first = seg(SegmentKind.credits, 100, 120, SkipSource.chapters);
+      final again = seg(SegmentKind.credits, 150, 200, SkipSource.chapters);
+      final found = {
+        SkipSource.chapters: EpisodeSegments(
+          {SegmentKind.credits: first},
+          [again],
+        ),
+        SkipSource.introDb: only(
+          seg(SegmentKind.credits, 90, 200, SkipSource.introDb),
+        ),
+      };
+      expect(resolveSegments(found, order).later, [again]);
+      expect(resolveSegments(found, [SkipSource.introDb]).later, isEmpty);
+    });
+
     test('a dark scene long before the credits is not merged', () {
       final credits = resolveSegments({
         SkipSource.audio: only(audio),

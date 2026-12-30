@@ -397,7 +397,7 @@ String clockLabel(double seconds) {
 String describeSegments(EpisodeSegments segments) => segments.isEmpty
     ? 'nothing yet'
     : [
-        for (final s in segments.byKind.values)
+        for (final s in segments.all)
           '${s.kind.name} ${clockLabel(s.start.inMilliseconds / 1000)}'
               '${s.end == null ? '' : '–${clockLabel(s.end!.inMilliseconds / 1000)}'}'
               ' (${s.source.name})',

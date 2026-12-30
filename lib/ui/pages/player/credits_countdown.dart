@@ -6,6 +6,7 @@ const creditsCountdown = Duration(seconds: 10);
 /// One item's credits countdown, measured in playback time so pausing holds it.
 /// Detection can arrive after the credits started (frame detection needs 20 s),
 /// or the viewer can seek into them. Both must still offer time to dismiss.
+/// Credits with more of the episode after them never count down.
 class CreditsCountdown {
   Duration? _at, _start, _lastPosition;
   int? _seekGeneration;
@@ -14,11 +15,15 @@ class CreditsCountdown {
     EpisodeSegments segments,
     SkipSettings settings,
     Duration position, {
+    required Duration duration,
     int seekGeneration = 0,
     bool offered = true,
   }) {
-    final start = segments[SegmentKind.credits]?.start;
-    if (!offered || !settings.autoPlayNext || !segments.inCredits(position)) {
+    final start = segments.creditsAt(position)?.start;
+    if (!offered ||
+        !settings.autoPlayNext ||
+        start == null ||
+        segments.resumesAfterCredits(position, duration) != null) {
       reset();
       return null;
     }

@@ -16,7 +16,7 @@ TheIntroDB for 49, though TheIntroDB lists more titles (2026-12-13).
 
 | Source | Finds | How |
 | --- | --- | --- |
-| File chapters | Intro, recap, credits, post-credits | mpv's `chapter-list`, matched by name: Intro, Opening, OP, Opening credits → intro; Ending, ED, Outro, Credits → credits; Recap, Previously; Post-credits (`detect/chapters.dart`). A chapter runs to the next one. |
+| File chapters | Intro, recap, credits, post-credits | mpv's `chapter-list`, matched by name: Intro, Opening, OP, Opening credits → intro; Ending, ED, Outro, Credits → credits; Recap, Previously; Post-credits, Mid-credits, After credits, Stinger → post-credits (`detect/chapters.dart`). Credits and scenes may alternate; all are kept. A chapter runs to the next one. |
 | Episode audio | Intro, credits | The opening (first third, at most 10 min) and ending (last 8 min) are decoded with the bundled FFmpeg (`detect/ffmpeg_audio.dart`, an `amovie` filter graph on a background isolate) and fingerprinted (`detect/chromaprint.dart`). Shared segments with other episodes of the season are clustered (`detect/season_match.dart`). |
 | Credits frames | Credits | Near the end, the playing player's frame is captured every 5 s of video with an asynchronous `screenshot-raw` on a separate mpv client (`screenshots.dart`). A run of ≥ 20 s of near-colourless frames marks the credits (`detect/frames.dart`). |
 | IntroDB | Intro, recap, credits, post-credits | `GET api.introdb.app/segments` by IMDb series id, season and episode (`introdb.dart`). Contains data from IntroDB (introdb.app), available under the ODbL. |
@@ -25,7 +25,8 @@ TheIntroDB for 49, though TheIntroDB lists more titles (2026-12-13).
 `resolve.dart` picks each segment from the most trusted enabled source that
 found it. Credits from video that start up to 5 minutes before the audio match
 extend it backwards, because audio starts late when a show's credits music
-changes between episodes.
+changes between episodes. Frames never say where credits end, so credits from
+video take the end of the audio match when there is one.
 
 ## Behaviour
 
@@ -40,13 +41,17 @@ changes between episodes.
 - With credits known, Up next appears at their start and the next episode
   starts after a 10 s countdown drawn as Play now's fill. Late detection or
   seeking into credits starts a fresh countdown so it can still be dismissed.
-  Seeking within credits also restarts it; leaving a bounded credits segment
-  or entering a known post-credits scene cancels it. Early advancement waits
+  Seeking within credits also restarts it. Early advancement waits
   while Up next is hidden (compact layouts, mini player or an open panel).
   Without credits it keeps the previous timing (30 s before the end). Auto-play next off shows
   the card without a countdown and ends on the end screen.
-- Each segment is offered once per item: skipping or choosing to watch it
-  hides the button until the next item.
+- When more of the episode follows the credits, nothing counts down over them:
+  a Skip credits button jumps to where it resumes, and Up next waits for the
+  closing seconds. That is a known mid- or post-credits scene, or credits that
+  end at least 15 s before the file does (`resumesAfterCredits`). What follows
+  may be only a next-episode preview; it is played rather than guessed at.
+- An intro or recap is offered once per item: skipping or choosing to watch it
+  hides the button until the next item. Skip credits is offered on every roll.
 
 ## Data and limits
 
@@ -64,6 +69,8 @@ changes between episodes.
 - Measured on macOS: two 10-minute openings decode in about 3.3 s; frame
   capture every 3 s dropped 0–2 displayed frames in 4 minutes. Windows,
   Linux and Android use the same code but have not been measured.
+- Credits found only from frames have no known end, so a scene after them is
+  missed unless the chapters, IntroDB or the season's shared audio reveal it.
 - Colourful animated endings are only found by audio, so the first episode
   played of such a show keeps the 30 s Up next timing.
 

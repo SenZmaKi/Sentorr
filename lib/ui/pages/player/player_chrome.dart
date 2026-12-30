@@ -206,10 +206,16 @@ class _UpNextSlot extends ConsumerWidget {
             initial: p.state.position,
             builder: (context, position) {
               final remaining = total - position;
-              final inCredits = detection.ready && segments.inCredits(position);
+              final inCredits =
+                  detection.ready && segments.creditsAt(position) != null;
+              // Skip credits takes this corner until the episode resumes.
+              final resumes =
+                  detection.ready &&
+                  segments.resumesAfterCredits(position, total) != null;
               final show =
                   total > Duration.zero &&
                   !ui.upNextDismissed &&
+                  !resumes &&
                   remaining > Duration.zero &&
                   (inCredits || remaining <= _lead(total));
               // Counts down to the credits countdown's end when credits
@@ -218,6 +224,7 @@ class _UpNextSlot extends ConsumerWidget {
                 segments,
                 settings,
                 position,
+                duration: total,
                 seekGeneration: engine.seekGeneration,
               );
               final countdown = !settings.autoPlayNext

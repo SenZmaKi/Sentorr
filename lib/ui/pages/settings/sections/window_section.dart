@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -23,11 +25,13 @@ class WindowSection extends ConsumerWidget {
       bool value,
       WindowPreferences Function(WindowPreferences, bool) change, {
       String keywords = '',
+      String? disabledBecause,
     }) => SettingsTile(
       icon: icon,
       title: title,
       subtitle: subtitle,
       keywords: keywords,
+      disabledBecause: disabledBecause,
       trailing: SToggle(
         value: value,
         semanticLabel: title,
@@ -46,6 +50,20 @@ class WindowSection extends ConsumerWidget {
           w.launchAtStartup,
           (w, v) => w.copyWith(launchAtStartup: v),
         ),
+        // A Linux desktop may have no tray to open the window from.
+        if (!Platform.isLinux)
+          tile(
+            Icons.visibility_off_outlined,
+            'Start in tray',
+            'Launched at startup, keep the window closed until you open it '
+                'from the ${Platform.isMacOS ? 'menu bar' : 'tray'}',
+            w.startInTray,
+            (w, v) => w.copyWith(startInTray: v),
+            keywords: 'hidden minimized background menu bar',
+            disabledBecause: w.launchAtStartup
+                ? null
+                : 'Turn on Launch at startup first',
+          ),
         tile(
           Icons.move_to_inbox_outlined,
           'Close to tray',

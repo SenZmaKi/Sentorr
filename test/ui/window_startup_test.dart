@@ -53,6 +53,29 @@ void main() {
     await window.focus();
     expect(calls, ['isMinimized', 'show', 'focus']);
   }, skip: !supportsWindowCustomization);
+  test('revealed hidden, the window opens only when asked', () async {
+    final window = WindowManager.getInstance();
+    window.dispose();
+    final calls = <String>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const plugin = MethodChannel('window_manager');
+    const startup = MethodChannel('sentorr/startup');
+    messenger.setMockMethodCallHandler(plugin, (call) async {
+      calls.add(call.method);
+      return call.method.startsWith('is') ? false : null;
+    });
+    messenger.setMockMethodCallHandler(startup, (call) async => true);
+    addTearDown(() {
+      window.dispose();
+      messenger.setMockMethodCallHandler(plugin, null);
+      messenger.setMockMethodCallHandler(startup, null);
+    });
+    await window.reveal(hidden: true);
+    expect(calls, isNot(contains('show')));
+    await window.focus();
+    expect(calls, contains('show'));
+  }, skip: !supportsWindowCustomization);
   for (final fullScreen in [false, true]) {
     test(
       'defers ${fullScreen ? 'fullscreen' : 'maximize'} until reveal',

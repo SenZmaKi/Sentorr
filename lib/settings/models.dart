@@ -31,6 +31,7 @@ class WindowPreferences {
     this.startMaximized = false,
     this.startFullScreen = false,
     this.launchAtStartup = false,
+    this.startInTray = false,
     this.closeToTray = false,
     this.discordPresence = true,
   });
@@ -40,6 +41,9 @@ class WindowPreferences {
       launchAtStartup,
       closeToTray;
 
+  /// Launched at sign-in, stay in the tray without opening the window.
+  final bool startInTray;
+
   /// Show what is playing on the Discord profile.
   final bool discordPresence;
   WindowPreferences copyWith({
@@ -47,6 +51,7 @@ class WindowPreferences {
     bool? startMaximized,
     bool? startFullScreen,
     bool? launchAtStartup,
+    bool? startInTray,
     bool? closeToTray,
     bool? discordPresence,
   }) => WindowPreferences(
@@ -54,6 +59,7 @@ class WindowPreferences {
     startMaximized: startMaximized ?? this.startMaximized,
     startFullScreen: startFullScreen ?? this.startFullScreen,
     launchAtStartup: launchAtStartup ?? this.launchAtStartup,
+    startInTray: startInTray ?? this.startInTray,
     closeToTray: closeToTray ?? this.closeToTray,
     discordPresence: discordPresence ?? this.discordPresence,
   );
@@ -64,6 +70,7 @@ class WindowPreferences {
         startMaximized: json['startMaximized'] == true,
         startFullScreen: json['startFullScreen'] == true,
         launchAtStartup: json['launchAtStartup'] == true,
+        startInTray: json['startInTray'] == true,
         closeToTray: json['closeToTray'] == true,
         discordPresence: json['discordPresence'] != false,
       );
@@ -72,6 +79,7 @@ class WindowPreferences {
     'startMaximized': startMaximized,
     'startFullScreen': startFullScreen,
     'launchAtStartup': launchAtStartup,
+    'startInTray': startInTray,
     'closeToTray': closeToTray,
     'discordPresence': discordPresence,
   };

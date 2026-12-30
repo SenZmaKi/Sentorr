@@ -112,6 +112,28 @@ class AppRuntime with WidgetsBindingObserver {
   Future<void>? _quit;
   Future<void>? _backgroundExit;
 
+  /// Whether to stay in the tray, already there, for a launch at sign-in.
+  /// Any doubt opens the window.
+  Future<bool> startsInTray(List<String> arguments) async {
+    if (!container.read(settingsProvider).window.startInTray) return false;
+    final log = Logger('sentorr.app');
+    try {
+      if (!await LaunchAtStartupManager.launchedBySignIn(arguments)) {
+        return false;
+      }
+      if (!tray.canHideWindow) {
+        log.info('No tray to start in; opening the window');
+        return false;
+      }
+      await tray.hideWindow();
+      log.info('Started in the tray at sign-in');
+      return true;
+    } on Object catch (error, stack) {
+      log.warning('Could not start in the tray', error, stack);
+      return false;
+    }
+  }
+
   static Future<AppRuntime> initialize({
     Directory? rootDirectory,
     bool configureLoginStartup = true,

@@ -72,7 +72,9 @@ class WindowManager with WindowListener {
     // after AppStartup has rendered the first app frame, on every desktop.
   }
 
-  Future<void> reveal() async {
+  /// Shows the window for the first time, or with [hidden] lets it be shown
+  /// later.
+  Future<void> reveal({bool hidden = false}) async {
     if (!supportsWindowCustomization || _ready) return;
     await windowManager.ensureInitialized();
     if (Platform.isMacOS) {
@@ -81,16 +83,9 @@ class WindowManager with WindowListener {
       if (show == false) return;
     }
     _ready = true;
+    if (hidden) return;
     try {
-      final preferences = _launchPreferences;
-      if (preferences != null) {
-        await windowManager.setFullScreen(preferences.startFullScreen);
-        if (preferences.startMaximized && !preferences.startFullScreen) {
-          await windowManager.maximize();
-        }
-      }
       await focus();
-      _launchPreferences = null;
     } catch (_) {
       _ready = false;
       rethrow;
@@ -124,9 +119,21 @@ class WindowManager with WindowListener {
   Future<void> focus() async {
     // Activation/reopen notifications can arrive while bootstrap is running.
     if (!supportsWindowCustomization || !_ready) return;
+    await _applyLaunchPreferences();
     await windowManager.show();
     visible.value = true;
     await windowManager.focus();
+  }
+
+  /// Before the window first shows, as these can expose it.
+  Future<void> _applyLaunchPreferences() async {
+    final preferences = _launchPreferences;
+    if (preferences == null) return;
+    await windowManager.setFullScreen(preferences.startFullScreen);
+    if (preferences.startMaximized && !preferences.startFullScreen) {
+      await windowManager.maximize();
+    }
+    _launchPreferences = null;
   }
 
   Future<void> hide() async {

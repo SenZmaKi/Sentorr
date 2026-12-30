@@ -347,6 +347,7 @@ class AppRuntime with WidgetsBindingObserver {
       // and checks once rather than waiting for a request to time out.
       final checked = container.read(onlineProvider.notifier).check();
       reconnect.attach(container);
+      checkOnLinkChange(container);
       container.read(offlineWarmupProvider);
       container.read(integrityAuditProvider).start();
       container.read(librarySubtitlesProvider).start();

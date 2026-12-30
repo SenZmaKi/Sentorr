@@ -16,7 +16,8 @@ import '../torrent_picker/torrent_picker.dart';
 
 /// The torrent about to play, from the moment Play is pressed: a paired
 /// device's copy counting down, searching, then an exact match counting
-/// down, a close match to confirm, or a miss the viewer can help with. Any touch, scroll or key stops the countdown.
+/// down, a close match to confirm, or a miss the viewer can help with. Any
+/// touch, scroll or key stops the countdown; settings can turn it off.
 /// Pops itself once the launch ends.
 class LaunchDialog extends ConsumerStatefulWidget {
   const LaunchDialog({super.key});
@@ -31,6 +32,9 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
   /// up front: a launch can end before any result touches it, and dispose
   /// must not be the first to, since it reads settings.
   late final AnimationController _countdown;
+
+  /// Off, every result waits for the viewer.
+  late final bool _countsDown;
   final _title = TextEditingController();
 
   /// The paired device or the result last applied.
@@ -44,9 +48,11 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
   @override
   void initState() {
     super.initState();
+    final settings = ref.read(settingsProvider).torrents;
+    _countsDown = settings.countDownToPlay;
     _countdown = AnimationController(
       vsync: this,
-      duration: ref.read(settingsProvider).torrents.autoActionDelay,
+      duration: settings.autoActionDelay,
     )..addStatusListener(_onCountdown);
     final launch = ref.read(playbackLaunchProvider);
     if (launch != null) {
@@ -82,7 +88,7 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
     _selected = match?.candidate;
     _showAll = match != null && !match.exact;
     final ready = launch.peer != null || (match != null && match.exact);
-    if (ready && !_countdownSpent) {
+    if (ready && _countsDown && !_countdownSpent) {
       _counting = true;
       _countdown.forward(from: 0);
     } else {

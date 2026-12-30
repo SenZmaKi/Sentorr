@@ -81,6 +81,7 @@ Future<FakePlanner> _pump(
   List<AutoDownloadReview> reviews = const [],
   FakeSearch? search,
   bool reviewMatches = true,
+  bool countDown = true,
 }) async {
   tester.view.physicalSize = Size(_width, 900);
   tester.view.devicePixelRatio = 1;
@@ -102,7 +103,10 @@ Future<FakePlanner> _pump(
     overrides: [
       initialSettingsProvider.overrideWithValue(
         AppSettings(
-          downloads: DownloadPreferences(reviewMatches: reviewMatches),
+          downloads: DownloadPreferences(
+            reviewMatches: reviewMatches,
+            countDown: countDown,
+          ),
         ),
       ),
       ...followedSeriesOverrides(),
@@ -404,6 +408,26 @@ void main() {
     expect(find.text('Ready to download'), findsNothing);
     expect(planner.planned, ['tt1']);
     expect(planner.origins.single, LibraryOrigin.manual);
+  });
+
+  testWidgets('without a countdown an exact match waits for Download', (
+    tester,
+  ) async {
+    final planner = await _pump(
+      tester,
+      Center(
+        child: DownloadButton(item: PlaybackItem(title: _movie)),
+      ),
+      countDown: false,
+    );
+    await tester.tap(find.byTooltip('Download'));
+    await tester.pump();
+    await tester.pump(const TorrentSettings().autoActionDelay * 2);
+    expect(find.text('Ready to download'), findsOneWidget);
+    expect(planner.planned, isEmpty);
+    await tester.tap(find.text('Download'));
+    await tester.pumpAndSettle();
+    expect(planner.planned, ['tt1']);
   });
 
   testWidgets('without review an exact match downloads straight away', (

@@ -122,6 +122,7 @@ Future<(FakePlanner, _Copies)> _pump(
   Widget child, {
   required List<PlaybackItem> onLaptop,
   FutureOr<StreamDownloadOffer?> streamOffer,
+  bool countDown = true,
 }) async {
   tester.view.physicalSize = const Size(1280, 900);
   tester.view.devicePixelRatio = 1;
@@ -134,7 +135,12 @@ Future<(FakePlanner, _Copies)> _pump(
   final container = ProviderContainer(
     overrides: [
       initialSettingsProvider.overrideWithValue(
-        const AppSettings(downloads: DownloadPreferences(reviewMatches: false)),
+        AppSettings(
+          downloads: DownloadPreferences(
+            reviewMatches: false,
+            countDown: countDown,
+          ),
+        ),
       ),
       ...syncOverrides(devices: [laptop.device]),
       laptop.peers,
@@ -261,6 +267,24 @@ void main() {
     expect(find.textContaining('Copy from'), findsNothing);
     expect(copies.started, ['tt1']);
     expect(planner.planned, isEmpty);
+  });
+
+  testWidgets('without a countdown the copy waits for the viewer', (
+    tester,
+  ) async {
+    final (_, copies) = await _pump(
+      tester,
+      const _Asks(),
+      onLaptop: [_movie],
+      countDown: false,
+    );
+    await tester.tap(find.byTooltip('Download'));
+    await _open(tester);
+    await tester.pump(const TorrentSettings().autoActionDelay * 2);
+    expect(copies.started, isEmpty);
+    await tester.tap(find.text('Copy'));
+    await _settle(tester);
+    expect(copies.started, ['tt1']);
   });
 
   testWidgets('touching the prompt stops the countdown', (tester) async {

@@ -172,7 +172,8 @@ Finished files retain priority over partial streams; probes that fail or time
 out are skipped. Cancelled launches and replaced player items discard late results. When
 Play finds only a peer's copy, the launch dialog asks before using it: it
 plays once the auto action countdown (`TorrentSettings.autoActionDelay`) runs
-out, and Stream instead searches for a torrent. The player's own lookup, e.g.
+out (or waits for Play with `countDownToPlay` off), and Stream instead
+searches for a torrent. The player's own lookup, e.g.
 for the next episode, uses a peer's copy without asking. Picking such an
 episode in the player's episodes panel goes through the launch instead of
 jumping within the queue, so it asks too. mpv
@@ -234,7 +235,7 @@ first device that has it, so one season can draw from several devices.
 "Episodes 1–3 and 5 are already on MacBook".
 
 The prompt copies once the auto action countdown runs out; any touch or key
-stops it.
+stops it, and `DownloadPreferences.countDown` turns it off.
 
 - **One item** (`ref.download`, e.g. retrying a failed download): the prompt
   offers Copy, Download instead or Cancel. An item's download button already

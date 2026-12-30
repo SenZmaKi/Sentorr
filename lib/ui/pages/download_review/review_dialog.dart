@@ -38,16 +38,21 @@ class _ReviewDialogState extends ConsumerState<ReviewDialog>
 
   /// The batch item whose torrents are open.
   String? _open;
-  bool _counting = false, _spent = false;
+  bool _counting = false;
+
+  /// No countdown starts any more: the viewer acted, or settings turn it off.
+  bool _spent = false;
 
   DownloadReviews get _reviews => ref.read(downloadReviewsProvider.notifier);
 
   @override
   void initState() {
     super.initState();
+    final settings = ref.read(settingsProvider);
+    _spent = !settings.downloads.countDown;
     _countdown = AnimationController(
       vsync: this,
-      duration: ref.read(settingsProvider).torrents.autoActionDelay,
+      duration: settings.torrents.autoActionDelay,
     )..addStatusListener(_onCountdown);
     _sync(_reviews.byId(widget.id));
     ref.listenManual(

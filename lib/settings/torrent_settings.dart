@@ -7,6 +7,7 @@ class TorrentSettings {
     this.preferredResolution = 1080,
     this.languages = const {},
     this.reviewExactMatches = true,
+    this.countDownToPlay = true,
     this.autoActionDelaySeconds = 4,
     this.minimumSeeders = 1,
     this.includeBatchCandidates = true,
@@ -20,11 +21,16 @@ class TorrentSettings {
   /// Audio languages a release must confirm; empty accepts any.
   final Set<String> languages;
 
-  /// Show an exact match with a short countdown before it plays. Close
-  /// matches and misses always ask the viewer.
+  /// Show an exact match before it plays. Close matches and misses always
+  /// ask the viewer.
   final bool reviewExactMatches;
 
-  /// How long a prompt waits before going ahead with its suggestion: an
+  /// Whether a prompt to play goes ahead on its own after
+  /// [autoActionDelay]; off, it waits for the viewer. Downloads have their
+  /// own, `DownloadPreferences.countDown`.
+  final bool countDownToPlay;
+
+  /// How long a prompt that counts down waits before going ahead with its suggestion: an
   /// exact match playing or downloading, or a paired device's copy being
   /// played or copied.
   final int autoActionDelaySeconds;
@@ -39,6 +45,7 @@ class TorrentSettings {
     int? preferredResolution,
     Set<String>? languages,
     bool? reviewExactMatches,
+    bool? countDownToPlay,
     int? autoActionDelaySeconds,
     int? minimumSeeders,
     bool? includeBatchCandidates,
@@ -46,6 +53,7 @@ class TorrentSettings {
     preferredResolution: preferredResolution ?? this.preferredResolution,
     languages: languages ?? this.languages,
     reviewExactMatches: reviewExactMatches ?? this.reviewExactMatches,
+    countDownToPlay: countDownToPlay ?? this.countDownToPlay,
     autoActionDelaySeconds:
         autoActionDelaySeconds ?? this.autoActionDelaySeconds,
     minimumSeeders: minimumSeeders ?? this.minimumSeeders,
@@ -68,6 +76,7 @@ class TorrentSettings {
             }
           : const {},
       reviewExactMatches: jsonBool(json['reviewExactMatches'], true),
+      countDownToPlay: jsonBool(json['countDownToPlay'], true),
       autoActionDelaySeconds: jsonInt(
         // Saved as autoPlayDelaySeconds before it timed every prompt.
         json['autoActionDelaySeconds'] ?? json['autoPlayDelaySeconds'],
@@ -84,6 +93,7 @@ class TorrentSettings {
     'preferredResolution': preferredResolution,
     'languages': languages.toList(),
     'reviewExactMatches': reviewExactMatches,
+    'countDownToPlay': countDownToPlay,
     'autoActionDelaySeconds': autoActionDelaySeconds,
     'minimumSeeders': minimumSeeders,
     'includeBatchCandidates': includeBatchCandidates,

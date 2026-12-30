@@ -12,6 +12,7 @@ class DownloadPreferences {
     this.seedMinutes = 1440,
     this.maxSeeds = 5,
     this.reviewMatches = true,
+    this.countDown = true,
     this.automaticOnMobileData = false,
     this.budgetBytes = defaultBudgetBytes,
   });
@@ -30,9 +31,13 @@ class DownloadPreferences {
   final int seedMinutes;
   final int maxSeeds;
 
-  /// Show the torrents found before they download, counting down when all
-  /// match exactly. Compromises and misses always ask.
+  /// Show the torrents found before they download. Compromises and misses
+  /// always ask.
   final bool reviewMatches;
+
+  /// Whether a prompt to download or copy goes ahead on its own after
+  /// `TorrentSettings.autoActionDelay`; off, it waits for the viewer.
+  final bool countDown;
 
   /// Whether automatic downloads, of followed series and smart downloads,
   /// run on mobile data. Off, they wait for Wi-Fi or Ethernet.
@@ -61,6 +66,7 @@ class DownloadPreferences {
     int? seedMinutes,
     int? maxSeeds,
     bool? reviewMatches,
+    bool? countDown,
     bool? automaticOnMobileData,
     int? budgetBytes,
   }) => DownloadPreferences(
@@ -72,6 +78,7 @@ class DownloadPreferences {
     seedMinutes: seedMinutes ?? this.seedMinutes,
     maxSeeds: maxSeeds ?? this.maxSeeds,
     reviewMatches: reviewMatches ?? this.reviewMatches,
+    countDown: countDown ?? this.countDown,
     automaticOnMobileData: automaticOnMobileData ?? this.automaticOnMobileData,
     budgetBytes: budgetBytes ?? this.budgetBytes,
   );
@@ -96,6 +103,7 @@ class DownloadPreferences {
       seedMinutes: jsonInt(json['seedMinutes'], d.seedMinutes),
       maxSeeds: jsonInt(json['maxSeeds'], d.maxSeeds, min: 1, max: maxSlots),
       reviewMatches: jsonBool(json['reviewMatches'], d.reviewMatches),
+      countDown: jsonBool(json['countDown'], d.countDown),
       automaticOnMobileData: jsonBool(
         json['automaticOnMobileData'],
         d.automaticOnMobileData,
@@ -117,6 +125,7 @@ class DownloadPreferences {
     'seedMinutes': seedMinutes,
     'maxSeeds': maxSeeds,
     'reviewMatches': reviewMatches,
+    'countDown': countDown,
     'automaticOnMobileData': automaticOnMobileData,
     'budgetBytes': budgetBytes,
   };

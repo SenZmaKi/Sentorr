@@ -12,8 +12,8 @@ import 'theme/theme.dart';
 enum CopyChoice { copy, download }
 
 /// Asks whether to copy what [offer] found on paired devices instead of
-/// downloading it, copying once the auto action countdown runs out; null
-/// when the viewer cancels. [rest] names what would still download, e.g.
+/// downloading it, copying once the auto action countdown runs out unless
+/// downloads don't count down; null when the viewer cancels. [rest] names what would still download, e.g.
 /// "the rest of season 2"; null when the offer covers the whole request.
 Future<CopyChoice?> askToCopy(
   BuildContext context,
@@ -42,18 +42,17 @@ class _CopyPromptState extends ConsumerState<_CopyPrompt>
     vsync: this,
     duration: ref.read(settingsProvider).torrents.autoActionDelay,
   );
-  bool _counting = true;
+  late bool _counting = ref.read(settingsProvider).downloads.countDown;
 
   @override
   void initState() {
     super.initState();
-    _countdown
-      ..addStatusListener((status) {
-        if (status == AnimationStatus.completed && _counting) {
-          _choose(CopyChoice.copy);
-        }
-      })
-      ..forward();
+    _countdown.addStatusListener((status) {
+      if (status == AnimationStatus.completed && _counting) {
+        _choose(CopyChoice.copy);
+      }
+    });
+    if (_counting) _countdown.forward();
   }
 
   @override

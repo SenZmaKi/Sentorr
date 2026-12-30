@@ -31,6 +31,9 @@ class ChoosingSection extends ConsumerWidget {
     final reviewDownloads = ref.watch(
       settingsProvider.select((s) => s.downloads.reviewMatches),
     );
+    final countDownloads = ref.watch(
+      settingsProvider.select((s) => s.downloads.countDown),
+    );
     final notifier = ref.read(settingsProvider.notifier);
     void edit(TorrentSettings Function(TorrentSettings) change) =>
         notifier.update((s) => s.copyWith(torrents: change(s.torrents)));
@@ -119,14 +122,14 @@ class ChoosingSection extends ConsumerWidget {
           title: 'Confirming a match',
           description:
               'Close matches and misses always wait for you; exact matches '
-              'can go ahead on their own',
+              'and copies on your other devices can go ahead on their own',
           keywords: 'review show before',
           children: [
             SettingsTile(
               icon: Icons.play_circle_outline_rounded,
-              title: 'Before playing',
+              title: 'Show before playing',
               subtitle: t.reviewExactMatches
-                  ? 'An exact match counts down so you can pick another'
+                  ? 'You see an exact match first and can pick another'
                   : 'An exact match plays straight away',
               keywords: 'show the torrent watch',
               trailing: SToggle(
@@ -138,9 +141,9 @@ class ChoosingSection extends ConsumerWidget {
             ),
             SettingsTile(
               icon: Icons.download_rounded,
-              title: 'Before downloading',
+              title: 'Show before downloading',
               subtitle: reviewDownloads
-                  ? 'Exact matches count down so you can pick others'
+                  ? 'You see exact matches first and can pick others'
                   : 'Exact matches download straight away',
               keywords: 'show torrents season batch',
               trailing: SToggle(
@@ -155,17 +158,47 @@ class ChoosingSection extends ConsumerWidget {
             ),
             SettingsTile(
               icon: Icons.timer_outlined,
-              title: 'Auto action countdown',
+              title: 'Count down to playing',
+              subtitle: t.countDownToPlay
+                  ? 'What is shown plays on its own unless you step in'
+                  : 'What is shown waits until you press Play',
+              keywords: 'auto action countdown autoplay stream wait disable',
+              trailing: SToggle(
+                value: t.countDownToPlay,
+                semanticLabel: 'Count down to playing',
+                onChanged: (v) => edit((t) => t.copyWith(countDownToPlay: v)),
+              ),
+            ),
+            SettingsTile(
+              icon: Icons.timer_outlined,
+              title: 'Count down to downloading',
+              subtitle: countDownloads
+                  ? 'What is shown downloads or copies on its own unless you '
+                        'step in'
+                  : 'What is shown waits until you press Download or Copy',
+              keywords: 'auto action countdown copy device wait disable',
+              trailing: SToggle(
+                value: countDownloads,
+                semanticLabel: 'Count down to downloading',
+                onChanged: (v) => notifier.update(
+                  (s) =>
+                      s.copyWith(downloads: s.downloads.copyWith(countDown: v)),
+                ),
+              ),
+            ),
+            SettingsTile(
+              icon: Icons.hourglass_bottom_rounded,
+              title: 'Countdown length',
               subtitle:
-                  'How long a prompt waits before going ahead, e.g. playing '
-                  'an exact match or a copy on another device',
-              keywords: 'delay wait seconds timeout autoplay copy device',
+                  'How long prompts that count down wait before going ahead',
+              keywords:
+                  'auto action delay wait seconds timeout autoplay copy device',
               trailing: NumberField(
                 value: t.autoActionDelaySeconds,
                 min: TorrentSettings.minAutoActionDelay,
                 max: TorrentSettings.maxAutoActionDelay,
                 unit: 's',
-                semanticLabel: 'Auto action countdown seconds',
+                semanticLabel: 'Countdown length in seconds',
                 onSubmitted: (n) =>
                     edit((t) => t.copyWith(autoActionDelaySeconds: n)),
               ),

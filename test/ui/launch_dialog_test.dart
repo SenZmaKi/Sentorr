@@ -56,13 +56,14 @@ Future<ProviderContainer> _pump(
   List<DownloadItem> downloads = const [],
   String? peer,
   bool buffered = false,
+  AppSettings settings = const AppSettings(),
 }) async {
   tester.view.physicalSize = const Size(1280, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final container = ProviderContainer(
     overrides: [
-      initialSettingsProvider.overrideWithValue(const AppSettings()),
+      initialSettingsProvider.overrideWithValue(settings),
       preparedStreamsProvider.overrideWithValue(_NoPreparation()),
       ...watchListsOverrides(),
       ...followedSeriesOverrides(),
@@ -145,6 +146,39 @@ void main() {
     expect(find.byType(LaunchDialog), findsNothing);
     expect(container.read(playerSessionProvider)!.torrents, contains('tt1'));
   });
+
+  for (final peer in [null, 'Laptop']) {
+    testWidgets(
+      'without a countdown ${peer == null ? 'an exact match' : 'a copy'} '
+      'waits for Play',
+      (tester) async {
+        final container = await _pump(
+          tester,
+          (_) async => [fakeRelease(1)],
+          peer: peer,
+          settings: const AppSettings(
+            torrents: TorrentSettings(countDownToPlay: false),
+          ),
+        );
+        await tester.pump(_autoActionDelay * 2);
+        if (peer != null) {
+          expect(find.text('Play from Laptop?'), findsOneWidget);
+          await tester.tap(find.text('Stream instead'));
+          await tester.pump();
+          await tester.pump(_autoActionDelay * 2);
+        }
+        expect(find.text('Ready to play'), findsOneWidget);
+        expect(container.read(playerSessionProvider), isNull);
+
+        await tester.tap(find.text('Play'));
+        await tester.pumpAndSettle();
+        expect(
+          container.read(playerSessionProvider)!.torrents,
+          contains('tt1'),
+        );
+      },
+    );
+  }
 
   testWidgets('touching the dialog stops the countdown', (tester) async {
     final container = await _pump(

@@ -23,5 +23,7 @@ void main() {
     expect(bad.preferredResolution, 1080);
     expect(bad.languages, isEmpty);
     expect(bad.reviewExactMatches, isTrue);
+    expect(bad.countDownToPlay, isTrue);
+    expect(DownloadPreferences.fromJson({}).countDown, isTrue);
   });
 }

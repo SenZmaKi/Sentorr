@@ -20,23 +20,41 @@ enum CreditGroup {
     for (final c in credits) {
       if (!categories.contains(c.categoryId)) continue;
       final seen = byTitle[c.title.id];
-      byTitle[c.title.id] = seen == null
-          ? c
-          : ImdbFilmCredit(
-              title: seen.title,
-              categoryId: seen.categoryId,
-              category: seen.category,
-              characters: seen.characters,
-              jobs: {
-                ...seen.jobs.isEmpty ? [seen.category] : seen.jobs,
-                ...c.jobs.isEmpty ? [c.category] : c.jobs,
-              }.toList(),
-              episodeCount: seen.episodeCount ?? c.episodeCount,
-              episodeYears: seen.episodeYears ?? c.episodeYears,
-            );
+      byTitle[c.title.id] = seen == null ? c : _merge(seen, c);
     }
     return byTitle.values.toList();
   }
+
+  /// The group of IMDb's [profession], e.g. "Actress".
+  static CreditGroup? ofProfession(String profession) {
+    final id = profession.toLowerCase();
+    return values.where((g) => g.categories.contains(id)).firstOrNull;
+  }
+}
+
+/// Two roles on one title as one credit. Their episodes may overlap, so the
+/// count is the larger role's, marked as not being all.
+ImdbFilmCredit _merge(ImdbFilmCredit a, ImdbFilmCredit b) {
+  final (x, y) = (a.episodeCount, b.episodeCount);
+  final years = [
+    for (final (from, to) in [?a.episodeYears, ?b.episodeYears]) ...[
+      from,
+      to ?? from,
+    ],
+  ]..sort();
+  return ImdbFilmCredit(
+    title: a.title,
+    categoryId: a.categoryId,
+    category: a.category,
+    characters: {...a.characters, ...b.characters}.toList(),
+    jobs: {
+      ...a.jobs.isEmpty ? [a.category] : a.jobs,
+      ...b.jobs.isEmpty ? [b.category] : b.jobs,
+    }.toList(),
+    episodeCount: x == null || y == null ? x ?? y : (x > y ? x : y),
+    episodeYears: years.isEmpty ? null : (years.first, years.last),
+    moreEpisodes: a.moreEpisodes || (x != null && y != null && x != y),
+  );
 }
 
 /// Who they played, or what they did: "Cobb", "executive producer".

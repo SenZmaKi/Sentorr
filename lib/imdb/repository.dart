@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 import '../shared/net/cache_tiers.dart';
 import 'client.dart';
 import 'mappers.dart' as map;
+import 'person_mappers.dart' as map;
 import 'models.dart';
 import 'queries.dart';
 
@@ -202,6 +203,7 @@ class ImdbRepository {
     return _parse(() => map.page(_title(data, id)['reviews'], map.review));
   }
 
+  /// The cast of [id] in billing order.
   Future<ImdbPage<ImdbCredit>> getCredits(
     String id, {
     int limit = 20,
@@ -257,30 +259,101 @@ class ImdbRepository {
     );
   }
 
+  void _personId(String value) {
+    if (!RegExp(r'^nm\d+$').hasMatch(value)) {
+      throw ArgumentError.value(value, 'personId');
+    }
+  }
+
+  map.Json _person(map.Json data, String id) {
+    final person = map.object(data['name']);
+    if (person == null) throw ImdbException('Person $id was not found.');
+    return person;
+  }
+
+  /// The filmography of [id] from [cursor], where [getPerson]'s ends.
+  Future<ImdbPage<ImdbFilmCredit>> getPersonCredits(
+    String id, {
+    String? cursor,
+    CancelToken? cancelToken,
+  }) async {
+    _personId(id);
+    final data = await _client.query(
+      'SentorrPersonCredits',
+      personCreditsQuery,
+      {
+        'id': id,
+        'first': 250,
+        'after': ?cursor,
+        'categories': personCreditCategories,
+      },
+      cancelToken: cancelToken,
+    );
+    return _parse(() => map.filmCredits(_person(data, id)['credits']));
+  }
+
+  /// The photos of [id] from [cursor], where [getPerson]'s end.
+  Future<ImdbPage<ImdbImage>> getPersonImages(
+    String id, {
+    int limit = 50,
+    String? cursor,
+    CancelToken? cancelToken,
+  }) async {
+    _personId(id);
+    _limit(limit);
+    final data = await _client.query('SentorrPersonImages', personImagesQuery, {
+      'id': id,
+      'first': limit,
+      'after': ?cursor,
+    }, cancelToken: cancelToken);
+    return _parse(
+      () => map.page(_person(data, id)['images'], (j) => map.image(j)!),
+    );
+  }
+
+  /// The latest episodes of [seriesId] person [id] worked on in
+  /// [categories], newest first; the total says when there are more.
+  Future<ImdbPage<ImdbEpisode>> getPersonEpisodes(
+    String id,
+    String seriesId,
+    List<String> categories, {
+    CancelToken? cancelToken,
+  }) async {
+    _personId(id);
+    _id(seriesId);
+    final data = await _client.query(
+      'SentorrPersonEpisodes',
+      personEpisodesQuery,
+      {'id': id, 'series': seriesId, 'first': 250, 'categories': categories},
+      cancelToken: cancelToken,
+    );
+    return _parse(() => map.creditedEpisodes(_person(data, id)['credits']));
+  }
+
   /// A person's profile and filmography, with a first page of [photoLimit]
-  /// photos.
+  /// photos. Sections IMDb fails to give are left empty and named in
+  /// [ImdbPersonDetails.missing].
   Future<ImdbPersonDetails> getPerson(
     String id, {
     int photoLimit = 20,
     bool refresh = false,
     CancelToken? cancelToken,
   }) async {
-    if (!RegExp(r'^nm\d+$').hasMatch(id)) {
-      throw ArgumentError.value(id, 'personId');
-    }
+    _personId(id);
     _limit(photoLimit);
+    final failed = <String>{};
     final data = await _client.query(
       'SentorrPerson',
       personDetailsQuery,
       {'id': id, 'first': photoLimit, 'categories': personCreditCategories},
       refresh: refresh,
       cancelToken: cancelToken,
+      onPartial: (paths) => failed.addAll([
+        for (final p in paths)
+          if (p.length > 1) '${p[1]}',
+      ]),
     );
-    return _parse(() {
-      final person = map.object(data['name']);
-      if (person == null) throw ImdbException('Person $id was not found.');
-      return map.person(person);
-    });
+    return _parse(() => map.person(_person(data, id), failed: failed));
   }
 
   Future<List<ImdbTitle>> suggestTitles(

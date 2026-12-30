@@ -14,6 +14,9 @@ class ImdbClient {
   ImdbClient(this.dio, {this.endpoint = imdbGraphqlUrl});
   final Dio dio;
   final String endpoint;
+
+  /// Runs [document]. GraphQL errors fail it, unless [onPartial] is given
+  /// and some data came with them: it is then told the paths that failed.
   Future<Map<String, dynamic>> query(
     String operation,
     String document,
@@ -21,6 +24,7 @@ class ImdbClient {
     CancelToken? cancelToken,
     CacheTier tier = CacheTier.catalogue,
     bool refresh = false,
+    void Function(List<List<Object?>> paths)? onPartial,
   }) async {
     final clock = Stopwatch()..start();
     final response = await dio.post<Object?>(
@@ -56,6 +60,17 @@ class ImdbClient {
         '$operation returned ${maps.length} GraphQL errors: '
         '${maps.map((e) => e['message']).join('; ')}',
       );
+      final paths = List<List<Object?>>.unmodifiable(
+        maps
+            .map((e) => e['path'])
+            .whereType<List>()
+            .map((p) => List<Object?>.unmodifiable(p)),
+      );
+      if (json['data'] case final Map<String, dynamic> data
+          when onPartial != null && data.values.any((v) => v != null)) {
+        onPartial(paths);
+        return data;
+      }
       throw ImdbException(
         '$operation failed: '
         '${maps.map((e) => e['message']).join('; ')}',
@@ -64,12 +79,7 @@ class ImdbClient {
               .map((e) => (e['extensions'] as Map?)?['code'])
               .whereType<String>(),
         ),
-        paths: List.unmodifiable(
-          maps
-              .map((e) => e['path'])
-              .whereType<List>()
-              .map((p) => List<Object?>.unmodifiable(p)),
-        ),
+        paths: paths,
       );
     }
     if (json['data'] is! Map<String, dynamic>) {

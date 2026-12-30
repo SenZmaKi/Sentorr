@@ -22,9 +22,12 @@ class TitleRoute extends OpenRoute {
 /// One open person page, from what a credit already knows about them so
 /// the page can show their name and face before their profile arrives.
 class PersonRoute extends OpenRoute {
-  const PersonRoute(this.person);
+  const PersonRoute(this.person, {this.categoryId});
 
   final ImdbPerson person;
+
+  /// The role that led here, e.g. `director`: the work shown first.
+  final String? categoryId;
 }
 
 /// Pages opened over the current destination, most recent last. Opening a
@@ -47,12 +50,12 @@ class OpenRoutesNotifier extends Notifier<List<OpenRoute>> {
     state = [...state, TitleRoute(title, season: season, episodeId: episodeId)];
   }
 
-  void openPerson(ImdbPerson person) {
+  void openPerson(ImdbPerson person, {String? categoryId}) {
     if (state.lastOrNull case PersonRoute(person: ImdbPerson(:final id))
         when id == person.id) {
       return;
     }
-    state = [...state, PersonRoute(person)];
+    state = [...state, PersonRoute(person, categoryId: categoryId)];
   }
 
   void back() {
@@ -69,6 +72,7 @@ extension OpenTitle on WidgetRef {
       read(openRoutesProvider.notifier)
           .open(title, season: season, episodeId: episodeId);
 
-  void openPerson(ImdbPerson person) =>
-      read(openRoutesProvider.notifier).openPerson(person);
+  void openPerson(ImdbPerson person, {String? categoryId}) =>
+      read(openRoutesProvider.notifier)
+          .openPerson(person, categoryId: categoryId);
 }

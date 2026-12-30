@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../../../imdb/models.dart';
 import '../../../imdb/providers.dart';
 import '../../../shared/net/online.dart';
+import '../../../titles/person.dart';
 import '../../components/load_error.dart';
 import '../../components/motion.dart';
 import '../../shared/layout/adaptive.dart';
+import '../../shared/open_link.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_route.dart';
+import '../player/mini_clearance.dart';
 import '../title/title_shelves.dart';
 import 'filmography.dart';
 import 'biography_sheet.dart';
+import 'no_filmography.dart';
 import 'person_hero.dart';
 import 'person_shelves.dart';
 import 'person_trivia.dart';
@@ -57,6 +61,14 @@ class _PersonPageState extends ConsumerState<PersonPage> {
     final online = ref.watch(onlineProvider);
     final d = details.value;
     final loading = d == null && details.isLoading;
+    final credits = d == null ? null : ref.watch(personCreditsProvider(_id));
+    final worked = credits != null && credits.items.isNotEmpty;
+    // More may turn out to be watchable while credits are still coming.
+    final settled =
+        credits != null && (!credits.hasMore || credits.error != null);
+    void retry() => ref.read(personDetailsProvider(_id).notifier).retry();
+    void imdb([String page = '']) =>
+        openLink(context, Uri.parse('https://www.imdb.com/name/$_id/$page'));
     return ColoredBox(
       color: context.colors.surface,
       child: RevealMemory(
@@ -76,50 +88,68 @@ class _PersonPageState extends ConsumerState<PersonPage> {
                   details: d,
                   loading: loading,
                   onBack: () => ref.read(openRoutesProvider.notifier).back(),
-                  onFilmography: d == null || d.credits.isEmpty
-                      ? null
-                      : _showFilmography,
+                  onFilmography: worked ? _showFilmography : null,
                   onBiography:
                       d == null || (d.bio == null && personFacts(d).isEmpty)
                       ? null
                       : () => showBiography(context, d),
-                  onImdb: () => launchUrl(
-                    Uri.parse('https://www.imdb.com/name/$_id/'),
-                    mode: LaunchMode.externalApplication,
-                  ),
+                  onImdb: imdb,
                 ),
               ),
-              if (details.hasError && d == null && online)
+              if (details.hasError && d == null)
+                padded(
+                  LoadError(
+                    message: online
+                        ? "Couldn't load this person's profile. "
+                              'Check your connection.'
+                        : "You're offline, and this person's profile isn't "
+                              "saved on this device. It loads once you're "
+                              'back online.',
+                    onRetry: retry,
+                  ),
+                )
+              else if (d != null && d.missing.isNotEmpty)
                 padded(
                   LoadError(
                     message:
-                        "Couldn't load this person's profile. "
-                        'Check your connection.',
-                    onRetry: () => ref.invalidate(personDetailsProvider(_id)),
+                        "IMDb didn't send everything. Missing: "
+                        '${d.missing.map((s) => s.label).join(', ')}.',
+                    onRetry: retry,
                   ),
                 ),
               if (loading)
                 KnownForShelf(known: null, layout: shelves)
               else if (d != null && d.knownFor.isNotEmpty)
                 KnownForShelf(known: d.knownFor, layout: shelves),
-              if (loading || (d != null && d.credits.isNotEmpty))
+              if (loading || worked)
                 padded(
                   Filmography(
                     key: _filmographyKey,
-                    credits: d?.credits,
+                    personId: _id,
+                    credits: credits,
+                    professions: d?.professions ?? const [],
+                    categoryId: widget.route.categoryId,
                     compact: shelves.compact,
                     onOpen: ref.openTitle,
+                    onRetry: ref
+                        .read(personCreditsProvider(_id).notifier)
+                        .loadRest,
                   ),
-                ),
+                )
+              else if (d != null &&
+                  settled &&
+                  !d.missing.contains(PersonSection.filmography))
+                padded(NoFilmography(name: d.name, onImdb: imdb)),
               if (d != null && d.images.isNotEmpty)
-                PhotosShelf(
-                  photos: d.images,
-                  total: d.imageTotal,
-                  layout: shelves,
-                ),
+                PhotosShelf(personId: _id, layout: shelves),
               if (d != null && (d.trivia.isNotEmpty || d.quotes.isNotEmpty))
                 padded(
-                  PersonTrivia(trivia: d.trivia, quotes: d.quotes, wide: wide),
+                  PersonTrivia(
+                    trivia: d.trivia,
+                    quotes: d.quotes,
+                    wide: wide,
+                    onMore: (page) => imdb('$page/'),
+                  ),
                 ),
             ];
             // Built in full rather than lazily, so Filmography in the hero
@@ -128,7 +158,7 @@ class _PersonPageState extends ConsumerState<PersonPage> {
               controller: _scroll,
               padding: EdgeInsets.only(
                 top: shelves.gutter,
-                bottom: shelves.gutter * 2,
+                bottom: shelves.gutter * 2 + miniPlayerClearance(context, ref),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

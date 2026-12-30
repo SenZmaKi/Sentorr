@@ -6,7 +6,8 @@ import 'buttons.dart';
 import 'dialog_actions.dart';
 
 /// Asks before an action that can't be undone; true when confirmed. A
-/// bottom sheet on a phone, the floating dialog elsewhere.
+/// bottom sheet on a phone, the floating dialog elsewhere. [extra] goes under
+/// the message, e.g. a choice that belongs to the action.
 Future<bool> confirm(
   BuildContext context, {
   required String title,
@@ -14,6 +15,7 @@ Future<bool> confirm(
   required String confirmLabel,
   String cancelLabel = 'Cancel',
   bool destructive = true,
+  Widget? extra,
 }) async {
   final result = await showAdaptiveSheet<bool>(
     context,
@@ -36,6 +38,7 @@ Future<bool> confirm(
               message,
               style: context.type.body.copyWith(color: c.foregroundSecondary),
             ),
+            if (extra != null) ...[const SizedBox(height: Space.s16), extra],
             const SizedBox(height: Space.s24),
             DialogActions(
               children: [

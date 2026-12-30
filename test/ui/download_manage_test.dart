@@ -16,6 +16,8 @@ import 'package:sentorr/library/notifier.dart';
 import 'package:sentorr/library/pending_downloads.dart';
 import 'package:sentorr/library/planner.dart';
 import 'package:sentorr/library/torrent_changes.dart';
+import 'package:sentorr/lists/models.dart';
+import 'package:sentorr/lists/notifier.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/player/torrent_search.dart';
 import 'package:sentorr/settings/models.dart';
@@ -23,9 +25,11 @@ import 'package:sentorr/shared/errors/error_reports.dart';
 import 'package:sentorr/shared/persistence/json_file_store.dart';
 import 'package:sentorr/sync/served_files.dart';
 import 'package:sentorr/ui/components/group_download_button.dart';
+import 'package:sentorr/ui/components/toggle.dart';
 import 'package:sentorr/ui/pages/downloads/download_row.dart';
 import 'package:sentorr/ui/components/buttons.dart';
 import 'package:sentorr/ui/pages/downloads/downloads_page.dart';
+import 'package:sentorr/ui/shared/list_removal.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
 import 'package:sentorr/ui/shared/title_route.dart';
 
@@ -184,6 +188,54 @@ void main() {
     }
     await tester.pumpAndSettle();
   }
+
+  testWidgets('removing from lists cancels downloads only when asked to', (
+    tester,
+  ) async {
+    final going = entry(1, episode: true), done = entry(2, episode: true);
+    final other = entry(3);
+    await pump(
+      tester,
+      [going, done, other],
+      [
+        download(1, DownloadStatus.downloading),
+        download(2, DownloadStatus.completed, done: 100),
+        download(3, DownloadStatus.downloading),
+      ],
+    );
+    final lists = container.read(watchListsProvider.notifier);
+    Future<void> remove({required bool cancel}) async {
+      await lists.set(_series, WatchStatus.planned);
+      await tester.pumpAndSettle();
+      unawaited(
+        removeFromLists(tester.element(find.byType(DownloadsPage)), _series),
+      );
+      await tester.pumpAndSettle();
+      final choice = find.byWidgetPredicate(
+        (w) =>
+            w is SToggle &&
+            w.semanticLabel == 'Also cancel its unfinished download',
+      );
+      expect(tester.widget<SToggle>(choice).value, isFalse);
+      if (cancel) await tester.tap(choice);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove'));
+      await cleanup(tester);
+      expect(container.read(watchStatusProvider(_series.id)), isNull);
+    }
+
+    await remove(cancel: false);
+    expect(queue.cancelled, isEmpty);
+    expect(container.read(libraryProvider), hasLength(3));
+
+    await remove(cancel: true);
+    expect(queue.cancelled, ['d1']);
+    expect(
+      [for (final e in container.read(libraryProvider)) e.downloadId],
+      ['d2', 'd3'],
+    );
+    expect(File(done.path).existsSync(), isTrue);
+  });
 
   testWidgets('one that finishes while Cancel is asked is not deleted', (
     tester,

@@ -81,9 +81,10 @@ downloads, oldest first, whether or not the viewer is caught up (up to 20 per
 check). A series followed without watching counts its latest aired episode as
 reached, so only episodes airing after it was followed download. Only exact
 torrent matches download automatically; others wait under "Needs your choice"
-on the Downloads page until downloaded or dismissed (dismissals last until
-restart). A notification says when an episode is ready, replacing that
-series' new-episode notice. An episode whose download fails is tried again
+on the Downloads page until downloaded or dismissed. Episodes the viewer
+dismisses, cancels or deletes are left out for good, on this device, until they
+download them (`lib/following/auto_download_skips.dart`). A notification says
+when an episode is on disk, replacing that series' new-episode notice. An episode whose download fails is tried again
 after 30 minutes, doubling up to 12 hours, preferring another torrent
 (`lib/following/auto_download_retries.dart`).
 

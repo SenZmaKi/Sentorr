@@ -42,7 +42,7 @@ class AutoDownloadRetries {
       if (download != null && download.status != DownloadStatus.failed) {
         // A retry may reuse the download; its next failure counts again.
         _seen.remove(download.id);
-        if (download.status == DownloadStatus.completed) {
+        if (download.hasFinishedDownloading) {
           _backoff.succeeded(entry.id);
         }
       }

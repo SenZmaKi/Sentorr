@@ -61,7 +61,7 @@ class SmartTab extends ConsumerWidget {
         else
           for (final group in seasonGroups(views)) ...[
             const SizedBox(height: Space.s16),
-            DownloadRows(group, compact: compact),
+            DownloadRows(group, key: groupKey(group), compact: compact),
           ],
       ],
     );

@@ -15,12 +15,15 @@ import '../settings/notifier.dart';
 import '../torrents/match.dart';
 import '../torrents/resolution_models.dart';
 import 'notifier.dart';
+import 'pending_downloads.dart';
 import 'planner.dart';
 import 'planning_cancel.dart';
 import 'review_models.dart';
 import 'season_download.dart';
 
 export 'review_models.dart';
+
+part 'review_queueing.dart';
 
 final _log = Logger('sentorr.library.review');
 
@@ -37,8 +40,8 @@ class DownloadReviews extends Notifier<List<DownloadReview>> {
   var _next = 0;
   final _runs = <int, _Run>{};
 
-  /// Confirmed movies being queued now, by what stops them.
-  final _queueing = <CancelToken, Set<String>>{};
+  /// Confirmed together and being queued now: what stops each, by item.
+  final _queueing = <Map<String, CancelToken>>[];
 
   @override
   List<DownloadReview> build() {
@@ -48,7 +51,7 @@ class DownloadReviews extends Notifier<List<DownloadReview>> {
         // Callers stop waiting, as on cancel.
         if (!run.done.isCompleted) run.done.complete(const []);
       }
-      for (final cancel in _queueing.keys) {
+      for (final cancel in _queueing.expand((all) => all.values)) {
         cancel.cancel('Reviews disposed');
       }
     });
@@ -64,12 +67,14 @@ class DownloadReviews extends Notifier<List<DownloadReview>> {
 
   /// Finds torrents for [items] not already downloaded or on their way;
   /// [show] puts the review in front of the viewer whatever their setting.
-  /// Completes with the items queued once they are, empty when cancelled.
+  /// [note] tells them what goes on beside it. Completes with the items
+  /// queued once they are, empty when cancelled.
   Future<List<PlaybackItem>> review(
     List<PlaybackItem> items, {
     bool show = false,
     Future<TorrentResolution>? resolution,
     CancelToken? searchCancel,
+    String? note,
   }) {
     final fresh = [
       for (final item in items)
@@ -81,6 +86,7 @@ class DownloadReviews extends Notifier<List<DownloadReview>> {
         id: _next++,
         entries: [for (final item in fresh) ReviewEntry(item)],
         shown: show || _reviewing,
+        note: note,
       ),
     );
     if (resolution != null && fresh.length == 1) {
@@ -88,13 +94,28 @@ class DownloadReviews extends Notifier<List<DownloadReview>> {
       run.cancel.whenCancel.then((error) => searchCancel?.cancel(error));
     }
     _mark(run, fresh);
+    final pending = ref.read(pendingDownloadsProvider.notifier);
+    for (final item in fresh) {
+      pending.set(
+        PendingDownload(
+          item,
+          PendingStage.finding,
+          cancel: () => _leaveOut(run, item.id),
+        ),
+      );
+    }
     unawaited(_searchAll(run));
     return run.done.future;
   }
 
   /// Finds torrents for every aired episode of [series]' [season] not
   /// downloaded yet. A season pack found for one serves the rest.
-  Future<List<PlaybackItem>> reviewSeason(ImdbTitle series, int season) {
+  /// [note] tells the viewer what goes on beside it.
+  Future<List<PlaybackItem>> reviewSeason(
+    ImdbTitle series,
+    int season, {
+    String? note,
+  }) {
     final existing = forSeason(series.id, season);
     if (existing != null) return _runs[existing.id]!.done.future;
     final run = _open(
@@ -104,13 +125,14 @@ class DownloadReviews extends Notifier<List<DownloadReview>> {
         season: season,
         listing: true,
         shown: _reviewing,
+        note: note,
       ),
     );
     unawaited(_listSeason(run, series, season));
     return run.done.future;
   }
 
-  /// Searches [itemId] again, under [title] when given.
+  /// Searches [itemId] again, under [title], or its own when null.
   Future<void> search(int id, String itemId, {String? title}) async {
     final run = _runs[id];
     if (run == null || byId(id)?.entry(itemId)?.searching != false) return;
@@ -118,8 +140,22 @@ class DownloadReviews extends Notifier<List<DownloadReview>> {
     _settle(id);
   }
 
+  /// Downloads [itemId] from [torrent]. Episodes sharing the pack it
+  /// replaces follow when it is a pack too; those chosen themselves stay.
   void choose(int id, String itemId, TorrentCandidate torrent) =>
-      _update(id, (r) => r.replacing(itemId, (e) => e.choose(torrent)));
+      _update(id, (r) {
+        final before = r.entry(itemId)?.torrent;
+        final chosen = r.replacing(itemId, (e) => e.choose(torrent));
+        if (!torrent.release.isSeasonPack) return chosen;
+        return chosen.copyWith(
+          entries: [
+            for (final e in chosen.entries)
+              e.item.id != itemId && e.shares(before)
+                  ? e.sharing(torrent, null)
+                  : e,
+          ],
+        );
+      });
 
   void skip(int id, String itemId, {bool skipped = true}) =>
       _update(id, (r) => r.replacing(itemId, (e) => e.skip(skipped)));
@@ -157,33 +193,12 @@ class DownloadReviews extends Notifier<List<DownloadReview>> {
               .queue(r.series!, r.season!, picks),
         );
       } else {
-        final planner = ref.read(downloadPlannerProvider);
-        final failed = <PlaybackItem, Object>{};
-        final cancel = CancelToken();
-        _queueing[cancel] = {for (final pick in picks) pick.item.id};
-        for (final pick in picks) {
-          if (cancel.isCancelled) break;
-          try {
-            final torrent = await whilePlanning(
-              queuePick(planner, pick, cancel: cancel),
-              cancel,
-            );
-            if (torrent != null) queued.add(pick.item);
-          } catch (error) {
-            if (cancel.isCancelled) break;
-            _log.info('Could not queue ${pick.item}: $error');
-            failed[pick.item] = error;
-          }
-        }
-        _queueing.remove(cancel);
-        if (cancel.isCancelled) return run.done.complete(const []);
-        if (failed.length == 1 && picks.length == 1) throw failed.values.first;
-        if (failed.isNotEmpty) {
-          throw SeasonDownloadException(
-            failed,
-            picks.length,
-            movies: picks.every((p) => !p.item.isEpisode),
-          );
+        final cancels = {for (final pick in picks) pick.item.id: CancelToken()};
+        _queueing.add(cancels);
+        try {
+          queued.addAll(await _queuePicks(ref, picks, cancels));
+        } finally {
+          _queueing.remove(cancels);
         }
       }
       run.done.complete(queued);
@@ -214,9 +229,36 @@ class DownloadReviews extends Notifier<List<DownloadReview>> {
         cancel(r.id);
       }
     }
-    for (final MapEntry(key: cancel, value: items) in _queueing.entries) {
-      if (ids.containsAll(items)) cancel.cancel('Downloads cancelled');
+    final pending = ref.read(pendingDownloadsProvider);
+    for (final cancels in _queueing.toList()) {
+      if (!ids.containsAll(cancels.keys)) continue;
+      for (final id in cancels.keys) {
+        pending[id]?.cancel();
+        cancels[id]!.cancel('Downloads cancelled');
+      }
     }
+  }
+
+  /// Drops [itemId] from [run], and the review with its last item.
+  void _leaveOut(_Run run, String itemId) {
+    final r = byId(run.id);
+    if (r == null) return;
+    if (r.entries.every((e) => e.skipped || e.item.id == itemId)) {
+      return cancel(run.id);
+    }
+    _update(
+      run.id,
+      (r) => r.copyWith(
+        entries: [
+          for (final e in r.entries)
+            if (e.item.id != itemId) e,
+        ],
+      ),
+    );
+    run.marked.remove(itemId);
+    ref.read(planningProvider.notifier).end(itemId);
+    ref.read(pendingDownloadsProvider.notifier).end(itemId);
+    _settle(run.id);
   }
 
   bool get _reviewing => ref.read(settingsProvider).downloads.reviewMatches;
@@ -244,6 +286,7 @@ class DownloadReviews extends Notifier<List<DownloadReview>> {
     if (!ref.mounted) return;
     final planning = ref.read(planningProvider.notifier);
     run.marked.forEach(planning.end);
+    run.marked.forEach(ref.read(pendingDownloadsProvider.notifier).end);
     state = [
       for (final r in state)
         if (r.id != run.id) r,
@@ -294,14 +337,25 @@ class DownloadReviews extends Notifier<List<DownloadReview>> {
   /// Searches each waiting item in order; one sharing a season pack found
   /// for an earlier episode is not searched.
   Future<void> _searchAll(_Run run) async {
-    for (var i = 0; ; i++) {
+    while (_alive(run)) {
       final r = byId(run.id);
-      if (r == null || !_alive(run) || i >= r.entries.length) break;
-      final e = r.entries[i];
-      if (e.status != ReviewStatus.waiting) continue;
+      final e = r?.entries
+          .where((e) => e.status == ReviewStatus.waiting)
+          .firstOrNull;
+      if (r == null || e == null) break;
       final pack = _packFor(r, e.item);
       if (pack != null) {
-        _update(run.id, (r) => r.replacing(e.item.id, (e) => e.sharing(pack)));
+        // The viewer's own choice needs no second look.
+        final match = pack.agreed
+            ? null
+            : TorrentMatch.forCandidate(
+                pack.torrent!,
+                torrentPreferencesFor(ref.read(settingsProvider).torrents),
+              );
+        _update(
+          run.id,
+          (r) => r.replacing(e.item.id, (e) => e.sharing(pack.torrent!, match)),
+        );
       } else {
         await _searchOne(run, e.item.id);
       }
@@ -309,7 +363,7 @@ class DownloadReviews extends Notifier<List<DownloadReview>> {
     _settle(run.id);
   }
 
-  TorrentCandidate? _packFor(DownloadReview r, PlaybackItem item) => r.entries
+  ReviewEntry? _packFor(DownloadReview r, PlaybackItem item) => r.entries
       .where(
         (e) =>
             e.downloads &&
@@ -318,7 +372,6 @@ class DownloadReviews extends Notifier<List<DownloadReview>> {
             e.item.season == item.season &&
             e.item.series != null,
       )
-      .map((e) => e.torrent!)
       .lastOrNull;
 
   Future<void> _searchOne(_Run run, String itemId, {String? title}) async {

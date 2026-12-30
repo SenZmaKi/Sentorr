@@ -36,6 +36,10 @@ class AppPaths {
   File get smartDownloadsFile =>
       File(path.join(rootDirectory.path, 'state', 'smart_downloads.json'));
 
+  /// Episodes auto-download leaves alone, as the viewer asked.
+  File get autoDownloadSkipsFile =>
+      File(path.join(rootDirectory.path, 'state', 'auto_download_skips.json'));
+
   /// This device's sync identity and the devices paired with it.
   File get devicesFile =>
       File(path.join(rootDirectory.path, 'state', 'devices.json'));

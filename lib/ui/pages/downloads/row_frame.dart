@@ -35,7 +35,8 @@ class DownloadRowFrame extends StatelessWidget {
   final PlaybackItem item;
   final RowStatus status;
 
-  /// Size, speeds and a track, beside the names or beneath on compact.
+  /// Size, speeds and a track, beside the names; beneath with [actions]
+  /// on compact.
   final Widget facts;
   final VoidCallback onTap;
 
@@ -108,13 +109,21 @@ class DownloadRowFrame extends StatelessWidget {
                     note: note,
                   ),
                 ),
-                const SizedBox(width: Space.s8),
-                ...actions,
+                if (!compact) ...[const SizedBox(width: Space.s8), ...actions],
               ],
             ),
-            // A phone's text column is too narrow for the transfer's
-            // facts; they run the row's full width beneath it.
-            if (compact) ...[const SizedBox(height: Space.s8), facts],
+            // A phone's text column is too narrow for the transfer's facts
+            // and the actions too; they go beneath, leaving the names theirs.
+            if (compact) ...[
+              const SizedBox(height: Space.s8),
+              Row(
+                children: [
+                  Expanded(child: facts),
+                  if (actions.isNotEmpty) const SizedBox(width: Space.s8),
+                  ...actions,
+                ],
+              ),
+            ],
           ],
         ),
       ),

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import 'dart:async';
+import 'dart:io' show FileSystemException;
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,6 +33,7 @@ import 'notifier.dart';
 import 'planning_cancel.dart';
 
 part 'planner_enqueue.dart';
+part 'planner_retry.dart';
 
 final _log = Logger('sentorr.library.planner');
 
@@ -138,11 +140,7 @@ class DownloadPlanner {
     planning.start(item.id);
     try {
       // A failed download's torrent is not the first choice of its retry.
-      final avoid = <String>{};
-      if (known != null) {
-        avoid.add(known.release.infoHash);
-        await library.remove(item.id);
-      }
+      final avoid = {?known?.release.infoHash};
       // Nobody to ask: a copy over the network beats a torrent.
       if (origin != LibraryOrigin.manual) {
         // Copies are offered only for items not being prepared; nothing
@@ -221,9 +219,11 @@ class DownloadPlanner {
           if (lastError == null || _cancelled(error)) rethrow;
           Error.throwWithStackTrace(lastError, lastStack!);
         }
+        // A pick the viewer agreed to is only replaced by one like it.
+        final like = automatic ? null : torrent;
         // A first pick with every torrent avoided retries the best anyway.
         candidate =
-            _untried(options!, failed, automatic) ??
+            _untried(options!, failed, automatic, like: like) ??
             (fallbacks == 0 ? _untried(options, const {}, automatic) : null);
         if (candidate == null) {
           if (lastError != null) {
@@ -237,6 +237,7 @@ class DownloadPlanner {
         }
       }
       cancel?.throwIfCancellationRequested();
+      if (await _resumeFailed(item, candidate, origin)) return candidate;
       try {
         await _enqueue(
           item,
@@ -252,7 +253,10 @@ class DownloadPlanner {
         if (_cancelled(error) ||
             error is DownloadBudgetFull ||
             fallbacks >= maxFallbacks ||
-            _ref.read(libraryProvider.notifier).entry(item.id) != null ||
+            error is _FailedKept ||
+            error is TorrentReleaseFailed ||
+            error is FileSystemException ||
+            _queued(item) ||
             _batchCancelled(item)) {
           rethrow;
         }
@@ -269,12 +273,14 @@ class DownloadPlanner {
   }
 
   /// The best of [options] not in [failed]; automatic downloads take only
-  /// exact matches.
+  /// exact matches, and one standing in for [like] is exact or of the same
+  /// quality.
   TorrentCandidate? _untried(
     TorrentResolution options,
     Set<String> failed,
-    bool exactOnly,
-  ) {
+    bool exactOnly, {
+    TorrentCandidate? like,
+  }) {
     final preferences = torrentPreferencesFor(
       _ref.read(settingsProvider).torrents,
     );
@@ -282,9 +288,19 @@ class DownloadPlanner {
         .where(
           (c) =>
               !failed.contains(c.release.infoHash) &&
-              (!exactOnly || TorrentMatch.forCandidate(c, preferences).exact),
+              ((!exactOnly && like == null) ||
+                  (like != null &&
+                      c.release.resolution == like.release.resolution) ||
+                  TorrentMatch.forCandidate(c, preferences).exact),
         )
         .firstOrNull;
+  }
+
+  /// Whether [item] has a download that has not failed.
+  bool _queued(PlaybackItem item) {
+    final library = _ref.read(libraryProvider.notifier);
+    final entry = library.entry(item.id);
+    return entry != null && library.stateOf(entry) is! DownloadFailed;
   }
 
   bool _batchCancelled(PlaybackItem item) =>

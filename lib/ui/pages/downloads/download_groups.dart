@@ -6,6 +6,7 @@ import '../../../following/models.dart';
 import '../../../library/models.dart';
 import '../../shared/theme/theme.dart';
 import 'download_row.dart';
+import 'transfer_facts.dart';
 
 /// A library entry with its download and where it stands.
 typedef DownloadView = ({
@@ -13,6 +14,20 @@ typedef DownloadView = ({
   DownloadItem? download,
   OfflineState state,
 });
+
+/// What identifies a group of [seasonGroups] as its rows change: the same
+/// while a collection gains or loses a movie.
+Key groupKey(
+  List<DownloadView> group, [
+  DownloadCollections collections = const {},
+]) {
+  final item = group.first.entry.item;
+  if (item.series case final series?) {
+    return ValueKey('${series.id}:${item.season}');
+  }
+  final collection = collections[item.id];
+  return ValueKey(collection == null ? item.id : 'collection:${collection.id}');
+}
 
 /// The collection each downloaded movie shares with another, by IMDb id.
 typedef DownloadCollections = Map<String, CollectionGroup<DownloadView>>;
@@ -101,7 +116,7 @@ List<(String?, List<DownloadView>)> seriesGroups(
 }
 
 int totalBytes(List<DownloadView> views) =>
-    views.fold(0, (sum, v) => sum + (v.download?.totalBytes ?? 0));
+    views.fold(0, (sum, v) => sum + sizeOf(v.entry, v.download, v.state));
 
 /// [views] as rows on the page plane, divided.
 class DownloadRows extends StatelessWidget {
@@ -115,8 +130,10 @@ class DownloadRows extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       for (final (i, v) in views.indexed) ...[
-        if (i > 0) const Divider(),
+        if (i > 0) Divider(key: ValueKey('divider-${v.entry.id}')),
+        // Keyed, so focus stays on its item as others come and go.
         DownloadRow(
+          key: ValueKey(v.entry.id),
           entry: v.entry,
           state: v.state,
           download: v.download,

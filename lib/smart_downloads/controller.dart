@@ -18,6 +18,7 @@ import '../library/planner.dart';
 import '../player/models.dart';
 import '../settings/models.dart';
 import '../settings/notifier.dart';
+import '../sync/copies.dart';
 import '../watching/notifier.dart';
 import 'backoff.dart';
 import 'candidates.dart';
@@ -127,15 +128,21 @@ class SmartDownloads {
     }().whenComplete(() => _running = null);
   }
 
-  /// Hands [id] to the viewer: it stays when watched, and one still on its
-  /// way downloads as theirs.
+  /// Hands automatic download [id], a smart pick or a series' episode, to
+  /// the viewer: it stays when watched, and one still on its way downloads
+  /// or copies as theirs.
   Future<void> keep(String id) async {
-    final entry = _ref.read(libraryProvider.notifier).entry(id);
-    if (entry == null || entry.origin != LibraryOrigin.smart) return;
+    if (_ref.read(copyingProvider).containsKey(id)) {
+      _ref.read(peerCopiesProvider).promote(id);
+      return;
+    }
+    final library = _ref.read(libraryProvider.notifier);
+    final entry = library.entry(id);
+    if (entry == null || !entry.automatic) return;
     _log.info('Keeping ${entry.item}');
-    await _ref
-        .read(libraryProvider.notifier)
-        .add(entry.owned(LibraryOrigin.manual));
+    // Watched already, it may be waiting to be deleted.
+    library.keep(id);
+    await library.update(entry.owned(LibraryOrigin.manual));
     final queue = _ref.read(downloadQueueProvider);
     if (queue.items.any((d) => d.id == entry.downloadId)) {
       await queue.promote(entry.downloadId);
@@ -160,18 +167,34 @@ class SmartDownloads {
   /// Deletes [id] and picks something else instead.
   Future<void> remove(String id) async {
     await _ref.read(smartDismissalsProvider).add(id);
-    await _ref.read(libraryProvider.notifier).remove(id);
+    if (_ref.read(copyingProvider)[id]?.entry.origin == LibraryOrigin.smart) {
+      await _ref.read(peerCopiesProvider).cancel(id);
+    }
+    final library = _ref.read(libraryProvider.notifier);
+    // Kept or downloaded by the viewer meanwhile: it is no longer a pick.
+    if (library.entry(id)?.origin == LibraryOrigin.smart) {
+      await library.remove(id);
+    }
     _soon(Duration.zero);
   }
 
   /// Deletes every smart download.
   Future<void> clear() async {
     _cancel?.cancel();
+    if (_copying) {
+      await _ref.read(peerCopiesProvider).cancelAll(LibraryOrigin.smart);
+    }
     await _ref.read(libraryProvider.notifier).removeAll({
       for (final e in _ref.read(libraryProvider))
         if (e.origin == LibraryOrigin.smart) e.id,
     });
   }
+
+  /// Whether any pick is being copied from a paired device.
+  bool get _copying => _ref
+      .read(copyingProvider)
+      .values
+      .any((c) => c.entry.origin == LibraryOrigin.smart);
 
   void _soon(Duration delay) {
     _debounce?.cancel();
@@ -186,6 +209,9 @@ class SmartDownloads {
     final settings = _ref.read(settingsProvider).smart;
     if (!settings.enabled) {
       _status(SmartStatus.off);
+      if (_copying) {
+        await _ref.read(peerCopiesProvider).cancelAll(LibraryOrigin.smart);
+      }
       return dropUnfinishedSmartDownloads(_ref);
     }
     // Owned before the first await, so turning off mid-run cancels it.

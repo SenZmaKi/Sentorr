@@ -18,6 +18,7 @@ import '../settings/models.dart';
 import '../settings/notifier.dart';
 import 'auto_download_retries.dart';
 import 'auto_download_reviews.dart';
+import 'auto_download_skips.dart';
 import 'due_episodes.dart';
 import 'models.dart';
 import 'notifier.dart';
@@ -25,6 +26,7 @@ import '../lists/notifier.dart';
 import 'tracked.dart';
 
 export 'auto_download_reviews.dart';
+export 'auto_download_skips.dart';
 
 final _log = Logger('sentorr.following.downloads');
 
@@ -75,7 +77,10 @@ class AutoDownloads {
         for (final d in items) d.id: d,
       });
       for (final d in items) {
-        if (d.status != DownloadStatus.completed || !_finished.add(d.id)) {
+        // Ready once on disk, however long it is shared after.
+        if (!d.hasFinishedDownloading ||
+            d.status == DownloadStatus.cancelled ||
+            !_finished.add(d.id)) {
           continue;
         }
         // Ones finished before this run were announced then.
@@ -120,6 +125,7 @@ class AutoDownloads {
   });
 
   Future<void> _run(FollowedSeries series, {required bool refresh}) async {
+    await _ref.read(autoDownloadSkipsProvider).load();
     if (!_eligible(series.id)) return;
     final reviews = _ref.read(autoDownloadReviewsProvider.notifier);
     final cancel = CancelToken();

@@ -9,8 +9,6 @@ import 'package:sentorr/app/services.dart';
 import 'package:sentorr/collections/models.dart';
 import 'package:sentorr/downloads/manager.dart';
 import 'package:sentorr/downloads/models.dart';
-import 'package:sentorr/downloads/queue.dart';
-import 'package:sentorr/downloads/repository.dart';
 import 'package:sentorr/following/auto_downloads.dart';
 import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/library/download_review.dart';
@@ -20,7 +18,6 @@ import 'package:sentorr/library/planner.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/player/torrent_search.dart';
 import 'package:sentorr/settings/models.dart';
-import 'package:sentorr/shared/persistence/json_file_store.dart';
 import 'package:sentorr/ui/components/download_button.dart';
 import 'package:sentorr/ui/pages/download_review/review_host.dart';
 import 'package:sentorr/ui/pages/download_review/review_row.dart';
@@ -35,7 +32,6 @@ import 'package:sentorr/ui/pages/torrent_picker/torrent_option.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
 
 import '../support/fake_collections.dart';
-import '../support/fake_download_torrents.dart';
 import '../support/fake_following.dart';
 import '../support/fake_history.dart';
 import '../support/fake_imdb.dart';
@@ -43,6 +39,7 @@ import '../support/fake_library.dart';
 import '../support/fake_lists.dart';
 import '../support/fake_sync.dart';
 import '../support/fake_planner.dart';
+import '../support/fake_queue.dart';
 import '../support/fake_search.dart';
 import '../support/fake_torrents.dart';
 
@@ -144,12 +141,7 @@ Future<FakePlanner> _pump(
       downloadsProvider.overrideWith(
         (ref) => downloadStream ?? Stream.value(downloads),
       ),
-      downloadQueueProvider.overrideWithValue(
-        DownloadQueue(
-          FakeTorrents(),
-          DownloadRepository(JsonFileStore(File('${root.path}/q.json'))),
-        ),
-      ),
+      downloadQueueProvider.overrideWithValue(FakeQueue(root, downloads)),
       downloadsDirectoryProvider.overrideWithValue(root.path),
       ...state,
     ],
@@ -178,10 +170,12 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-Future<void> _finishCleanup(WidgetTester tester) async {
+Future<void> _finishCleanup(WidgetTester tester, {Finder? gone}) async {
   // File futures created by handlers use the widget test's fake async zone.
   // Alternate real I/O and frame pumps until every cleanup stage can settle.
-  for (var n = 0; n < 20; n++) {
+  // [gone] says when that is, as disks are slow under load.
+  for (var n = 0; n < (gone == null ? 60 : 1000); n++) {
+    if (gone != null && gone.evaluate().isEmpty) break;
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 5)),
     );
@@ -462,7 +456,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel download'));
     await tester.pumpAndSettle();
-    await _finishCleanup(tester);
+    await _finishCleanup(tester, gone: find.text('Episode 1'));
     expect(find.text('Episode 1'), findsNothing);
     expect(find.text('Episode 2'), findsOneWidget);
   });
@@ -484,7 +478,7 @@ void main() {
     expect(find.text('Cancel season 1?'), findsOneWidget);
     await tester.tap(find.text('Cancel season'));
     await tester.pumpAndSettle();
-    await _finishCleanup(tester);
+    await _finishCleanup(tester, gone: find.textContaining('Episode '));
     expect(find.text('Episode 1'), findsNothing);
     expect(find.text('Episode 2'), findsNothing);
     expect(find.byTooltip('Cancel season'), findsNothing);
@@ -774,4 +768,27 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('touching the review before its countdown stops it counting', (
+    tester,
+  ) async {
+    final search = FakeSearch()..gate = Completer<void>();
+    final planner = await _pump(
+      tester,
+      Center(
+        child: DownloadButton(item: PlaybackItem(title: _movie)),
+      ),
+      search: search,
+    );
+    await tester.tap(find.byTooltip('Download'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Finding a torrent'));
+    search.gate!.complete();
+    await _settle(tester);
+    await tester.pump(const TorrentSettings().autoActionDelay);
+    await _settle(tester);
+    expect(find.text('Ready to download'), findsOneWidget);
+    expect(planner.planned, isEmpty);
+  });
 }

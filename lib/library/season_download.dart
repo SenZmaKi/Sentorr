@@ -8,8 +8,10 @@ import '../following/latest_episode.dart';
 import '../imdb/models.dart';
 import '../imdb/repository.dart';
 import '../player/models.dart';
+import '../shared/errors/error_reports.dart';
 import '../titles/episodes.dart';
 import '../torrents/resolution_models.dart';
+import '../ui/shared/title_format.dart';
 import 'planner.dart';
 import 'planning_cancel.dart';
 
@@ -150,12 +152,28 @@ class SeasonDownloads extends Notifier<Set<SeasonKey>> {
 
 /// Queues [pick]'s item from its torrent. A season pack that turns out to
 /// lack the episode falls back to the episode's own best torrent: the
-/// planner searches once for that, so this never searches again.
+/// planner searches once for that, so this never searches again. The viewer
+/// is told when another torrent than the one they saw is downloading.
 Future<TorrentCandidate?> queuePick(
   DownloadPlanner planner,
   SeasonPick pick, {
   CancelToken? cancel,
-}) => planner.download(pick.item, torrent: pick.torrent, cancel: cancel);
+}) async {
+  final queued = await planner.download(
+    pick.item,
+    torrent: pick.torrent,
+    cancel: cancel,
+  );
+  final asked = pick.torrent.release;
+  if (queued != null && queued.release.infoHash != asked.infoHash) {
+    ErrorReports.report(
+      '${pick.item.label} is downloading from another torrent',
+      '${asked.name} could not be used, so ${queued.release.name} '
+          '(${sizeLabel(queued.release.sizeBytes)}) is instead.',
+    );
+  }
+  return queued;
+}
 
 /// Aired episodes of [series]' [season], in air order. An episode IMDb
 /// lists without a date counts as aired once a later one has: old seasons

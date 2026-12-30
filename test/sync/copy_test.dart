@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:sentorr/downloads/background_hold.dart';
+import 'package:sentorr/downloads/download_detail.dart';
 import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/library/layout.dart';
 import 'package:sentorr/library/models.dart';
@@ -36,6 +38,18 @@ PlaybackItem _episode(int n) => PlaybackItem(
 
 List<int> _bytes(int n) => List.generate(200000 + n, (i) => (i * n) % 253);
 
+class _Hold extends Notifier<BackgroundHold?> {
+  _Hold([this.first]);
+  final BackgroundHold? first;
+
+  @override
+  BackgroundHold? build() => first;
+
+  void set(BackgroundHold? hold) => state = hold;
+}
+
+final _holdProvider = NotifierProvider<_Hold, BackgroundHold?>(_Hold.new);
+
 void main() {
   late Directory temp;
   setUp(() async {
@@ -44,7 +58,9 @@ void main() {
   });
 
   /// A laptop sharing episodes 1 and 2, paired with a phone that has none.
-  Future<(ProviderContainer, ProviderContainer)> devices() async {
+  Future<(ProviderContainer, ProviderContainer)> devices({
+    BackgroundHold? hold,
+  }) async {
     final shared = [
       for (final n in [1, 2])
         () {
@@ -68,6 +84,8 @@ void main() {
         downloadsDirectoryProvider.overrideWithValue(
           p.join(temp.path, 'phone'),
         ),
+        _holdProvider.overrideWith(() => _Hold(hold)),
+        backgroundHoldProvider.overrideWith((ref) => ref.watch(_holdProvider)),
       ],
     );
     await pair(laptop, phone);
@@ -225,5 +243,76 @@ void main() {
     final entry = phone.read(libraryProvider).single;
     expect(entry.origin, LibraryOrigin.smart);
     expect(entry.reason, 'Next episode');
+  });
+
+  /// Starts copying episode 1 as smart downloads would.
+  PeerCopies startSmart(ProviderContainer phone) {
+    final copies = phone.read(peerCopiesProvider);
+    copies.start(
+      copies.offer((i) => i.id == 'tt101'),
+      origin: LibraryOrigin.smart,
+      reason: 'Next episode',
+    );
+    return copies;
+  }
+
+  test('a smart copy kept while it runs becomes the viewer\'s', () async {
+    final (_, phone) = await devices();
+    final copies = startSmart(phone);
+    expect(copies.promote('tt101'), isTrue);
+    expect(
+      phone.read(copyingProvider)['tt101']!.entry.origin,
+      LibraryOrigin.manual,
+    );
+    await until(() => phone.read(libraryProvider).isNotEmpty);
+    expect(phone.read(libraryProvider).single.origin, LibraryOrigin.manual);
+  });
+
+  test('turning smart downloads off cancels their copies only', () async {
+    final (_, phone) = await devices();
+    final copies = startSmart(phone);
+    copies.start(copies.offer((i) => i.id == 'tt102'));
+    await copies.cancelAll(LibraryOrigin.smart);
+    expect(phone.read(copyingProvider).keys, ['tt102']);
+    await until(() => phone.read(copyingProvider).isEmpty);
+    expect(phone.read(libraryProvider).single.id, 'tt102');
+  });
+
+  test('an automatic copy waits out a hold; the viewer\'s goes on', () async {
+    final (_, phone) = await devices(hold: BackgroundHold.playback);
+    final copies = startSmart(phone);
+    copies.start(copies.offer((i) => i.id == 'tt102'));
+    await until(() => phone.read(libraryProvider).isNotEmpty);
+    expect(phone.read(libraryProvider).single.id, 'tt102');
+    expect(
+      phone.read(copyingProvider)['tt101']!.held,
+      DownloadDetail.waitsForPlayback,
+    );
+    phone.read(_holdProvider.notifier).set(null);
+    await until(() => phone.read(libraryProvider).length == 2);
+    expect(phone.read(copyingProvider), isEmpty);
+  });
+
+  test('a failed copy is listed, resumes, and can be discarded', () async {
+    final (laptop, phone) = await devices();
+    final copies = phone.read(peerCopiesProvider);
+    final offer = copies.offer((i) => i.id == 'tt101');
+    final source = File(p.join(temp.path, 'laptop', 'E1.mkv'));
+    final bytes = source.readAsBytesSync();
+    source.deleteSync();
+    copies.start(offer);
+    await until(() => phone.read(failedCopiesProvider).isNotEmpty);
+    expect(phone.read(copyingProvider), isEmpty);
+    expect(phone.read(failedCopiesProvider)['tt101']!.from, 'Laptop');
+
+    source.writeAsBytesSync(bytes);
+    copies.retry('tt101');
+    expect(phone.read(failedCopiesProvider), isEmpty);
+    expect(phone.read(copyingProvider), contains('tt101'));
+    await until(() => phone.read(copyingProvider).isEmpty);
+
+    copies.discardFailed('tt101');
+    expect(phone.read(failedCopiesProvider), isEmpty);
+    expect(laptop.read(libraryProvider), hasLength(2));
   });
 }

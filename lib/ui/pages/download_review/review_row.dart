@@ -115,7 +115,7 @@ class ReviewRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: Space.s8),
-            if (e.blocking)
+            if (e.settled && !skipped)
               SIconButton(
                 icon: Icons.skip_next_rounded,
                 tooltip: 'Skip',

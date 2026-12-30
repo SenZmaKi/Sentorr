@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../library/download_review.dart';
@@ -88,8 +89,11 @@ class _ReviewDialogState extends ConsumerState<ReviewDialog>
     if (status == AnimationStatus.completed && _counting) _confirm();
   }
 
+  /// Any touch, scroll or key, also before the countdown starts: whoever is
+  /// reading confirms it themselves.
   void _interrupt() {
-    if (_counting) _engage();
+    if (_counting) return _engage();
+    _spent = true;
   }
 
   /// The viewer acted on the review: from here they confirm it themselves.
@@ -130,10 +134,12 @@ class _ReviewDialogState extends ConsumerState<ReviewDialog>
       behavior: HitTestBehavior.translucent,
       onPointerDown: (_) => _interrupt(),
       onPointerSignal: (_) => _interrupt(),
+      onPointerPanZoomStart: (_) => _interrupt(),
       child: Focus(
         autofocus: true,
-        onKeyEvent: (_, _) {
-          _interrupt();
+        onKeyEvent: (_, event) {
+          // The release of the key that opened it is no reading.
+          if (event is KeyDownEvent) _interrupt();
           return KeyEventResult.ignored;
         },
         child: SheetFrame(
@@ -150,6 +156,10 @@ class _ReviewDialogState extends ConsumerState<ReviewDialog>
               if (open == null && review.entries.isNotEmpty) ...[
                 const SizedBox(height: Space.s12),
                 ReviewSummary(review: review),
+              ],
+              if (review.note case final note? when open == null) ...[
+                const SizedBox(height: Space.s12),
+                LaunchNote([note]),
               ],
               const SizedBox(height: Space.s16),
               Flexible(child: _body(review, open, single: single)),

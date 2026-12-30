@@ -23,5 +23,19 @@ TorrentEngineSettings verificationSettingsOf(NetworkSettings network) =>
 /// must not hash or save resume state for them meanwhile.
 Set<String> activeTorrentHashes(Iterable<DownloadItem> downloads) => {
   for (final d in downloads)
-    if (!d.hasFinishedDownloading && !d.status.isTerminal) ?d.infoHash,
+    if (_active(d)) ?d.infoHash,
 };
+
+/// The unfinished downloads that keep [infoHash]'s files from being
+/// verified. Paused ones do too: the engine still holds the torrent, and
+/// may resume writing to it at any time.
+List<DownloadItem> verificationBlockers(
+  Iterable<DownloadItem> downloads,
+  String infoHash,
+) => [
+  for (final d in downloads)
+    if (_active(d) && d.infoHash == infoHash) d,
+];
+
+bool _active(DownloadItem d) =>
+    !d.hasFinishedDownloading && !d.status.isTerminal;

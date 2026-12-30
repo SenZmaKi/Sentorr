@@ -22,6 +22,12 @@ extension _EnqueueDownload on DownloadPlanner {
           .read(downloadQueueProvider)
           .startBatch('${item.series!.id}:season:${item.season}');
     }
+    // The queue would refuse it anyway; say why before fetching anything.
+    if (origin != LibraryOrigin.manual && _batchCancelled(item)) {
+      throw const DownloadPlanException(
+        'You cancelled this season. Choose a torrent to download it anyway.',
+      );
+    }
     final engine = _ref.read(torrentEngineProvider);
     final release = candidate.release;
     final planner = 'plan:${item.id}';
@@ -97,6 +103,13 @@ extension _EnqueueDownload on DownloadPlanner {
         await whilePlanning(
           budget.hold(item, file.length, origin, cancel: cancel),
           cancel,
+        );
+        cancel?.throwIfCancellationRequested();
+        await _dropFailed(
+          item,
+          release,
+          file.index,
+          p.join(layout.directory, layout.name),
         );
         cancel?.throwIfCancellationRequested();
         id = await _ref

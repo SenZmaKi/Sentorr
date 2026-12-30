@@ -87,3 +87,30 @@ bool refetchingShared(DownloadItem item, TorrentSnapshot torrent) =>
     torrent.transferState == TorrentTransferState.downloading &&
     torrent.receivedBytes > 0 &&
     item.files.any((f) => torrent.bytesOf(f.index) < f.totalBytes);
+
+/// One of [items] for each torrent they come from, the busiest: rates and
+/// peers belong to the torrent, so adding up a pack's episodes would count
+/// them again.
+Iterable<DownloadItem> perTorrent(Iterable<DownloadItem> items) {
+  final busiest = <String, DownloadItem>{};
+  for (final item in items) {
+    final key = item.infoHash ?? item.id;
+    final held = busiest[key];
+    if (held == null ||
+        item.downloadBytesPerSecond + item.uploadBytesPerSecond >
+            held.downloadBytesPerSecond + held.uploadBytesPerSecond) {
+      busiest[key] = item;
+    }
+  }
+  return busiest.values;
+}
+
+/// The torrents more than one of [items] is fetching from now.
+Set<String> sharedTorrents(Iterable<DownloadItem> items) {
+  final seen = <String>{}, shared = <String>{};
+  for (final item in items) {
+    if (item.status != DownloadStatus.downloading) continue;
+    if (item.infoHash case final hash? when !seen.add(hash)) shared.add(hash);
+  }
+  return shared;
+}

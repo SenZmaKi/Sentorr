@@ -9,6 +9,7 @@ import 'package:logging/logging.dart';
 import '../../updates/controller.dart';
 import '../../notifications/notification_service.dart';
 import '../../updates/models.dart';
+import '../background_protection.dart';
 import '../manager.dart';
 import '../models.dart';
 import '../queue.dart';
@@ -34,6 +35,10 @@ final downloadServiceProvider = Provider<DownloadForegroundService>((ref) {
     }
   });
   service.update(ref.read(updatesProvider));
+  service.onBlocked = (blocked) {
+    if (!ref.mounted) return;
+    ref.read(backgroundProtectionProvider.notifier).report(blocked: blocked);
+  };
   service.cancelUpdate = () =>
       ref.read(updatesProvider.notifier).cancelDownload();
   ref.onDispose(() => unawaited(service.dispose()));
@@ -52,6 +57,9 @@ class DownloadForegroundService {
   final DownloadQueue queue;
   UpdateState _update = const UpdateState();
   VoidCallback? cancelUpdate;
+
+  /// Told as Android refuses or stops the service, and once it runs again.
+  void Function(bool blocked)? onBlocked;
 
   void update(UpdateState state) {
     _update = state;
@@ -169,6 +177,7 @@ class DownloadForegroundService {
     }
     if (summary == null) {
       _shown = null;
+      onBlocked?.call(false);
       if (!_running) return;
       _running = false;
       _log.info('Downloads finished; stopping the foreground service');
@@ -233,9 +242,11 @@ class DownloadForegroundService {
       _log.warning('Could not start the download foreground service', error);
       _shown = null;
       _blocked = true;
+      onBlocked?.call(true);
       return;
     }
     _running = true;
+    onBlocked?.call(false);
     _log.info('Started the download foreground service');
   }
 
@@ -270,6 +281,7 @@ class DownloadForegroundService {
         _log.warning('Android stopped the download foreground service');
         _running = false;
         _blocked = true;
+        onBlocked?.call(true);
     }
   }
 

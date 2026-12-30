@@ -37,7 +37,11 @@ Queue order controls which downloads run. Pausing frees a slot; resuming
 returns a job to its queue position. `reorder(id, newIndex)` uses the final
 zero-based position. `cancel` preserves files unless `deleteFiles: true`.
 Completion and failure release slots and holds. Failed jobs retry with
-`resume`. `clearHistory` removes terminal records, preserving files. Seeding
+`resume`, going on from what arrived; choosing another torrent instead deletes
+it only as the replacement is queued. A download that receives nothing for five
+minutes keeps running without holding its slot, and `DownloadItem.detail` says
+why one waits or what it is doing. `stopSharing` ends one finished download's
+seeding, keeping its file. `clearHistory` removes terminal records, preserving files. Seeding
 can be disabled, indefinite, or limited by both ratio and time (the default:
 ratio 2 and 24 hours), with its own slots. Bandwidth, connections and discovery are engine settings,
 shared with streaming.

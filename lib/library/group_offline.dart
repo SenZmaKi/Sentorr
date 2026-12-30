@@ -1,4 +1,5 @@
 import '../downloads/models.dart';
+import '../downloads/rules.dart';
 import 'models.dart';
 import 'notifier.dart';
 
@@ -69,18 +70,19 @@ class GroupOffline {
   int get downloadedBytes =>
       downloads.fold(0, (sum, d) => sum + d.downloadedBytes);
   double get bytesPerSecond =>
-      downloads.fold(0, (sum, d) => sum + d.downloadBytesPerSecond);
+      perTorrent(downloads).fold(0, (sum, d) => sum + d.downloadBytesPerSecond);
   double get uploadBytesPerSecond =>
-      downloads.fold(0, (sum, d) => sum + d.uploadBytesPerSecond);
+      perTorrent(downloads).fold(0, (sum, d) => sum + d.uploadBytesPerSecond);
 
-  /// Connections across the group's transfers; episodes of one pack
-  /// count the same peers again.
+  /// Connections across the group's torrents.
   int get peers => _live.fold(0, (sum, d) => sum + d.peers);
   int get seeds => _live.fold(0, (sum, d) => sum + d.seeds);
-  Iterable<DownloadItem> get _live => downloads.where(
-    (d) =>
-        d.status == DownloadStatus.downloading ||
-        d.status == DownloadStatus.seeding,
+  Iterable<DownloadItem> get _live => perTorrent(
+    downloads.where(
+      (d) =>
+          d.status == DownloadStatus.downloading ||
+          d.status == DownloadStatus.seeding,
+    ),
   );
 
   /// Bytes still to come for the items on their way.

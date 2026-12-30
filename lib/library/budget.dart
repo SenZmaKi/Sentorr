@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../downloads/manager.dart';
+import '../downloads/models.dart';
 import '../following/notifier.dart';
 import '../player/models.dart';
 import '../player/session.dart';
@@ -269,9 +270,11 @@ class DownloadBudget {
     final downloads = {
       for (final d in _ref.read(downloadsProvider).value ?? const []) d.id: d,
     };
+    final copying = _ref.read(copyingProvider);
     final entries = {
-      for (final c in _ref.read(copyingProvider).values) c.entry.id: c.entry,
-      for (final e in _ref.read(libraryProvider)) e.id: e,
+      for (final e in _ref.read(libraryProvider))
+        if (!_gone(e, downloads[e.downloadId])) e.id: e,
+      for (final c in copying.values) c.entry.id: c.entry,
     }..remove(except);
     return [
       for (final e in entries.values)
@@ -280,6 +283,16 @@ class DownloadBudget {
         if (id != except && !entries.containsKey(id)) (null, bytes),
     ];
   }
+
+  /// Whether [entry]'s file is gone, asking the queue too: a download just
+  /// queued has no file yet, and may not have been published.
+  bool _gone(LibraryEntry entry, DownloadItem? download) =>
+      fileGone(entry, download) &&
+      _ref
+          .read(downloadQueueProvider)
+          .items
+          .where((d) => d.id == entry.downloadId)
+          .every((d) => d.hasFinishedDownloading);
 
   Future<T> _serial<T>(Future<T> Function() task) {
     final result = _tail.then((_) => task());

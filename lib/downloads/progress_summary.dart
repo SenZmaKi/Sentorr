@@ -1,5 +1,6 @@
 import '../ui/shared/title_format.dart';
 import 'models.dart';
+import 'rules.dart';
 
 /// Overall download progress, as the Android service notification and the
 /// Windows taskbar show it; null when nothing is active.
@@ -59,7 +60,8 @@ class DownloadProgressSummary {
       );
     }
     final progress = _progressOf(downloading);
-    final speed = downloading.fold(0.0, (s, i) => s + i.downloadBytesPerSecond);
+    final speed = perTorrent(downloading)
+        .fold(0.0, (s, i) => s + i.downloadBytesPerSecond);
     final waiting = downloading
         .where((i) => i.status == DownloadStatus.queued)
         .length;

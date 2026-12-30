@@ -44,16 +44,21 @@ void main() {
     int n, {
     LibraryOrigin origin = LibraryOrigin.manual,
     int bytes = 100,
-  }) => LibraryEntry(
-    item: item(n),
-    downloadId: 'd$n',
-    release: fakeRelease(n),
-    fileIndex: 0,
-    path: '${root.path}/tt$n.mkv',
-    addedAt: DateTime(2026, 1, n),
-    origin: origin,
-    bytes: bytes,
-  );
+    bool onDisk = true,
+  }) {
+    final file = File('${root.path}/tt$n.mkv');
+    if (onDisk) file.writeAsStringSync('video');
+    return LibraryEntry(
+      item: item(n),
+      downloadId: 'd$n',
+      release: fakeRelease(n),
+      fileIndex: 0,
+      path: file.path,
+      addedAt: DateTime(2026, 1, n),
+      origin: origin,
+      bytes: bytes,
+    );
+  }
 
   WatchEntry watched(int n) => WatchEntry.of(
     item(n),
@@ -107,6 +112,13 @@ void main() {
     );
     budget.release('tt2');
     expect((await budget.usage()).used, 100);
+  });
+
+  test('a finished file deleted outside the app takes no room', () async {
+    final c = container([entry(1), entry(2, onDisk: false)]);
+    final budget = c.read(downloadBudgetProvider);
+    expect((await budget.usage()).used, 100);
+    await budget.hold(item(3), 200, LibraryOrigin.manual);
   });
 
   test('deletes the oldest watched automatic downloads to make room', () async {

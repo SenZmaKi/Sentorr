@@ -20,6 +20,7 @@ import 'package:sentorr/player/models.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/shared/net/online.dart';
 import 'package:sentorr/shared/persistence/json_file_store.dart';
+import 'package:sentorr/sync/served_files.dart';
 
 import '../support/settle_downloads.dart' show settle;
 import '../support/fake_download_torrents.dart';
@@ -181,5 +182,26 @@ void main() {
     expect(status[owned.downloadId], isNot(DownloadStatus.cancelled));
     expect(File(orphan.path).existsSync(), isFalse);
     expect(File(owned.path).existsSync(), isTrue);
+  });
+
+  test('a file waiting to be deleted can be kept after all', () async {
+    final entry = await movie(7);
+    final c = start([entry]);
+    final library = c.read(libraryProvider.notifier);
+    final served = c.read(servedFilesProvider);
+    final reading = Completer<void>();
+    final read = served.during(entry.path, () => reading.future);
+    await library.remove(entry.id);
+    expect(
+      c.read(pendingRemovalsProvider)[entry.id]!.waitsFor,
+      'a paired device is reading it',
+    );
+    library.keep(entry.id);
+    expect(c.read(pendingRemovalsProvider), isEmpty);
+    reading.complete();
+    await read;
+    await library.removeDeferred();
+    expect(File(entry.path).existsSync(), isTrue);
+    expect(c.read(libraryProvider), hasLength(1));
   });
 }

@@ -34,6 +34,16 @@ class BudgetUsage {
   int get free => budget - used;
 }
 
+/// Whether [entry]'s finished file is gone from a Downloads folder that is
+/// still there, so it takes no space. A folder that is gone too may be on a
+/// drive that is unplugged, and keeps its place; so does anything on its way.
+bool fileGone(LibraryEntry entry, DownloadItem? download) {
+  if (download != null && !download.hasFinishedDownloading) return false;
+  return !File(entry.path).existsSync() &&
+      // The Downloads folder, above the title's.
+      Directory(entry.saveDirectory).parent.existsSync();
+}
+
 /// The space [entry] takes: its known size, its download's, or its file's.
 Future<int> entrySize(LibraryEntry entry, DownloadItem? download) async {
   if (entry.bytes case final bytes? when bytes > 0) return bytes;

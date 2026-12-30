@@ -189,7 +189,8 @@ class _FolderTile extends ConsumerWidget {
       icon: Icons.folder_outlined,
       title: 'Download folder',
       subtitle: custom
-          ? 'Your folder; downloads already made stay where they are'
+          ? 'Your folder; downloads already made stay where they are, and '
+                'episodes sharing a torrent with one join it there'
           : 'A Sentorr folder in your downloads',
       keywords: 'location directory path save',
       trailing: Wrap(

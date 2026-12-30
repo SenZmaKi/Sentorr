@@ -134,15 +134,21 @@ class LibraryIntegrity {
   /// would hash, write and save resume state for the same files.
   IntegrityResult? _busy(LibraryEntry entry) {
     final items = ref.read(downloadQueueProvider).items;
-    if (!activeTorrentHashes(items).contains(entry.infoHash)) return null;
+    final blockers = verificationBlockers(items, entry.infoHash);
+    if (blockers.isEmpty) return null;
     _log.info(
       'Not verifying ${entry.id} (${entry.infoHash}): its torrent is still '
       'downloading',
     );
-    return const IntegrityResult(
+    final names = blockers.length > 2
+        ? '${blockers.length} other downloads'
+        : blockers.map((d) => d.job.title).join(' and ');
+    final one = blockers.length == 1;
+    return IntegrityResult(
       IntegrityState.unavailable,
-      'This torrent is still downloading. Retry verification once its '
-      'download finishes or is paused.',
+      '$names ${one ? 'is' : 'are'} still downloading from the same torrent, '
+      'or paused part-way. Verify this file once '
+      '${one ? 'that has' : 'those have'} finished or been cancelled.',
     );
   }
 

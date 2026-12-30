@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
+import '../downloads/background_hold.dart';
+import '../downloads/download_detail.dart';
 import '../library/budget.dart';
 import '../library/layout.dart';
 import '../library/integrity.dart';
@@ -22,22 +24,48 @@ import 'devices.dart';
 import 'peers.dart';
 import 'service.dart';
 
+part 'copy_run.dart';
+
 final _log = Logger('sentorr.sync.copies');
 
 final peerCopiesProvider = Provider<PeerCopies>(PeerCopies.new);
 
+/// One copy asked for: its source, and the entry it becomes.
+class _CopyJob {
+  _CopyJob(this.copy, this.entry);
+  final PeerCopy copy;
+
+  /// Replaced when the viewer takes over an automatic copy.
+  LibraryEntry entry;
+
+  /// The transfer in flight; each go at it has its own.
+  PeerRequest request = PeerRequest();
+
+  /// Withdraws its wait for download budget room when cancelled.
+  final budget = CancelToken();
+
+  /// Bytes are moving, so a hold must stop them.
+  bool transferring = false;
+
+  /// Waits for a hold to end, outside the queue.
+  bool parked = false;
+  double progress = 0;
+}
+
 /// Copies finished downloads from paired devices into this one's library,
 /// one at a time, in the same layout as a download. An interrupted copy
-/// resumes where its partial file ends.
+/// resumes where its partial file ends. Automatic ones wait out playback
+/// and mobile data, as automatic downloads do.
 class PeerCopies {
   PeerCopies(this._ref);
   final Ref _ref;
 
   Future<void> _tail = Future.value();
-  final _attempts = <String, PeerRequest>{};
+  final _jobs = <String, _CopyJob>{};
 
-  /// Withdraws an attempt's wait for download budget room when cancelled.
-  final _budgetCancels = Expando<CancelToken>();
+  /// Where the viewer's failed copies came from, to try them again.
+  final _failed = <String, PeerCopy>{};
+  ProviderSubscription<BackgroundHold?>? _holds;
 
   /// How long the source may send nothing before the copy fails; its
   /// partial file stays, so trying again resumes it.
@@ -88,7 +116,7 @@ class PeerCopies {
     for (final copy in offer.copies) {
       final media = copy.media;
       // The offer may have waited on a prompt while it started downloading.
-      if (_attempts.containsKey(media.id) || !downloadable(_ref, media.id)) {
+      if (_jobs.containsKey(media.id) || !downloadable(_ref, media.id)) {
         _log.info('Not copying ${media.item}: already here or on its way');
         continue;
       }
@@ -104,21 +132,26 @@ class PeerCopies {
         reason: reason,
         bytes: media.size,
       );
-      _ref
-          .read(copyingProvider.notifier)
-          .set(CopyProgress(entry, from: copy.deviceName));
+      _forgetFailure(entry.id);
+      final job = _jobs[entry.id] = _CopyJob(copy, entry);
+      _show(job);
       _log.info('Copying ${media.item} from ${copy.deviceName}');
-      final attempt = PeerRequest();
-      _attempts[entry.id] = attempt;
-      _budgetCancels[attempt] = CancelToken();
-      // A copy that fails unexpectedly must not stall the copies after it.
-      _tail = _tail
-          .then((_) => _copy(copy, entry, attempt))
-          .catchError(
-            (Object error, StackTrace stack) =>
-                _log.warning('Copy queue failed', error, stack),
-          );
+      if (entry.automatic) _watchHolds();
+      _queue(job);
     }
+  }
+
+  /// Makes automatic copy [itemId] the viewer's own: it stays in the library
+  /// as theirs, and no longer waits on holds. False when none runs.
+  bool promote(String itemId) {
+    final job = _jobs[itemId];
+    if (job == null) return false;
+    if (!job.entry.automatic) return true;
+    _log.info('Keeping ${job.entry.item}, still copying');
+    job.entry = job.entry.owned(LibraryOrigin.manual);
+    _show(job);
+    if (job.parked) _queue(job);
+    return true;
   }
 
   /// Stops copying [itemId] and deletes what arrived of it.
@@ -127,13 +160,44 @@ class PeerCopies {
     if (copy == null) return;
     _log.info('Cancelled copying ${copy.entry.item}');
     _ref.read(copyingProvider.notifier).end(itemId);
-    if (_attempts.remove(itemId) case final attempt?) {
-      attempt.cancel();
-      _budgetCancels[attempt]?.cancel();
+    if (_jobs.remove(itemId) case final job?) {
+      job.request.cancel();
+      job.budget.cancel();
     }
-    // Cleanup shares the copy queue so it cannot delete a replacement's files.
+    _discard(copy.entry);
+  }
+
+  /// Cancels every copy smart downloads or a series asked for as [origin].
+  Future<void> cancelAll(LibraryOrigin origin) async {
+    for (final job in _jobs.values.toList()) {
+      if (job.entry.origin == origin) await cancel(job.entry.id);
+    }
+  }
+
+  /// Copies [itemId] again after it failed, going on from what arrived.
+  void retry(String itemId) {
+    if (_failed[itemId] case final copy?) start(CopyOffer([copy]));
+  }
+
+  /// Forgets failed copy [itemId] and deletes what arrived of it.
+  void discardFailed(String itemId) {
+    final failed = _ref.read(failedCopiesProvider)[itemId];
+    if (failed == null) return;
+    _log.info('Discarding what was copied of ${failed.entry.item}');
+    _forgetFailure(itemId);
+    _discard(failed.entry);
+  }
+
+  void _forgetFailure(String itemId) {
+    _failed.remove(itemId);
+    _ref.read(failedCopiesProvider.notifier).end(itemId);
+  }
+
+  /// Deletes [entry]'s partial file in the copy queue, so it cannot delete
+  /// a replacement's.
+  void _discard(LibraryEntry entry) {
     _tail = _tail
-        .then((_) => _deletePartial(copy.entry))
+        .then((_) => _deletePartial(entry))
         .catchError(
           (Object error, StackTrace stack) =>
               _log.warning('Could not delete canceled copy', error, stack),
@@ -147,121 +211,53 @@ class PeerCopies {
     if (await metadata.exists()) await metadata.delete();
   }
 
-  bool _wanted(String id, PeerRequest attempt) =>
-      _ref.mounted && identical(_attempts[id], attempt);
-
-  Future<void> _copy(
-    PeerCopy copy,
-    LibraryEntry entry,
-    PeerRequest attempt,
-  ) async {
-    final id = entry.id;
-    if (!_wanted(id, attempt)) return;
-    final partial = File(_partial(entry));
-    final metadata = File('${partial.path}.json');
-    var shown = DateTime.now();
-    try {
-      await _ref
-          .read(downloadBudgetProvider)
-          .fit(entry, cancel: _budgetCancels[attempt]);
-      if (!_wanted(id, attempt)) return;
-      final route = _ref.read(peersProvider.notifier).route(copy.deviceId);
-      if (route == null) {
-        throw PeerException("${copy.deviceName} can't be reached");
-      }
-      final transferred = await transferPeerCopy(
-        _ref.read(syncServiceProvider).client,
-        route,
-        copy,
-        partial,
-        attempt: attempt,
-        stall: stallTimeout,
-        wanted: () => _wanted(id, attempt),
-        paired: () =>
-            _ref
-                .read(peersProvider.notifier)
-                .route(copy.deviceId)
-                ?.fingerprint ==
-            route.fingerprint,
-        progress: (have) {
-          if (DateTime.now().difference(shown) <= _tick) return;
-          shown = DateTime.now();
-          _progress(entry, copy, have / copy.media.size, attempt);
-        },
-      );
-      if (!transferred) return;
-      if (!_wanted(id, attempt)) return;
-      // Without the torrent's details here or online, the copy joins
-      // unchecked and the library audit checks it once they can be had.
-      final integrity = _ref.read(libraryIntegrityProvider);
-      final data = await integrity.metadata(entry);
-      if (data != null) {
-        await integrity.verify(entry, partial.path, data);
-      }
-      final verifiedAt = data == null ? null : DateTime.now();
-      if (!_wanted(id, attempt)) return;
-      final target = File(entry.path);
-      await publishCopy(partial, entry.path);
-      if (await metadata.exists()) await metadata.delete();
-      if (!_wanted(id, attempt)) {
-        if (await target.exists()) await target.delete();
-        return;
-      }
-      await _ref
-          .read(libraryProvider.notifier)
-          .add(
-            LibraryEntry(
-              item: entry.item,
-              downloadId: entry.downloadId,
-              release: entry.release,
-              fileIndex: entry.fileIndex,
-              path: entry.path,
-              addedAt: DateTime.now(),
-              origin: entry.origin,
-              reason: entry.reason,
-              verifiedAt: verifiedAt,
-              bytes: entry.bytes,
-            ),
-          );
-      _log.info('Copied ${entry.item} from ${copy.deviceName}');
-    } on DownloadBudgetFull {
-      _log.info('No room to copy ${entry.item}');
-    } catch (error, stack) {
-      if (!_wanted(id, attempt)) return;
-      // The partial file stays, so trying again resumes it.
-      ErrorReports.report(
-        "Couldn't copy ${entry.item.name} from ${copy.deviceName}",
-        error,
-        stack,
-      );
-    } finally {
-      attempt.cancel();
-      if (_wanted(id, attempt)) {
-        _attempts.remove(id);
-        _ref.read(copyingProvider.notifier).end(id);
-      }
-    }
-  }
-
-  static const _tick = Duration(milliseconds: 250);
-
-  void _progress(
-    LibraryEntry entry,
-    PeerCopy copy,
-    double progress,
-    PeerRequest attempt,
-  ) {
-    if (!_wanted(entry.id, attempt)) return;
-    _ref
-        .read(copyingProvider.notifier)
-        .set(
-          CopyProgress(
-            entry,
-            from: copy.deviceName,
-            progress: progress.clamp(0, 1),
-          ),
+  void _queue(_CopyJob job) {
+    job.parked = false;
+    // A copy that fails unexpectedly must not stall the copies after it.
+    _tail = _tail
+        .then((_) => _copy(job))
+        .catchError(
+          (Object error, StackTrace stack) =>
+              _log.warning('Copy queue failed', error, stack),
         );
   }
+
+  /// Why [job] may not copy right now. Paired devices need no internet, so
+  /// being offline holds nothing.
+  DownloadDetail? _holdOn(_CopyJob job) {
+    if (!job.entry.automatic) return null;
+    return switch (_ref.read(backgroundHoldProvider)) {
+      BackgroundHold.playback => DownloadDetail.waitsForPlayback,
+      BackgroundHold.mobileData => DownloadDetail.waitsForWifi,
+      BackgroundHold.offline || null => null,
+    };
+  }
+
+  void _watchHolds() => _holds ??= _ref.listen(backgroundHoldProvider, (_, _) {
+    for (final job in _jobs.values.toList()) {
+      if (_holdOn(job) == null) {
+        if (job.parked) _queue(job);
+      } else if (job.transferring) {
+        job.request.cancel();
+      } else if (job.parked) {
+        _show(job);
+      }
+    }
+  });
+
+  bool _wanted(_CopyJob job) =>
+      _ref.mounted && identical(_jobs[job.entry.id], job);
+
+  void _show(_CopyJob job) => _ref
+      .read(copyingProvider.notifier)
+      .set(
+        CopyProgress(
+          job.entry,
+          from: job.copy.deviceName,
+          progress: job.progress,
+          held: job.parked ? _holdOn(job) : null,
+        ),
+      );
 
   static String _partial(LibraryEntry entry) => '${entry.path}.part';
 }

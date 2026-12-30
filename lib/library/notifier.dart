@@ -9,10 +9,14 @@ import '../downloads/models.dart';
 import '../settings/notifier.dart';
 import 'deferred_removals.dart';
 import 'file_use.dart';
+import 'incoming.dart';
 import 'library_files.dart';
 import 'models.dart';
 import 'repository.dart';
 import 'torrent_guard.dart';
+
+export 'deferred_removals.dart' show PendingRemoval, pendingRemovalsProvider;
+export 'incoming.dart';
 
 final _log = Logger('sentorr.library');
 
@@ -53,6 +57,17 @@ class LibraryNotifier extends Notifier<List<LibraryEntry>> {
 
   LibraryEntry? entry(String id) => state.where((e) => e.id == id).firstOrNull;
 
+  /// [entry]'s state by the queue itself, which may be ahead of what
+  /// [downloadsProvider] last published. Asked before deleting anything.
+  OfflineState stateOf(LibraryEntry entry) => offlineStateOf(
+    entry,
+    ref
+        .read(downloadQueueProvider)
+        .items
+        .where((d) => d.id == entry.downloadId)
+        .firstOrNull,
+  );
+
   Future<void> add(LibraryEntry entry) {
     _log.info('Added ${entry.item} as download ${entry.downloadId}');
     return _commit([entry, ...state.where((e) => e.id != entry.id)]);
@@ -70,19 +85,34 @@ class LibraryNotifier extends Notifier<List<LibraryEntry>> {
   Future<void> remove(String id) => removeAll({id});
 
   /// Stops downloads and deletes files once the engine releases each torrent.
-  /// Forgets each entry only after cleanup succeeds, retaining failures to retry.
-  Future<void> removeAll(Set<String> ids) => removeEntries([
-    for (final e in state)
-      if (ids.contains(e.id)) e,
-  ]);
+  /// Forgets each entry only after cleanup succeeds, retaining failures to
+  /// retry. With [unfinished], ones that finished meanwhile stay.
+  Future<void> removeAll(Set<String> ids, {bool unfinished = false}) =>
+      removeEntries([
+        for (final e in state)
+          if (ids.contains(e.id)) e,
+      ], unfinished: unfinished);
 
   /// [removeAll] for [entries] as they were: one replaced meanwhile, or no
   /// longer [still] wanted gone as it now is, stays. A file something
-  /// still reads is deleted once it stops.
+  /// still reads is deleted once it stops. With [unfinished], one that
+  /// finished downloading meanwhile stays too.
   Future<void> removeEntries(
     Iterable<LibraryEntry> entries, {
     bool Function(LibraryEntry current)? still,
+    bool unfinished = false,
   }) async {
+    if (unfinished) {
+      final asked = still;
+      still = (now) {
+        if (stateOf(now) is Downloaded) {
+          _log.info('Keeping ${now.item}: it finished downloading meanwhile');
+          return false;
+        }
+        return asked?.call(now) ?? true;
+      };
+    }
+    final pending = ref.read(pendingRemovalsProvider.notifier);
     final queue = ref.read(downloadQueueProvider);
     final guard = ref.read(torrentGuardProvider);
     // One file that can't go, e.g. open elsewhere, doesn't keep the rest.
@@ -95,11 +125,16 @@ class LibraryNotifier extends Notifier<List<LibraryEntry>> {
     // Items can share resume state and folders; clean them up in order.
     for (final entry in entries.toList()) {
       // Replaced or kept while earlier ones were removed: it stays.
-      if (!current(entry)) continue;
-      if (fileInUse(ref, entry) case final reason?) {
-        _deferred.defer(entry, reason, still: still);
+      if (!current(entry)) {
+        pending.end(entry.id);
         continue;
       }
+      if (fileInUse(ref, entry) case final reason?) {
+        _deferred.defer(entry, reason, still: still);
+        pending.set(PendingRemoval(entry, waitsFor: reason));
+        continue;
+      }
+      pending.set(PendingRemoval(entry));
       try {
         // Waits for an integrity check hashing these files, if one is.
         final removed = await guard.delete(entry.infoHash, () async {
@@ -109,6 +144,8 @@ class LibraryNotifier extends Notifier<List<LibraryEntry>> {
           // Throws when the engine may still hold the file.
           if (queue.items.any((d) => d.id == entry.downloadId)) {
             await queue.cancel(entry.downloadId);
+            // It may have finished, or been kept, as the queue got to it.
+            if (!current(entry)) return false;
           }
           await deleteLibraryFile(
             entry,
@@ -122,6 +159,8 @@ class LibraryNotifier extends Notifier<List<LibraryEntry>> {
         _log.warning('Could not remove ${entry.item}; kept to retry', error);
         failure ??= (error, stack);
         continue;
+      } finally {
+        if (ref.mounted) pending.end(entry.id);
       }
       await _commit([...state.where((e) => !e.sameFile(entry))]);
     }
@@ -134,68 +173,39 @@ class LibraryNotifier extends Notifier<List<LibraryEntry>> {
   /// does this while any wait.
   Future<void> removeDeferred() => _deferred.check();
 
-  /// Queues [id]'s failed or paused download again.
-  Future<void> retry(String id) async {
-    final entry = this.entry(id);
-    if (entry != null) {
-      await ref.read(downloadQueueProvider).resume(entry.downloadId);
+  /// Withdraws [id]'s deletion while it waits for its file to be let go.
+  void keep(String id) {
+    if (_deferred.keep(id)) {
+      _log.info('Keeping $id after all; it was waiting to be deleted');
     }
+    // One already being deleted goes on, and still shows as such.
+    if (ref.read(pendingRemovalsProvider)[id]?.waitsFor != null) {
+      ref.read(pendingRemovalsProvider.notifier).end(id);
+    }
+  }
+
+  /// Runs [id]'s failed or paused download again, going on from what
+  /// arrived. False when the queue no longer has it to run.
+  Future<bool> retry(String id) async {
+    final entry = this.entry(id);
+    final queue = ref.read(downloadQueueProvider);
+    final download = queue.items
+        .where((d) => d.id == entry?.downloadId)
+        .firstOrNull;
+    if (download == null ||
+        (download.status != DownloadStatus.failed &&
+            download.status != DownloadStatus.paused)) {
+      return false;
+    }
+    keep(id);
+    await queue.resume(download.id);
+    return true;
   }
 
   Future<void> _commit(List<LibraryEntry> next) {
     state = List.unmodifiable(next);
     return _repository.save(state);
   }
-}
-
-/// Items being prepared for download: torrent found, file being chosen.
-final planningProvider = NotifierProvider<PlanningNotifier, Set<String>>(
-  PlanningNotifier.new,
-);
-
-/// Items whose download was just asked for, while cached and paired copies
-/// are checked and offered. They show as [Planning], but apart from
-/// [planningProvider], which reserves an item and would refuse the download
-/// that follows.
-final downloadLookupProvider = NotifierProvider<PlanningNotifier, Set<String>>(
-  PlanningNotifier.new,
-);
-
-class PlanningNotifier extends Notifier<Set<String>> {
-  @override
-  Set<String> build() => const {};
-
-  void start(String id) => state = {...state, id};
-  void end(String id) {
-    if (ref.mounted) state = {...state}..remove(id);
-  }
-}
-
-/// A file on its way from a paired device instead of a torrent. Its
-/// [entry] joins the library once the file is complete.
-class CopyProgress {
-  const CopyProgress(this.entry, {required this.from, this.progress = 0});
-  final LibraryEntry entry;
-
-  /// The device's name.
-  final String from;
-
-  /// 0–1; 0 also while waiting for earlier copies.
-  final double progress;
-}
-
-/// Items being copied from paired devices, by id.
-final copyingProvider =
-    NotifierProvider<CopyingNotifier, Map<String, CopyProgress>>(
-      CopyingNotifier.new,
-    );
-
-class CopyingNotifier extends Notifier<Map<String, CopyProgress>> {
-  @override
-  Map<String, CopyProgress> build() => const {};
-
-  void set(CopyProgress copy) => state = {...state, copy.entry.id: copy};
-  void end(String id) => state = {...state}..remove(id);
 }
 
 /// Whether item [id] can be asked to download: not downloaded, on its
@@ -250,8 +260,12 @@ OfflineState offlineStateOf(LibraryEntry entry, DownloadItem? download) {
   final progress = download.progress;
   return switch (download.status) {
     DownloadStatus.completed || DownloadStatus.seeding => Downloaded(entry),
-    DownloadStatus.failed ||
-    DownloadStatus.cancelled => DownloadFailed(entry, download.error),
+    DownloadStatus.failed || DownloadStatus.cancelled => DownloadFailed(
+      entry,
+      download.error,
+      resumable: download.status == DownloadStatus.failed,
+      partialBytes: download.downloadedBytes,
+    ),
     DownloadStatus.preparing => Downloading(
       entry,
       progress: progress,
@@ -261,11 +275,13 @@ OfflineState offlineStateOf(LibraryEntry entry, DownloadItem? download) {
       entry,
       progress: progress,
       status: OfflineProgress.queued,
+      detail: download.detail,
     ),
     DownloadStatus.downloading => Downloading(
       entry,
       progress: progress,
       status: OfflineProgress.downloading,
+      detail: download.detail,
     ),
     DownloadStatus.paused => Downloading(
       entry,
@@ -273,13 +289,4 @@ OfflineState offlineStateOf(LibraryEntry entry, DownloadItem? download) {
       status: OfflineProgress.paused,
     ),
   };
-}
-
-extension CopyState on CopyProgress {
-  OfflineState get state => Downloading(
-    entry,
-    progress: progress,
-    status: OfflineProgress.copying,
-    from: from,
-  );
 }

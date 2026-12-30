@@ -85,6 +85,7 @@ Future<_Copies> _pump(
   List<PlaybackItem> finished = const [],
   List<PeerDownload> coming = const [],
   List<LibraryEntry> library = const [],
+  bool missing = false,
 }) async {
   tester.view.physicalSize = const Size(1280, 900);
   tester.view.devicePixelRatio = 1;
@@ -104,6 +105,11 @@ Future<_Copies> _pump(
         addedAt: entry.addedAt,
       ),
   ];
+  if (missing) {
+    for (final entry in library) {
+      File(entry.path).deleteSync();
+    }
+  }
   late _Copies copies;
   final laptop = onlinePeer('Laptop', [
     for (final i in finished) _finished(i),
@@ -325,7 +331,7 @@ void main() {
       library: [_here(_episode(2))],
     );
     // Nothing of this device's is ongoing; the laptop's download is.
-    await tester.tap(find.text('Ongoing'));
+    await tester.tap(find.text('Ongoing  1'));
     await tester.pumpAndSettle();
     expect(find.text('Nothing downloading'), findsNothing);
     expect(
@@ -333,7 +339,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Downloading on Laptop 42%'), findsOneWidget);
-    await tester.tap(find.text('Complete  1'));
+    // Its own episode and the laptop's movie.
+    await tester.tap(find.text('Complete  2'));
     await tester.pumpAndSettle();
     expect(find.text('Downloaded on Laptop'), findsOneWidget);
     expect(
@@ -347,6 +354,21 @@ void main() {
     expect(find.text('Episode 2'), findsOneWidget);
     await tester.tap(find.byTooltip('Copy here from Laptop'));
     await tester.pumpAndSettle();
+    expect(copies.started, [_movie.id]);
+  });
+
+  testWidgets('a file missing here can be copied from the laptop', (
+    tester,
+  ) async {
+    final copies = await _pump(
+      tester,
+      const DownloadsPage(),
+      finished: [_movie],
+      library: [_here(_movie)],
+      missing: true,
+    );
+    expect(find.text('The file is missing'), findsOneWidget);
+    await tester.tap(find.byTooltip('Copy here from Laptop'));
     expect(copies.started, [_movie.id]);
   });
 }

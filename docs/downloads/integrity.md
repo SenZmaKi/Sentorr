@@ -44,7 +44,8 @@ verification existed and copies received unverified. Confirmed damage is
 recovered automatically; inconclusive or unavailable results are left until
 the next reconnection. Torrents still downloading are skipped so two native
 sessions never hash and write the same files; a manual or playback check of
-one is refused as unavailable until its download finishes or is paused. All
+one is refused as unavailable until its download finishes or is cancelled; a
+paused one may resume writing at any time. All
 checks are serialized, and recovery re-confirms the library still holds the
 same file before replacing its download.
 

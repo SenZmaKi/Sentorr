@@ -3,10 +3,12 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/app/services.dart';
 import 'package:sentorr/downloads/background_hold.dart';
 import 'package:sentorr/downloads/manager.dart';
+import 'package:sentorr/downloads/models.dart';
 import 'package:sentorr/downloads/queue.dart';
 import 'package:sentorr/downloads/repository.dart';
 import 'package:sentorr/following/auto_downloads.dart';
@@ -16,6 +18,7 @@ import 'package:sentorr/library/budget.dart';
 import 'package:sentorr/library/models.dart';
 import 'package:sentorr/library/notifier.dart';
 import 'package:sentorr/library/planner.dart';
+import 'package:sentorr/notifications/notification_service.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/settings/notifier.dart';
@@ -88,6 +91,20 @@ class _BudgetPlanner extends FakePlanner {
   }
 }
 
+class _Notifications extends NotificationService {
+  final shown = <String>[];
+
+  @override
+  Future<bool> showNewEpisode({
+    required String seriesId,
+    required String title,
+    required String body,
+  }) async {
+    shown.add(body);
+    return true;
+  }
+}
+
 class _Hold extends Notifier<BackgroundHold?> {
   @override
   BackgroundHold? build() => null;
@@ -128,6 +145,7 @@ void main() {
     int reached = 1,
     double progress = .3,
     List<LibraryEntry> library = const [],
+    List<Override> extra = const [],
   }) {
     final c = ProviderContainer(
       overrides: [
@@ -158,6 +176,7 @@ void main() {
           ),
         ),
         downloadsDirectoryProvider.overrideWithValue(root.path),
+        ...extra,
       ],
     );
     addTearDown(c.dispose);
@@ -311,5 +330,38 @@ void main() {
     );
     await pumpEventQueue();
     expect(planner.planned, ['tt912', 'tt913', 'tt921']);
+  });
+
+  test('an episode is announced once on disk, though still shared', () async {
+    final notifications = _Notifications();
+    final changes = StreamController<List<DownloadItem>>();
+    addTearDown(changes.close);
+    DownloadItem at(DownloadStatus status, {DateTime? sharedFrom}) =>
+        DownloadItem(
+          id: 'gone-2',
+          job: TorrentDownloadJob(
+            title: 'Episode 2',
+            magnet: Uri.parse('magnet:?xt=urn:btih:2'),
+            destinationDirectory: root.path,
+          ),
+          status: status,
+          seedingStartedAt: sharedFrom,
+        );
+    final c = container(
+      library: [_entry(2).owned(LibraryOrigin.series)],
+      extra: [
+        notificationServiceProvider.overrideWithValue(notifications),
+        downloadsProvider.overrideWith((ref) => changes.stream),
+      ],
+    );
+    c.read(autoDownloadsProvider).start();
+    changes.add([at(DownloadStatus.downloading)]);
+    await Future<void>.delayed(Duration.zero);
+    expect(notifications.shown, isEmpty);
+    for (final status in [DownloadStatus.seeding, DownloadStatus.completed]) {
+      changes.add([at(status, sharedFrom: DateTime(2026))]);
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(notifications.shown, hasLength(1));
   });
 }

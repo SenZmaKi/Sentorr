@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:logging/logging.dart';
 import 'package:torrent_stream/torrent_stream.dart';
 
@@ -47,6 +48,17 @@ class DownloadQueue {
 
   /// Background downloads at once; the viewer's own come first.
   static const maxActiveBackground = 1;
+
+  /// How long a running download may receive nothing before others no longer
+  /// wait for its slot.
+  static const stallAfter = Duration(minutes: 5);
+
+  /// The clock stalls are measured by.
+  @visibleForTesting
+  DateTime Function() now = DateTime.now;
+
+  /// When each running download last received anything, by id.
+  final _progressed = <String, DateTime>{};
 
   /// Why background downloads wait, e.g. playback or mobile data; null
   /// lets them run.

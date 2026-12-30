@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
+import '../downloads/download_detail.dart';
 import '../player/models.dart';
 import '../torrents/anime/episode_mapping.dart';
 import '../torrents/models.dart';
@@ -64,6 +67,8 @@ class LibraryEntry {
   /// folder, above an episode's season folder. See [layoutFor].
   String get saveDirectory =>
       item.series == null ? p.dirname(path) : p.dirname(p.dirname(path));
+
+  File get file => File(path);
 
   /// [path] relative to [saveDirectory], as the torrent names the file.
   String get savedName => p.relative(path, from: saveDirectory);
@@ -263,6 +268,7 @@ class Downloading extends OfflineState {
     required this.progress,
     required this.status,
     this.from,
+    this.detail,
   });
   final LibraryEntry entry;
   final double progress;
@@ -270,6 +276,9 @@ class Downloading extends OfflineState {
 
   /// The paired device a [OfflineProgress.copying] file comes from.
   final String? from;
+
+  /// Why it waits, or what it does besides fetching.
+  final DownloadDetail? detail;
 }
 
 /// [copying] comes from a paired device rather than a torrent.
@@ -283,7 +292,18 @@ class Downloaded extends OfflineState {
 
 /// The download failed; it can be retried.
 class DownloadFailed extends OfflineState {
-  const DownloadFailed(this.entry, this.error);
+  const DownloadFailed(
+    this.entry,
+    this.error, {
+    this.resumable = false,
+    this.partialBytes = 0,
+  });
   final LibraryEntry entry;
   final String? error;
+
+  /// Its download can go on from what arrived, rather than start over.
+  final bool resumable;
+
+  /// What arrived before it failed.
+  final int partialBytes;
 }

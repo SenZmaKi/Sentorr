@@ -3,6 +3,10 @@ import 'dart:typed_data';
 
 import 'package:torrent_stream/torrent_stream.dart';
 
+import 'download_detail.dart';
+
+export 'download_detail.dart';
+
 enum DownloadStatus {
   /// Waiting for the torrent's metadata.
   preparing,
@@ -140,6 +144,7 @@ class DownloadItem {
     this.seeds = 0,
     this.error,
     this.seedingStartedAt,
+    this.detail,
   });
   final String id;
   final TorrentDownloadJob job;
@@ -155,6 +160,10 @@ class DownloadItem {
   final int seeds;
   final String? error;
   final DateTime? seedingStartedAt;
+
+  /// Why it waits, or what it does besides fetching; null when [status]
+  /// says it all.
+  final DownloadDetail? detail;
 
   /// Stable owner prefix; preparation appends its unique attempt number.
   String get owner => 'download:$id';
@@ -184,6 +193,7 @@ class DownloadItem {
               seeds,
               error,
               seedingStartedAt,
+              detail,
             ) !=
             (
               other.id,
@@ -197,6 +207,7 @@ class DownloadItem {
               other.seeds,
               other.error,
               other.seedingStartedAt,
+              other.detail,
             ) ||
         files.length != other.files.length) {
       return false;
@@ -222,6 +233,7 @@ class DownloadItem {
     int? peers,
     int? seeds,
     DateTime? seedingStartedAt,
+    DownloadDetail? detail,
     String? error,
     bool clearError = false,
   }) => DownloadItem(
@@ -237,10 +249,12 @@ class DownloadItem {
     peers: peers ?? this.peers,
     seeds: seeds ?? this.seeds,
     seedingStartedAt: seedingStartedAt ?? this.seedingStartedAt,
+    detail: detail ?? this.detail,
     error: clearError ? null : error ?? this.error,
   );
 
-  /// At [value], with transfer rates cleared unless still transferring.
+  /// At [value], with [detail] cleared, and transfer rates too unless still
+  /// transferring.
   DownloadItem withStatus(DownloadStatus value, {String? error}) {
     final moving =
         value == DownloadStatus.downloading || value == DownloadStatus.seeding;

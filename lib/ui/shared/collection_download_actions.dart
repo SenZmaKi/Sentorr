@@ -7,14 +7,14 @@ import '../../collections/models.dart';
 import '../../downloads/manager.dart';
 import '../../downloads/queue.dart';
 import '../../library/download_review.dart';
-import '../../library/models.dart';
-import '../../library/notifier.dart';
 import '../../player/models.dart';
 import '../../settings/notifier.dart';
 import '../../shared/errors/error_reports.dart';
 import '../../sync/copies.dart';
 import '../components/confirm_dialog.dart';
 import 'copy_prompt.dart';
+import 'download_actions.dart';
+import 'download_removal.dart';
 
 /// What the viewer can do with a collection's downloads together, as
 /// DownloadActions does for a season's.
@@ -28,6 +28,7 @@ extension CollectionDownloadActions on WidgetRef {
   ) async {
     final reviews = read(downloadReviewsProvider.notifier);
     final copies = read(peerCopiesProvider);
+    String? note;
     final offer = copies.offer((i) => collection.released.contains(i.id));
     if (!offer.isEmpty) {
       final choice = await askToCopy(
@@ -37,7 +38,10 @@ extension CollectionDownloadActions on WidgetRef {
       );
       if (choice == null) return;
       // Copying first leaves those movies out of what is searched.
-      if (choice == CopyChoice.copy) copies.start(offer);
+      if (choice == CopyChoice.copy) {
+        copies.start(offer);
+        note = copyingNote(offer.copies.length, 'movie');
+      }
     } else if (!read(settingsProvider).downloads.reviewMatches &&
         !await confirm(
           context,
@@ -52,7 +56,9 @@ extension CollectionDownloadActions on WidgetRef {
     }
     unawaited(
       reviews
-          .review([for (final t in collection.out) PlaybackItem(title: t)])
+          .review([
+            for (final t in collection.out) PlaybackItem(title: t),
+          ], note: note)
           .then<void>(
             (_) {},
             onError: (Object error) => ErrorReports.report(
@@ -88,9 +94,7 @@ extension CollectionDownloadActions on WidgetRef {
     String name,
     Set<String> movies,
   ) async {
-    final reviews = read(downloadReviewsProvider.notifier);
-    final copies = read(peerCopiesProvider);
-    final library = read(libraryProvider.notifier);
+    final container = ProviderScope.containerOf(context, listen: false);
     if (!await confirm(
       context,
       title: 'Cancel collection?',
@@ -102,19 +106,9 @@ extension CollectionDownloadActions on WidgetRef {
     )) {
       return;
     }
-    try {
-      reviews.cancelItems(movies);
-      for (final id in movies.intersection(
-        read(copyingProvider).keys.toSet(),
-      )) {
-        await copies.cancel(id);
-      }
-      await library.removeAll({
-        for (final id in movies)
-          if (read(offlineStateProvider(id)) is! Downloaded) id,
-      });
-    } catch (error) {
-      ErrorReports.report("Couldn't cancel collection downloads", error);
-    }
+    await reported("Couldn't cancel collection downloads", () async {
+      container.read(downloadReviewsProvider.notifier).cancelItems(movies);
+      await cancelGroup(container, (e) => movies.contains(e.id));
+    });
   }
 }

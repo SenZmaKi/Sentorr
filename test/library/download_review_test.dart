@@ -12,12 +12,15 @@ import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/library/download_review.dart';
 import 'package:sentorr/library/models.dart';
 import 'package:sentorr/library/notifier.dart';
+import 'package:sentorr/library/pending_downloads.dart';
 import 'package:sentorr/library/planner.dart';
 import 'package:sentorr/library/season_download.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/player/torrent_search.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/shared/persistence/json_file_store.dart';
+import 'package:sentorr/torrents/match.dart';
+import 'package:sentorr/torrents/resolution_models.dart';
 
 import '../support/fake_download_torrents.dart';
 import '../support/fake_imdb.dart';
@@ -317,5 +320,89 @@ void main() {
     );
     final aired = await airedEpisodes(imdb, _series, 1);
     expect([for (final i in aired) i.id], ['tt911', 'tt912', 'tt913']);
+  });
+
+  test(
+    'an episode downloads by itself after its season is cancelled',
+    () async {
+      final c = container();
+      final queue = c.read(downloadQueueProvider);
+      await queue.cancelBatch('${_series.id}:season:1');
+      expect(queue.batchCancelled('${_series.id}:season:1'), isTrue);
+      await c.read(downloadReviewsProvider.notifier).review([_item(1)]);
+      expect(planner.planned, ['tt911']);
+      expect(queue.batchCancelled('${_series.id}:season:1'), isFalse);
+    },
+  );
+
+  test('a confirmed download is listed until queued, and cancels', () async {
+    final c = container();
+    planner.gate = Completer<void>();
+    final done = c.read(downloadReviewsProvider.notifier).review([_item(1)]);
+    expect(
+      c.read(pendingDownloadsProvider)['tt911']!.stage,
+      PendingStage.finding,
+    );
+    await settle();
+    final pending = c.read(pendingDownloadsProvider)['tt911']!;
+    expect(pending.stage, PendingStage.preparing);
+    pending.cancel();
+    expect(c.read(pendingDownloadsProvider), isEmpty);
+    expect(await done, isEmpty);
+    planner.gate!.complete();
+    await settle();
+    expect(planner.planned, isEmpty);
+  });
+
+  test("a season pack's compromise shows on every episode sharing it", () {
+    final pack = TorrentCandidate(
+      release: fakeRelease(1, pack: true),
+      score: 0,
+      qualityScore: 0,
+      availabilityScore: 0,
+      sizeScore: 0,
+      requiresFileSelection: true,
+    );
+    final other = TorrentCandidate(
+      release: fakeRelease(2, pack: true),
+      score: 0,
+      qualityScore: 0,
+      availabilityScore: 0,
+      sizeScore: 0,
+      requiresFileSelection: true,
+    );
+    final preferences = TorrentPreferences(preferredResolution: 720);
+    final match = TorrentMatch.forCandidate(pack, preferences);
+    expect(match.exact, isFalse);
+    final shared = ReviewEntry(_item(2)).sharing(pack, match);
+    expect(shared.status, ReviewStatus.close);
+    expect(shared.shares(pack), isTrue);
+    // Chosen by the viewer, it needs no second look.
+    expect(
+      ReviewEntry(_item(2)).sharing(other, null).status,
+      ReviewStatus.ready,
+    );
+  });
+
+  test('searching under its own title again clears the custom one', () {
+    final e = ReviewEntry(_item(1)).startSearch(title: 'Other');
+    expect(e.title, 'Other');
+    expect(e.startSearch().title, isNull);
+  });
+
+  test('cancelling one movie asked for with others leaves them', () async {
+    search.gate = Completer<void>();
+    final c = container();
+    final movies = [
+      for (final n in [31, 32]) PlaybackItem(title: fakeTitle(n)),
+    ];
+    final done = c.read(downloadReviewsProvider.notifier).review(movies);
+    await settle();
+    c.read(pendingDownloadsProvider)['tt31']!.cancel();
+    expect(c.read(planningProvider), {'tt32'});
+    search.gate!.complete();
+    expect([for (final i in await done) i.id], ['tt32']);
+    expect(planner.planned, ['tt32']);
+    expect(c.read(pendingDownloadsProvider), isEmpty);
   });
 }

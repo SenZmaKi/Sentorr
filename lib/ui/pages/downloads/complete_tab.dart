@@ -65,7 +65,11 @@ class CompleteTab extends StatelessWidget {
               _SeasonLabel(season)
             else
               const SizedBox(height: Space.s8),
-            DownloadRows(season, compact: compact),
+            DownloadRows(
+              season,
+              key: groupKey(season, collections),
+              compact: compact,
+            ),
           ],
         ],
         ElsewhereSection(elsewhere, compact: compact),

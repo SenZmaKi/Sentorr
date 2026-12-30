@@ -167,4 +167,20 @@ void main() {
     expect(legacy.origin, LibraryOrigin.series);
     expect(smart.owned(LibraryOrigin.manual).reason, isNull);
   });
+
+  test('an automatic copy on its way counts once, as pending', () {
+    final copy = entry(_movie(1), onDisk: false);
+    final reserve = reserveOf(
+      entries: [copy],
+      copies: [
+        copy,
+        entry(_movie(2), origin: LibraryOrigin.manual),
+      ],
+      downloads: const {},
+      history: const {},
+      followed: const {},
+    );
+    expect(reserve.pending, const Duration(minutes: 90));
+    expect(reserve.ready, Duration.zero);
+  });
 }

@@ -68,7 +68,6 @@ class ReviewEntry {
           ? ReviewStatus.waiting
           : ReviewStatus.missing;
     }
-    if (fromPack) return ReviewStatus.ready;
     return concerns.isEmpty ? ReviewStatus.ready : ReviewStatus.close;
   }
 
@@ -104,19 +103,41 @@ class ReviewEntry {
   ReviewEntry failed(Object error) =>
       ReviewEntry(item, title: title, error: error);
 
+  /// Searching under [title], or the item's own when null.
   ReviewEntry startSearch({String? title}) => ReviewEntry(
     item,
     resolution: resolution,
     match: match,
     torrent: torrent,
-    title: title ?? this.title,
+    title: title,
     fromPack: fromPack,
     chosen: chosen,
     searching: true,
   );
 
-  ReviewEntry sharing(TorrentCandidate pack) =>
-      ReviewEntry(item, torrent: pack, fromPack: true, title: title);
+  /// Downloading from [pack], found or chosen for another episode; [match]
+  /// says what it compromises on, null when the viewer chose it.
+  ReviewEntry sharing(TorrentCandidate pack, TorrentMatch? match) =>
+      ReviewEntry(
+        item,
+        match: match,
+        torrent: pack,
+        fromPack: true,
+        title: title,
+      );
+
+  /// Its torrent is the viewer's choice, here or for the episode it shares
+  /// the pack of.
+  bool get agreed => chosen || (fromPack && match == null);
+
+  /// Shares [torrent] unchosen, so another pack may take its place.
+  bool shares(TorrentCandidate? torrent) =>
+      fromPack &&
+      !chosen &&
+      !skipped &&
+      !searching &&
+      torrent != null &&
+      this.torrent?.release.infoHash == torrent.release.infoHash;
 
   ReviewEntry choose(TorrentCandidate candidate) => ReviewEntry(
     item,
@@ -152,6 +173,7 @@ class DownloadReview {
     this.listing = false,
     this.shown = false,
     this.error,
+    this.note,
   });
 
   final int id;
@@ -170,6 +192,10 @@ class DownloadReview {
 
   /// The season's episodes could not be listed.
   final Object? error;
+
+  /// What else goes on beside the review, e.g. copies already under way,
+  /// which cancelling it leaves alone.
+  final String? note;
 
   bool get isSeason => season != null;
   bool get searching => listing || entries.any((e) => !e.settled);
@@ -214,6 +240,7 @@ class DownloadReview {
     listing: listing ?? this.listing,
     shown: shown ?? this.shown,
     error: error ?? this.error,
+    note: note,
   );
 
   DownloadReview replacing(

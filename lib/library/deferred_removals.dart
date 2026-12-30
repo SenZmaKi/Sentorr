@@ -1,10 +1,39 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import 'models.dart';
 
 final _log = Logger('sentorr.library.deferred');
+
+/// A library entry being deleted, or waiting to be until its file is no
+/// longer read.
+class PendingRemoval {
+  const PendingRemoval(this.entry, {this.waitsFor});
+  final LibraryEntry entry;
+
+  /// Why it waits, e.g. "it is playing"; null while it is being deleted.
+  final String? waitsFor;
+}
+
+/// Entries on their way out, by item id, so their rows can say so.
+final pendingRemovalsProvider =
+    NotifierProvider<PendingRemovals, Map<String, PendingRemoval>>(
+      PendingRemovals.new,
+    );
+
+class PendingRemovals extends Notifier<Map<String, PendingRemoval>> {
+  @override
+  Map<String, PendingRemoval> build() => const {};
+
+  void set(PendingRemoval removal) =>
+      state = {...state, removal.entry.id: removal};
+
+  void end(String id) {
+    if (state.containsKey(id)) state = {...state}..remove(id);
+  }
+}
 
 /// Library removals waiting for their file to stop being read, e.g. by the
 /// player. Checked every [interval]; each is removed as it was asked once
@@ -43,12 +72,24 @@ class DeferredRemovals {
     _timer ??= Timer.periodic(interval, (_) => unawaited(check()));
   }
 
+  /// Withdraws [id]'s removal; false when none waits.
+  bool keep(String id) {
+    final waited = _waiting.remove(id) != null;
+    if (_waiting.isEmpty) {
+      _timer?.cancel();
+      _timer = null;
+    }
+    return waited;
+  }
+
   /// Removes those nothing reads any more.
   Future<void> check() async {
     if (_checking) return;
     _checking = true;
     try {
       for (final (entry, still) in _waiting.values.toList()) {
+        // Withdrawn while an earlier one was removed.
+        if (!identical(_waiting[entry.id]?.$1, entry)) continue;
         if (inUse(entry) != null) continue;
         _waiting.remove(entry.id);
         try {

@@ -19,6 +19,7 @@ bool viewerDownloading(Ref ref) => ref
           !d.job.background &&
           !d.status.isTerminal &&
           d.status != DownloadStatus.paused &&
+          d.detail != DownloadDetail.stalled &&
           !d.hasFinishedDownloading,
     );
 
@@ -52,5 +53,7 @@ Future<void> dropUnfinishedSmartDownloads(Ref ref) async {
   };
   if (unfinished.isEmpty) return;
   _log.info('Dropping ${unfinished.length} unfinished smart downloads');
-  await ref.read(libraryProvider.notifier).removeAll(unfinished);
+  await ref
+      .read(libraryProvider.notifier)
+      .removeAll(unfinished, unfinished: true);
 }

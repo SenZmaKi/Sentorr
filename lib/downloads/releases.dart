@@ -10,6 +10,7 @@ extension DownloadReleases on DownloadQueue {
     _attached.remove(item.id);
     _running.remove(item.id);
     _uploadBefore.remove(item.id);
+    _progressed.remove(item.id);
     final attempt = _attempts.remove(item.id);
     if (attempt == null) return Future.value();
     return _track(

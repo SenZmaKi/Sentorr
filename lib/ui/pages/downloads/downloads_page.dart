@@ -9,11 +9,11 @@ import '../../../imdb/models.dart';
 import '../../../library/download_review.dart';
 import '../../../library/models.dart';
 import '../../../library/notifier.dart';
+import '../../../library/pending_downloads.dart';
 import '../../../library/season_download.dart';
 import '../../../settings/notifier.dart';
 import '../../../sync/elsewhere.dart';
 import '../../../titles/episodes.dart';
-import '../../components/app_shell.dart';
 import '../../components/buttons.dart';
 import '../../components/navigation.dart';
 import '../../shared/layout/adaptive.dart';
@@ -22,36 +22,15 @@ import '../../shared/theme/theme.dart';
 import '../page_scaffold.dart';
 import 'complete_tab.dart';
 import 'download_groups.dart';
+import 'downloads_tabs.dart';
 import 'ongoing_tab.dart';
 import 'smart_tab.dart';
 
-enum DownloadsTab { ongoing, complete, smart }
-
-/// The tab the viewer picked; null follows what there is. Opening the
-/// Downloads page forgets the pick, so it lands where things are happening.
-final downloadsTabProvider =
-    NotifierProvider<DownloadsTabNotifier, DownloadsTab?>(
-      DownloadsTabNotifier.new,
-    );
-
-class DownloadsTabNotifier extends Notifier<DownloadsTab?> {
-  @override
-  DownloadsTab? build() {
-    ref.listen(appDestinationProvider, (previous, next) {
-      if (next == AppDestination.downloads &&
-          previous != AppDestination.downloads) {
-        state = null;
-      }
-    });
-    return null;
-  }
-
-  void pick(DownloadsTab tab) => state = tab;
-}
+export 'downloads_tabs.dart';
 
 /// Everything downloaded or on its way, in tabs: Ongoing and Complete,
 /// and Smart while smart downloads are on or hold anything. It opens on
-/// Ongoing while anything is, otherwise on Complete.
+/// Ongoing while anything is, otherwise where there is something to see.
 class DownloadsPage extends ConsumerWidget {
   const DownloadsPage({super.key});
 
@@ -62,11 +41,16 @@ class DownloadsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final entries = ref.watch(libraryProvider);
+    final known = ref.watch(downloadsProvider);
     final downloads = {
-      for (final d in ref.watch(downloadsProvider).value ?? <DownloadItem>[])
-        d.id: d,
+      for (final d in known.value ?? <DownloadItem>[]) d.id: d,
     };
-    final planning = ref.watch(planningProvider).length;
+    final asked = ref.watch(pendingDownloadsProvider);
+    final planning = ref
+        .watch(planningProvider)
+        .where((id) => !asked.containsKey(id))
+        .length;
+    final pending = asked.length + ref.watch(failedCopiesProvider).length;
     final seasons = _planningSeasons(ref);
     final reviews = ref.watch(autoDownloadReviewsProvider).length;
     final copying = ref.watch(copyingProvider);
@@ -102,8 +86,10 @@ class DownloadsPage extends ConsumerWidget {
     final showSmart =
         smart.isNotEmpty ||
         ref.watch(settingsProvider.select((s) => s.smart.enabled));
+    // One that failed here still shows where it can be had from.
     final here = {
-      for (final v in views) v.entry.id,
+      for (final v in views)
+        if (v.state is! DownloadFailed) v.entry.id,
       ...ref.watch(planningProvider),
     };
     final elsewhere = ref.watch(elsewhereProvider);
@@ -120,13 +106,33 @@ class DownloadsPage extends ConsumerWidget {
         ),
     ];
     final busy =
-        ongoing.isNotEmpty || planning > 0 || seasons.isNotEmpty || reviews > 0;
+        ongoing.isNotEmpty ||
+        planning > 0 ||
+        pending > 0 ||
+        seasons.isNotEmpty ||
+        reviews > 0;
+    final coming = held(finished: false), there = held(finished: true);
+    final comingCount = _count(coming), thereCount = _count(there);
+    final best = busy
+        ? DownloadsTab.ongoing
+        : complete.isNotEmpty
+        ? DownloadsTab.complete
+        : smart.isNotEmpty
+        ? DownloadsTab.smart
+        : thereCount > 0 && comingCount == 0
+        ? DownloadsTab.complete
+        : DownloadsTab.ongoing;
     final picked = ref.watch(downloadsTabProvider);
     final tab = picked != null && (picked != DownloadsTab.smart || showSmart)
         ? picked
-        : busy || complete.isEmpty
-        ? DownloadsTab.ongoing
-        : DownloadsTab.complete;
+        : ref
+              .read(downloadsTabProvider.notifier)
+              .open(
+                best,
+                known:
+                    known.hasValue &&
+                    (busy || views.isNotEmpty || comingCount + thereCount > 0),
+              );
     return LayoutBuilder(
       builder: (context, box) {
         final compact = LayoutSize(box.biggest).compact;
@@ -140,9 +146,12 @@ class DownloadsPage extends ConsumerWidget {
                   segments: {
                     DownloadsTab.ongoing: _label(
                       'Ongoing',
-                      ongoing.length + reviews,
+                      ongoing.length + reviews + pending + comingCount,
                     ),
-                    DownloadsTab.complete: _label('Complete', complete.length),
+                    DownloadsTab.complete: _label(
+                      'Complete',
+                      complete.length + thereCount,
+                    ),
                     if (showSmart)
                       DownloadsTab.smart: _label('Smart', smart.length),
                   },
@@ -169,14 +178,15 @@ class DownloadsPage extends ConsumerWidget {
                 views: ongoing,
                 collections: collections,
                 planning: planning,
+                pending: pending,
                 seasons: seasons,
-                elsewhere: held(finished: false),
+                elsewhere: coming,
                 compact: compact,
               ),
               DownloadsTab.complete => CompleteTab(
                 views: complete,
                 collections: collections,
-                elsewhere: held(finished: true),
+                elsewhere: there,
                 compact: compact,
               ),
               DownloadsTab.smart => SmartTab(views: smart, compact: compact),
@@ -186,6 +196,9 @@ class DownloadsPage extends ConsumerWidget {
       },
     );
   }
+
+  static int _count(List<DeviceHoldings> devices) =>
+      devices.fold(0, (n, d) => n + d.items.length);
 
   static String _label(String name, int count) =>
       count == 0 ? name : '$name  $count';

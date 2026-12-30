@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../downloads/background_protection.dart';
 import '../../../following/auto_downloads.dart';
 import '../../../imdb/models.dart';
 import '../../../sync/elsewhere.dart';
@@ -9,6 +10,7 @@ import '../../shared/theme/theme.dart';
 import 'collection_header.dart';
 import 'download_groups.dart';
 import 'elsewhere_section.dart';
+import 'pending_rows.dart';
 import 'review_section.dart';
 import 'season_header.dart';
 
@@ -19,6 +21,7 @@ class OngoingTab extends ConsumerWidget {
     super.key,
     required this.views,
     required this.planning,
+    this.pending = 0,
     required this.seasons,
     this.collections = const {},
     this.elsewhere = const [],
@@ -31,6 +34,9 @@ class OngoingTab extends ConsumerWidget {
   /// Items whose torrents are being found, not yet listed.
   final int planning;
 
+  /// Downloads asked for but not queued, and copies that failed.
+  final int pending;
+
   /// Seasons being found or queued, with their series.
   final Map<SeasonKey, ImdbTitle> seasons;
 
@@ -42,7 +48,11 @@ class OngoingTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final reviews = ref.watch(autoDownloadReviewsProvider).isNotEmpty;
     final local =
-        views.isNotEmpty || planning > 0 || seasons.isNotEmpty || reviews;
+        views.isNotEmpty ||
+        planning > 0 ||
+        pending > 0 ||
+        seasons.isNotEmpty ||
+        reviews;
     if (!local) {
       if (elsewhere.any((d) => d.items.isNotEmpty)) {
         return ElsewhereSection(elsewhere, compact: compact, first: true);
@@ -65,24 +75,40 @@ class OngoingTab extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: Space.s12),
             child: Text(
-              planning == 0
-                  ? 'Downloads continue while Sentorr is open'
-                  : 'Finding torrents for $planning more',
+              ref.watch(backgroundProtectionProvider) ??
+                  (planning == 0
+                      ? 'Downloads continue while Sentorr is open'
+                      : 'Finding torrents for $planning more'),
               style: context.type.bodySmall.copyWith(color: c.foregroundMuted),
             ),
           ),
+        if (pending > 0) ...[
+          const SizedBox(height: Space.s8),
+          PendingRows(compact: compact),
+        ],
         for (final MapEntry(key: (_, season), value: series) in seasons.entries)
           if (!views.any(
             (v) =>
                 v.entry.item.series?.id == series.id &&
                 v.entry.item.season == season,
           ))
-            SeasonHeader(series: series, season: season),
+            SeasonHeader(
+              key: ValueKey('header-${series.id}:$season'),
+              series: series,
+              season: season,
+            ),
         for (final group in seasonGroups(views, collections)) ...[
           if (group.first.entry.item.series case final series?)
-            SeasonHeader(series: series, season: group.first.entry.item.season!)
+            SeasonHeader(
+              key: ValueKey(
+                'header-${series.id}:${group.first.entry.item.season}',
+              ),
+              series: series,
+              season: group.first.entry.item.season!,
+            )
           else if (collections[group.first.entry.id] case final collection?)
             CollectionHeader(
+              key: ValueKey('header-collection:${collection.id}'),
               id: collection.id,
               name: collection.name,
               first: collection.items.first.entry.item.title,
@@ -90,7 +116,11 @@ class OngoingTab extends ConsumerWidget {
             )
           else
             const SizedBox(height: Space.s8),
-          DownloadRows(group, compact: compact),
+          DownloadRows(
+            group,
+            key: groupKey(group, collections),
+            compact: compact,
+          ),
         ],
         ElsewhereSection(elsewhere, compact: compact),
       ],

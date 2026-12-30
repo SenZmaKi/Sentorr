@@ -43,10 +43,12 @@ class Reserve {
   Duration get planned => ready + pending;
 }
 
-/// The reserve [entries] hold. Series auto-downloads count toward it but
+/// The reserve [entries] hold, with [copies] still on their way from paired
+/// devices. Series auto-downloads count toward it but
 /// only smart downloads are ever listed to delete.
 Reserve reserveOf({
   required List<LibraryEntry> entries,
+  List<LibraryEntry> copies = const [],
   required Map<String, DownloadItem> downloads,
   required Map<String, WatchEntry> history,
   required Map<String, FollowedSeries> followed,
@@ -54,8 +56,14 @@ Reserve reserveOf({
   var ready = Duration.zero, pending = Duration.zero;
   final watched = <LibraryEntry>[], failed = <LibraryEntry>[];
   final picks = <LibraryEntry>[];
+  final copying = {for (final c in copies) c.id};
+  for (final copy in copies) {
+    if (!copy.automatic || isWatched(copy.item, history, followed)) continue;
+    pending += runtimeLeft(copy.item, history[copy.id]);
+  }
   for (final entry in entries) {
-    if (!entry.automatic) continue;
+    // One being copied again counts once, as the copy.
+    if (!entry.automatic || copying.contains(entry.id)) continue;
     final smart = entry.origin == LibraryOrigin.smart;
     final download = downloads[entry.downloadId];
     if (isWatched(entry.item, history, followed)) {

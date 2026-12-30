@@ -3,13 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../library/models.dart';
 import '../../library/notifier.dart';
+import '../../library/pending_downloads.dart';
 import '../../player/models.dart';
 import '../../sync/elsewhere.dart';
 import '../shared/download_actions.dart';
-import '../shared/verify_download.dart';
 import '../shared/theme/theme.dart';
 import 'app_shell.dart';
 import 'buttons.dart';
+import 'download_menu.dart';
 import 'elsewhere_button.dart';
 import 'menu.dart';
 
@@ -58,7 +59,19 @@ class DownloadButton extends ConsumerWidget {
       }
     }
     final look = _Look.of(context, state);
-    final actions = _actions(context, ref, state);
+    final removal = ref.watch(
+      pendingRemovalsProvider.select((all) => all[item.id]),
+    );
+    final asked = state is Planning
+        ? ref.watch(pendingDownloadsProvider.select((all) => all[item.id]))
+        : null;
+    final actions = downloadMenu(
+      context,
+      ref,
+      state,
+      removal: removal,
+      pending: asked,
+    );
     Widget trigger(VoidCallback? onTap) => DownloadFace(
       glyph: look.glyph,
       label: look.label,
@@ -68,11 +81,13 @@ class DownloadButton extends ConsumerWidget {
     );
     return switch (state) {
       NotDownloaded() => trigger(() => ref.download(context, item)),
-      Planning() => trigger(null),
+      Planning() when asked == null || !menu => trigger(null),
       Downloaded(:final entry) when !menu => trigger(
         () => ref.playDownload(entry),
       ),
-      DownloadFailed() when !menu => trigger(() => ref.download(context, item)),
+      DownloadFailed(:final entry) when !menu => trigger(
+        () => ref.retryDownload(context, entry),
+      ),
       _ when !menu => trigger(
         () => ref
             .read(appDestinationProvider.notifier)
@@ -85,78 +100,6 @@ class DownloadButton extends ConsumerWidget {
       ),
     };
   }
-
-  List<MenuAction> _actions(
-    BuildContext context,
-    WidgetRef ref,
-    OfflineState state,
-  ) => switch (state) {
-    Downloading(:final entry, status: OfflineProgress.copying) => [
-      MenuAction(
-        'Cancel copy',
-        icon: Icons.close_rounded,
-        destructive: true,
-        onPressed: () => ref.cancelDownload(context, entry),
-      ),
-    ],
-    Downloading(:final entry, :final status) => [
-      if (status == OfflineProgress.paused)
-        MenuAction(
-          'Resume download',
-          icon: Icons.play_arrow_rounded,
-          onPressed: () => ref.resumeDownload(entry),
-        )
-      else
-        MenuAction(
-          'Pause download',
-          icon: Icons.pause_rounded,
-          onPressed: () => ref.pauseDownload(entry),
-        ),
-      MenuAction(
-        'Cancel download',
-        icon: Icons.close_rounded,
-        destructive: true,
-        onPressed: () => ref.cancelDownload(context, entry),
-      ),
-    ],
-    Downloaded(:final entry) => [
-      MenuAction(
-        'Play',
-        icon: Icons.play_arrow_rounded,
-        onPressed: () => ref.playDownload(entry),
-      ),
-      MenuAction(
-        'Verify download',
-        icon: Icons.fact_check_outlined,
-        onPressed: () => verifyDownload(context, entry),
-      ),
-      MenuAction(
-        'Show in folder',
-        icon: Icons.folder_open_rounded,
-        onPressed: () => ref.showDownload(entry),
-      ),
-      MenuAction(
-        'Delete download',
-        icon: Icons.delete_outline_rounded,
-        destructive: true,
-        onPressed: () => ref.deleteDownload(context, entry),
-      ),
-    ],
-    DownloadFailed(:final entry) => [
-      MenuAction(
-        'Try again',
-        icon: Icons.refresh_rounded,
-        onPressed: () => ref.download(context, item),
-      ),
-      MenuAction(
-        'Remove',
-        icon: Icons.close_rounded,
-        destructive: true,
-        onPressed: () => ref.deleteDownload(context, entry, finished: false),
-      ),
-    ],
-    _ => const [],
-  };
 }
 
 /// The glyph, words and tooltip for a download's state.

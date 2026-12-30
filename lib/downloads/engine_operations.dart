@@ -88,6 +88,12 @@ extension DownloadEngineOperations on DownloadQueue {
           next = await _finish(next);
         }
       }
+      if (!_progressed.containsKey(id) ||
+          previous.status != DownloadStatus.downloading ||
+          next.downloadedBytes != previous.downloadedBytes ||
+          next.downloadBytesPerSecond > 0) {
+        _progressed[id] = now();
+      }
       changed |= next.status != previous.status;
       if (next.status != previous.status) {
         _log.info(

@@ -43,6 +43,8 @@ extension DownloadActions on WidgetRef {
     final reviews = read(downloadReviewsProvider.notifier);
     final lookup = read(mediaFinderProvider).download(item, peers: offerCopy);
     if (lookup == null) return;
+    // Shown at once: checking for cached and paired copies can take a while.
+    final lookups = read(downloadLookupProvider.notifier)..start(item.id);
     var reviewing = false;
     void search() {
       reviewing = true;
@@ -90,6 +92,7 @@ extension DownloadActions on WidgetRef {
     } catch (error) {
       ErrorReports.report("Couldn't download ${itemLabel(item)}", error);
     } finally {
+      lookups.end(item.id);
       if (!reviewing) lookup.close();
     }
   }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -110,7 +111,7 @@ class _Copies extends PeerCopies {
 class _Streams implements StreamDownloads {
   _Streams(this.result);
 
-  final StreamDownloadOffer? result;
+  final FutureOr<StreamDownloadOffer?> result;
 
   @override
   Future<StreamDownloadOffer?> offer(PlaybackItem item) async => result;
@@ -120,7 +121,7 @@ Future<(FakePlanner, _Copies)> _pump(
   WidgetTester tester,
   Widget child, {
   required List<PlaybackItem> onLaptop,
-  StreamDownloadOffer? streamOffer,
+  FutureOr<StreamDownloadOffer?> streamOffer,
 }) async {
   tester.view.physicalSize = const Size(1280, 900);
   tester.view.devicePixelRatio = 1;
@@ -314,6 +315,34 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(planner.planned, ['tt912']);
+  });
+
+  testWidgets('the button spins while copies are looked for', (tester) async {
+    final lookup = Completer<StreamDownloadOffer?>();
+    final (planner, _) = await _pump(
+      tester,
+      DownloadButton(item: _movie),
+      onLaptop: [],
+      streamOffer: lookup.future,
+    );
+    await tester.tap(find.byTooltip('Download'));
+    await tester.pump();
+    expect(find.byType(DownloadRing), findsOneWidget);
+    expect(planner.planned, isEmpty);
+    lookup.complete(null);
+    await _settle(tester);
+    expect(planner.planned, ['tt1']);
+    expect(find.byType(DownloadRing), findsNothing);
+  });
+
+  testWidgets('dismissing the offer stops the spinner', (tester) async {
+    await _pump(tester, const _Asks(), onLaptop: [_movie]);
+    await tester.tap(find.byTooltip('Download'));
+    await _open(tester);
+    expect(find.byType(DownloadRing), findsOneWidget);
+    Navigator.of(tester.element(find.text('Copy from Laptop?'))).pop();
+    await _settle(tester);
+    expect(find.byType(DownloadRing), findsNothing);
   });
 
   testWidgets('nothing on other devices asks nothing new', (tester) async {

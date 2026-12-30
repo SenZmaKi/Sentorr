@@ -153,12 +153,22 @@ final planningProvider = NotifierProvider<PlanningNotifier, Set<String>>(
   PlanningNotifier.new,
 );
 
+/// Items whose download was just asked for, while cached and paired copies
+/// are checked and offered. They show as [Planning], but apart from
+/// [planningProvider], which reserves an item and would refuse the download
+/// that follows.
+final downloadLookupProvider = NotifierProvider<PlanningNotifier, Set<String>>(
+  PlanningNotifier.new,
+);
+
 class PlanningNotifier extends Notifier<Set<String>> {
   @override
   Set<String> build() => const {};
 
   void start(String id) => state = {...state, id};
-  void end(String id) => state = {...state}..remove(id);
+  void end(String id) {
+    if (ref.mounted) state = {...state}..remove(id);
+  }
 }
 
 /// A file on its way from a paired device instead of a torrent. Its
@@ -210,7 +220,10 @@ final offlineStateProvider = Provider.family<OfflineState, String>((ref, id) {
   if (ref.watch(copyingProvider.select((all) => all[id])) case final copy?) {
     return copy.state;
   }
-  if (ref.watch(planningProvider).contains(id)) return const Planning();
+  if (ref.watch(planningProvider).contains(id) ||
+      ref.watch(downloadLookupProvider).contains(id)) {
+    return const Planning();
+  }
   final entry = ref.watch(
     libraryProvider.select((all) => all.where((e) => e.id == id).firstOrNull),
   );

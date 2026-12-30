@@ -21,12 +21,16 @@ class WatchHistoryRepository {
   Map<String, DateTime> removals = {};
   Map<String, int> removalRevisions = {};
 
+  /// Titles taken off Continue watching; see [WatchSnapshot.hidden].
+  Map<String, int> hidden = {};
+
   /// Newest first.
   Future<List<WatchEntry>> load() async {
     final json = await store.read();
     clock = json?['clock'] is int ? json!['clock'] as int : 0;
     removals = removalsFromJson(json?['removed']);
     removalRevisions = removalRevisionsFromJson(json?['removed']);
+    hidden = hiddenFromJson(json?['hidden']);
     final checked = json?['caughtUpAt'];
     final now = DateTime.now();
     caughtUpAt = {
@@ -84,6 +88,7 @@ class WatchHistoryRepository {
           e.key: e.value.toUtc().toIso8601String(),
       },
       'entries': [for (final e in entries) e.toJson()],
+      if (hidden.isNotEmpty) 'hidden': hidden,
       if (removals.isNotEmpty)
         'removed': removalsToJson(removals, removalRevisions),
     });

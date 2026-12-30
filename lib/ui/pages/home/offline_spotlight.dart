@@ -25,7 +25,7 @@ class OfflineSpotlight extends ConsumerWidget {
     return Spotlight(
       titles: [for (final s in shows) s.title],
       builder: (context, i, pager) {
-        final (:show, :next, :count) = picks[i];
+        final (:show, :next, :count, :replay) = picks[i];
         final episode = next.item.series == null
             ? null
             : episodeCode(next.item.season, next.item.episode);
@@ -44,7 +44,9 @@ class OfflineSpotlight extends ConsumerWidget {
             posterFallback: true,
           ),
           pager: pager,
-          playLabel: episode == null ? 'Play' : 'Play $episode',
+          playLabel: episode == null
+              ? 'Play'
+              : '${replay ? 'Replay' : 'Play'} $episode',
           onPlay: () => ref.playDownload(next),
           onDetails: () => ref.openTitle(show),
         );

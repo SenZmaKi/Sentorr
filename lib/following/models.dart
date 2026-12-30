@@ -12,8 +12,12 @@ typedef EpisodeNumber = ({int season, int episode});
 int compareEpisodes(EpisodeNumber a, EpisodeNumber b) =>
     a.season != b.season ? a.season - b.season : a.episode - b.episode;
 
-/// A series the viewer has started and how far into it they are. Unlike
-/// the watch history, finishing an episode keeps it here.
+/// A series the viewer has started or asked to hear about, and how far into
+/// it they are. Unlike the watch history, finishing an episode keeps it here.
+///
+/// Watching and following are kept apart: [reached], [progress] and
+/// [seasonWatches] say only what was watched; [baseline] says only from
+/// where new episodes are news.
 class FollowedSeries {
   const FollowedSeries({
     required this.series,
@@ -25,7 +29,8 @@ class FollowedSeries {
     this.notify = true,
     this.notifyAt,
     this.autoDownload,
-    this.manual = false,
+    this.baseline,
+    this.baselineAt,
     this.versions = const [],
     this.revision = 0,
     this.notifyRevision = 0,
@@ -37,15 +42,19 @@ class FollowedSeries {
   /// mostly credits.
   static const caughtUpFraction = .9;
 
+  /// [reached] before any episode was watched; every episode comes after it.
+  static const notStarted = (season: 0, episode: 0);
+
   final ImdbTitle series;
 
-  /// The furthest episode the viewer has watched any of.
+  /// The furthest episode the viewer has watched any of; [notStarted] for a
+  /// series only followed.
   final EpisodeNumber reached;
 
   /// Fraction of [reached] watched, 0–1.
   final double progress;
 
-  /// When the viewer last watched [reached].
+  /// When the viewer last watched [reached], or followed the series.
   final DateTime watchedAt;
 
   /// The episode the viewer was last told aired, by IMDb id.
@@ -64,9 +73,26 @@ class FollowedSeries {
   /// Download new episodes on their own; null follows the settings default.
   final bool? autoDownload;
 
-  /// Followed from its page rather than by watching: [reached] is the
-  /// latest episode when it was followed, so only later ones are new.
-  final bool manual;
+  /// The latest episode out when the viewer followed the series from its
+  /// page: only later ones are new. It never counts as watched.
+  final EpisodeNumber? baseline;
+
+  /// When [baseline] was set.
+  final DateTime? baselineAt;
+
+  /// Followed from its page, with nothing watched yet.
+  bool get manual => reached == notStarted;
+
+  /// New episodes are the ones after this: the furthest watched or, when
+  /// that is further, the [baseline].
+  EpisodeNumber get newAfter => switch (baseline) {
+    final b? when compareEpisodes(b, reached) > 0 => b,
+    _ => reached,
+  };
+
+  /// When the viewer last knew of everything up to [newAfter].
+  DateTime get newSince =>
+      newAfter == reached ? watchedAt : baselineAt ?? watchedAt;
 
   /// Original contributions retained until a tombstone can filter them.
   /// Flattened and deduplicated by the merge; local playback acknowledges
@@ -114,7 +140,6 @@ class FollowedSeries {
       reached: at,
       progress: order == 0 && progress > fraction ? progress : fraction,
       watchedAt: now,
-      manual: false,
       revision: revision,
     );
   }
@@ -136,7 +161,8 @@ class FollowedSeries {
     DateTime? notifyAt,
     bool? autoDownload,
     bool resetAutoDownload = false,
-    bool? manual,
+    EpisodeNumber? baseline,
+    DateTime? baselineAt,
     List<FollowedSeries>? versions,
     Map<int, SeasonWatch>? seasonWatches,
     int? revision,
@@ -152,7 +178,8 @@ class FollowedSeries {
     notify: notify ?? this.notify,
     notifyAt: notifyAt ?? this.notifyAt,
     autoDownload: resetAutoDownload ? null : autoDownload ?? this.autoDownload,
-    manual: manual ?? this.manual,
+    baseline: baseline ?? this.baseline,
+    baselineAt: baselineAt ?? this.baselineAt,
     revision: revision ?? this.revision,
     notifyRevision: notifyRevision ?? this.notifyRevision,
     notifiedRevision: notifiedRevision ?? this.notifiedRevision,
@@ -173,7 +200,6 @@ class FollowedSeries {
                     notifyAt: notifyAt,
                     autoDownload: autoDownload,
                     resetAutoDownload: resetAutoDownload,
-                    manual: manual,
                     notifyRevision: notifyRevision,
                     notifiedRevision: notifiedRevision,
                   ),
@@ -211,9 +237,12 @@ class FollowedSeries {
 
   Map<String, dynamic> toJson() => {
     'series': titleToJson(series),
-    'season': reached.season,
-    'episode': reached.episode,
-    'progress': progress,
+    // A series only followed keeps the shape it had before watching and
+    // following were kept apart: its baseline in the episode's place,
+    // marked manual.
+    'season': (manual ? newAfter : reached).season,
+    'episode': (manual ? newAfter : reached).episode,
+    'progress': manual ? 1 : progress,
     'watchedAt': watchedAt.toUtc().toIso8601String(),
     'notified': notified,
     if (notifiedAt != null) 'notifiedAt': notifiedAt!.toUtc().toIso8601String(),
@@ -221,6 +250,9 @@ class FollowedSeries {
     if (notifyAt != null) 'notifyAt': notifyAt!.toUtc().toIso8601String(),
     'autoDownload': autoDownload,
     'manual': manual,
+    if (baseline case final b? when !manual)
+      'baseline': {'season': b.season, 'episode': b.episode},
+    if (baselineAt case final at?) 'baselineAt': at.toUtc().toIso8601String(),
     if (seasonWatches.isNotEmpty)
       'seasonWatches': {
         for (final season in seasonWatches.keys.toList()..sort())
@@ -242,12 +274,12 @@ class FollowedSeries {
     final series = titleFromJson(json['series']);
     final season = json['season'], episode = json['episode'];
     final progress = json['progress'];
-    final at = _time(json['watchedAt']);
+    final watchedAt = _time(json['watchedAt']);
     if (series == null ||
         season is! int ||
         episode is! int ||
         progress is! num ||
-        at == null) {
+        watchedAt == null) {
       return null;
     }
     final revision = revisionFromJson(json['revision'], 'followed series');
@@ -264,11 +296,20 @@ class FollowedSeries {
         notifiedRevision == null) {
       return null;
     }
+    final number = (season: season, episode: episode);
+    // What was watched before a series was followed was never in such a
+    // record; [recoverWatched] finds it in the watch history.
+    final manual = json['manual'] == true;
+    final baseline = manual ? number : _episode(json['baseline']);
     return FollowedSeries(
       series: series,
-      reached: (season: season, episode: episode),
-      progress: progress.toDouble().clamp(0, 1),
-      watchedAt: at,
+      reached: manual ? notStarted : number,
+      progress: manual ? 0 : progress.toDouble().clamp(0, 1),
+      baseline: baseline,
+      baselineAt: baseline == null
+          ? null
+          : _time(json['baselineAt']) ?? watchedAt,
+      watchedAt: watchedAt,
       notified: json['notified'] is String ? json['notified'] as String : null,
       notifiedAt: _time(json['notifiedAt']),
       notify: json['notify'] != false,
@@ -276,7 +317,6 @@ class FollowedSeries {
       autoDownload: json['autoDownload'] is bool
           ? json['autoDownload'] as bool
           : null,
-      manual: json['manual'] == true,
       seasonWatches: {
         if (json['seasonWatches'] case final Map values)
           for (final entry in values.entries)
@@ -296,6 +336,14 @@ class FollowedSeries {
     );
   }
 }
+
+EpisodeNumber? _episode(Object? json) => switch (json) {
+  {'season': final int season, 'episode': final int episode} => (
+    season: season,
+    episode: episode,
+  ),
+  _ => null,
+};
 
 DateTime? _time(Object? json) =>
     json is String ? DateTime.tryParse(json)?.toLocal() : null;

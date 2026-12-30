@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../app_lifecycle.dart';
 import 'connectivity.dart';
+import 'mobile_data.dart';
 import 'net.dart';
 
 final _log = Logger('sentorr.online');
@@ -22,9 +24,10 @@ final networkFailuresProvider = Provider<Stream<void>>(
 );
 
 /// Whether Sentorr can reach the internet. Assumed online, and checked
-/// only when a request gets no answer: answers from a fresh cache are not
-/// worth a probe. While offline it checks again every few seconds and on
-/// returning to the foreground, so pages can reload once it is back.
+/// when a request gets no answer, on returning to the foreground and, once
+/// [checkOnLinkChange] is attached, as the device's links change: answers
+/// from a fresh cache are not worth a probe. While offline it checks again
+/// every few seconds, so pages can reload once it is back.
 final onlineProvider = NotifierProvider<OnlineNotifier, bool>(
   OnlineNotifier.new,
 );
@@ -39,8 +42,7 @@ class OnlineNotifier extends Notifier<bool> {
   bool build() {
     final failures = ref.watch(networkFailuresProvider).listen((_) => check());
     ref.listen(AppLifecycleNotifier.provider, (previous, next) {
-      if (!state &&
-          next == AppLifecycleState.resumed &&
+      if (next == AppLifecycleState.resumed &&
           previous != AppLifecycleState.resumed) {
         check();
       }
@@ -64,4 +66,15 @@ class OnlineNotifier extends Notifier<bool> {
     _retry?.cancel();
     _retry = online ? null : Timer(retryInterval, check);
   }
+}
+
+/// Checks as soon as the device gains or loses a link, such as Wi-Fi going
+/// off, rather than at the next failed request.
+void checkOnLinkChange(ProviderContainer container) {
+  container.listen(connectionKindsProvider, (was, now) {
+    if (was?.value == null || !now.hasValue) return;
+    if (!setEquals(was!.value!.toSet(), now.value!.toSet())) {
+      container.read(onlineProvider.notifier).check();
+    }
+  });
 }

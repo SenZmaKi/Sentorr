@@ -1,9 +1,14 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/app/services.dart';
 import 'package:sentorr/following/models.dart';
+import 'package:sentorr/following/tracked.dart';
 import 'package:sentorr/home/series_updates.dart';
 import 'package:sentorr/imdb/models.dart';
+import 'package:sentorr/lists/models.dart';
 import 'package:sentorr/ui/pages/lists/list_sections.dart';
 
 import '../support/fake_following.dart';
@@ -48,6 +53,18 @@ void main() {
     return c;
   }
 
+  /// Waits for every series' check.
+  Future<void> settle(ProviderContainer c) async {
+    final sub = c.listen(newReleasesProvider, (_, _) {});
+    addTearDown(sub.close);
+    for (final s in c.read(newsSeriesProvider)) {
+      await c
+          .read(seriesUpdateProvider(s.id).future)
+          .then((_) {}, onError: (_) {});
+    }
+    await c.pump();
+  }
+
   test('an announced season falls back to the latest aired episode', () async {
     final series = fakeTitle(1, series: true);
     final c = container(
@@ -62,7 +79,8 @@ void main() {
         },
       ),
     );
-    final [update] = await c.read(seriesUpdatesProvider.future);
+    await settle(c);
+    final update = c.read(releaseCheckProvider).updates['tt1']!;
     expect(update.season, 2);
     expect(update.episode.episodeNumber, 2);
     expect(
@@ -96,22 +114,22 @@ void main() {
         following(firstSeason, episode: 0),
       ],
     );
-    await c.read(seriesUpdatesProvider.future);
+    await settle(c);
     // A first season is a new show, not a new season.
-    final seasons = c.read(newSeasonsProvider).requireValue;
-    expect(seasons.map((u) => (u.series.id, u.season)), [('tt1', 4)]);
-    expect(c.read(newEpisodesProvider).requireValue, isEmpty);
     expect(
-      c.read(newSeriesReleasesProvider).requireValue.map((u) => u.series.id),
-      ['tt1'],
+      c
+          .read(newReleasesProvider)
+          .requireValue
+          .map((r) => (r.update.series.id, r.newSeason)),
+      [('tt3', false), ('tt1', true)],
     );
   });
 
   test(
-    'season returns require the previous finale and stop once started',
+    'season returns require the previous finale and stop once seen',
     () async {
       final series = fakeTitle(1, series: true);
-      Future<List<SeriesUpdate>> releases(
+      Future<List<NewRelease>> releases(
         int season,
         int episode,
         double progress,
@@ -141,8 +159,8 @@ void main() {
             ),
           ],
         );
-        await c.read(seriesUpdatesProvider.future);
-        return c.read(newSeriesReleasesProvider).requireValue;
+        await settle(c);
+        return c.read(newReleasesProvider).requireValue;
       }
 
       // Monster scenario: sampling S1E1 must never promote S4E8.
@@ -150,11 +168,12 @@ void main() {
       expect(await releases(3, 7, 1), isEmpty);
       expect(await releases(3, 8, .4), isEmpty);
       final [returned] = await releases(3, 8, 1);
-      expect(returned.season, 4);
-      expect(returned.premiere!.episodeNumber, 1);
-      expect(await releases(4, 1, .4), isEmpty);
+      expect(returned.newSeason, isTrue);
+      expect(returned.next.number, (season: 4, episode: 1));
+      // Sampling its first episode does not take it away.
+      expect(await releases(4, 1, .4), hasLength(1));
       final [next] = await releases(4, 7, 1);
-      expect(next.episode.episodeNumber, 8);
+      expect(next.next.number.episode, 8);
       expect(await releases(4, 8, 1), isEmpty);
     },
   );
@@ -189,13 +208,126 @@ void main() {
         following(premiere, episode: 2),
       ],
     );
-    await c.read(seriesUpdatesProvider.future);
-    final episodes = c.read(newEpisodesProvider).requireValue;
-    expect(episodes.map((u) => u.series.id), ['tt4', 'tt1']);
-    // Four tracked shows, but only two have a new episode for the viewer.
-    expect(c.read(sectionCountsProvider)[ListsSection.newEpisodes], 2);
-    final combined = c.read(newSeriesReleasesProvider).requireValue;
-    expect(combined.map((u) => u.series.id), ['tt4', 'tt1']);
-    expect(combined.where((u) => u.series.id == 'tt4'), hasLength(1));
+    await settle(c);
+    // One behind by two recent episodes hears of both.
+    final releases = c.read(newReleasesProvider).requireValue;
+    expect(releases.map((r) => (r.update.series.id, r.episodes.length)), [
+      ('tt4', 1),
+      ('tt1', 1),
+      ('tt2', 2),
+    ]);
+    expect(c.read(sectionCountsProvider)[ListsSection.newEpisodes], 3);
   });
+
+  test('a failing series is named while the others still show', () async {
+    final fine = fakeTitle(1, series: true),
+        broken = fakeTitle(2, series: true);
+    final imdb = _FailingImdb(
+      broken.id,
+      seasons: {
+        'tt1': [1],
+      },
+      episodes: {
+        'tt1/1': [_episode(1, 1, ago(9)), _episode(1, 2, ago(3))],
+      },
+    );
+    final c = container(imdb, [
+      following(fine, episode: 1),
+      following(broken, episode: 1),
+    ]);
+    await settle(c);
+    expect(
+      c.read(newReleasesProvider).requireValue.single.update.series.id,
+      fine.id,
+    );
+    expect(c.read(releaseCheckProvider).failed.keys, [broken.id]);
+    expect(c.read(sectionTallyProvider)[ListsSection.newEpisodes], '1+');
+  });
+
+  test('a slow series does not hold the others back', () async {
+    final fine = fakeTitle(1, series: true), slow = fakeTitle(2, series: true);
+    final imdb = FakeImdbRepository(
+      trending: [fine, slow],
+      seasons: {
+        'tt1': [1],
+      },
+      episodes: {
+        'tt1/1': [_episode(1, 1, ago(9)), _episode(1, 2, ago(3))],
+      },
+    );
+    final c = ProviderContainer(
+      overrides: [
+        imdbRepositoryProvider.overrideWithValue(imdb),
+        seriesUpdateProvider(slow.id)
+            .overrideWith((ref) => Completer<SeriesUpdate?>().future),
+        ...followedSeriesOverrides([
+          following(fine, episode: 1),
+          following(slow, episode: 1),
+        ]),
+        ...watchingOverrides([fine, slow]),
+      ],
+    );
+    addTearDown(c.dispose);
+    final sub = c.listen(newReleasesProvider, (_, _) {});
+    addTearDown(sub.close);
+    await c.read(seriesUpdateProvider(fine.id).future);
+    await c.pump();
+    expect(c.read(newReleasesProvider).requireValue, hasLength(1));
+    expect(c.read(releaseCheckProvider).checking, 1);
+  });
+
+  test('a completed series returns with a new season unless muted', () async {
+    final show = fakeTitle(1, series: true);
+    Future<List<NewRelease>> releases(bool notify) async {
+      final c = ProviderContainer(
+        overrides: [
+          imdbRepositoryProvider.overrideWithValue(
+            FakeImdbRepository(
+              trending: [show],
+              seasons: {
+                'tt1': [1, 2],
+              },
+              episodes: {
+                'tt1/1': [_episode(1, 1, ago(400))],
+                'tt1/2': [_episode(2, 1, ago(3))],
+              },
+            ),
+          ),
+          ...followedSeriesOverrides([
+            following(show, episode: 1).copyWith(notify: notify),
+          ]),
+          ...watchListsOverrides([
+            ListEntry(
+              title: show,
+              status: WatchStatus.completed,
+              updatedAt: today,
+            ),
+          ]),
+        ],
+      );
+      addTearDown(c.dispose);
+      await settle(c);
+      expect(c.read(trackedSeriesProvider), isEmpty, reason: 'no downloads');
+      return c.read(newReleasesProvider).requireValue;
+    }
+
+    expect((await releases(true)).single.newSeason, isTrue);
+    expect(await releases(false), isEmpty);
+  });
+}
+
+/// Answers for every series but [failing].
+class _FailingImdb extends FakeImdbRepository {
+  _FailingImdb(this.failing, {super.seasons, super.episodes});
+  final String failing;
+
+  @override
+  Future<ImdbTitleDetails> getTitleDetails(
+    String id, {
+    int previewLimit = 10,
+    bool refresh = false,
+    CancelToken? cancelToken,
+  }) => id == failing
+      ? Future.error(StateError('offline'))
+      : super.getTitleDetails(id, previewLimit: previewLimit);
 }

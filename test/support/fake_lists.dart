@@ -13,11 +13,17 @@ class MemoryWatchLists extends WatchListsRepository {
 
   List<ListEntry> saved = [];
 
+  /// Whether saving throws, as with a full disk.
+  bool failing = false;
+
   @override
   Future<List<ListEntry>?> load() async => saved;
 
   @override
-  Future<void> save(List<ListEntry> entries) async => saved = entries;
+  Future<void> save(List<ListEntry> entries) async {
+    if (failing) throw StateError('disk full');
+    saved = entries;
+  }
 }
 
 List<Override> watchListsOverrides([

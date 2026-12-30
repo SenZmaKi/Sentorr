@@ -15,6 +15,7 @@ import 'package:sentorr/following/auto_downloads.dart';
 import 'package:sentorr/following/due_episodes.dart';
 import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/library/budget.dart';
+import 'package:sentorr/lists/notifier.dart';
 import 'package:sentorr/library/models.dart';
 import 'package:sentorr/library/notifier.dart';
 import 'package:sentorr/library/planner.dart';
@@ -335,36 +336,48 @@ void main() {
     expect(planner.planned, ['tt912', 'tt913', 'tt921']);
   });
 
-  test('an episode is announced once on disk, though still shared', () async {
-    final notifications = _Notifications();
-    final changes = StreamController<List<DownloadItem>>();
-    addTearDown(changes.close);
-    DownloadItem at(DownloadStatus status, {DateTime? sharedFrom}) =>
-        DownloadItem(
-          id: 'gone-2',
-          job: TorrentDownloadJob(
-            title: 'Episode 2',
-            magnet: Uri.parse('magnet:?xt=urn:btih:2'),
-            destinationDirectory: root.path,
-          ),
-          status: status,
-          seedingStartedAt: sharedFrom,
+  for (final removed in [false, true]) {
+    test(
+      'an episode is announced once on disk, though still shared, '
+      '${removed ? 'but not once its series is off the lists' : ''}',
+      () async {
+        final notifications = _Notifications();
+        final changes = StreamController<List<DownloadItem>>();
+        addTearDown(changes.close);
+        DownloadItem at(DownloadStatus status, {DateTime? sharedFrom}) =>
+            DownloadItem(
+              id: 'gone-2',
+              job: TorrentDownloadJob(
+                title: 'Episode 2',
+                magnet: Uri.parse('magnet:?xt=urn:btih:2'),
+                destinationDirectory: root.path,
+              ),
+              status: status,
+              seedingStartedAt: sharedFrom,
+            );
+        final c = container(
+          library: [_entry(2).owned(LibraryOrigin.series)],
+          extra: [
+            notificationServiceProvider.overrideWithValue(notifications),
+            downloadsProvider.overrideWith((ref) => changes.stream),
+          ],
         );
-    final c = container(
-      library: [_entry(2).owned(LibraryOrigin.series)],
-      extra: [
-        notificationServiceProvider.overrideWithValue(notifications),
-        downloadsProvider.overrideWith((ref) => changes.stream),
-      ],
+        c.read(autoDownloadsProvider).start();
+        changes.add([at(DownloadStatus.downloading)]);
+        await Future<void>.delayed(Duration.zero);
+        expect(notifications.shown, isEmpty);
+        if (removed) {
+          await c.read(watchListsProvider.notifier).set(_series, null);
+        }
+        for (final status in [
+          DownloadStatus.seeding,
+          DownloadStatus.completed,
+        ]) {
+          changes.add([at(status, sharedFrom: DateTime(2026))]);
+          await Future<void>.delayed(Duration.zero);
+        }
+        expect(notifications.shown, hasLength(removed ? 0 : 1));
+      },
     );
-    c.read(autoDownloadsProvider).start();
-    changes.add([at(DownloadStatus.downloading)]);
-    await Future<void>.delayed(Duration.zero);
-    expect(notifications.shown, isEmpty);
-    for (final status in [DownloadStatus.seeding, DownloadStatus.completed]) {
-      changes.add([at(status, sharedFrom: DateTime(2026))]);
-      await Future<void>.delayed(Duration.zero);
-    }
-    expect(notifications.shown, hasLength(1));
-  });
+  }
 }

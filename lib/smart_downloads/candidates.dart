@@ -44,6 +44,8 @@ Stream<SmartPick> smartCandidates({
         await dueEpisodes(
           imdb,
           s,
+          // Not started: only episodes newer than when it was followed.
+          after: s.manual ? s.newAfter : null,
           limit: maxEpisodesPerSeries,
           now: now,
           skip: skip,

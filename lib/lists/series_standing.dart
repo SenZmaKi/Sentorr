@@ -2,7 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/services.dart';
-import '../following/latest_episode.dart';
+import '../following/due_episodes.dart';
 import '../following/models.dart';
 import '../following/notifier.dart';
 import '../imdb/models.dart';
@@ -44,7 +44,9 @@ final class AllWatched extends SeriesStanding {
 /// Whether IMDb lists [series] as over.
 bool hasEnded(ImdbTitle series) => series.endYear != null;
 
-/// [followed]'s standing; null before any of it was watched.
+/// [followed]'s standing; null before any of it was watched. The next
+/// episode is always one that is out, so a missing number or an episode
+/// still to air is never named.
 Future<SeriesStanding?> standingOf(
   ImdbRepository imdb,
   FollowedSeries followed, {
@@ -52,44 +54,40 @@ Future<SeriesStanding?> standingOf(
 }) async {
   if (followed.manual) return null;
   final reached = followed.reached;
+  Future<EpisodeNumber?> nextAfter(EpisodeNumber after) async {
+    final next = (await dueEpisodes(
+      imdb,
+      followed,
+      after: after,
+      limit: 1,
+      cancel: cancel,
+    )).firstOrNull;
+    return next == null ? null : (season: next.season!, episode: next.episode!);
+  }
+
   for (final season in followed.seasonWatches.keys.toList()..sort()) {
     final through = followed.seasonWatches[season]!.through;
     if (through == null || season > reached.season) continue;
-    final length = await _seasonLength(imdb, followed.id, season, cancel);
-    final last = season == reached.season ? reached.episode : length;
-    if (last != null && through < last) {
-      return UpNext((season: season, episode: through + 1));
+    final next = await nextAfter((season: season, episode: through));
+    if (next != null &&
+        next.season == season &&
+        compareEpisodes(next, reached) <= 0) {
+      return UpNext(next);
     }
   }
   if (!followed.seen(reached)) return OnEpisode(reached);
-  final latest = await latestEpisode(imdb, followed.id, cancel: cancel);
-  final last = latest?.number;
-  if (latest != null && last != null && compareEpisodes(reached, last) >= 0) {
-    return hasEnded(latest.series) ? const AllWatched() : const CaughtUp();
+  final next = await nextAfter(reached);
+  if (next == null) {
+    final details = await imdb.getTitleDetails(
+      followed.id,
+      previewLimit: 20,
+      cancelToken: cancel,
+    );
+    return hasEnded(details.title) ? const AllWatched() : const CaughtUp();
   }
-  final length = latest?.season == reached.season
-      ? latest!.seasonEpisodes
-      : await _seasonLength(imdb, followed.id, reached.season, cancel);
-  if (length != null && reached.episode >= length) {
-    return SeasonDone(reached.season);
-  }
-  return UpNext((season: reached.season, episode: reached.episode + 1));
-}
-
-Future<int?> _seasonLength(
-  ImdbRepository imdb,
-  String seriesId,
-  int season,
-  CancelToken? cancel,
-) async {
-  final page = await imdb.getEpisodes(
-    seriesId,
-    season,
-    limit: 50,
-    cancelToken: cancel,
-  );
-  final listed = page.total ?? page.items.length;
-  return listed > 0 ? listed : null;
+  return next.season > reached.season
+      ? SeasonDone(reached.season)
+      : UpNext(next);
 }
 
 /// [seriesId]'s standing, from cached IMDb answers where it can; null

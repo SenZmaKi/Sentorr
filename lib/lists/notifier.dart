@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
@@ -8,7 +10,9 @@ import '../following/notifier.dart';
 import '../imdb/models.dart';
 import '../player/models.dart';
 import '../shared/state_clock.dart';
+import '../watching/models.dart';
 import '../watching/notifier.dart';
+import '../watching/title_codec.dart';
 import 'models.dart';
 import 'repository.dart';
 import 'series_standing.dart';
@@ -60,6 +64,8 @@ class WatchListsNotifier extends Notifier<List<ListEntry>> {
   final _intents = <String, int>{};
 
   Future<void> set(ImdbTitle title, WatchStatus? status) async {
+    // Chosen by hand while it plays: progress no longer moves it.
+    _opened.remove(title.id);
     final intent = _intents.update(title.id, (n) => n + 1, ifAbsent: () => 1);
     if (status == WatchStatus.completed && title.canHaveEpisodes == true) {
       final EpisodeNumber? through;
@@ -96,14 +102,21 @@ class WatchListsNotifier extends Notifier<List<ListEntry>> {
     bool rewatched = false,
   }) {
     final held = _entries.where((e) => e.id == title.id).firstOrNull;
-    if (held?.status == status) return Future.value();
+    // Choosing the same list again retries a save that failed.
+    if (held?.status == status) {
+      return _dirty ? _commit(_entries) : Future.value();
+    }
     _log.info('${title.title} (${title.id}) now ${status?.name ?? 'unlisted'}');
     final entry = ListEntry(
       title: title,
       status: status,
       updatedAt: DateTime.now(),
       revision: _clock.next(),
-      rewatches: (held?.rewatches ?? 0) + (rewatched ? 1 : 0),
+      rewatches: held?.countedRewatches ?? 0,
+      rewatchedAt: {
+        ...?held?.rewatchedAt,
+        if (rewatched) DateTime.now().toUtc(),
+      },
     );
     return _commit([entry, ..._entries.where((e) => e.id != title.id)]);
   }
@@ -111,7 +124,7 @@ class WatchListsNotifier extends Notifier<List<ListEntry>> {
   /// Lists each title moves to once its playback counts as watching,
   /// decided as it opens: replaying something completed is a rewatch,
   /// unless it is an episode newer than any seen.
-  final _opened = <String, WatchStatus>{};
+  final _opened = <String, ({WatchStatus status, DateTime at})>{};
 
   /// Episodes whose series was checked for being finished, so progress
   /// saves do not ask IMDb again.
@@ -121,11 +134,14 @@ class WatchListsNotifier extends Notifier<List<ListEntry>> {
   void started(PlaybackItem item) {
     final target = item.series ?? item.title;
     final status = statusOf(target.id);
-    _opened[target.id] = switch (status) {
-      WatchStatus.watching || WatchStatus.rewatching => status!,
-      WatchStatus.completed when !_newEpisode(item) => WatchStatus.rewatching,
-      _ => WatchStatus.watching,
-    };
+    _opened[target.id] = (
+      at: DateTime.now(),
+      status: switch (status) {
+        WatchStatus.watching || WatchStatus.rewatching => status!,
+        WatchStatus.completed when !_newEpisode(item) => WatchStatus.rewatching,
+        _ => WatchStatus.watching,
+      },
+    );
   }
 
   bool _newEpisode(PlaybackItem item) {
@@ -148,13 +164,17 @@ class WatchListsNotifier extends Notifier<List<ListEntry>> {
     if (duration <= Duration.zero) return;
     final target = item.series ?? item.title;
     if (position >= WatchHistoryNotifier.minimumWatched) {
-      if (_opened.remove(target.id) case final status?) {
-        await _set(target, status);
+      if (_opened.remove(target.id) case final opened?) {
+        await _set(target, opened.status);
       }
     }
     final fraction = position.inMilliseconds / duration.inMilliseconds;
     final status = statusOf(target.id);
-    if (fraction < FollowedSeries.caughtUpFraction ||
+    // A movie completes once Continue watching lets go of it.
+    final seen = item.isEpisode
+        ? FollowedSeries.caughtUpFraction
+        : WatchEntry.finishedFraction;
+    if (fraction < seen ||
         (status != WatchStatus.watching && status != WatchStatus.rewatching) ||
         !await _finishes(item)) {
       return;
@@ -201,6 +221,33 @@ class WatchListsNotifier extends Notifier<List<ListEntry>> {
     }
   }
 
+  /// Completes [entry]'s title unless its list changed since [entry].
+  Future<void> completeIfUnchanged(ListEntry entry) => _entries.contains(entry)
+      ? _set(entry.title, WatchStatus.completed)
+      : Future.value();
+
+  /// Replaces the saved facts of listed titles with [fresh] ones, by id.
+  /// It is not a change to the lists: their order and revisions stay.
+  Future<void> refreshTitles(Map<String, ImdbTitle> fresh) {
+    var changed = 0;
+    final entries = [
+      for (final e in _entries)
+        if (fresh[e.id] case final title?
+            when !e.removed &&
+                jsonEncode(titleToJson(title)) !=
+                    jsonEncode(titleToJson(e.title)))
+          () {
+            changed++;
+            return e.copyWith(title: title);
+          }()
+        else
+          e,
+    ];
+    if (changed == 0) return Future.value();
+    _log.info('Refreshed the details of $changed listed titles');
+    return _commit(entries);
+  }
+
   /// Everything another device or a backup needs to match this one.
   ListsSnapshot get snapshot => ListsSnapshot(_entries);
 
@@ -213,6 +260,15 @@ class WatchListsNotifier extends Notifier<List<ListEntry>> {
       return _dirty ? _commit(_entries) : Future.value();
     }
     _log.info('Merged ${incoming.entries.length} list entries');
+    // Moved on another device while it plays here.
+    _opened.removeWhere(
+      (id, opened) => merged.entries.any(
+        (e) =>
+            e.id == id &&
+            e.updatedAt.isAfter(opened.at) &&
+            e.status != statusOf(id),
+      ),
+    );
     return _commit(merged.entries);
   }
 

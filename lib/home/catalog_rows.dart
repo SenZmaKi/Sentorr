@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/services.dart';
 import '../imdb/models.dart';
 import '../imdb/repository.dart';
+import '../search/models.dart';
 
 const _series = ['tvSeries', 'tvMiniSeries'];
 
@@ -24,11 +25,32 @@ enum CatalogRow {
   final String title;
   final String? subtitle;
 
-  Future<List<ImdbTitle>> fetch(ImdbRepository imdb, CancelToken cancel) async {
+  /// The search that carries on past the row's last title; null when Search
+  /// cannot ask the same thing.
+  SearchQuery? get search => switch (this) {
+    popularSeries => const SearchQuery(
+      kinds: {TitleKind.series, TitleKind.limitedSeries},
+    ),
+    popularMovies => const SearchQuery(kinds: {TitleKind.movie}),
+    action ||
+    comedy ||
+    sciFi ||
+    animation ||
+    horror => SearchQuery(genres: {title == 'Sci-fi' ? 'Sci-Fi' : title}),
+    trending || newReleases || topRated => null,
+  };
+
+  /// [refresh] skips cached responses.
+  Future<List<ImdbTitle>> fetch(
+    ImdbRepository imdb,
+    CancelToken cancel, {
+    bool refresh = false,
+  }) async {
     Future<List<ImdbTitle>> search(ImdbSearchFilters filters) async =>
         (await imdb.searchTitles(
           filters,
           limit: 24,
+          refresh: refresh,
           cancelToken: cancel,
         )).items;
     // Genre rows skip obscure or unreleased entries with few votes.
@@ -36,7 +58,11 @@ enum CatalogRow {
         ImdbSearchFilters(genres: [id], voteCount: ImdbRange(min: 5000));
     final now = DateTime.now();
     return switch (this) {
-      trending => imdb.trendingTitles(limit: 30, cancelToken: cancel),
+      trending => imdb.trendingTitles(
+        limit: 30,
+        refresh: refresh,
+        cancelToken: cancel,
+      ),
       newReleases => search(
         ImdbSearchFilters(
           typeIds: const ['movie'],
@@ -69,13 +95,20 @@ enum CatalogRow {
   }
 }
 
+/// Rows whose next load skips the cache, as the viewer asked for new ones.
+final catalogRenewalProvider = Provider((ref) => <CatalogRow>{});
+
 final catalogRowProvider = FutureProvider.family<List<ImdbTitle>, CatalogRow>((
   ref,
   row,
 ) {
   final cancel = CancelToken();
   ref.onDispose(cancel.cancel);
-  return row.fetch(ref.watch(imdbRepositoryProvider), cancel);
+  return row.fetch(
+    ref.watch(imdbRepositoryProvider),
+    cancel,
+    refresh: ref.read(catalogRenewalProvider).remove(row),
+  );
 });
 
 /// The spotlight rotates through the top of the trending chart.

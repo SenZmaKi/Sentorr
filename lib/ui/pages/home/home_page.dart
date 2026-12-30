@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,7 +8,8 @@ import '../../../home/catalog_rows.dart';
 import '../../../home/downloaded.dart';
 import '../../../home/more_like.dart';
 import '../../../home/series_updates.dart';
-import '../../../home/watch_activity.dart';
+import '../../../shared/app_lifecycle.dart';
+import '../../../titles/pick_up.dart';
 import '../../../shared/net/online.dart';
 import '../../../lists/models.dart';
 import '../../components/motion.dart';
@@ -20,6 +23,7 @@ import 'home_section.dart';
 import 'continue_shelf.dart';
 import 'continuity_card.dart';
 import 'home_shelves.dart';
+import 'new_episodes_shelf.dart';
 import 'offline_spotlight.dart';
 import 'spotlight_ambient.dart';
 
@@ -38,8 +42,29 @@ class _HomePageState extends ConsumerState<HomePage> {
   final _scroll = ScrollController();
   int? _previewSection;
 
+  /// Rows older than this load again when the app is returned to, or while
+  /// it stays open; they stay on screen meanwhile.
+  static const _stale = Duration(hours: 3);
+  DateTime _loaded = DateTime.now();
+  late final Timer _freshness;
+
+  @override
+  void initState() {
+    super.initState();
+    _freshness = Timer.periodic(
+      const Duration(minutes: 15),
+      (_) => _reloadStale(),
+    );
+  }
+
+  void _reloadStale() {
+    if (DateTime.now().difference(_loaded) < _stale) return;
+    if (ref.read(onlineProvider)) _reload();
+  }
+
   @override
   void dispose() {
+    _freshness.cancel();
     _scroll.dispose();
     super.dispose();
   }
@@ -62,6 +87,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     ContinuityCard(),
     ContinueWatchingShelf(),
     DownloadedShelf(),
+    NearbyShelf(),
   ];
 
   static const _catalog = <Widget>[
@@ -81,25 +107,36 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (!ref.read(onlineProvider)) {
       return ref.read(onlineProvider.notifier).check();
     }
+    ref.read(catalogRenewalProvider).addAll(CatalogRow.values);
+    ref.invalidate(moreLikeSeedProvider);
     _reload();
-    await ref.read(featuredTitlesProvider.future);
+    // Each row shows its own failure; the spinner only waits.
+    await Future.wait([
+      for (final row in CatalogRow.values)
+        ref.read(catalogRowProvider(row).future).then((_) {}, onError: (_) {}),
+      ref.read(moreLikeProvider.future).then((_) {}, onError: (_) {}),
+    ]);
   }
 
   void _reload() {
+    _loaded = DateTime.now();
     for (final row in CatalogRow.values) {
       ref.invalidate(catalogRowProvider(row));
     }
     ref
-      ..invalidate(continueWatchingProvider)
+      ..invalidate(pickUpProvider)
       ..invalidate(nextInCollectionsProvider)
       ..invalidate(moreLikeProvider)
-      ..invalidate(seriesUpdatesProvider);
+      ..invalidate(seriesUpdateProvider);
   }
 
   @override
   Widget build(BuildContext context) {
     ref.listen(onlineProvider, (wasOnline, online) {
       if (wasOnline == false && online) _reload();
+    });
+    ref.listen(AppLifecycleNotifier.provider, (_, state) {
+      if (state == AppLifecycleState.resumed) _reloadStale();
     });
     final online = ref.watch(onlineProvider);
     return LayoutBuilder(
@@ -140,6 +177,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     final sections = ref.watch(onlineProvider) ? _sections : _offlineSections;
     return CustomScrollView(
       controller: _scroll,
+      // Pulling to refresh works however short the page is.
+      physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
         SliverPadding(padding: EdgeInsets.only(top: gutter)),
         // Separate slivers measure every preceding section exactly, even when

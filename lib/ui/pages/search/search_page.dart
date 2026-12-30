@@ -79,9 +79,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         );
       }
     });
-    // Set elsewhere, e.g. a genre opened from a title.
+    // A search started elsewhere, e.g. a Home row's See all.
     ref.listen(searchProvider.select((s) => s.query.term), (_, term) {
-      if (term != _term.text) _term.text = term;
+      if (_term.text != term) _term.text = term;
     });
     // A page that does not fill the viewport never scrolls to ask for more.
     ref.listen(searchProvider.select((s) => s.results), (_, _) {

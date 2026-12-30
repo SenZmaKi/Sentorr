@@ -5,10 +5,13 @@ import '../collections/providers.dart';
 import '../collections/watched.dart';
 import '../downloads/manager.dart';
 import '../downloads/models.dart';
+import '../following/models.dart';
+import '../following/notifier.dart';
 import '../imdb/models.dart';
 import '../library/models.dart';
 import '../library/notifier.dart';
 import '../sync/elsewhere.dart';
+import '../titles/pick_up.dart';
 import '../watching/models.dart';
 import '../watching/notifier.dart';
 
@@ -33,8 +36,14 @@ final playableOfflineProvider = Provider.family<bool, String>(
 );
 
 /// A downloaded movie or series, and the file Play starts for it. Films of
-/// one collection count together, shown as the one to watch next.
-typedef OfflinePick = ({ImdbTitle show, LibraryEntry next, int count});
+/// one collection count together, shown as the one to watch next. [replay]
+/// when everything downloaded of it was seen.
+typedef OfflinePick = ({
+  ImdbTitle show,
+  LibraryEntry next,
+  int count,
+  bool replay,
+});
 
 /// The offline spotlight: up to five downloaded movies and series, most
 /// recently downloaded first.
@@ -48,18 +57,25 @@ final offlineSpotlightProvider = Provider<List<OfflinePick>>((ref) {
     };
     byShow.putIfAbsent(show, () => []).add(e);
   }
-  final history = {for (final w in ref.watch(watchHistoryProvider)) w.key: w};
+  // Where Continue watching picks each series up.
+  final partway = {for (final w in ref.watch(inProgressProvider)) w.key: w};
+  final followed = {for (final s in ref.watch(followedSeriesProvider)) s.id: s};
   return [
     for (final MapEntry(key: id, value: entries) in byShow.entries.take(5))
       if (entries.first.item.series case final series?)
-        (show: series, next: _next(entries, history[id]), count: entries.length)
+        _nextEpisode(series, entries, partway[id], followed[id])
       else if (_nextFilm(
             entries,
             places,
             (id) => ref.watch(movieSeenProvider(id)),
           )
           case final next)
-        (show: next.item.title, next: next, count: entries.length),
+        (
+          show: next.item.title,
+          next: next,
+          count: entries.length,
+          replay: false,
+        ),
   ];
 });
 
@@ -75,19 +91,43 @@ LibraryEntry _nextFilm(
   return sorted.firstWhere((e) => !seen(e.id), orElse: () => sorted.first);
 }
 
-/// The episode being watched if it is here, else the first downloaded one
-/// after it, else the first downloaded.
-LibraryEntry _next(List<LibraryEntry> entries, WatchEntry? watched) {
-  if (entries.length == 1 || watched == null) {
-    return entries.reduce((a, b) => _order(a) <= _order(b) ? a : b);
-  }
-  final sorted = [...entries]..sort((a, b) => _order(a) - _order(b));
-  final at = (watched.season ?? 0) * 10000 + (watched.episode ?? 0);
-  return sorted.firstWhere(
-    (e) => watched.finished ? _order(e) > at : _order(e) >= at,
-    orElse: () => sorted.first,
+/// The episode left partway if it is here, else the first downloaded one
+/// after the furthest seen, else the first downloaded, as a replay.
+OfflinePick _nextEpisode(
+  ImdbTitle series,
+  List<LibraryEntry> entries,
+  WatchEntry? partway,
+  FollowedSeries? followed,
+) {
+  final sorted = [...entries]
+    ..sort((a, b) => compareEpisodes(_number(a), _number(b)));
+  final resume = localPickUp(partway, followed)?.item;
+  final at = resume == null ? null : FollowedSeries.numberOf(resume);
+  final next = sorted
+      .where(
+        (e) => at != null
+            ? compareEpisodes(_number(e), at) >= 0
+            : followed == null || !followed.seen(_number(e)),
+      )
+      .firstOrNull;
+  return (
+    show: series,
+    next: next ?? sorted.first,
+    count: entries.length,
+    replay: next == null,
   );
 }
 
-int _order(LibraryEntry e) =>
-    (e.item.season ?? 0) * 10000 + (e.item.episode ?? 0);
+EpisodeNumber _number(LibraryEntry e) =>
+    (season: e.item.season ?? 0, episode: e.item.episode ?? 0);
+
+/// Finished movies and episodes on paired devices in reach that are not
+/// downloaded here: what else plays without the internet.
+final nearbyDownloadsProvider = Provider<List<Elsewhere>>((ref) {
+  final seen = {for (final e in ref.watch(finishedDownloadsProvider)) e.id};
+  return [
+    for (final device in ref.watch(elsewhereProvider))
+      for (final e in device.items)
+        if (e.finished && seen.add(e.item.id)) e,
+  ];
+});

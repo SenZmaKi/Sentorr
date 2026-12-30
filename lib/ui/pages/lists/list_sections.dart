@@ -44,7 +44,8 @@ class ListsSectionNotifier extends Notifier<ListsSection> {
   void pick(ListsSection section) => state = section;
 }
 
-/// How many titles each section holds; New episodes counts available updates.
+/// How many titles each section holds; New episodes counts the series listed
+/// there with something new.
 final sectionCountsProvider = Provider<Map<ListsSection, int>>((ref) {
   final counts = {for (final s in ListsSection.values) s: 0};
   for (final e in ref.watch(watchListsProvider)) {
@@ -52,8 +53,27 @@ final sectionCountsProvider = Provider<Map<ListsSection, int>>((ref) {
     counts[section] = counts[section]! + 1;
   }
   counts[ListsSection.newEpisodes] =
-      ref.watch(newEpisodesProvider).value?.length ?? 0;
+      ref.watch(newReleasesProvider).value?.length ?? 0;
   return counts;
+});
+
+/// What stands beside each section's name; null for nothing. New episodes
+/// tells a check still running ("…") and one that could not finish ("?", or
+/// "3+") from there being nothing new.
+final sectionTallyProvider = Provider<Map<ListsSection, String?>>((ref) {
+  final counts = ref.watch(sectionCountsProvider);
+  final (checking, failed) = ref.watch(
+    releaseCheckProvider.select((c) => (c.checking > 0, c.failed.isNotEmpty)),
+  );
+  return {
+    for (final s in ListsSection.values)
+      s: switch (counts[s]!) {
+        0 when s != ListsSection.newEpisodes => null,
+        0 => failed ? '?' : (checking ? '…' : null),
+        final n when s == ListsSection.newEpisodes && failed => '$n+',
+        final n => '$n',
+      },
+  };
 });
 
 /// The sections as tabs, for windows too narrow for the rail. They outgrow
@@ -63,7 +83,7 @@ class ListTabs extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final counts = ref.watch(sectionCountsProvider);
+    final tallies = ref.watch(sectionTallyProvider);
     return Align(
       alignment: Alignment.centerLeft,
       child: SingleChildScrollView(
@@ -72,7 +92,7 @@ class ListTabs extends ConsumerWidget {
           value: ref.watch(listsSectionProvider),
           segments: {
             for (final s in ListsSection.values)
-              s: counts[s] == 0 ? s.label : '${s.label}  ${counts[s]}',
+              s: [s.label, ?tallies[s]].join('  '),
           },
           onChanged: ref.read(listsSectionProvider.notifier).pick,
         ),

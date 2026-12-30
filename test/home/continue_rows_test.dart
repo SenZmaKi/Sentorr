@@ -3,6 +3,10 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/home/continue_rows.dart';
+import 'package:sentorr/home/watch_activity.dart';
+import 'package:sentorr/following/models.dart';
+import 'package:sentorr/following/season_watch.dart';
+import 'package:sentorr/watching/next_episode.dart';
 import 'package:sentorr/lists/models.dart';
 import 'package:sentorr/lists/notifier.dart';
 import 'package:sentorr/player/models.dart';
@@ -136,5 +140,33 @@ void main() {
     await c.read(pickUpProvider(series.id).future);
     await c.pump();
     expect(c.read(continueRowsProvider).single.title.id, series.id);
+  });
+
+  test('a season marked unwatched comes before the saved next episode', () {
+    final show = fakeTitle(2, series: true);
+    final repository = MemoryWatchHistory();
+    repository.nextEpisodes[nextEpisodeKey(show.id, 2, 3)] = WatchEntry.of(
+      PlaybackItem(title: fakeTitle(24), series: show, season: 2, episode: 4),
+      position: Duration.zero,
+      duration: const Duration(hours: 1),
+    );
+    List<String> shown(FollowedSeries s) {
+      final c = ProviderContainer(
+        overrides: [
+          ...watchListsOverrides(),
+          ...watchHistoryOverrides(const [], repository),
+          ...followedSeriesOverrides([s]),
+        ],
+      );
+      addTearDown(c.dispose);
+      return [for (final e in c.read(continueWatchingProvider).value!) e.id];
+    }
+
+    final at = following(show, season: 2, episode: 3);
+    expect(shown(at), ['tt24']);
+    expect(
+      shown(at.copyWith(seasonWatches: {1: SeasonWatch(5, 1, DateTime(2026))})),
+      isEmpty,
+    );
   });
 }

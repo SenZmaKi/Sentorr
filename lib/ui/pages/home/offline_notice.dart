@@ -14,7 +14,8 @@ class OfflineNotice extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final empty = ref.watch(finishedDownloadsProvider).isEmpty;
+    final nearby = ref.watch(nearbyDownloadsProvider).isNotEmpty;
+    final empty = !nearby && ref.watch(finishedDownloadsProvider).isEmpty;
     final status = Text.rich(
       TextSpan(
         children: [
@@ -25,8 +26,9 @@ class OfflineNotice extends ConsumerWidget {
           TextSpan(
             text: empty
                 ? '  ·  Reconnecting on its own'
-                : '  ·  Showing what plays on this device. Everything else '
-                      'returns when you reconnect.',
+                : '  ·  Showing what plays on this device'
+                      '${nearby ? ' and paired ones nearby' : ''}. '
+                      'Everything else returns when you reconnect.',
           ),
         ],
       ),

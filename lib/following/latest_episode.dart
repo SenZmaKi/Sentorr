@@ -8,6 +8,14 @@ import 'season_episodes.dart';
 
 export '../titles/airing.dart' show airDate;
 
+/// An aired episode and the calendar day it is listed for.
+class ReleasedEpisode {
+  const ReleasedEpisode(this.number, this.episode, this.aired);
+  final EpisodeNumber number;
+  final ImdbEpisode episode;
+  final DateTime aired;
+}
+
 /// The latest aired episode of a followed series and when its season began.
 class SeriesUpdate {
   const SeriesUpdate({
@@ -20,6 +28,7 @@ class SeriesUpdate {
     this.previous,
     this.premiere,
     this.previousSeasonFinale,
+    this.released = const [],
   });
 
   final ImdbTitle series;
@@ -32,6 +41,9 @@ class SeriesUpdate {
   final DateTime? premiered;
   final ImdbEpisode? premiere;
   final EpisodeNumber? previousSeasonFinale;
+
+  /// Every aired episode of [season] and the season before it, oldest first.
+  final List<ReleasedEpisode> released;
 
   /// Episodes listed for [season], aired or announced.
   final int seasonEpisodes;
@@ -66,54 +78,43 @@ Future<SeriesUpdate?> latestEpisode(
   final seasons = details.seasons.where((s) => s > 0).toList()..sort();
   for (final season in seasons.reversed) {
     final page = await episodes(season);
-    final aired = [
-      for (final e in page.items)
-        if ((airDate(e.releaseDate), e.releaseDate?.dateTime)
-            case (final aired?, final date?) when !aired.isAfter(today))
-          (e, date),
-    ];
+    final aired = _aired(page, season, today);
     if (aired.isEmpty) continue;
-    final (episode, date) = aired.reduce(
-      (a, b) => (b.$1.episodeNumber ?? 0) > (a.$1.episodeNumber ?? 0) ? b : a,
-    );
+    final latest = aired.last;
     final premiere = page.items.where((e) => e.episodeNumber == 1).firstOrNull;
+    final before = seasons.where((s) => s < season).lastOrNull;
+    // Without the season's first episode listed, nobody can be told to be
+    // ready for it, so the season before does not matter.
+    final earlier = before == null || premiere == null
+        ? const <ReleasedEpisode>[]
+        : _aired(await episodes(before), before, today);
+    final finale = earlier.lastOrNull?.number;
     return SeriesUpdate(
       series: details.title,
       season: season,
-      episode: episode,
-      aired: date,
+      episode: latest.episode,
+      aired: latest.aired,
       seasonEpisodes: page.total ?? page.items.length,
       premiered: premiere?.releaseDate?.dateTime,
       premiere: premiere,
-      previousSeasonFinale: premiere == null
-          ? null
-          : await _previous(season, premiere, seasons, episodes),
-      previous: await _previous(season, episode, seasons, episodes),
+      previousSeasonFinale: finale,
+      previous: latest.number.episode > 1
+          ? (season: season, episode: latest.number.episode - 1)
+          : finale,
+      released: [...earlier, ...aired],
     );
   }
   return null;
 }
 
-/// A season premiere follows the last episode of the season before.
-Future<EpisodeNumber?> _previous(
+/// The numbered episodes of [page] that are out, in order.
+List<ReleasedEpisode> _aired(
+  ImdbPage<ImdbEpisode> page,
   int season,
-  ImdbEpisode episode,
-  List<int> seasons,
-  Future<ImdbPage<ImdbEpisode>> Function(int season) episodes,
-) async {
-  final n = episode.episodeNumber;
-  if (n == null) return null;
-  if (n > 1) return (season: season, episode: n - 1);
-  final before = seasons.where((s) => s < season).lastOrNull;
-  if (before == null) return null;
-  final page = await episodes(before);
-  final today = DateTime.now();
-  final last = page.items
-      .where((e) => airDate(e.releaseDate)?.isAfter(today) == false)
-      .map((e) => e.episodeNumber ?? 0)
-      .fold(0, _max);
-  final count = last;
-  return count > 0 ? (season: before, episode: count) : null;
-}
-
-int _max(int a, int b) => a > b ? a : b;
+  DateTime today,
+) => [
+  for (final e in page.items)
+    if ((e.episodeNumber, airDate(e.releaseDate), e.releaseDate?.dateTime)
+        case (final n?, final aired?, final date?) when !aired.isAfter(today))
+      ReleasedEpisode((season: season, episode: n), e, date),
+]..sort((a, b) => a.number.episode - b.number.episode);

@@ -20,6 +20,7 @@ class FakeImdbRepository implements ImdbRepository {
     this.seasons = const {},
     this.episodes = const {},
     this.recommendations = const {},
+    this.suggestions = const {},
   }) : trending =
            trending ??
            [for (var i = 1; i <= 12; i++) fakeTitle(i, series: i.isEven)];
@@ -34,6 +35,15 @@ class FakeImdbRepository implements ImdbRepository {
 
   /// Titles like each title ID.
   final Map<String, List<ImdbTitle>> recommendations;
+
+  /// What the search box offers for each term.
+  final Map<String, ImdbSuggestions> suggestions;
+
+  @override
+  Future<ImdbSuggestions> suggest(
+    String term, {
+    CancelToken? cancelToken,
+  }) async => suggestions[term] ?? ImdbSuggestions();
 
   @override
   Future<ImdbPage<ImdbTitle>> getRecommendations(

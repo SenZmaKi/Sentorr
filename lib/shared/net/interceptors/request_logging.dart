@@ -1,6 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:logging/logging.dart';
 
+/// Request extra for a path that holds what the viewer typed: only the host
+/// is logged.
+const privatePathKey = 'sentorr.privatePath';
+
 /// Logs timing/status only. No query strings, bodies, cookies or credentials.
 /// Successes are fine-level traces; failures are warnings so a release log
 /// shows which host failed and how. Cache hits never reach the network, so
@@ -15,10 +19,13 @@ class RequestLoggingInterceptor extends Interceptor {
     handler.next(options);
   }
 
+  bool _private(RequestOptions r) => r.extra[privatePathKey] == true;
+
   String _describe(RequestOptions request, Object outcome) {
     final clock = request.extra[_clockKey] as Stopwatch?;
     clock?.stop();
-    return '${request.method} ${request.uri.host}${request.uri.path} '
+    final path = _private(request) ? '/…' : request.uri.path;
+    return '${request.method} ${request.uri.host}$path '
         '$outcome ${clock?.elapsedMilliseconds ?? 0}ms';
   }
 
@@ -38,7 +45,9 @@ class RequestLoggingInterceptor extends Interceptor {
       logger.fine(line);
     } else {
       // The transport cause (DNS, TLS, reset) when no response arrived.
-      final cause = err.response == null ? err.error : null;
+      // Its text can name the address, so a private one gives its type.
+      final error = err.response == null ? err.error : null;
+      final cause = _private(err.requestOptions) ? error?.runtimeType : error;
       logger.warning(cause == null ? line : '$line: $cause');
     }
     handler.next(err);

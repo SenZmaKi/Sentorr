@@ -11,9 +11,9 @@ Future<void> main(List<String> args) async {
     final operation = args.isEmpty ? 'trending' : args.first;
     final titles = switch (operation) {
       'trending' => await repository.trendingTitles(),
-      'suggest' => await repository.suggestTitles(
+      'suggest' => (await repository.suggest(
         args.length > 1 ? args[1] : 'matrix',
-      ),
+      )).titles,
       _ => throw ArgumentError('Use trending or suggest [term].'),
     };
     if (titles.isEmpty) throw StateError('IMDb returned no titles.');

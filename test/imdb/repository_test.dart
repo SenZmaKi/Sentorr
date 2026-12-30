@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:sentorr/shared/net/interceptors/request_logging.dart';
 import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/imdb/queries.dart';
 import 'package:sentorr/imdb/repository.dart';
@@ -263,17 +264,21 @@ void main() {
     expect(calls, 0);
   });
 
-  test('suggestions exclude people and franchise records', () async {
+  test('suggestions tell titles from people and drop franchises', () async {
     payload = {
       'd': [
         {'id': 'tt0133093', 'l': 'The Matrix', 'y': 1999, 'qid': 'movie'},
-        {'id': 'nm0000206', 'l': 'Keanu Reeves'},
+        {'id': 'nm0000206', 'l': 'Keanu Reeves', 's': 'Actor, Speed (1994)'},
         {'id': 'in0000304', 'l': 'Matrix franchise'},
       ],
     };
-    expect(await repository.suggestTitles(' '), isEmpty);
-    final titles = await repository.suggestTitles(' Matrix & Friends ');
-    expect(titles.map((t) => t.id), ['tt0133093']);
+    expect((await repository.suggest(' ')).titles, isEmpty);
+    final found = await repository.suggest(' Matrix & Friends ');
+    expect(found.titles.map((t) => t.id), ['tt0133093']);
+    expect(found.people.single.person.name, 'Keanu Reeves');
+    expect(found.people.single.knownFor, 'Actor, Speed (1994)');
+    expect(found.leadingPeople, 0);
+    expect(request.extra[privatePathKey], isTrue);
     expect(request.path, endsWith('matrix%20%26%20friends.json'));
   });
 

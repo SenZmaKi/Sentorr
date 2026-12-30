@@ -174,8 +174,8 @@ void main() {
           {'id': 'in1', 'l': 'Franchise'},
         ],
       };
-      final results = await repository.suggestTitles('test');
-      expect(results.map((title) => title.id), ['tt1', 'tt3']);
+      final results = await repository.suggest('test');
+      expect(results.titles.map((title) => title.id), ['tt1', 'tt3']);
     },
   );
 

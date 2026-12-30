@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:logging/logging.dart';
 
 import '../shared/net/cache_tiers.dart';
+import '../shared/net/interceptors/request_logging.dart';
 import 'client.dart';
 import 'mappers.dart' as map;
 import 'models.dart';
@@ -283,44 +284,48 @@ class ImdbRepository {
     });
   }
 
-  Future<List<ImdbTitle>> suggestTitles(
+  /// The series an episode belongs to; null when [id] is not an episode.
+  Future<ImdbTitle?> getSeriesOf(String id, {CancelToken? cancelToken}) async {
+    _id(id);
+    final data = await _client.query(
+      'SentorrEpisodeSeries',
+      episodeSeriesQuery,
+      {'id': id},
+      cancelToken: cancelToken,
+    );
+    return _parse(() {
+      final series = map.object(_title(data, id)['series']);
+      final title = map.object(series?['series']);
+      return title == null ? null : map.title(title);
+    });
+  }
+
+  /// What IMDb's own search box offers for [term]. Unlike [searchTitles] it
+  /// forgives spelling and knows years, native titles and IMDb ids.
+  Future<ImdbSuggestions> suggest(
     String term, {
     CancelToken? cancelToken,
   }) async {
     final normalized = term.trim().toLowerCase();
-    if (normalized.isEmpty) return [];
+    if (normalized.isEmpty) return ImdbSuggestions();
     final response = await _client.dio.get<Object?>(
       'https://v3.sg.media-imdb.com/suggestion/x/${Uri.encodeComponent(normalized)}.json',
       cancelToken: cancelToken,
       options: Options(
-        extra: cachedRequest(
-          CacheTier.liveSearch,
-          isValid: (data) => ImdbClient.decodeJson(data)['d'] is List,
-        ),
+        extra: {
+          // The path is what the viewer typed.
+          privatePathKey: true,
+          ...cachedRequest(
+            CacheTier.liveSearch,
+            isValid: (data) => ImdbClient.decodeJson(data)['d'] is List,
+          ),
+        },
       ),
     );
     if (response.statusCode != 200) {
       throw ImdbException('HTTP ${response.statusCode}');
     }
     final json = ImdbClient.decodeJson(response.data);
-    return _parse(
-      () => map
-          .array(json['d'])
-          .cast<map.Json>()
-          .where((j) => RegExp(r'^tt\d+$').hasMatch(j['id'] as String))
-          .where((j) => imdbWatchableTypeIds.contains(j['qid']))
-          .map(
-            (j) => ImdbTitle(
-              id: j['id'] as String,
-              title: j['l'] as String,
-              poster: map.object(j['i']) == null
-                  ? null
-                  : ImdbImage(url: map.object(j['i'])!['imageUrl'] as String),
-              releaseYear: j['y'] as int?,
-              typeId: j['qid'] as String?,
-            ),
-          )
-          .toList(),
-    );
+    return _parse(() => map.suggestions(json['d']));
   }
 }

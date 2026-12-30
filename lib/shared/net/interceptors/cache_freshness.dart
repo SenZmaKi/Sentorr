@@ -46,7 +46,7 @@ class CacheFreshnessInterceptor extends Interceptor {
         // The cache may then answer with an entry of unknown age; the next
         // response replaces it.
         Logger('sentorr.net.cache').info(
-          'Could not check cached ${options.uri.host}${options.uri.path} age',
+          'Could not check how old a cached ${options.uri.host} answer is',
           error,
         );
       }

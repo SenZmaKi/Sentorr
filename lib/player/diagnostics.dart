@@ -86,6 +86,7 @@ class PlaybackDiagnostics extends ChangeNotifier {
     'video-codec',
     'audio-codec-name',
     'hwdec-current',
+    'current-vo',
     'video-params/w',
     'video-params/h',
     'container-fps',

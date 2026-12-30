@@ -146,6 +146,38 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "sentorr/external_player",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "openStream" -> {
+                    val url = call.argument<String>("url")
+                    val title = call.argument<String>("title")
+                    if (url.isNullOrBlank()) {
+                        result.error("invalid_url", "Missing stream URL.", null)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val intent = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(Uri.parse(url), "video/*")
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            if (!title.isNullOrBlank()) {
+                                putExtra("title", title)
+                                putExtra(Intent.EXTRA_TITLE, title)
+                            }
+                        }
+                        val chooser = Intent.createChooser(intent, title ?: "Open video with")
+                            .apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                        startActivity(chooser)
+                        result.success(true)
+                    } catch (error: Exception) {
+                        result.error("launch_failed", error.message, null)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
     }
 
     private fun openApkInstaller(apk: File) {

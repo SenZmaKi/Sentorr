@@ -1,5 +1,8 @@
 import 'json.dart';
 import 'playback_preferences.dart';
+import 'video_decoder.dart';
+
+export 'video_decoder.dart';
 
 const _mb = 1024 * 1024;
 const _gb = 1024 * _mb;
@@ -23,6 +26,7 @@ class StreamingSettings {
     this.pieceTimeoutSeconds = 45,
     this.torrentDirectory,
     this.torrentBudgetBytes = defaultTorrentBudgetBytes,
+    this.videoDecoderMode = VideoDecoderMode.auto,
   });
 
   /// Pause when leaving the app and resume when returning.
@@ -71,6 +75,9 @@ class StreamingSettings {
   /// removes each one when playback ends.
   final int torrentBudgetBytes;
 
+  /// Hardware/software video decoder selection for libmpv.
+  final VideoDecoderMode videoDecoderMode;
+
   StreamingSettings copyWith({
     bool? pauseOnFocusLoss,
     PlaybackPreferences? playback,
@@ -89,6 +96,7 @@ class StreamingSettings {
     String? torrentDirectory,
     bool resetTorrentDirectory = false,
     int? torrentBudgetBytes,
+    VideoDecoderMode? videoDecoderMode,
   }) => StreamingSettings(
     pauseOnFocusLoss: pauseOnFocusLoss ?? this.pauseOnFocusLoss,
     playback: playback ?? this.playback,
@@ -112,6 +120,7 @@ class StreamingSettings {
         ? null
         : torrentDirectory ?? this.torrentDirectory,
     torrentBudgetBytes: torrentBudgetBytes ?? this.torrentBudgetBytes,
+    videoDecoderMode: videoDecoderMode ?? this.videoDecoderMode,
   );
 
   factory StreamingSettings.fromJson(Map<String, dynamic> json) {
@@ -171,6 +180,11 @@ class StreamingSettings {
         // Keeping no recent torrents, from before budgets, still keeps none.
         json['keepRecentTorrents'] == 0 ? 0 : d.torrentBudgetBytes,
       ),
+      videoDecoderMode: jsonEnum(
+        VideoDecoderMode.values,
+        json['videoDecoderMode'],
+        d.videoDecoderMode,
+      ),
     );
   }
 
@@ -191,5 +205,6 @@ class StreamingSettings {
     'pieceTimeoutSeconds': pieceTimeoutSeconds,
     'torrentDirectory': torrentDirectory,
     'torrentBudgetBytes': torrentBudgetBytes,
+    'videoDecoderMode': videoDecoderMode.name,
   };
 }

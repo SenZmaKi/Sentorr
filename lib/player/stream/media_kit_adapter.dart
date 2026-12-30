@@ -1,20 +1,23 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:torrent_stream/torrent_stream.dart';
 
 import '../../settings/streaming_settings.dart';
+import '../../ui/shared/android_tv.dart';
 
 final _log = Logger('sentorr.player.stream');
 
 /// Plays a [TorrentStream] endpoint in MediaKit with bounded native caching,
 /// and keeps engine reads in step with seeks.
 class MediaKitTorrentAdapter {
-  MediaKitTorrentAdapter(this.player, {this.settings});
+  MediaKitTorrentAdapter(this.player, {this.settings, this.isAndroidTv});
 
   final Player player;
   final StreamingSettings Function()? settings;
+  final Future<bool> Function()? isAndroidTv;
 
   /// Seconds mpv reads ahead of the position.
   static const forwardSeconds = 60;
@@ -70,6 +73,35 @@ class MediaKitTorrentAdapter {
     return next;
   }
 
+  /// Applies [mode] (or the current setting) to libmpv's `hwdec` property.
+  Future<void> updateVideoDecoder([VideoDecoderMode? mode]) {
+    final selected =
+        mode ??
+        (settings?.call() ?? const StreamingSettings()).videoDecoderMode;
+    final next = _commands.then((_) => _setVideoDecoder(selected, force: true));
+    _commands = next.catchError((Object _) {});
+    return next;
+  }
+
+  Future<bool> _resolveAndroidTv() async {
+    if (isAndroidTv case final check?) return check();
+    if (defaultTargetPlatform != TargetPlatform.android) return false;
+    return detectAndroidTv();
+  }
+
+  Future<void> _setVideoDecoder(
+    VideoDecoderMode mode, {
+    required bool force,
+  }) async {
+    final native = player.platform;
+    if (native is! NativePlayer) return;
+    final tv = await _resolveAndroidTv();
+    if (!force && mode == VideoDecoderMode.auto && !tv) return;
+    final value = mode.hwdecValue(isAndroidTv: tv);
+    _log.info('Setting mpv hwdec=$value (mode=${mode.name}, tv=$tv)');
+    await native.setProperty('hwdec', value);
+  }
+
   Future<void> _setBuffers(StreamingSettings s) async {
     final native = player.platform;
     if (native is! NativePlayer) return;
@@ -101,6 +133,7 @@ class MediaKitTorrentAdapter {
     }.entries) {
       await native.setProperty(key, value);
     }
+    await _setVideoDecoder(s.videoDecoderMode, force: false);
     await updateBuffers();
   }
 }

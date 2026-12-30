@@ -110,6 +110,17 @@ void followPlaybackSettings(Ref ref, PlaybackEngine engine) {
           }),
     ),
   );
+  ref.listen(
+    settingsProvider.select((s) => s.streaming.videoDecoderMode),
+    (_, mode) => unawaited(
+      engine.streaming.updateVideoDecoder(mode).catchError((
+        Object error,
+        StackTrace stack,
+      ) {
+        _log.warning('Could not update video decoder', error, stack);
+      }),
+    ),
+  );
   // The player's own changes already match, so they are not sent back.
   ref.listen(
     settingsProvider.select(

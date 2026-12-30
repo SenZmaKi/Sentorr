@@ -117,6 +117,20 @@ class TorrentPlayback {
     await _adapter.updateBuffers();
   }
 
+  /// Applies a video decoder mode change to the active libmpv player.
+  Future<void> updateVideoDecoder(VideoDecoderMode mode) =>
+      _adapter.updateVideoDecoder(mode);
+
+  /// Removes the download-ahead limit so an external player can keep reading
+  /// and seeking while the in-app player stays paused.
+  void prepareForExternalPlayer() {
+    if (_downloadAhead case final ahead?) {
+      ahead.setMinutes(0);
+    } else {
+      _session?.setDownloadAheadMinutes(0);
+    }
+  }
+
   final Player _player;
   final MediaKitTorrentAdapter _adapter;
   late final PlaybackSubtitles subtitles;
@@ -187,6 +201,16 @@ class TorrentPlayback {
         current?.stage == StreamStage.streaming &&
         current?.peer == null) {
       return current?.localFile;
+    }
+    return null;
+  }
+
+  /// URI of the currently playing stream or local file, for external players.
+  String? get externalStreamUri {
+    if (_served case final served?) return served.uri.toString();
+    if (_player.state.playlist.medias.isNotEmpty) {
+      final uri = _player.state.playlist.medias.first.uri;
+      if (uri.isNotEmpty) return uri;
     }
     return null;
   }

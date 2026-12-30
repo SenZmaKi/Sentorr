@@ -4,11 +4,14 @@ import '../settings/playback_preferences.dart';
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import 'package:torrent_stream/torrent_stream.dart';
+
+import '../ui/shared/android_tv.dart';
 
 import '../torrents/resolution_models.dart';
 import 'models.dart';
@@ -49,7 +52,10 @@ class PlaybackEngine {
     void Function(SharedStream)? share,
     StreamingSettings Function()? bufferSettings,
     this.savePreferences,
-  }) : player = Player(
+  }) : _videoConfiguration = _buildVideoConfiguration(
+         bufferSettings?.call().videoDecoderMode ?? VideoDecoderMode.auto,
+       ),
+       player = Player(
          configuration: const PlayerConfiguration(
            title: 'Sentorr',
            bufferSize: 128 * 1024 * 1024,
@@ -136,7 +142,33 @@ class PlaybackEngine {
   int get seekGeneration => _seekGeneration;
   late final Future<void> _restartReady;
   late final TorrentPlayback streaming;
-  late final VideoController video = VideoController(player);
+  final VideoControllerConfiguration _videoConfiguration;
+  late final VideoController video = VideoController(
+    player,
+    configuration: _videoConfiguration,
+  );
+
+  /// The `vo` value this engine's [VideoController] was created with on Android.
+  String? get configuredVo => _videoConfiguration.vo;
+
+  static VideoControllerConfiguration _buildVideoConfiguration(
+    VideoDecoderMode mode,
+  ) {
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      return const VideoControllerConfiguration();
+    }
+    final tv = isAndroidTvCached;
+    final vo = mode.androidVoValue(isAndroidTv: tv);
+    final hwdec = mode == VideoDecoderMode.auto && !tv
+        ? null
+        : mode.hwdecValue(isAndroidTv: tv);
+    _log.info(
+      'Android VideoController config: vo=${vo ?? 'default'}, '
+      'hwdec=${hwdec ?? 'default'} (mode=${mode.name}, tv=$tv)',
+    );
+    return VideoControllerConfiguration(vo: vo, hwdec: hwdec);
+  }
+
   String? _opened;
   Object? _openedRequest;
   String? _openedTorrent;

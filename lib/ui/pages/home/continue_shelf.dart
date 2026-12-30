@@ -4,12 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../home/continue_rows.dart';
 import '../../../home/downloaded.dart';
 import '../../../shared/net/online.dart';
-import '../../../following/notifier.dart';
 import '../../../titles/pick_up.dart';
 import '../../../imdb/models.dart';
 import '../../../lists/models.dart';
 import '../../../lists/notifier.dart';
-import '../../../watching/notifier.dart';
 import '../../components/buttons.dart';
 import '../../components/cards/card_parts.dart';
 import '../../components/confirm_dialog.dart';
@@ -26,6 +24,7 @@ import '../../shared/play_route.dart';
 import 'async_shelf.dart';
 import 'home_layout.dart';
 import 'continue_pending_card.dart';
+import 'continue_removal.dart';
 
 WidgetBuilder _preview(WidgetRef ref, ImdbTitle t) =>
     (_) => PickUpPreview(
@@ -50,7 +49,6 @@ class ContinueWatchingShelf extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final history = ref.read(watchHistoryProvider.notifier);
     final online = ref.watch(onlineProvider);
     final rows = [
       for (final row in ref.watch(continueRowsProvider))
@@ -60,22 +58,16 @@ class ContinueWatchingShelf extends ConsumerWidget {
                 ref.watch(playableOfflineProvider(row.entry!.id))))
           row,
     ];
-    if (rows.isEmpty &&
-        (!online || !ref.watch(followedSeriesProvider).any((s) => !s.manual))) {
-      return const SizedBox.shrink();
-    }
+    if (rows.isEmpty) return const SizedBox.shrink();
     return AsyncShelf<ContinueRow>(
       icon: Icons.history_rounded,
       title: 'Continue watching',
       count: (n) => '$n to continue',
       items: AsyncData(rows),
-      emptyMessage: 'No episodes waiting to continue.',
       spec: HomeLayout.of(context).resume,
       gutter: gutter,
       top: top,
-      action: editable && ref.watch(inProgressProvider).isNotEmpty
-          ? _ClearProgress(onClear: history.clear)
-          : null,
+      action: editable ? _ClearShelf(rows) : null,
       onRetry: () => ref.invalidate(continueRowsProvider),
       cardBuilder: (context, row, _) {
         final entry = row.entry;
@@ -134,19 +126,10 @@ class ContinueWatchingShelf extends ConsumerWidget {
           runtime: entry.duration,
           artwork: TitleBackdrop(title: show, waitForBackdrop: true),
           onTap: () => ref.resume(entry),
-          // A suggested next episode is not in the history to remove.
-          onRemove: editable && entry.position > Duration.zero
-              ? () async {
-                  final ok = await confirm(
-                    context,
-                    title: 'Remove ${show.title}?',
-                    message:
-                        'Its watch progress is forgotten and it plays from '
-                        'the start next time.',
-                    confirmLabel: 'Remove',
-                  );
-                  if (ok) await history.remove(entry.key);
-                }
+          onRemove: editable && row.collection == null
+              ? () => removeFromContinue(context, ref, [
+                  entry.key,
+                ], title: 'Remove ${show.title} from Continue watching?')
               : editable && row.collection != null
               ? () async {
                   final ok = await confirm(
@@ -171,29 +154,24 @@ class ContinueWatchingShelf extends ConsumerWidget {
   }
 }
 
-/// Clears all watch progress once confirmed; an icon on phones, where the
-/// row's header has no room for words.
-class _ClearProgress extends StatelessWidget {
-  const _ClearProgress({required this.onClear});
+/// Takes everything off the shelf once confirmed; an icon on phones, where
+/// the row's header has no room for words.
+class _ClearShelf extends ConsumerWidget {
+  const _ClearShelf(this.rows);
 
-  final Future<void> Function() onClear;
-
-  Future<void> _clear(BuildContext context) async {
-    final ok = await confirm(
-      context,
-      title: 'Clear watch progress?',
-      message: 'Everything you started plays from the start next time.',
-      confirmLabel: 'Clear',
-    );
-    if (ok) await onClear();
-  }
+  final List<ContinueRow> rows;
 
   @override
-  Widget build(BuildContext context) => context.screen.compact
-      ? SIconButton(
-          icon: Icons.clear_all_rounded,
-          tooltip: 'Clear all',
-          onPressed: () => _clear(context),
-        )
-      : SButton.ghost(label: 'Clear all', onPressed: () => _clear(context));
+  Widget build(BuildContext context, WidgetRef ref) {
+    void clear() => removeFromContinue(context, ref, [
+      for (final row in rows) row.title.id,
+    ], title: 'Clear Continue watching?');
+    return context.screen.compact
+        ? SIconButton(
+            icon: Icons.clear_all_rounded,
+            tooltip: 'Clear all',
+            onPressed: clear,
+          )
+        : SButton.ghost(label: 'Clear all', onPressed: clear);
+  }
 }

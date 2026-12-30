@@ -22,6 +22,7 @@ class PosterCard extends StatelessWidget {
     this.onTap,
     this.onPlay,
     this.preview,
+    this.titleLines = 1,
   });
 
   final String title;
@@ -42,8 +43,11 @@ class PosterCard extends StatelessWidget {
   /// Floating detail card shown while the pointer rests on the tile.
   final WidgetBuilder? preview;
 
-  static double textHeight(CardLines l) =>
-      Space.s12 + l.small + Space.s2 + l.caption;
+  /// Lines a long title may take; reserve them with [textHeight].
+  final int titleLines;
+
+  static double textHeight(CardLines l, {int titleLines = 1}) =>
+      Space.s12 + l.small * titleLines + Space.s2 + l.caption;
 
   @override
   Widget build(BuildContext context) {
@@ -108,7 +112,7 @@ class PosterCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: Space.s12),
-            CardTitle(title),
+            CardTitle(title, lines: titleLines),
             const SizedBox(height: Space.s2),
             MetaLine(meta),
           ],

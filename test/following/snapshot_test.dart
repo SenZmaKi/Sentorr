@@ -5,6 +5,7 @@ import 'package:sentorr/following/notifier.dart';
 import 'package:sentorr/following/snapshot.dart';
 
 import '../support/fake_following.dart';
+import '../support/fake_history.dart';
 import '../support/fake_imdb.dart';
 
 final _now = DateTime.now();
@@ -99,9 +100,12 @@ void main() {
   test('the notifier remembers unfollows and merges incoming', () async {
     final repository = MemoryFollowedSeries();
     final container = ProviderContainer(
-      overrides: followedSeriesOverrides([
-        following(_a, episode: 1, watchedAt: _ago(30)),
-      ], repository),
+      overrides: [
+        ...watchHistoryOverrides(),
+        ...followedSeriesOverrides([
+          following(_a, episode: 1, watchedAt: _ago(30)),
+        ], repository),
+      ],
     );
     addTearDown(container.dispose);
     final notifier = container.read(followedSeriesProvider.notifier);

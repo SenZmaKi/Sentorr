@@ -57,7 +57,7 @@ void main() {
           ).encode(),
         ) as Map<String, dynamic>;
         expect(json['version'], 3);
-        expect(json['formats'], {'watch': 2, 'following': 1, 'lists': 1});
+        expect(json['formats'], {'watch': 2, 'following': 2, 'lists': 2});
         for (final version in [1, 2]) {
           final legacy = {...json, 'version': version}
             ..remove('formats')

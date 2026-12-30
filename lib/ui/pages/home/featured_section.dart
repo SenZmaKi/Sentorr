@@ -30,12 +30,19 @@ class FeaturedSection extends ConsumerWidget {
           titles: [for (final t in titles) t.title],
           builder: (context, i, pager) {
             final t = titles[i];
+            // Its place in the whole chart, as the Trending row shows it.
+            final chart =
+                ref.watch(catalogRowProvider(CatalogRow.trending)).value ??
+                titles;
+            final rank = chart.indexWhere((c) => c.id == t.id) + 1;
             return FeaturedHero(
               title: t.title,
               facts: spotlightFacts(t, compact: context.screen.compact),
               genres: t.genres.take(3).toList(),
               synopsis: t.plot ?? '',
-              badge: '#${i + 1} trending this week',
+              badge: rank == 0
+                  ? 'Trending this week'
+                  : '#$rank trending this week',
               badgeIcon: Icons.trending_up_rounded,
               artwork: FeaturedArtwork(titles: titles, index: i),
               pager: pager,

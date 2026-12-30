@@ -105,17 +105,20 @@ class MetaLine extends StatelessWidget {
 
 /// Primary card line.
 class CardTitle extends StatelessWidget {
-  const CardTitle(this.text, {super.key, this.large = false});
+  const CardTitle(this.text, {super.key, this.large = false, this.lines = 1});
 
   final String text;
 
   /// Landscape cards use body; posters use label.
   final bool large;
 
+  /// Lines it may wrap over.
+  final int lines;
+
   @override
   Widget build(BuildContext context) => Text(
     text,
-    maxLines: 1,
+    maxLines: lines,
     overflow: TextOverflow.ellipsis,
     style: (large ? context.type.body : context.type.label).copyWith(
       color: context.colors.foreground,

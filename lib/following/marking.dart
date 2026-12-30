@@ -6,8 +6,7 @@ import 'season_watch.dart';
 /// Each returns null when nothing changes; [revision] is only taken then.
 
 /// [series] seen up to [through], e.g. a season watched elsewhere. Never
-/// moves an ordinary record back; one followed from its page takes
-/// [through] as where the viewer really is.
+/// moves a record back.
 FollowedSeries? markedWatched(
   FollowedSeries? known,
   ImdbTitle series,
@@ -15,7 +14,7 @@ FollowedSeries? markedWatched(
   DateTime now,
   int Function() revision,
 ) {
-  if (known != null && !known.manual && known.seen(through)) return null;
+  if (known != null && known.seen(through)) return null;
   if (known != null && known.seasonWatches[through.season]?.through != null) {
     final at = revision();
     return known
@@ -37,14 +36,6 @@ FollowedSeries? markedWatched(
           watchedAt: now,
           revision: revision(),
         )
-      : known.manual
-      ? known.copyWith(
-          reached: through,
-          progress: 1,
-          watchedAt: now,
-          manual: false,
-          revision: revision(),
-        )
       : known.watched(through, 1, now, revision: revision());
 }
 
@@ -56,7 +47,7 @@ FollowedSeries? markedAllWatched(
   DateTime now,
   int Function() revision,
 ) {
-  if (through == null && known == null) return null;
+  if (through == null && (known == null || known.manual)) return null;
   final at = revision();
   return (known ??
           FollowedSeries(
@@ -68,13 +59,10 @@ FollowedSeries? markedAllWatched(
       .copyWith(
         reached:
             through == null ||
-                (known != null &&
-                    !known.manual &&
-                    compareEpisodes(known.reached, through) > 0)
+                (known != null && compareEpisodes(known.reached, through) > 0)
             ? null
             : through,
         progress: 1,
-        manual: false,
         watchedAt: now,
         revision: at,
         seasonWatches: {
@@ -92,7 +80,7 @@ FollowedSeries? unmarkedSeason(
   DateTime now,
   int Function() revision,
 ) {
-  if (known == null || known.manual || known.reached.season < season) {
+  if (known == null || known.reached.season < season) {
     return null;
   }
   final at = revision();

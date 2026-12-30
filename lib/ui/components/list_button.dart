@@ -107,7 +107,11 @@ Future<void> removeFromLists(
   final ok = await confirm(
     context,
     title: 'Remove ${title.title} from your lists?',
-    message: 'Any new-episode notifications and downloads set for it stop too.',
+    message:
+        '${title.canHaveEpisodes == true ? 'New episodes are no longer '
+                  'announced or downloaded. ' : ''}'
+        'Downloads you have or that are already running stay, and so does '
+        'what you have watched.',
     confirmLabel: 'Remove',
   );
   if (ok) await ref.read(watchListsProvider.notifier).set(title, null);

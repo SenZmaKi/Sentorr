@@ -151,6 +151,7 @@ class AutoDownloads {
         due = await dueEpisodes(
           _ref.read(imdbRepositoryProvider),
           series,
+          after: series.newAfter,
           refresh: refresh,
           skip: (item) => _kept(item.id) || reviews.skipped(item.id),
         );
@@ -267,6 +268,11 @@ class AutoDownloads {
     final series = entry?.item.series;
     if (entry == null || entry.origin != LibraryOrigin.series) return;
     if (series == null) return;
+    // Taken off the lists while it was downloading; the file still stays.
+    if (_ref.read(removedListTitlesProvider).contains(series.id)) {
+      _log.info('Not announcing ${entry.item}: its series was removed');
+      return;
+    }
     if (!_ref.read(settingsProvider).notifications.notifyDownloadsReady) return;
     final item = entry.item;
     await _ref

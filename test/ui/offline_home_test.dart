@@ -17,7 +17,9 @@ import 'package:sentorr/ui/pages/home/home_shelves.dart';
 import 'package:sentorr/ui/pages/home/list_shelf.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/settings/models.dart';
+import 'package:sentorr/search/notifier.dart';
 import 'package:sentorr/shared/net/online.dart';
+import 'package:sentorr/ui/components/app_shell.dart';
 import 'package:sentorr/ui/components/load_error.dart';
 import 'package:sentorr/ui/pages/home/home_page.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
@@ -139,6 +141,57 @@ void main() {
     await _pumpHome(tester, viewports[8], online: false, library: const []);
     expect(find.text('Nothing downloaded yet'), findsOneWidget);
     expect(find.byType(CatalogShelf), findsNothing);
+  });
+
+  for (final viewport in viewports) {
+    testWidgets('home lays out and pulls to refresh at ${viewport.name}', (
+      tester,
+    ) async {
+      await _pumpHome(
+        tester,
+        viewport,
+        online: true,
+        imdb: FakeImdbRepository(),
+      );
+      expect(tester.takeException(), isNull);
+      final page = tester.widget<CustomScrollView>(
+        find
+            .descendant(
+              of: find.byType(HomePage),
+              matching: find.byType(CustomScrollView),
+            )
+            .first,
+      );
+      expect(page.physics, isA<AlwaysScrollableScrollPhysics>());
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('See all carries a row on in Search', (tester) async {
+    final container = await _pumpHome(
+      tester,
+      viewports[8],
+      online: true,
+      imdb: FakeImdbRepository(),
+    );
+    final link = find.text('See all');
+    await tester.scrollUntilVisible(
+      link,
+      400,
+      scrollable: find
+          .descendant(
+            of: find.byType(HomePage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.ensureVisible(link.first);
+    await tester.pumpAndSettle();
+    await tester.tap(link.first);
+    await tester.pumpAndSettle();
+    expect(container.read(appDestinationProvider), AppDestination.search);
+    expect(container.read(searchProvider).query.kinds, isNotEmpty);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('list row toggles preserve the following shelf in view', (

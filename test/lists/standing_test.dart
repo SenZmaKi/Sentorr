@@ -94,4 +94,24 @@ void main() {
     );
     expect(await at(ended, 1, 2), isA<AllWatched>());
   });
+
+  test('an upcoming or missing episode is never named as next', () async {
+    final gap = ImdbTitle(id: 'tt3', title: 'Gap', canHaveEpisodes: true);
+    final imdb = FakeImdbRepository(
+      trending: [gap],
+      seasons: {
+        'tt3': [1],
+      },
+      episodes: {
+        // Numbered without an episode 2.
+        'tt3/1': [_episode(1, 1), _episode(1, 3), _episode(1, 4, aired: false)],
+      },
+    );
+    final next = await standingOf(imdb, following(gap, episode: 1));
+    expect((next as UpNext).next, (season: 1, episode: 3));
+    expect(
+      await standingOf(imdb, following(gap, episode: 3)),
+      isNot(isA<UpNext>()),
+    );
+  });
 }

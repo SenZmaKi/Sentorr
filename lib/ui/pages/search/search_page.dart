@@ -79,6 +79,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         );
       }
     });
+    // A search started elsewhere, e.g. a Home row's See all.
+    ref.listen(searchProvider.select((s) => s.query.term), (_, term) {
+      if (_term.text != term) _term.text = term;
+    });
     // A page that does not fill the viewport never scrolls to ask for more.
     ref.listen(searchProvider.select((s) => s.results), (_, _) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _maybeLoadMore());

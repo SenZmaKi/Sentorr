@@ -9,6 +9,7 @@ import '../player/models.dart';
 import '../watching/notifier.dart';
 import 'latest_episode.dart';
 import 'models.dart';
+import 'recovery.dart';
 import 'repository.dart';
 import 'marking.dart';
 import 'snapshot.dart';
@@ -68,6 +69,11 @@ class FollowedSeriesNotifier extends Notifier<List<FollowedSeries>> {
     final now = DateTime.now();
     final known = _series.where((s) => s.id == item.series!.id).firstOrNull;
     final FollowedSeries next;
+    // Sampling a series does not start it.
+    if ((known == null || known.manual) &&
+        position < WatchHistoryNotifier.minimumWatched) {
+      return Future.value();
+    }
     if (known != null) {
       final order = compareEpisodes(at, known.reached);
       final reset = known.seasonWatches[at.season]?.through;
@@ -76,14 +82,12 @@ class FollowedSeriesNotifier extends Notifier<List<FollowedSeries>> {
           at.episode > reset &&
           fraction >= FollowedSeries.caughtUpFraction;
       if (!advancesReset &&
-          (order < 0 ||
-              (order == 0 && fraction <= known.progress && !known.manual))) {
+          (order < 0 || (order == 0 && fraction <= known.progress))) {
         return Future.value();
       }
       next = known.watched(at, fraction, now, revision: _clock.next());
       if (identical(next, known)) return Future.value();
     } else {
-      if (position < WatchHistoryNotifier.minimumWatched) return Future.value();
       next = FollowedSeries(
         series: item.series!,
         reached: at,
@@ -108,10 +112,10 @@ class FollowedSeriesNotifier extends Notifier<List<FollowedSeries>> {
     ]);
   }
 
-  /// Follows [series] without watching it: the latest aired episode counts
-  /// as reached, so only episodes after it are new.
   final _followIntents = <String, int>{};
 
+  /// Follows [series] without watching it: only episodes after the latest
+  /// aired one are new. Nothing is marked watched.
   Future<void> follow(ImdbTitle series) async {
     final intent = _followIntents.update(
       series.id,
@@ -130,24 +134,26 @@ class FollowedSeriesNotifier extends Notifier<List<FollowedSeries>> {
     }
     _log.info('Following ${series.title} (${series.id}) from its page');
     final now = DateTime.now();
+    final record = FollowedSeries(
+      series: latest?.series ?? series,
+      reached: FollowedSeries.notStarted,
+      progress: 0,
+      watchedAt: now,
+      baseline: latest?.number ?? (season: 1, episode: 0),
+      baselineAt: now,
+      revision: _clock.next(),
+      notified: latest?.episode.title.id,
+      notifiedAt: latest == null ? null : now,
+    );
+    // Watched before it was removed and followed again.
     await _commit([
-      FollowedSeries(
-        series: latest?.series ?? series,
-        reached: latest?.number ?? (season: 1, episode: 0),
-        progress: 1,
-        watchedAt: now,
-        revision: _clock.next(),
-        notified: latest?.episode.title.id,
-        notifiedAt: latest == null ? null : now,
-        manual: true,
-      ),
+      ..._recover([record]),
       ..._series,
     ]);
   }
 
   /// Marks [series] seen up to [through], e.g. a season the viewer watched
-  /// elsewhere. Never moves an ordinary record back; one followed from its
-  /// page takes [through] as where the viewer really is.
+  /// elsewhere. Never moves a record back.
   Future<void> markWatched(ImdbTitle series, EpisodeNumber through) {
     final next = markedWatched(
       _find(series.id),
@@ -221,6 +227,38 @@ class FollowedSeriesNotifier extends Notifier<List<FollowedSeries>> {
     return _commit(_without(seriesId));
   }
 
+  /// Forgets what was watched of [seriesId] but keeps following it, as if
+  /// it had only been followed: episodes already out are no news. Its watch
+  /// history is removed separately, and first.
+  Future<void> forgetProgress(String seriesId) {
+    final known = _find(seriesId);
+    if (known == null || known.manual) return Future.value();
+    _log.info('Forgetting the progress of $seriesId');
+    final now = DateTime.now();
+    // As an unfollow, so other devices drop the progress too.
+    _repository.removals[seriesId] = now;
+    _repository.removalRevisions[seriesId] = _clock.next();
+    return _commit([
+      FollowedSeries(
+        series: known.series,
+        reached: FollowedSeries.notStarted,
+        progress: 0,
+        watchedAt: now,
+        baseline: known.newAfter,
+        baselineAt: known.newSince,
+        notified: known.notified,
+        notifiedAt: known.notifiedAt,
+        notifiedRevision: known.notifiedRevision,
+        notify: known.notify,
+        notifyAt: known.notifyAt,
+        notifyRevision: known.notifyRevision,
+        autoDownload: known.autoDownload,
+        revision: _clock.next(),
+      ),
+      ..._without(seriesId),
+    ]);
+  }
+
   /// Everything another device needs to match this one.
   FollowedSnapshot get snapshot => FollowedSnapshot(
     _series,
@@ -233,7 +271,12 @@ class FollowedSeriesNotifier extends Notifier<List<FollowedSeries>> {
   Future<void> merge(FollowedSnapshot incoming) {
     _observe(incoming);
     final current = snapshot;
-    final merged = current.merge(incoming);
+    final folded = current.merge(incoming);
+    final merged = FollowedSnapshot(
+      _recover(folded.series),
+      folded.removals,
+      folded.removalRevisions,
+    );
     if (merged.matches(current)) {
       return _dirty ? _commit(_series) : Future.value();
     }
@@ -242,6 +285,11 @@ class FollowedSeriesNotifier extends Notifier<List<FollowedSeries>> {
     _repository.removalRevisions = merged.removalRevisions;
     return _commit(merged.series);
   }
+
+  /// Older devices and backups may hold a series as only followed although
+  /// its episodes are in the watch history, which is merged first.
+  List<FollowedSeries> _recover(List<FollowedSeries> series) =>
+      recoverWatched(series, ref.read(watchHistoryProvider));
 
   void _observe(FollowedSnapshot value) => _clock.observe([
     ...value.removalRevisions.values,

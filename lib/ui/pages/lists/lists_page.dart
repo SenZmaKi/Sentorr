@@ -9,6 +9,7 @@ import '../../shared/layout/layout_size.dart';
 import '../../shared/theme/theme.dart';
 import '../home/home_layout.dart';
 import '../home/continue_shelf.dart';
+import 'list_filter.dart';
 import 'list_grid.dart';
 import 'list_rail.dart';
 import 'list_sections.dart';
@@ -30,19 +31,30 @@ class ListsPage extends ConsumerWidget {
       builder: (context, box) {
         final insets = ContentInsets(box.maxWidth);
         if (LayoutSize(box.biggest).compact) {
-          return SingleChildScrollView(
-            padding: EdgeInsets.symmetric(
-              horizontal: insets.side,
-              vertical: insets.gutter,
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ListTabs(),
-                SizedBox(height: Space.s24),
-                _Section(),
-              ],
-            ),
+          // The tabs stay put, so another list is always a tap away.
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  insets.side,
+                  insets.gutter,
+                  insets.side,
+                  Space.s12,
+                ),
+                child: const ListTabs(),
+              ),
+              Expanded(
+                child: _Section(
+                  padding: EdgeInsets.fromLTRB(
+                    insets.side,
+                    Space.s12,
+                    insets.side,
+                    insets.gutter,
+                  ),
+                ),
+              ),
+            ],
           );
         }
         // As Settings: the rail and its list centre as one block under a
@@ -64,12 +76,15 @@ class ListsPage extends ConsumerWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(width: rail, child: const ListRail()),
+                  SizedBox(
+                    width: rail,
+                    // Short windows cannot fit every section.
+                    child: const SingleChildScrollView(child: ListRail()),
+                  ),
                   SizedBox(width: gap),
                   const Expanded(
-                    child: SingleChildScrollView(
+                    child: _Section(
                       padding: EdgeInsets.only(bottom: Space.s24),
-                      child: _Section(),
                     ),
                   ),
                 ],
@@ -85,7 +100,9 @@ class ListsPage extends ConsumerWidget {
 /// Fades out the section left behind; the one picked brings its own
 /// entrance, its posters cascading in from the top-left.
 class _Section extends ConsumerWidget {
-  const _Section();
+  const _Section({required this.padding});
+
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -94,14 +111,21 @@ class _Section extends ConsumerWidget {
       duration: reduceMotion(context) ? Duration.zero : Motion.panel,
       switchInCurve: Motion.enter,
       switchOutCurve: Motion.change,
-      layoutBuilder: (current, previous) => Stack(
-        alignment: Alignment.topCenter,
-        children: [...previous, ?current],
-      ),
+      layoutBuilder: (current, previous) =>
+          Stack(fit: StackFit.expand, children: [...previous, ?current]),
       // Each visit to a section is fresh, so its entrance plays again.
       child: RevealMemory(
         key: ValueKey(section),
-        child: _SectionBody(section.status),
+        child: CustomScrollView(
+          // Each section returns to where it was left.
+          key: PageStorageKey(section),
+          slivers: [
+            SliverPadding(
+              padding: padding,
+              sliver: _SectionBody(section.status),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -121,23 +145,41 @@ class _SectionBody extends ConsumerWidget {
       for (final e in ref.watch(watchListsProvider))
         if (e.status == status) e,
     ];
-    return LayoutBuilder(
-      builder: (context, box) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (status == WatchStatus.watching)
-            // Sized like Home's, so the cards read the same in both.
-            HomeLayout(
-              layout: LayoutSize(Size(box.maxWidth, 0)),
-              textScaler: MediaQuery.textScalerOf(context),
-              child: const Padding(
-                padding: EdgeInsets.only(bottom: Space.s24),
-                child: ContinueWatchingShelf(gutter: 0, top: 0, editable: true),
+    final filter = ref.watch(listFilterProvider);
+    final shown = filter.apply(
+      entries,
+      filter.sort == ListSort.watched
+          ? ref.watch(lastWatchedProvider)
+          : const {},
+    );
+    return SliverMainAxisGroup(
+      slivers: [
+        if (status == WatchStatus.watching)
+          SliverToBoxAdapter(
+            child: LayoutBuilder(
+              // Sized like Home's, so the cards read the same in both.
+              builder: (context, box) => HomeLayout(
+                layout: LayoutSize(Size(box.maxWidth, 0)),
+                textScaler: MediaQuery.textScalerOf(context),
+                child: const Padding(
+                  padding: EdgeInsets.only(bottom: Space.s24),
+                  child: ContinueWatchingShelf(
+                    gutter: 0,
+                    top: 0,
+                    editable: true,
+                  ),
+                ),
               ),
             ),
-          ListGrid(status: status, entries: entries),
-        ],
-      ),
+          ),
+        if (entries.length >= ListFilterBar.worthwhile ||
+            (entries.isNotEmpty && filter.narrows))
+          const SliverToBoxAdapter(child: ListFilterBar()),
+        if (entries.isNotEmpty && shown.isEmpty)
+          const SliverToBoxAdapter(child: NoListMatches())
+        else
+          ListGrid(status: status, entries: shown),
+      ],
     );
   }
 }

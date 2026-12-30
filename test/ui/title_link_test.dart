@@ -25,6 +25,7 @@ import '../support/fake_library.dart';
 import '../support/fake_sync.dart';
 import '../support/fake_lists.dart';
 import '../support/fake_following.dart';
+import '../support/fake_history.dart';
 
 void main() {
   final title = fakeTitle(2, series: true);
@@ -168,6 +169,7 @@ void main() {
         overrides: [
           ...watchListsOverrides(),
           ...followedSeriesOverrides(),
+          ...watchHistoryOverrides(),
           ...libraryOverrides(),
           ...syncOverrides(),
           imdbRepositoryProvider.overrideWithValue(FakeImdbRepository()),

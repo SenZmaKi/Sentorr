@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import '../shared/state_clock.dart';
 import 'models.dart';
@@ -11,28 +12,30 @@ class ListsSnapshot {
   /// Most recently changed first.
   final List<ListEntry> entries;
 
-  /// How long a removal is remembered; a device away for longer may bring
-  /// the title back.
-  static const removalMemory = Duration(days: 90);
-
-  /// Each title keeps its latest change from either side.
+  /// Each title keeps its latest change from either side, removals
+  /// included, and every rewatch from both.
   ListsSnapshot merge(ListsSnapshot other) {
     final latest = <String, ListEntry>{};
     for (final e in [...entries, ...other.entries]) {
       final held = latest[e.id];
-      if (held == null || compareListEntries(e, held) > 0) latest[e.id] = e;
+      if (held == null) {
+        latest[e.id] = e;
+        continue;
+      }
+      final winner = compareListEntries(e, held) > 0 ? e : held;
+      latest[e.id] = winner.copyWith(
+        countedRewatches: max(e.countedRewatches, held.countedRewatches),
+        rewatchedAt: {...e.rewatchedAt, ...held.rewatchedAt},
+      );
     }
     return ListsSnapshot.of(latest.values);
   }
 
-  /// [values] newest first, without removals older than [removalMemory].
-  static ListsSnapshot of(Iterable<ListEntry> values) {
-    final cutoff = DateTime.now().subtract(removalMemory);
-    return ListsSnapshot(
-      values.where((e) => !e.removed || e.updatedAt.isAfter(cutoff)).toList()
-        ..sort((a, b) => compareListEntries(b, a)),
-    );
-  }
+  /// [values] newest first. Removals stay for good: they are few and small,
+  /// and forgetting one lets a device or backup away for long bring the
+  /// title back.
+  static ListsSnapshot of(Iterable<ListEntry> values) =>
+      ListsSnapshot(values.toList()..sort((a, b) => compareListEntries(b, a)));
 
   /// Whether [other] holds the same records.
   bool matches(ListsSnapshot other) =>
@@ -61,7 +64,11 @@ int compareListEntries(ListEntry a, ListEntry b) {
   );
   if (time != 0) return time;
   final id = a.id.compareTo(b.id);
-  return id != 0
-      ? id
+  if (id != 0) return id;
+  // The same change, one with refreshed facts: keep the one with a poster.
+  final poster =
+      (a.title.poster == null ? 0 : 1) - (b.title.poster == null ? 0 : 1);
+  return poster != 0
+      ? poster
       : jsonEncode(a.toJson()).compareTo(jsonEncode(b.toJson()));
 }

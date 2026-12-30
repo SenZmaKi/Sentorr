@@ -33,6 +33,7 @@ import '../smart_downloads/controller.dart';
 import '../following/models.dart';
 import '../following/notifier.dart';
 import '../following/release_alerts.dart';
+import '../following/recovery.dart';
 import '../following/repository.dart';
 import '../lists/notifier.dart';
 import '../lists/repository.dart';
@@ -155,8 +156,10 @@ class AppRuntime with WidgetsBindingObserver {
       JsonFileStore(paths.followedSeriesFile),
     );
     // Before following was saved, series came from the watch history.
-    final followed =
-        await following.load() ?? FollowedSeries.fromHistory(watched);
+    final saved = await following.load();
+    final followed = saved == null
+        ? FollowedSeries.fromHistory(watched)
+        : recoverWatched(saved, watched);
     final lists = WatchListsRepository(JsonFileStore(paths.watchListsFile));
     // Before lists, following and the history said what was being watched.
     var listed = await lists.load();

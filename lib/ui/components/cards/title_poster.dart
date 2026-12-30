@@ -36,8 +36,10 @@ PosterCard titlePoster(
   required VoidCallback onOpen,
   VoidCallback? onPlay,
   List<MetaItem>? meta,
+  int titleLines = 1,
 }) => PosterCard(
   title: t.title,
+  titleLines: titleLines,
   meta: meta ?? titleFacts(t),
   rating: t.rating?.toStringAsFixed(1),
   artwork: TitleArtwork(image: t.poster),

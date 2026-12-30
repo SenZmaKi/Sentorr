@@ -53,14 +53,12 @@ WatchEntry _watching(int n, {double progress = .5}) => WatchEntry.of(
   duration: const Duration(hours: 1),
 );
 
-FollowedSeries _followed(int n, double progress, {bool manual = false}) =>
-    FollowedSeries(
-      series: _series,
-      reached: (season: 2, episode: n),
-      progress: progress,
-      watchedAt: DateTime.now(),
-      manual: manual,
-    );
+FollowedSeries _followed(int n, double progress) => FollowedSeries(
+  series: _series,
+  reached: (season: 2, episode: n),
+  progress: progress,
+  watchedAt: DateTime.now(),
+);
 
 void main() {
   ProviderContainer container(
@@ -293,7 +291,10 @@ void main() {
   test('nothing to pick up for a title not started', () async {
     expect(await pickUpFor(_imdb), isNull);
     expect(
-      await pickUpFor(_imdb, followed: _followed(3, 1, manual: true)),
+      await pickUpFor(
+        _imdb,
+        followed: followedOnly(_series, season: 2, episode: 3),
+      ),
       isNull,
     );
   });

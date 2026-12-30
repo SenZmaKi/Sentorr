@@ -30,6 +30,22 @@ List<Override> followedSeriesOverrides([
   initialFollowedSeriesProvider.overrideWithValue(series),
 ];
 
+/// [series] followed from its page when the given episode was the latest,
+/// with nothing of it watched.
+FollowedSeries followedOnly(
+  ImdbTitle series, {
+  int season = 1,
+  required int episode,
+  DateTime? at,
+}) => FollowedSeries(
+  series: series,
+  reached: FollowedSeries.notStarted,
+  progress: 0,
+  watchedAt: at ?? DateTime.now(),
+  baseline: (season: season, episode: episode),
+  baselineAt: at ?? DateTime.now(),
+);
+
 FollowedSeries following(
   ImdbTitle series, {
   int season = 1,

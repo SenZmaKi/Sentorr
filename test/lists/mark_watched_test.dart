@@ -13,6 +13,7 @@ import 'package:sentorr/lists/models.dart';
 import 'package:sentorr/lists/notifier.dart';
 
 import '../support/fake_following.dart';
+import '../support/fake_history.dart';
 import '../support/fake_imdb.dart';
 import '../support/fake_lists.dart';
 
@@ -38,6 +39,7 @@ void main() {
     c = ProviderContainer(
       overrides: [
         ...watchListsOverrides(),
+        ...watchHistoryOverrides(),
         ...followedSeriesOverrides(),
         imdbRepositoryProvider.overrideWithValue(
           FakeImdbRepository(
@@ -305,7 +307,10 @@ void main() {
       await marker.unmark(ended, 1);
       final first = following.snapshot;
       final other = ProviderContainer(
-        overrides: [...followedSeriesOverrides(base.series)],
+        overrides: [
+          ...watchHistoryOverrides(),
+          ...followedSeriesOverrides(base.series),
+        ],
       );
       addTearDown(other.dispose);
       await other

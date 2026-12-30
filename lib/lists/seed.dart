@@ -20,9 +20,7 @@ List<ListEntry> seedLists(
     if (e.isEpisode || seeded.containsKey(e.id)) continue;
     seeded[e.id] = ListEntry(
       title: e.title,
-      status: e.progress >= FollowedSeries.caughtUpFraction
-          ? WatchStatus.completed
-          : WatchStatus.watching,
+      status: e.finished ? WatchStatus.completed : WatchStatus.watching,
       updatedAt: e.updatedAt,
     );
   }

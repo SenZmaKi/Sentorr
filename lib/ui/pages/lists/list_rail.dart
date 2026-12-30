@@ -31,10 +31,10 @@ class ListRail extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final current = ref.watch(listsSectionProvider);
-    final counts = ref.watch(sectionCountsProvider);
+    final tallies = ref.watch(sectionTallyProvider);
     Widget item(ListsSection s) => _RailItem(
       section: s,
-      count: counts[s]!,
+      tally: tallies[s],
       selected: s == current,
       onTap: () => ref.read(listsSectionProvider.notifier).pick(s),
     );
@@ -77,15 +77,21 @@ class ListRail extends ConsumerWidget {
 class _RailItem extends StatelessWidget {
   const _RailItem({
     required this.section,
-    required this.count,
+    required this.tally,
     required this.selected,
     required this.onTap,
   });
 
   final ListsSection section;
-  final int count;
+  final String? tally;
   final bool selected;
   final VoidCallback onTap;
+
+  String? get _spoken => switch (tally) {
+    '?' => 'could not be checked',
+    '…' => 'checking',
+    _ => tally,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +100,7 @@ class _RailItem extends StatelessWidget {
     return Interactive(
       onTap: onTap,
       selected: selected,
-      semanticLabel: '${section.label}, $count',
+      semanticLabel: [section.label, ?_spoken].join(', '),
       borderRadius: Radii.control,
       builder: (context, s) {
         final fg = selected || s.hovered ? c.foreground : c.foregroundSecondary;
@@ -118,9 +124,9 @@ class _RailItem extends StatelessWidget {
                   style: context.type.label.copyWith(color: fg),
                 ),
               ),
-              if (count > 0)
+              if (tally != null)
                 Text(
-                  '$count',
+                  tally!,
                   style: context.type.technical.copyWith(
                     color: c.foregroundMuted,
                   ),

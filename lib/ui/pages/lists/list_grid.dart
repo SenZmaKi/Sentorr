@@ -14,8 +14,9 @@ import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_icons.dart';
 
-/// Poster grid of one list's [entries], or a note on how to fill it. Movies
-/// of one collection fold into a single poster that opens to show them.
+/// Poster grid of one list's [entries], a sliver that builds only what is
+/// near the screen, or a note on how to fill it. Movies of one collection
+/// fold into a single poster that opens to show them.
 class ListGrid extends ConsumerStatefulWidget {
   const ListGrid({super.key, required this.status, required this.entries});
 
@@ -38,31 +39,39 @@ class _ListGridState extends ConsumerState<ListGrid> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.entries.isEmpty) return _Empty(widget.status);
-    final lines = CardLines(MediaQuery.textScalerOf(context));
+    if (widget.entries.isEmpty) {
+      return SliverToBoxAdapter(child: _Empty(widget.status));
+    }
+    final scaler = MediaQuery.textScalerOf(context);
+    final lines = CardLines(scaler);
     // Posters already in place stay put as the list changes around them.
     final cascade = GridCascade(RevealMemory.maybeOf(context) ?? {});
-    final tiles = _tiles(ref.watch(collectionPlacesProvider));
-    return LayoutBuilder(
+    // Similar long names need telling apart where one line cuts them short.
+    final titleLines = context.screen.compact || scaler.scale(10) > 12 ? 2 : 1;
+    final tiles = _tiles(ref.watch(collectionPlacesProvider), titleLines);
+    final positions = {for (final (i, t) in tiles.indexed) _key(t.$1): i};
+    return SliverLayoutBuilder(
       builder: (context, box) {
-        final width = box.maxWidth;
+        final width = box.crossAxisExtent;
         final columns = ((width + _gap) / (_tileWidth(width) + _gap))
             .floor()
             .clamp(2, 12);
         final tile = (width - _gap * (columns - 1)) / columns;
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          padding: EdgeInsets.zero,
+        return SliverGrid.builder(
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: columns,
             crossAxisSpacing: _gap,
             mainAxisSpacing: Space.s24,
-            mainAxisExtent: tile * 3 / 2 + PosterCard.textHeight(lines),
+            mainAxisExtent:
+                tile * 3 / 2 +
+                PosterCard.textHeight(lines, titleLines: titleLines),
           ),
           itemCount: tiles.length,
+          // A tile keeps its state and focus as others come and go.
+          findChildIndexCallback: (key) =>
+              key is ValueKey ? positions[key.value] : null,
           itemBuilder: (context, i) => cascade.tile(
-            key: (widget.status, tiles[i].$1),
+            key: _key(tiles[i].$1),
             index: i,
             columns: columns,
             child: tiles[i].$2,
@@ -72,9 +81,15 @@ class _ListGridState extends ConsumerState<ListGrid> {
     );
   }
 
+  Object _key(Object tile) => (widget.status, tile);
+
   /// Each tile and what tells it apart. A collection takes the place of its
   /// first movie on the list, its movies following while it is open.
-  List<(Object, Widget)> _tiles(Map<String, CollectionPlace> places) {
+  List<(Object, Widget)> _tiles(
+    Map<String, CollectionPlace> places,
+    int titleLines,
+  ) {
+    Widget poster(ListEntry e) => ListPoster(entry: e, titleLines: titleLines);
     final groups = groupByCollection(
       widget.entries,
       (e) => e.title.canHaveEpisodes == true ? null : e.id,
@@ -89,7 +104,7 @@ class _ListGridState extends ConsumerState<ListGrid> {
     for (final e in widget.entries) {
       final group = groupOf[e.id];
       if (group == null) {
-        tiles.add((e.id, ListPoster(entry: e)));
+        tiles.add((e.id, poster(e)));
       } else if (placed.add(group.id)) {
         final open = _open.contains(group.id);
         tiles.add((
@@ -103,9 +118,7 @@ class _ListGridState extends ConsumerState<ListGrid> {
           ),
         ));
         if (open) {
-          tiles.addAll([
-            for (final e in group.items) (e.id, ListPoster(entry: e)),
-          ]);
+          tiles.addAll([for (final e in group.items) (e.id, poster(e))]);
         }
       }
     }

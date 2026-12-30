@@ -6,12 +6,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/app/services.dart';
 import 'package:sentorr/following/notifier.dart';
 import 'package:sentorr/following/release_alerts.dart';
+import 'package:sentorr/home/series_updates.dart';
+import 'package:sentorr/titles/pick_up.dart';
 import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/notifications/notification_service.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/settings/repository.dart';
 
 import '../support/fake_following.dart';
+import '../support/fake_history.dart';
 import '../support/fake_lists.dart';
 import '../support/fake_imdb.dart';
 
@@ -97,6 +100,7 @@ void main() {
         initialSettingsProvider.overrideWithValue(settings),
         settingsRepositoryProvider.overrideWithValue(_NoSettingsFile()),
         ...watchingOverrides([series]),
+        ...watchHistoryOverrides(),
         ...followedSeriesOverrides([
           following(
             series,
@@ -152,5 +156,19 @@ void main() {
     await alerts.check();
     expect(notifications.shown, ['tt1 S1 E5 · Episode 5']);
     expect(c.read(followedSeriesProvider).single.notified, 'tt915');
+  });
+
+  test('a check lets the shelves and Continue see what came out', () async {
+    final (c, _) = setUpWith(const AppSettings());
+    var updates = 0, picks = 0;
+    c.listen(seriesUpdateProvider('tt1'), (_, _) => updates++);
+    c.listen(pickUpProvider('tt1'), (_, _) => picks++);
+    await c.read(seriesUpdateProvider('tt1').future);
+    await c.read(pickUpProvider('tt1').future);
+    updates = picks = 0;
+    await c.read(releaseAlertsProvider).check();
+    await c.pump();
+    expect(updates, greaterThan(0));
+    expect(picks, greaterThan(0));
   });
 }

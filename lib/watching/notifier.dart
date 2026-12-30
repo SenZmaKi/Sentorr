@@ -111,7 +111,19 @@ class WatchHistoryNotifier extends Notifier<List<WatchEntry>> {
     _entries,
     Map.of(_repository.removals),
     Map.of(_repository.removalRevisions),
+    Map.of(_repository.hidden),
   );
+
+  /// Takes titles off Continue watching, by [WatchEntry.key], until they
+  /// are watched again. Their progress is kept.
+  Future<void> hide(Iterable<String> keys) {
+    final revision = _clock.next();
+    for (final key in keys) {
+      _log.info('Taking $key off Continue watching');
+      _repository.hidden[key] = revision;
+    }
+    return _commit(_entries);
+  }
 
   /// Folds in [incoming], as from a backup; each item keeps its newer
   /// record and what either side removed stays removed. Nothing is saved
@@ -124,12 +136,14 @@ class WatchHistoryNotifier extends Notifier<List<WatchEntry>> {
     }
     _repository.removals = merged.removals;
     _repository.removalRevisions = merged.removalRevisions;
+    _repository.hidden = merged.hidden;
     return _commit(merged.entries);
   }
 
   void _observe(WatchSnapshot value) => _clock.observe([
     ...value.entries.map((e) => e.revision),
     ...value.removalRevisions.values,
+    ...value.hidden.values,
   ]);
 
   Future<void> clear() {

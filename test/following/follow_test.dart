@@ -6,6 +6,7 @@ import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/player/models.dart';
 
 import '../support/fake_following.dart';
+import '../support/fake_history.dart';
 import '../support/fake_imdb.dart';
 
 final _series = fakeTitle(2, series: true);
@@ -35,6 +36,7 @@ void main() {
           ),
         ),
         ...followedSeriesOverrides(const [], repository),
+        ...watchHistoryOverrides(),
       ],
     );
     addTearDown(c.dispose);
@@ -42,8 +44,9 @@ void main() {
     await notifier.follow(_series);
     final s = c.read(followedProvider('tt2'))!;
     expect(s.manual, isTrue);
-    expect(s.reached, (season: 2, episode: 2));
-    expect(s.seen((season: 2, episode: 2)), isTrue);
+    expect(s.baseline, (season: 2, episode: 2));
+    expect(s.newAfter, (season: 2, episode: 2));
+    expect(s.seen((season: 1, episode: 1)), isFalse);
     expect(s.notified, 'tt922', reason: 'the latest episode is not news');
     expect(repository.saved.single.manual, isTrue);
 

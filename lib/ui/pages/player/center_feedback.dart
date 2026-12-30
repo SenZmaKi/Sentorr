@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../components/motion.dart';
@@ -19,6 +21,10 @@ class _CenterFeedbackState extends State<CenterFeedback>
     vsync: this,
     duration: const Duration(milliseconds: 650),
   );
+
+  /// Where in the animation it is fully opaque.
+  static const _fadedIn = 0.15;
+
   PlayerFeedback? _shown;
   bool _first = true;
 
@@ -33,9 +39,15 @@ class _CenterFeedbackState extends State<CenterFeedback>
       return;
     }
     if (next == null || identical(next, _shown)) return;
+    // A level still changing, e.g. a dragged volume, stays up: fading in
+    // again on every step would keep it invisible.
+    final continues =
+        _c.isAnimating && _isLevel(next) && _shown != null && _isLevel(_shown!);
     _shown = next;
-    _c.forward(from: 0);
+    _c.forward(from: continues ? math.min(_c.value, _fadedIn) : 0);
   }
+
+  static bool _isLevel(PlayerFeedback f) => f.label != null && f.side == null;
 
   @override
   void dispose() {
@@ -57,8 +69,8 @@ class _CenterFeedbackState extends State<CenterFeedback>
             final t = _c.value;
             if (_c.isDismissed || t >= 1) return const SizedBox.shrink();
             // Quick in, hold, slow out.
-            final opacity = t < 0.15
-                ? t / 0.15
+            final opacity = t < _fadedIn
+                ? t / _fadedIn
                 : t < 0.55
                 ? 1.0
                 : 1 - (t - 0.55) / 0.45;

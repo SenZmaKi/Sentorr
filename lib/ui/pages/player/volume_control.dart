@@ -29,6 +29,7 @@ class _VolumeControlState extends State<VolumeControl> {
 
   void _set(double localX) => widget.actions.setVolume(
     (localX / _width).clamp(0.0, 1.0) * PlaybackPreferences.maxVolume,
+    acknowledge: true,
   );
 
   @override
@@ -73,17 +74,21 @@ class _VolumeControlState extends State<VolumeControl> {
                       slider: true,
                       label: 'Volume',
                       value: '${widget.volume.round()}%',
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTapDown: (d) => _set(d.localPosition.dx),
-                        onHorizontalDragUpdate: (d) => _set(d.localPosition.dx),
-                        child: SizedBox(
-                          width: _width,
-                          height: PlayerMetrics.control,
-                          child: CustomPaint(
-                            painter: _LevelPainter(
-                              widget.volume / PlaybackPreferences.maxVolume,
-                              context.player,
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTapDown: (d) => _set(d.localPosition.dx),
+                          onHorizontalDragUpdate: (d) =>
+                              _set(d.localPosition.dx),
+                          child: SizedBox(
+                            width: _width,
+                            height: PlayerMetrics.control,
+                            child: CustomPaint(
+                              painter: _LevelPainter(
+                                widget.volume / PlaybackPreferences.maxVolume,
+                                context.player,
+                              ),
                             ),
                           ),
                         ),

@@ -12,6 +12,9 @@ import 'queue_panel_placeholder.dart';
 import 'settings_menu.dart';
 import 'torrents_panel.dart';
 
+/// Room for a television's larger text beside each setting's value.
+const _menuWidthRemote = 360.0;
+
 /// The open panel's content and preferred width, wherever it is placed:
 /// floating or as a sheet in [PanelSlot], or docked beside the picture.
 /// Null when no panel is open or the open one has nothing to show.
@@ -24,7 +27,7 @@ SlotPanel? openPlayerPanel({
   final queue = session.queue;
   return switch (ui.panel) {
     PlayerPanel.settings => (
-      width: PlayerMetrics.menuWidth,
+      width: ui.remote ? _menuWidthRemote : PlayerMetrics.menuWidth,
       child: SettingsMenu(
         key: const ValueKey('settings'),
         player: engine.player,

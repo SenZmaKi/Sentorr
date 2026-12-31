@@ -35,7 +35,15 @@ class PlayerFeedback {
 /// Presentation state of the open player: whether chrome shows, which panel
 /// is open, and transient feedback. Playback state stays in the engine.
 class PlayerUi extends ChangeNotifier {
-  bool get settingsPopup => panel == PlayerPanel.settings && !fullscreen;
+  PlayerUi({this.remote = false});
+
+  /// Driven by a TV remote: the picture always fills the screen, and what
+  /// shows is what the viewer called up or can press Back on.
+  bool remote;
+
+  /// Settings open as a small card rather than a panel of full height.
+  bool get smallSettings => !fullscreen && !remote;
+  bool get settingsPopup => panel == PlayerPanel.settings && smallSettings;
   Timer? _idle;
   bool _awake = true;
   bool statsVisible = false;
@@ -66,7 +74,8 @@ class PlayerUi extends ChangeNotifier {
 
   /// Chrome is pinned while paused, pointed at, or a panel is open.
   bool get controlsVisible =>
-      _awake || !_playing || _hovering || _panel != PlayerPanel.none;
+      _panel != PlayerPanel.none ||
+      !_putAway && (_awake || !_playing || _hovering);
   PlayerPanel get panel => _panel;
   bool get fullscreen => _fullscreen;
   PlayerFeedback? get feedback => _feedback;
@@ -77,20 +86,56 @@ class PlayerUi extends ChangeNotifier {
   /// This item's [kind] was skipped, or the viewer chose to watch it.
   bool skipHandled(SegmentKind kind) => _skipsHandled.contains(kind);
 
+  /// With a remote, how long controls stay after the last press. Every press
+  /// counts, and Back puts them away, so there is no need for longer.
+  static const idleRemote = Duration(seconds: 6);
+
   /// Any pointer or key activity shows chrome and restarts the idle timer.
-  void wake() {
+  /// [briefly], they are only seen in passing, even with one focused.
+  void wake({bool briefly = false}) {
     _idle?.cancel();
     _idle = Timer(
-      _barsFocused ? PlayerMetrics.idleFocused : PlayerMetrics.idle,
+      !_barsFocused || briefly
+          ? PlayerMetrics.idle
+          : remote
+          ? idleRemote
+          : PlayerMetrics.idleFocused,
       () {
+        if (inUse?.call() ?? false) return wake();
         _awake = false;
         notifyListeners();
       },
     );
-    if (!_awake) {
+    if (!_awake || _putAway) {
       _awake = true;
+      _putAway = false;
       notifyListeners();
     }
+  }
+
+  /// Whether something opened from the controls still needs them, such as a
+  /// menu in front of the player.
+  bool Function()? inUse;
+
+  bool _putAway = false;
+
+  /// Hides the controls until they are next called for, even while paused.
+  void putAway() {
+    _idle?.cancel();
+    _awake = false;
+    _putAway = true;
+    notifyListeners();
+  }
+
+  bool _covered = false;
+
+  /// With a remote: the end screen or a problem stands over the picture and
+  /// has the viewer's presses, so the controls beneath step aside.
+  bool get covered => _covered;
+  set covered(bool value) {
+    if (value == _covered) return;
+    _covered = value;
+    notifyListeners();
   }
 
   bool _barsFocused = false;

@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'player_actions.dart';
 import 'player_ui.dart';
-import '../../shared/layout/adaptive.dart';
+import 'player_remote.dart';
 
 /// YouTube's keyboard layout: k/space play, j/l ±10 s, arrows ±5 s and
 /// volume, m mute, f full screen, c captions, Shift+N/P next and previous,
@@ -20,6 +20,7 @@ class PlayerShortcuts extends StatelessWidget {
     required this.actions,
     required this.focusNode,
     this.enabled = true,
+    this.remote,
     required this.child,
   });
 
@@ -29,13 +30,28 @@ class PlayerShortcuts extends StatelessWidget {
   /// Off while docked: keys and focus belong to the app beneath, and to the
   /// card's own controls for a remote.
   final bool enabled;
+
+  /// Answers a TV remote's keys, ahead of any keyboard's.
+  final PlayerRemote? remote;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Focus(
+  Widget build(BuildContext context) {
+    final remote = this.remote;
+    if (remote == null) return _focus(enabled);
+    // What stands over the picture has a remote's focus to itself.
+    return ListenableBuilder(
+      listenable: actions.ui,
+      builder: (context, _) => _focus(
+        enabled && actions.ui.panel == PlayerPanel.none && !actions.ui.covered,
+      ),
+    );
+  }
+
+  Widget _focus(bool focusable) => Focus(
     focusNode: focusNode,
-    autofocus: enabled,
-    canRequestFocus: enabled,
+    autofocus: focusable,
+    canRequestFocus: focusable,
     // Never null: the node would keep its last handler.
     onKeyEvent: (node, event) =>
         enabled ? _handle(node.context!, event) : KeyEventResult.ignored,
@@ -55,24 +71,8 @@ class PlayerShortcuts extends StatelessWidget {
     final a = actions;
     final key = event.logicalKey;
     final shift = HardwareKeyboard.instance.isShiftPressed;
+    if (remote?.key(event) case final result?) return result;
     a.ui.wake();
-    if (context.input == InputMode.remote) {
-      // The D-pad navigates visible controls and menus. Seeking and volume
-      // shortcuts belong to a keyboard, where arrows are not navigation.
-      if (key == LogicalKeyboardKey.arrowLeft ||
-          key == LogicalKeyboardKey.arrowRight ||
-          key == LogicalKeyboardKey.arrowUp ||
-          key == LogicalKeyboardKey.arrowDown) {
-        return KeyEventResult.ignored;
-      }
-      if ((key == LogicalKeyboardKey.select ||
-              key == LogicalKeyboardKey.enter ||
-              key == LogicalKeyboardKey.gameButtonA) &&
-          FocusManager.instance.primaryFocus == focusNode) {
-        if (event is! KeyRepeatEvent) a.togglePlay();
-        return KeyEventResult.handled;
-      }
-    }
     bool run(void Function() f, {bool repeats = false}) {
       if (repeat && !repeats) return true;
       f();
@@ -147,7 +147,7 @@ class PlayerShortcuts extends StatelessWidget {
       LogicalKeyboardKey.slash when shift => run(
         () => a.showShortcuts(context),
       ),
-      LogicalKeyboardKey.escape => run(a.back),
+      LogicalKeyboardKey.escape => run(remote?.back ?? a.back),
       _ => false,
     };
     return handled ? KeyEventResult.handled : KeyEventResult.ignored;

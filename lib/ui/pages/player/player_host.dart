@@ -6,7 +6,9 @@ import '../../components/bottom_nav.dart';
 import '../../components/inert.dart';
 import '../../components/motion.dart';
 import '../../shared/player_view.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
+import 'docked_reach.dart';
 import 'player_layout.dart';
 import 'player_input.dart';
 import 'player_page.dart';
@@ -27,23 +29,29 @@ class PlayerHost extends ConsumerWidget {
     return MiniPlayerShortcut(
       enabled: open && view == PlayerView.mini,
       onExpand: ref.read(playerViewProvider.notifier).expand,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Inert(
-            inert: open && view != PlayerView.mini,
-            suppressPainting: true,
-            child: child,
-          ),
-          AnimatedSwitcher(
-            duration: reduceMotion(context) ? Duration.zero : Motion.reveal,
-            switchInCurve: Motion.enter,
-            switchOutCurve: Motion.change,
-            child: open
-                ? _PlayerFrame(key: const ValueKey('player'), view: view)
-                : const SizedBox.shrink(key: ValueKey('closed')),
-          ),
-        ],
+      child: DockedReach(
+        docked: open && view == PlayerView.mini,
+        app: child,
+        builder: (child, card) => Stack(
+          fit: StackFit.expand,
+          children: [
+            Inert(
+              inert: open && view != PlayerView.mini,
+              suppressPainting: true,
+              child: child,
+            ),
+            card(
+              AnimatedSwitcher(
+                duration: reduceMotion(context) ? Duration.zero : Motion.reveal,
+                switchInCurve: Motion.enter,
+                switchOutCurve: Motion.change,
+                child: open
+                    ? _PlayerFrame(key: const ValueKey('player'), view: view)
+                    : const SizedBox.shrink(key: ValueKey('closed')),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -106,7 +114,10 @@ class _PlayerFrameState extends ConsumerState<_PlayerFrame> {
   Widget build(BuildContext context) {
     final mini = widget.view == PlayerView.mini;
     final nav = ref.watch(bottomNavExtentProvider);
-    final insets = MediaQuery.paddingOf(context);
+    // What the card's own margin does not already keep clear of the edges.
+    final insets =
+        MediaQuery.paddingOf(context) +
+        (context.clearOfEdges(Space.s24) - const EdgeInsets.all(Space.s24));
     final motion = reduceMotion(context) ? Duration.zero : Motion.reveal;
     final floating = context.depth.of(SurfaceDepth.floating);
     return LayoutBuilder(

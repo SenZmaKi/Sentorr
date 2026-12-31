@@ -6,6 +6,7 @@ import '../../../skip/models.dart';
 import '../../../skip/provider.dart';
 import 'downloaded_track.dart';
 import 'player_actions.dart';
+import 'remote_scope.dart';
 import 'player_ui.dart';
 import 'player_value.dart';
 import 'seek_bar.dart';
@@ -50,6 +51,7 @@ class Scrubber extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = player.stream;
+    final remote = PlayerRemoteScope.maybeOf(context);
     final segments = ref.watch(skipDetectionProvider).segments;
     return DownloadedTrack(
       status: actions.engine.streaming.status,
@@ -63,6 +65,8 @@ class Scrubber extends ConsumerWidget {
           builder: (context, position) => ValueListenableBuilder(
             valueListenable: segments,
             builder: (context, found, _) => SeekBar(
+              scrub: remote?.scrub,
+              focusNode: remote?.focus.seekBar,
               previews: actions.engine.previews,
               position: position,
               duration: duration,

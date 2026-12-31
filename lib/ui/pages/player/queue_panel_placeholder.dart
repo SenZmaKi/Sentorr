@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../components/buttons.dart';
 import '../../components/cards/episode_row_skeleton.dart';
 import '../../components/load_error.dart';
+import '../../components/remote/remote.dart';
 import '../../components/season_chips_loading.dart';
 import '../../components/section_header.dart';
 import '../../shared/theme/theme.dart';
@@ -55,9 +56,11 @@ class QueuePanelPlaceholder extends StatelessWidget {
             child: failed
                 ? Align(
                     alignment: Alignment.topLeft,
-                    child: LoadError(
-                      message: 'Couldn’t load what plays next.',
-                      onRetry: onRetry,
+                    child: InitialFocus(
+                      child: LoadError(
+                        message: 'Couldn’t load what plays next.',
+                        onRetry: onRetry,
+                      ),
                     ),
                   )
                 : SingleChildScrollView(

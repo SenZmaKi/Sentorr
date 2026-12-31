@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/ui/components/interactive.dart';
+import 'package:sentorr/ui/pages/player/remote_scrub.dart';
 import 'package:sentorr/ui/pages/player/seek_bar.dart';
 import 'package:sentorr/ui/shared/layout/adaptive.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
@@ -40,8 +41,15 @@ void main() {
     expect(selected, isTrue);
   });
 
-  testWidgets('remote seeks with the focused player bar', (tester) async {
+  testWidgets('the focused player bar leaves seeking to the scrub', (
+    tester,
+  ) async {
     Duration? seek;
+    final scrub = RemoteScrub(
+      position: () => const Duration(seconds: 30),
+      duration: () => const Duration(minutes: 2),
+      onSeek: (_) {},
+    );
     await tester.pumpWidget(
       AdaptiveScope(
         input: InputMode.remote,
@@ -56,6 +64,7 @@ void main() {
                   duration: const Duration(minutes: 2),
                   downloaded: const [],
                   onSeek: (value) => seek = value,
+                  scrub: scrub,
                 ),
               ),
             ),
@@ -73,6 +82,10 @@ void main() {
     ).requestFocus();
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-    expect(seek, const Duration(seconds: 40));
+    expect(seek, isNull);
+    scrub.press(1);
+    await tester.pump();
+    expect(find.text('0:40'), findsOneWidget);
+    scrub.dispose();
   });
 }

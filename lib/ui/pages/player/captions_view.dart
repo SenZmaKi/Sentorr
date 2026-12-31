@@ -3,6 +3,7 @@ import 'package:media_kit/media_kit.dart';
 
 import '../../../player/stream/subtitles.dart';
 import '../../components/motion.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import 'player_value.dart';
 
@@ -47,7 +48,7 @@ class CaptionsView extends StatelessWidget {
         final bottom = compact
             ? (box.maxHeight * 0.05).clamp(4.0, 16.0)
             : lifted
-            ? 128.0
+            ? 128.0 + context.overscan.bottom
             // Near the frame's bottom edge, as YouTube and broadcast
             // captions sit, without crowding it on short phone screens.
             : (box.maxHeight * 0.08).clamp(Space.s16, Space.s48);

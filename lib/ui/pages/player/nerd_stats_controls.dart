@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../player/stats_recording.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import '../../components/interactive.dart';
@@ -31,6 +32,16 @@ class StatsIconButton extends StatelessWidget {
     color: color,
     hoverColor: PlayerColors.dark.stateHover,
     highlightColor: PlayerColors.dark.statePressed,
+    // Seen from a sofa, a remote's focus needs more than a tint.
+    style: context.input == InputMode.remote
+        ? ButtonStyle(
+            side: WidgetStateProperty.resolveWith(
+              (s) => s.contains(WidgetState.focused)
+                  ? BorderSide(color: color, width: context.focusStyle.ring)
+                  : BorderSide.none,
+            ),
+          )
+        : null,
     icon: Icon(icon, size: 18),
   );
 }

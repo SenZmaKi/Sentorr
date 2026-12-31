@@ -16,6 +16,7 @@ import '../../components/season_chips_loading.dart';
 import '../../components/skeleton.dart';
 import '../../components/download_button.dart';
 import '../../components/elsewhere_button.dart';
+import '../../components/remote/remote.dart';
 import '../../components/title_link.dart';
 import '../title/season_download_button.dart';
 import '../../components/load_error.dart';
@@ -25,6 +26,7 @@ import '../../shared/play_route.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import 'menu_rows.dart';
+import 'panel_list.dart';
 import 'player_layout.dart';
 import 'queue_list.dart';
 
@@ -144,7 +146,13 @@ class _EpisodesPanelState extends ConsumerState<EpisodesPanel> {
                       ? const SeasonChipsLoading()
                       : SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
-                          padding: EdgeInsets.all(dense ? Space.s2 : Space.s4),
+                          padding: EdgeInsets.all(
+                            context.focusStyle.lifts
+                                ? context.focusStyle.reach
+                                : dense
+                                ? Space.s2
+                                : Space.s4,
+                          ),
                           child: Row(
                             spacing: dense ? Space.s4 : Space.s8,
                             children: [
@@ -239,7 +247,7 @@ class _EpisodesPanelState extends ConsumerState<EpisodesPanel> {
       );
     }
     _revealCurrent();
-    return ListView(
+    return PanelList(
       children: [
         for (final (i, e) in state.items.indexed) ...[
           if (i > 0) const Divider(),
@@ -277,48 +285,51 @@ class _EpisodesPanelState extends ConsumerState<EpisodesPanel> {
         ? TitleArtwork(image: t.poster)
         : TitleBackdrop(title: series);
     return Consumer(
-      builder: (context, ref, _) => EpisodeRow(
-        key: current ? _currentKey : null,
-        compact: true,
-        dense: context.playerLayout.handheld,
-        selected: current,
-        code: code,
-        name: t.title,
-        nameLink: TitleLink(
-          title: series,
-          episode: e,
-          season: season,
-          beforeOpen: widget.onBrowse,
-          child: CardTitle(t.title, large: true),
-        ),
-        trailing: upcoming
-            ? null
-            : DownloadButton(
-                item: PlaybackItem.episode(series, e, season: season),
+      builder: (context, ref, _) => InitialFocus(
+        enabled: current,
+        child: EpisodeRow(
+          key: current ? _currentKey : null,
+          compact: true,
+          dense: context.playerLayout.handheld,
+          selected: current,
+          code: code,
+          name: t.title,
+          nameLink: TitleLink(
+            title: series,
+            episode: e,
+            season: season,
+            beforeOpen: widget.onBrowse,
+            child: CardTitle(t.title, large: true),
+          ),
+          trailing: upcoming
+              ? null
+              : DownloadButton(
+                  item: PlaybackItem.episode(series, e, season: season),
+                ),
+          meta: [
+            if (aired != null)
+              MetaItem(
+                upcoming ? 'Airs ${dateLabel(aired)}' : dateLabel(aired),
+                icon: Icons.event_outlined,
               ),
-        meta: [
-          if (aired != null)
-            MetaItem(
-              upcoming ? 'Airs ${dateLabel(aired)}' : dateLabel(aired),
-              icon: Icons.event_outlined,
-            ),
-          if (t.rating != null)
-            MetaItem(
-              t.rating!.toStringAsFixed(1),
-              icon: Icons.star_rounded,
-              technical: true,
-            ),
-          ?elsewhereFact(ref, t.id),
-        ],
-        plot: t.plot,
-        duration: t.runtimeSeconds == null
-            ? null
-            : stampLabel(Duration(seconds: t.runtimeSeconds!)),
-        artwork: still,
-        semanticLabel: current
-            ? 'Now playing: $code, ${t.title}'
-            : 'Play $code, ${t.title}',
-        onTap: play,
+            if (t.rating != null)
+              MetaItem(
+                t.rating!.toStringAsFixed(1),
+                icon: Icons.star_rounded,
+                technical: true,
+              ),
+            ?elsewhereFact(ref, t.id),
+          ],
+          plot: t.plot,
+          duration: t.runtimeSeconds == null
+              ? null
+              : stampLabel(Duration(seconds: t.runtimeSeconds!)),
+          artwork: still,
+          semanticLabel: current
+              ? 'Now playing: $code, ${t.title}'
+              : 'Play $code, ${t.title}',
+          onTap: playFromPanel(context, play, current: current),
+        ),
       ),
     );
   }

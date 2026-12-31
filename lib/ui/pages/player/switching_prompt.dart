@@ -4,6 +4,7 @@ import '../../../player/stream/torrent_playback.dart';
 import '../../components/buttons.dart';
 import '../../components/dialog_actions.dart';
 import '../../components/progress_track.dart';
+import '../../components/remote/remote.dart';
 import '../../shared/theme/theme.dart';
 import 'menu_rows.dart';
 import 'player_layout.dart';
@@ -158,10 +159,12 @@ class _SwitchingPromptState extends State<SwitchingPrompt>
                         icon: Icons.swap_horiz_rounded,
                         onPressed: widget.onChoose,
                       ),
-                      SButton.primary(
-                        label: compromise ? 'Play now' : 'Try now',
-                        icon: Icons.play_arrow_rounded,
-                        onPressed: widget.onNow,
+                      InitialFocus(
+                        child: SButton.primary(
+                          label: compromise ? 'Play now' : 'Try now',
+                          icon: Icons.play_arrow_rounded,
+                          onPressed: widget.onNow,
+                        ),
                       ),
                     ],
                   ),

@@ -7,10 +7,13 @@ import '../../../skip/models.dart';
 import '../../../skip/provider.dart';
 import '../../components/interactive.dart';
 import '../../components/motion.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
+import 'focus_current.dart';
 import 'player_layout.dart';
 import 'player_ui.dart';
 import 'player_value.dart';
+import 'remote_prompt.dart';
 
 /// Over an intro, recap or credits, offers to jump past it. With auto-skip on, the
 /// button fills as it counts down and skips on its own unless the viewer
@@ -229,7 +232,9 @@ class SkipSlot extends ConsumerWidget {
     final settings = ref.watch(settingsProvider.select((s) => s.skip));
     final p = engine.player;
     return Positioned(
-      right: Space.s24 + MediaQuery.paddingOf(context).right,
+      right:
+          context.clearOfEdges(Space.s24).right +
+          MediaQuery.paddingOf(context).right,
       bottom: context.playerLayout.barClearance(
         floatingBars: context.player.floatingBars,
       ),
@@ -263,32 +268,42 @@ class SkipSlot extends ConsumerWidget {
                   (end == null || end - position > _minimum);
               final auto =
                   show && kind == SegmentKind.intro && settings.autoSkipIntro;
-              return AnimatedSwitcher(
-                duration: reduceMotion(context) ? Duration.zero : Motion.reveal,
-                switchInCurve: Motion.enter,
-                child: show
-                    ? SkipButton(
-                        key: ValueKey('${kind!.name}@${segment.start}'),
-                        kind: kind,
-                        autoDelay: auto
-                            ? Duration(seconds: settings.autoSkipDelaySeconds)
-                            : null,
-                        paused: !playing,
-                        onSkip: () {
-                          // Outgoing switcher children can finish counting down
-                          // after a seek or a decision to watch.
-                          if (!detection.ready ||
-                              engine.streaming.item?.id != itemId ||
-                              (credits == null && ui.skipHandled(kind)) ||
-                              !segment.contains(p.state.position)) {
-                            return;
-                          }
-                          ui.handleSkip(kind);
-                          if (end != null) engine.seek(end);
-                        },
-                        onWatch: () => ui.handleSkip(kind),
-                      )
-                    : const SizedBox.shrink(),
+              final id = show ? '${kind!.name}@${segment.start}' : null;
+              return RemotePrompt(
+                id: id,
+                onDecline: () {
+                  if (kind != null) ui.handleSkip(kind);
+                },
+                child: AnimatedSwitcher(
+                  duration: reduceMotion(context)
+                      ? Duration.zero
+                      : Motion.reveal,
+                  switchInCurve: Motion.enter,
+                  layoutBuilder: FocusCurrent.new,
+                  child: show
+                      ? SkipButton(
+                          key: ValueKey(id),
+                          kind: kind!,
+                          autoDelay: auto
+                              ? Duration(seconds: settings.autoSkipDelaySeconds)
+                              : null,
+                          paused: !playing,
+                          onSkip: () {
+                            // Outgoing switcher children can finish counting down
+                            // after a seek or a decision to watch.
+                            if (!detection.ready ||
+                                engine.streaming.item?.id != itemId ||
+                                (credits == null && ui.skipHandled(kind)) ||
+                                !segment.contains(p.state.position)) {
+                              return;
+                            }
+                            ui.handleSkip(kind);
+                            if (end != null) engine.seek(end);
+                          },
+                          onWatch: () => ui.handleSkip(kind),
+                        )
+                      : const SizedBox.shrink(key: ValueKey('none')),
+                ),
               );
             },
           ),

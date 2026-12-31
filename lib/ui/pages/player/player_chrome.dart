@@ -4,6 +4,7 @@ import '../../../player/engine.dart';
 import '../../../player/session.dart';
 import '../../components/motion.dart';
 import '../../components/surface.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import 'bottom_bar.dart';
 import 'bar_visibility.dart';
@@ -40,9 +41,11 @@ class PlayerChrome extends StatelessWidget {
     // Sheets cover the bars' controls; the bars step aside while one shows.
     final visible =
         ui.controlsVisible &&
+        !ui.covered &&
         !(layout.barsYieldToPanels &&
             ui.panel != PlayerPanel.none &&
             !ui.settingsPopup);
+    final offers = !ended && !ui.covered && ui.panel == PlayerPanel.none;
     final queue = session.queue;
     final duration = reduceMotion(context) ? Duration.zero : Motion.panel;
     Widget fade(Widget child) =>
@@ -86,13 +89,15 @@ class PlayerChrome extends StatelessWidget {
         ),
         // Yields to an open panel, which occupies the same corner.
         // Shown on every layout: skipping an intro matters on phones too.
-        if (!ended && ui.panel == PlayerPanel.none) SkipSlot(engine: engine),
-        if (canAdvance && !ended && ui.panel == PlayerPanel.none)
+        if (offers) SkipSlot(engine: engine),
+        if (canAdvance && offers)
           if (layout.showUpNextCard)
             UpNextSlot(engine: engine, session: session, actions: actions)
           else
             Positioned(
-              right: Space.s24 + MediaQuery.paddingOf(context).right,
+              right:
+                  context.clearOfEdges(Space.s24).right +
+                  MediaQuery.paddingOf(context).right,
               bottom: layout.barClearance(
                 floatingBars: context.player.floatingBars,
               ),
@@ -138,7 +143,7 @@ class _BarBackdrop extends StatelessWidget {
         top: top,
         bottom: !top,
         child: Padding(
-          padding: const EdgeInsets.all(Space.s12),
+          padding: context.clearOfEdges(Space.s12),
           child: DepthBox(
             style: context.depth.of(SurfaceDepth.floating),
             radius: Radii.panel,

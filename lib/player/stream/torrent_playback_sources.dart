@@ -31,7 +31,7 @@ extension _TorrentPlaybackSources on TorrentPlayback {
     TorrentCandidate? torrent,
     TorrentResolution? options,
     Duration? start,
-    PeerFile? source,
+    OfflineSource? source,
     bool remembered = false,
   }) async {
     OfflineSource? saved;

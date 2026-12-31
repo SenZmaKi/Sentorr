@@ -219,7 +219,7 @@ class PlaybackEngine {
   String? _opened;
   Object? _openedRequest;
   String? _openedTorrent;
-  PeerFile? _openedSource;
+  OfflineSource? _openedSource;
   late final StreamSubscription<String> _errors;
   late final StreamSubscription<PlayerLog> _native;
 
@@ -234,7 +234,7 @@ class PlaybackEngine {
     TorrentCandidate? torrent,
     TorrentResolution? options,
     Duration? start,
-    PeerFile? source,
+    OfflineSource? source,
     bool pinSource = false,
     bool remembered = false,
     Object? requestKey,
@@ -270,6 +270,26 @@ class PlaybackEngine {
       pinSource: pinSource,
       remembered: remembered,
     );
+  }
+
+  /// Takes what is open for [requestKey], so opening it does nothing.
+  void claim(Object? requestKey) => _openedRequest = requestKey;
+
+  /// Whether the picture at the current position is decoded and drawn, seen or
+  /// not.
+  Future<bool> holdsFrame() async =>
+      await _compatibility?.holdsFrame() ?? false;
+
+  /// Takes up this device's own sound and picture as they are set now, for
+  /// changes made before anything followed them.
+  void followSettings() {
+    final now = _settings?.call().playback;
+    if (now == null) return;
+    if (state.volume != now.volume) {
+      player.setVolume(now.volume).ignore();
+    }
+    sound.follow(now.sound).ignore();
+    picture.sync(now.picture);
   }
 
   /// Opens [item] again after a failure, from the torrent it last used.

@@ -1,5 +1,18 @@
 part of 'video_compatibility.dart';
 
+extension HeldFrame on VideoCompatibilityController {
+  /// Whether mpv is done opening or seeking and its real output, not the empty
+  /// one Android starts with, has the frame. [NativePlayer] alone can tell.
+  Future<bool> holdsFrame() async {
+    final native = player.platform;
+    if (_closed || _switching || native is! NativePlayer || native.disposed) {
+      return false;
+    }
+    return await _showing(native, _configured) &&
+        await native.getProperty('seeking') == 'no';
+  }
+}
+
 /// Reads back what mpv is really doing after a configuration change.
 extension _OutputVerification on VideoCompatibilityController {
   Future<bool> _showing(

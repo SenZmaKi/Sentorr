@@ -29,6 +29,10 @@ class PlaybackIntent extends ChangeNotifier {
   /// background, without changing what the viewer wants.
   bool Function() allowed = () => true;
 
+  /// Playback has yet to reach where it starts from, so nothing may play. Only
+  /// [settled] ends it.
+  bool settling = false;
+
   /// What the viewer last asked for. Setting it commands nothing: it is for
   /// what is about to open.
   bool get wanted => _wanted;
@@ -44,14 +48,14 @@ class PlaybackIntent extends ChangeNotifier {
   /// What a play button shows: the player's own state once media is open,
   /// and before that what it will do when it opens.
   bool get playing =>
-      _open || _streaming.status.value?.stage == StreamStage.failed
+      _open && !settling || _streaming.status.value?.stage == StreamStage.failed
       ? _player.state.playing
       : _wanted;
 
   Future<void> play() async {
     _held = false;
     wanted = true;
-    if (_open) await _player.play();
+    if (_open && !settling) await _player.play();
   }
 
   /// Also stops media still finishing its open.
@@ -66,7 +70,7 @@ class PlaybackIntent extends ChangeNotifier {
   /// Undoes a pause made for the viewer, e.g. by leaving the app, unless
   /// they or the sleep timer stopped playback since.
   Future<void> resume() async {
-    if (_wanted && allowed() && _open) await _player.play();
+    if (_wanted && allowed() && _open && !settling) await _player.play();
   }
 
   /// The app can play again: starts what opened while it could not.
@@ -76,7 +80,16 @@ class PlaybackIntent extends ChangeNotifier {
     await resume();
   }
 
+  /// Starts what waited for its position, unless the viewer paused it since.
+  Future<void> settled() async {
+    settling = false;
+    if (_disposed) return;
+    if (_open) await _settle();
+    _changed();
+  }
+
   bool _start() {
+    if (settling) return false;
     _held = _wanted && !allowed();
     return _wanted && !_held;
   }

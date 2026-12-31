@@ -35,11 +35,12 @@ class PlayerSession {
   final PlayRequest request;
 
   /// The copy chosen for [sourceItem], played on its first open only.
-  final PeerFile? source;
+  final OfflineSource? source;
   final String? sourceItem;
 
   /// The chosen copy when [itemId] is the item it was chosen for.
-  PeerFile? sourceFor(String itemId) => itemId == sourceItem ? source : null;
+  OfflineSource? sourceFor(String itemId) =>
+      itemId == sourceItem ? source : null;
 
   /// [source] alone may play, with no reconnect or fallback, until a handoff
   /// is accepted.
@@ -137,7 +138,7 @@ class PlayerSessionNotifier extends Notifier<PlayerSession?> {
     TorrentResolution? options,
     Duration? start,
     bool autoplay = true,
-    PeerFile? source,
+    OfflineSource? source,
     bool pinSource = false,
     bool remembered = false,
   }) {

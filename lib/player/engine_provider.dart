@@ -13,13 +13,18 @@ import 'engine.dart';
 import 'engine_settings.dart';
 import 'engine_tracking.dart';
 import 'session.dart';
+import 'warm/provider.dart';
 
 final _log = Logger('sentorr.player');
 
 /// Lives while the player page is mounted and follows the session's current
 /// item, streaming the torrent chosen for it or the best one found.
 final playbackEngineProvider = Provider.autoDispose<PlaybackEngine>((ref) {
-  final engine = createPlaybackEngine(ref);
+  // One prepared for this session is open already; opening it below does
+  // nothing.
+  final engine =
+      ref.read(warmPlaybackProvider).adopt(ref.read(playerSessionProvider)) ??
+      createPlaybackEngine(ref);
   followPlaybackSettings(ref, engine);
   registerContinuityPlayer(ref, engine);
   registerDiscordPresence(ref, engine);

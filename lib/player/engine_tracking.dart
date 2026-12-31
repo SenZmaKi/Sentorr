@@ -146,7 +146,8 @@ Future<void> Function() _warmNext(Ref ref, PlaybackEngine engine) {
     );
   });
   final warming = engine.stream.position.listen((position) {
-    if (!streaming()) return;
+    // The player still reports while it closes, after this provider has gone.
+    if (!ref.mounted || !streaming()) return;
     final queue = ref.read(playerSessionProvider)?.queue;
     if (engine.streaming.item?.id != queue?.current.id) return;
     warmup.update(
@@ -157,6 +158,7 @@ Future<void> Function() _warmNext(Ref ref, PlaybackEngine engine) {
     );
   });
   final warmingPlaying = engine.stream.playing.listen((playing) {
+    if (!ref.mounted) return;
     final queue = ref.read(playerSessionProvider)?.queue;
     warmup.update(
       queue,

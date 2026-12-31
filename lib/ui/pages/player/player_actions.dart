@@ -5,6 +5,7 @@ import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
 
 import '../../../player/engine.dart';
+import '../../../player/playback_speed.dart';
 import '../../../settings/playback_preferences.dart';
 import '../../../player/stream/audio_tracks.dart';
 import '../../../player/stream/subtitles.dart';
@@ -31,7 +32,6 @@ class PlayerActions {
     required this.view,
   });
 
-  static const rates = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
   static const seekStep = Duration(seconds: 10);
   static const nudgeStep = Duration(seconds: 5);
 
@@ -116,12 +116,9 @@ class PlayerActions {
     ui.flash(PlayerFeedback(Icons.speed_rounded, label: rateLabel(rate)));
   }
 
-  void stepRate(int direction) {
-    final current = _player.state.rate;
-    final i = rates.indexWhere((r) => r >= current - 0.001);
-    final next = (i < 0 ? rates.length - 1 : i) + direction;
-    setRate(rates[next.clamp(0, rates.length - 1)]);
-  }
+  /// Moves between presets, from in between them to the nearest that way.
+  void stepRate(int direction) =>
+      setRate(PlaybackSpeed.preset(_player.state.rate, direction));
 
   /// , and . step one frame, only while paused as on YouTube.
   void stepFrame({required bool forward}) {
@@ -283,6 +280,5 @@ IconData volumeIcon(double volume) => volume <= 0
     ? Icons.volume_down_rounded
     : Icons.volume_up_rounded;
 
-String rateLabel(double rate) => rate == 1
-    ? 'Normal'
-    : '${rate.toString().replaceFirst(RegExp(r'\.0$'), '')}×';
+String rateLabel(double rate) =>
+    PlaybackSpeed.same(rate, 1) ? 'Normal' : PlaybackSpeed.label(rate);

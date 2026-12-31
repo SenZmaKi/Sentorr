@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../components/buttons.dart';
+import '../../components/remote/remote.dart';
 import '../../shared/theme/theme.dart';
 
 /// A setting moved a step at a time. Pressing the amount resets it. Used
@@ -15,6 +16,7 @@ class PlayerStepRow extends StatelessWidget {
     required this.onLess,
     required this.onMore,
     required this.onReset,
+    this.initial = false,
   });
 
   final String label, value, lessTooltip, moreTooltip;
@@ -24,6 +26,9 @@ class PlayerStepRow extends StatelessWidget {
 
   /// Null when there is nothing to reset.
   final VoidCallback? onReset;
+
+  /// Whether a TV remote starts on the amount.
+  final bool initial;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -47,7 +52,10 @@ class PlayerStepRow extends StatelessWidget {
         ),
         Tooltip(
           message: 'Reset',
-          child: SButton.ghost(label: value, onPressed: onReset),
+          child: InitialFocus(
+            enabled: initial,
+            child: SButton.ghost(label: value, onPressed: onReset),
+          ),
         ),
         SIconButton(
           icon: Icons.add_rounded,

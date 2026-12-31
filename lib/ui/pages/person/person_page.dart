@@ -7,11 +7,15 @@ import '../../../shared/net/online.dart';
 import '../../../titles/person.dart';
 import '../../components/load_error.dart';
 import '../../components/motion.dart';
+import '../../components/remote/remote.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/open_link.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_route.dart';
 import '../player/mini_clearance.dart';
+import '../title/hero_stop.dart';
+import '../title/route_memory.dart';
+import '../title/row_focus.dart';
 import '../title/title_shelves.dart';
 import 'filmography.dart';
 import 'biography_sheet.dart';
@@ -48,6 +52,10 @@ class _PersonPageState extends ConsumerState<PersonPage> {
   void _showFilmography() {
     final target = _filmographyKey.currentContext;
     if (target == null) return;
+    if (context.input == InputMode.remote) {
+      focusSection(target, choice: true);
+      return;
+    }
     Scrollable.ensureVisible(
       target,
       duration: reduceMotion(context) ? Duration.zero : Motion.artwork,
@@ -56,7 +64,10 @@ class _PersonPageState extends ConsumerState<PersonPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      RouteMemory(route: widget.route, scroll: _scroll, child: _page(context));
+
+  Widget _page(BuildContext context) {
     final details = ref.watch(personDetailsProvider(_id));
     final online = ref.watch(onlineProvider);
     final d = details.value;
@@ -81,31 +92,39 @@ class _PersonPageState extends ConsumerState<PersonPage> {
             final wide = shelves.layout.expanded;
             Widget padded(Widget child) =>
                 Padding(padding: shelves.insets.horizontal, child: child);
+            final photos = d != null && d.images.isNotEmpty
+                ? PhotosShelf(personId: _id, layout: shelves)
+                : null;
+            final remote = context.input == InputMode.remote;
             final sections = <Widget>[
               padded(
-                PersonHero(
-                  person: widget.route.person,
-                  details: d,
-                  loading: loading,
-                  onBack: () => ref.read(openRoutesProvider.notifier).back(),
-                  onFilmography: worked ? _showFilmography : null,
-                  onBiography:
-                      d == null || (d.bio == null && personFacts(d).isEmpty)
-                      ? null
-                      : () => showBiography(context, d),
-                  onImdb: imdb,
+                HeroStop(
+                  child: PersonHero(
+                    person: widget.route.person,
+                    details: d,
+                    loading: loading,
+                    onBack: () => ref.read(openRoutesProvider.notifier).back(),
+                    onFilmography: worked ? _showFilmography : null,
+                    onBiography:
+                        d == null || (d.bio == null && personFacts(d).isEmpty)
+                        ? null
+                        : () => showBiography(context, d),
+                    onImdb: imdb,
+                  ),
                 ),
               ),
               if (details.hasError && d == null)
                 padded(
-                  LoadError(
-                    message: online
-                        ? "Couldn't load this person's profile. "
-                              'Check your connection.'
-                        : "You're offline, and this person's profile isn't "
-                              "saved on this device. It loads once you're "
-                              'back online.',
-                    onRetry: retry,
+                  InitialFocus(
+                    child: LoadError(
+                      message: online
+                          ? "Couldn't load this person's profile. "
+                                'Check your connection.'
+                          : "You're offline, and this person's profile isn't "
+                                "saved on this device. It loads once you're "
+                                'back online.',
+                      onRetry: retry,
+                    ),
                   ),
                 )
               else if (d != null && d.missing.isNotEmpty)
@@ -121,6 +140,8 @@ class _PersonPageState extends ConsumerState<PersonPage> {
                 KnownForShelf(known: null, layout: shelves)
               else if (d != null && d.knownFor.isNotEmpty)
                 KnownForShelf(known: d.knownFor, layout: shelves),
+              // A remote would have to pass every credit to reach them.
+              if (remote) ?photos,
               if (loading || worked)
                 padded(
                   Filmography(
@@ -140,8 +161,7 @@ class _PersonPageState extends ConsumerState<PersonPage> {
                   settled &&
                   !d.missing.contains(PersonSection.filmography))
                 padded(NoFilmography(name: d.name, onImdb: imdb)),
-              if (d != null && d.images.isNotEmpty)
-                PhotosShelf(personId: _id, layout: shelves),
+              if (!remote) ?photos,
               if (d != null && (d.trivia.isNotEmpty || d.quotes.isNotEmpty))
                 padded(
                   PersonTrivia(

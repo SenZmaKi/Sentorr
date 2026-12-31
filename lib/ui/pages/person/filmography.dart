@@ -6,11 +6,15 @@ import '../../components/buttons.dart';
 import '../../components/chips.dart';
 import '../../components/load_error.dart';
 import '../../components/motion.dart';
+import '../../components/remote/remote.dart';
 import '../../components/section_header.dart';
-import '../../components/skeleton.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
+import '../title/route_memory.dart';
+import '../title/row_focus.dart';
 import 'career_strip.dart';
 import 'credited_episodes.dart';
+import 'filmography_loading.dart';
 import 'filmography_row.dart';
 import 'person_format.dart';
 
@@ -49,13 +53,39 @@ class Filmography extends StatefulWidget {
 }
 
 class _FilmographyState extends State<Filmography> {
-  static const _first = 25;
-  static const _step = 50;
+  static const _kept = 'filmography';
+
+  /// Fewer with a remote, which passes them one by one.
+  int get _first => _remote ? 10 : 25;
+  int get _step => _remote ? 25 : 50;
+  bool _remote = false;
   CreditGroup? _group;
   bool _topRated = false;
-  int _shown = _first;
+  late int _shown;
 
-  void _pick(CreditGroup group) => setState(() {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final remote = context.input == InputMode.remote;
+    if (_started && remote == _remote) return;
+    _started = true;
+    _remote = remote;
+    final kept = RouteMemory.read<(CreditGroup?, bool, int)>(context, _kept);
+    if (kept != null) {
+      _group = kept.$1;
+      _topRated = kept.$2;
+    }
+    _shown = kept?.$3 ?? _first;
+  }
+
+  bool _started = false;
+
+  void _change(VoidCallback change) {
+    setState(change);
+    RouteMemory.write(context, _kept, (_group, _topRated, _shown));
+  }
+
+  void _pick(CreditGroup group) => _change(() {
     _group = group;
     _shown = _first;
   });
@@ -64,6 +94,10 @@ class _FilmographyState extends State<Filmography> {
   /// After layout, as folding the list moves everything below it.
   void _toTop() => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!mounted) return;
+    if (_remote) {
+      focusSection(context, choice: true);
+      return;
+    }
     Scrollable.ensureVisible(
       context,
       duration: reduceMotion(context) ? Duration.zero : Motion.artwork,
@@ -87,7 +121,7 @@ class _FilmographyState extends State<Filmography> {
   @override
   Widget build(BuildContext context) {
     final credits = widget.credits;
-    if (credits == null) return _loading(context);
+    if (credits == null) return FilmographyLoading(compact: widget.compact);
     final groups = {
       for (final g in CreditGroup.values)
         if (g.of(credits.items) case final list when list.isNotEmpty) g: list,
@@ -99,6 +133,7 @@ class _FilmographyState extends State<Filmography> {
       list.sort((a, b) => (b.title.rating ?? 0).compareTo(a.title.rating ?? 0));
     }
     final shown = list.take(_shown).toList();
+    String idOf(ImdbFilmCredit c) => '${c.title.id}/${c.categoryId}';
     // More may still come for any role.
     final more = credits.hasMore ? '+' : '';
     return Column(
@@ -113,34 +148,36 @@ class _FilmographyState extends State<Filmography> {
         const SizedBox(height: Space.s16),
         // Roles first, then the order toggle, so the heading keeps its
         // width on a phone.
-        Wrap(
-          spacing: Space.s8,
-          runSpacing: Space.s8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            if (groups.length > 1) ...[
-              for (final MapEntry(key: g, value: l) in groups.entries)
-                SChip(
-                  label: '${g.label}  ${l.length}$more',
-                  semanticLabel: '${g.label}, ${l.length}$more credits',
-                  selected: g == group,
-                  onTap: () => _pick(g),
-                ),
-              if (!widget.compact)
-                SizedBox(
-                  height: Space.s24,
-                  child: VerticalDivider(
-                    width: Space.s8,
-                    color: context.colors.borderSubtle,
+        FocusGroup(
+          child: Wrap(
+            spacing: Space.s8,
+            runSpacing: Space.s8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (groups.length > 1) ...[
+                for (final MapEntry(key: g, value: l) in groups.entries)
+                  SChip(
+                    label: '${g.label}  ${l.length}$more',
+                    semanticLabel: '${g.label}, ${l.length}$more credits',
+                    selected: g == group,
+                    onTap: () => _pick(g),
                   ),
-                ),
+                if (!widget.compact)
+                  SizedBox(
+                    height: Space.s24,
+                    child: VerticalDivider(
+                      width: Space.s8,
+                      color: context.colors.borderSubtle,
+                    ),
+                  ),
+              ],
+              SChip(
+                label: 'Top rated first',
+                selected: _topRated,
+                onTap: () => _change(() => _topRated = !_topRated),
+              ),
             ],
-            SChip(
-              label: 'Top rated first',
-              selected: _topRated,
-              onTap: () => setState(() => _topRated = !_topRated),
-            ),
-          ],
+          ),
         ),
         if (credits.error != null) ...[
           const SizedBox(height: Space.s16),
@@ -162,96 +199,73 @@ class _FilmographyState extends State<Filmography> {
         const SizedBox(height: Space.s24),
         CareerStrip(credits: list, onOpen: widget.onOpen),
         const SizedBox(height: Space.s24),
-        for (final (i, c) in shown.indexed)
-          FilmographyRow(
-            // Keyed by title and role, so reordering keeps hover state
-            // with its row.
-            key: ValueKey('${c.title.id}/${c.categoryId}'),
-            credit: c,
-            compact: widget.compact,
-            onOpen: () => widget.onOpen(c.title),
-            onEpisodes: c.episodeCount == null
-                ? null
-                : () => showCreditedEpisodes(
-                    context,
-                    personId: widget.personId,
-                    series: c.title,
-                    categories: group.categories,
-                  ),
-            showYear: _topRated || i == 0 || shown[i - 1].year != c.year,
-          ),
-        if (list.length > _first)
-          Padding(
-            padding: const EdgeInsets.only(top: Space.s8),
-            child: Wrap(
-              spacing: Space.s8,
-              runSpacing: Space.s8,
-              children: [
-                if (list.length > _shown)
-                  SButton.ghost(
-                    label: 'Show more (${shown.length} of ${list.length}$more)',
-                    icon: Icons.expand_more_rounded,
-                    onPressed: () => setState(() => _shown += _step),
-                  ),
-                if (_shown > _first) ...[
-                  SButton.ghost(
-                    label: 'Show fewer',
-                    icon: Icons.expand_less_rounded,
-                    onPressed: () {
-                      setState(() => _shown = _first);
-                      _toTop();
-                    },
-                  ),
-                  SButton.ghost(
-                    label: 'Back to roles',
-                    icon: Icons.arrow_upward_rounded,
-                    onPressed: () {
-                      _toTop();
-                      WidgetsBinding.instance.scheduleFrame();
-                    },
-                  ),
-                ],
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _loading(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const SectionHeader(icon: Icons.view_list_rounded, title: 'Filmography'),
-      const SizedBox(height: Space.s24),
-      const Skeleton(height: 108, radius: Radii.control),
-      const SizedBox(height: Space.s24),
-      for (var i = 0; i < 6; i++)
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: Space.s8,
-            vertical: Space.s8,
-          ),
-          child: Row(
+        RowFocus(
+          ids: [for (final c in shown) idOf(c)],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(width: widget.compact ? 40 : 56),
-              const Skeleton(width: 40, height: 60, radius: Radii.chip),
-              const SizedBox(width: Space.s12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: Space.s4,
-                  children: [
-                    Skeleton.text(widthFactor: 0.5, style: context.type.label),
-                    Skeleton.text(
-                      widthFactor: 0.3,
-                      style: context.type.caption,
-                    ),
-                  ],
+              for (final (i, c) in shown.indexed)
+                FocusItem(
+                  // Keyed by title and role, so reordering keeps hover state
+                  // with its row.
+                  key: ValueKey(idOf(c)),
+                  index: i,
+                  id: idOf(c),
+                  child: FilmographyRow(
+                    credit: c,
+                    compact: widget.compact,
+                    onOpen: () => widget.onOpen(c.title),
+                    onEpisodes: c.episodeCount == null
+                        ? null
+                        : () => showCreditedEpisodes(
+                            context,
+                            personId: widget.personId,
+                            series: c.title,
+                            categories: group.categories,
+                          ),
+                    showYear:
+                        _topRated || i == 0 || shown[i - 1].year != c.year,
+                  ),
                 ),
-              ),
+              if (list.length > _first)
+                Padding(
+                  padding: const EdgeInsets.only(top: Space.s8),
+                  child: Wrap(
+                    spacing: Space.s8,
+                    runSpacing: Space.s8,
+                    children: [
+                      if (list.length > _shown)
+                        SButton.ghost(
+                          label:
+                              'Show more (${shown.length} of ${list.length}$more)',
+                          icon: Icons.expand_more_rounded,
+                          onPressed: () => _change(() => _shown += _step),
+                        ),
+                      if (_shown > _first) ...[
+                        SButton.ghost(
+                          label: 'Show fewer',
+                          icon: Icons.expand_less_rounded,
+                          onPressed: () {
+                            _change(() => _shown = _first);
+                            _toTop();
+                          },
+                        ),
+                        SButton.ghost(
+                          label: 'Back to roles',
+                          icon: Icons.arrow_upward_rounded,
+                          onPressed: () {
+                            _toTop();
+                            WidgetsBinding.instance.scheduleFrame();
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
-    ],
-  );
+      ],
+    );
+  }
 }

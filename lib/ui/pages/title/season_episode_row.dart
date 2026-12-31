@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../following/watch_marks.dart';
 import '../../../imdb/models.dart';
 import '../../../library/models.dart';
 import '../../../library/notifier.dart';
@@ -16,8 +17,10 @@ import '../../components/download_button.dart';
 import '../../components/elsewhere_button.dart';
 import '../../components/title_artwork.dart';
 import '../../shared/early_search.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/play_route.dart';
 import '../../shared/title_format.dart';
+import 'episode_watched_button.dart';
 
 /// One episode of a season: how far the viewer is in it and where it is,
 /// then when it aired and its rating.
@@ -103,7 +106,22 @@ class SeasonEpisodeRow extends ConsumerWidget {
           ? 'Back to player, $code, ${e.title}'
           : '${unavailable ? '' : 'Play '}$code, ${e.title}',
       onTap: play,
-      trailing: unavailable ? null : DownloadButton(item: item),
+      trailing: unavailable
+          ? null
+          : context.input == InputMode.remote
+          // Without a pointer's preview to offer it.
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                EpisodeWatchedButton(
+                  series: series,
+                  episode: refOf(item),
+                  seen: seen,
+                ),
+                DownloadButton(item: item),
+              ],
+            )
+          : DownloadButton(item: item),
       preview: (_) =>
           SeasonEpisodeCard(series: series, season: season, episode: episode),
     );

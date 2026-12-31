@@ -1,12 +1,26 @@
 import 'package:flutter/material.dart';
 
+import '../../components/remote/remote.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
+import 'row_focus.dart';
 
 /// Divided rows of episodes or movies, in two columns where both keep a
-/// comfortable reading width.
+/// comfortable reading width. With a TV remote, one column ([RowFocus]).
 class RowColumns extends StatelessWidget {
-  const RowColumns({super.key, required this.rows, this.footer});
+  const RowColumns({
+    super.key,
+    required this.ids,
+    this.entry,
+    required this.rows,
+    this.footer,
+  });
+
+  /// What tells the rows apart, in order.
+  final List<String> ids;
+
+  /// The row a remote starts on; the first otherwise.
+  final String? entry;
 
   /// The rows, given whether the space is compact.
   final List<Widget> Function(bool compact) rows;
@@ -19,13 +33,25 @@ class RowColumns extends StatelessWidget {
   static const _minWidth = 480.0;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
+  Widget build(BuildContext context) => context.input == InputMode.remote
+      ? RowFocus(ids: ids, entry: entry, child: _rows(remote: true))
+      : _rows(remote: false);
+
+  Widget _rows({required bool remote}) => LayoutBuilder(
     builder: (context, box) {
       // As many columns as fit rows of a comfortable reading width.
-      final columns = ((box.maxWidth + Space.s16) / (_minWidth + Space.s16))
-          .floor()
-          .clamp(1, 2);
-      final rows = this.rows(LayoutSize(box.biggest).compact);
+      final columns = remote
+          ? 1
+          : ((box.maxWidth + Space.s16) / (_minWidth + Space.s16))
+                .floor()
+                .clamp(1, 2);
+      var rows = this.rows(LayoutSize(box.biggest).compact);
+      if (remote) {
+        rows = [
+          for (final (i, row) in rows.indexed)
+            FocusItem(key: ValueKey(ids[i]), index: i, id: ids[i], child: row),
+        ];
+      }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -16,6 +16,7 @@ import '../../shared/theme/theme.dart';
 import '../../shared/title_route.dart';
 import '../../shared/play_route.dart';
 import '../../shared/layout/adaptive.dart';
+import 'route_memory.dart';
 
 /// Shared row geometry for the title page.
 class TitleShelfLayout {
@@ -63,34 +64,43 @@ class CastShelf extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final a = layout.avatar;
     final cast = this.cast;
-    return Shelf(
-      icon: Icons.people_alt_outlined,
-      title: 'Cast',
-      count: cast?.countLabel,
-      gutter: layout.insets.side,
-      tileWidth: layout.personWidth,
-      artworkHeight: a,
-      tileHeight: a + PersonCard.textHeight(layout.lines),
-      itemCount: cast == null ? 8 : cast.items.length + (cast.hasMore ? 1 : 0),
-      reveal: cast != null,
-      itemBuilder: (context, i) {
-        if (cast == null) return PersonSkeleton(avatar: a);
-        if (i == cast.items.length) {
-          return ShelfMore(
-            paged: cast,
-            onMore: ref.read(castProvider(titleId).notifier).loadMore,
-            skeleton: PersonSkeleton(avatar: a),
+    return RouteSection(
+      id: 'cast',
+      child: Shelf(
+        icon: Icons.people_alt_outlined,
+        title: 'Cast',
+        count: cast?.countLabel,
+        gutter: layout.insets.side,
+        tileWidth: layout.personWidth,
+        artworkHeight: a,
+        tileHeight: a + PersonCard.textHeight(layout.lines),
+        itemCount: cast == null
+            ? 8
+            : cast.items.length + (cast.hasMore ? 1 : 0),
+        itemId: (i) => switch (cast?.items.elementAtOrNull(i)) {
+          final c? => '${c.person.id}/${c.categoryId}',
+          null => null,
+        },
+        reveal: cast != null,
+        itemBuilder: (context, i) {
+          if (cast == null) return PersonSkeleton(avatar: a);
+          if (i == cast.items.length) {
+            return ShelfMore(
+              paged: cast,
+              onMore: ref.read(castProvider(titleId).notifier).loadMore,
+              skeleton: PersonSkeleton(avatar: a),
+            );
+          }
+          final c = cast.items[i];
+          return PersonCard(
+            avatar: a,
+            name: c.person.name,
+            image: c.person.image,
+            role: c.characters.isEmpty ? null : c.characters.join(' / '),
+            onTap: () => ref.openPerson(c.person, categoryId: c.categoryId),
           );
-        }
-        final c = cast.items[i];
-        return PersonCard(
-          avatar: a,
-          name: c.person.name,
-          image: c.person.image,
-          role: c.characters.isEmpty ? null : c.characters.join(' / '),
-          onTap: () => ref.openPerson(c.person, categoryId: c.categoryId),
-        );
-      },
+        },
+      ),
     );
   }
 }
@@ -110,23 +120,27 @@ class RecommendationsShelf extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final w = layout.posterWidth;
     final titles = this.titles;
-    return Shelf(
-      icon: Icons.movie_filter_outlined,
-      title: 'More like this',
-      subtitle: 'Watched by people who watched this',
-      gutter: layout.insets.side,
-      tileWidth: w,
-      artworkHeight: w * 3 / 2,
-      tileHeight: w * 3 / 2 + PosterCard.textHeight(layout.lines),
-      itemCount: titles?.length ?? 8,
-      reveal: titles != null,
-      itemBuilder: (context, i) => titles == null
-          ? const CardSkeleton(aspectRatio: 2 / 3)
-          : titlePoster(
-              titles[i],
-              onOpen: () => ref.openTitle(titles[i]),
-              onPlay: () => ref.playOrPickUp(titles[i]),
-            ),
+    return RouteSection(
+      id: 'similar',
+      child: Shelf(
+        icon: Icons.movie_filter_outlined,
+        title: 'More like this',
+        subtitle: 'Watched by people who watched this',
+        gutter: layout.insets.side,
+        tileWidth: w,
+        artworkHeight: w * 3 / 2,
+        tileHeight: w * 3 / 2 + PosterCard.textHeight(layout.lines),
+        itemCount: titles?.length ?? 8,
+        itemId: (i) => titles?[i].id,
+        reveal: titles != null,
+        itemBuilder: (context, i) => titles == null
+            ? const CardSkeleton(aspectRatio: 2 / 3)
+            : titlePoster(
+                titles[i],
+                onOpen: () => ref.openTitle(titles[i]),
+                onPlay: () => ref.playOrPickUp(titles[i]),
+              ),
+      ),
     );
   }
 }

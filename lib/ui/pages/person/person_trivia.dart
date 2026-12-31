@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../components/buttons.dart';
+import '../../components/remote/remote.dart';
 import '../../components/section_header.dart';
 import '../../components/surface.dart';
 import '../../shared/theme/theme.dart';
+import 'reading_stop.dart';
 
 /// Trivia and things they have said, side by side when [wide].
 class PersonTrivia extends StatelessWidget {
@@ -78,57 +80,62 @@ class _Notes extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final text = context.type.bodySmall.copyWith(color: c.foregroundSecondary);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionHeader(
-          icon: icon,
-          title: title,
-          subtitle: 'A few of those on IMDb',
-          action: SButton.ghost(
-            label: 'More on IMDb',
-            icon: Icons.open_in_new_rounded,
-            onPressed: onMore,
+    // Down reads on through these before going to those beside them.
+    return FocusGroup(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionHeader(
+            icon: icon,
+            title: title,
+            subtitle: 'A few of those on IMDb',
+            action: SButton.ghost(
+              label: 'More on IMDb',
+              icon: Icons.open_in_new_rounded,
+              onPressed: onMore,
+            ),
           ),
-        ),
-        const SizedBox(height: Space.s16),
-        DepthBox(
-          style: context.depth.of(SurfaceDepth.raised),
-          radius: Radii.card,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final (i, note) in notes.indexed) ...[
-                if (i > 0) Divider(height: 1, color: c.borderSubtle),
-                Padding(
-                  padding: const EdgeInsets.all(Space.s16),
-                  child: quoted
-                      ? Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '“',
-                              style: context.type.title.copyWith(
-                                color: c.foregroundMuted,
-                                height: 1,
-                              ),
-                            ),
-                            const SizedBox(width: Space.s8),
-                            Expanded(
-                              child: Text(
-                                note,
-                                style: text.copyWith(color: c.foreground),
-                              ),
-                            ),
-                          ],
-                        )
-                      : Text(note, style: text),
-                ),
+          const SizedBox(height: Space.s16),
+          DepthBox(
+            style: context.depth.of(SurfaceDepth.raised),
+            radius: Radii.card,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, note) in notes.indexed) ...[
+                  if (i > 0) Divider(height: 1, color: c.borderSubtle),
+                  ReadingStop(
+                    child: Padding(
+                      padding: const EdgeInsets.all(Space.s16),
+                      child: quoted
+                          ? Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '“',
+                                  style: context.type.title.copyWith(
+                                    color: c.foregroundMuted,
+                                    height: 1,
+                                  ),
+                                ),
+                                const SizedBox(width: Space.s8),
+                                Expanded(
+                                  child: Text(
+                                    note,
+                                    style: text.copyWith(color: c.foreground),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Text(note, style: text),
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

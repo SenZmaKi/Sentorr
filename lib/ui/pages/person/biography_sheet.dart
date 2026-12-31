@@ -8,6 +8,7 @@ import '../../components/fact_table.dart';
 import '../../components/reading_scroll.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
+import '../title/reading_inset.dart';
 import 'person_format.dart';
 
 /// The full biography and every personal detail, behind the hero's
@@ -45,22 +46,24 @@ class _BiographySheet extends StatelessWidget {
         Flexible(
           child: ReadingScroll(
             label: 'Biography',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: Space.s12,
-              children: [
-                if (facts.isNotEmpty) ...[
-                  FactTable(facts),
-                  const SizedBox(height: Space.s4),
-                ],
-                for (final p in paragraphs)
-                  Text(
-                    p,
-                    style: context.type.body.copyWith(
-                      color: c.foregroundSecondary,
+            child: ReadingInset(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: Space.s12,
+                children: [
+                  if (facts.isNotEmpty) ...[
+                    FactTable(facts),
+                    const SizedBox(height: Space.s4),
+                  ],
+                  for (final p in paragraphs)
+                    Text(
+                      p,
+                      style: context.type.body.copyWith(
+                        color: c.foregroundSecondary,
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

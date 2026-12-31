@@ -54,6 +54,8 @@ class DownloadedEpisodes extends ConsumerWidget {
       ),
       const SizedBox(height: Space.s12),
       RowColumns(
+        ids: [for (final item in episodes) item.id],
+        entry: episodeId,
         rows: (compact) => [
           for (final item in episodes)
             LinkDestination(

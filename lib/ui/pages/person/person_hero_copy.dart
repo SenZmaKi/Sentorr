@@ -6,6 +6,7 @@ import '../../components/buttons.dart';
 import '../../components/cards/card_parts.dart';
 import '../../components/hero_frame.dart';
 import '../../components/motion.dart';
+import '../../components/remote/remote.dart';
 import '../../components/skeleton.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/layout/adaptive.dart';
@@ -42,6 +43,7 @@ class PersonHeroCopy extends StatelessWidget {
 
   List<Widget> _parts(BuildContext context, {required bool short}) {
     final type = context.type;
+    final remote = context.input == InputMode.remote;
     final d = hero.details;
     final professions = d?.professions ?? const [];
     final prestige = prestigeLabel(d?.prestigiousAward);
@@ -82,7 +84,7 @@ class PersonHeroCopy extends StatelessWidget {
                     : type.headline)
                 .copyWith(color: OverlayColors.foreground),
       ),
-      if (d?.nicknames case final names? when names.isNotEmpty)
+      if (d?.nicknames case final names? when names.isNotEmpty && !remote)
         Padding(
           padding: const EdgeInsets.only(top: Space.s4),
           child: Text(
@@ -163,20 +165,27 @@ class PersonHeroCopy extends StatelessWidget {
         child: HeroActions(
           compact: compact,
           children: [
-            SButton.primary(
-              label: 'Filmography',
-              icon: Icons.view_list_rounded,
-              onPressed: hero.onFilmography,
+            InitialFocus(
+              enabled: hero.onFilmography != null,
+              child: SButton.primary(
+                label: 'Filmography',
+                icon: Icons.view_list_rounded,
+                onPressed: hero.onFilmography,
+              ),
             ),
             SButton(
               label: 'Biography',
               icon: Icons.notes_rounded,
               onPressed: hero.onBiography,
             ),
-            SButton(
-              label: 'Open on IMDb',
-              icon: Icons.open_in_new_rounded,
-              onPressed: hero.onImdb,
+            // All there is to press while the rest loads.
+            InitialFocus(
+              enabled: hero.loading,
+              child: SButton(
+                label: 'Open on IMDb',
+                icon: Icons.open_in_new_rounded,
+                onPressed: hero.onImdb,
+              ),
             ),
           ],
         ),
@@ -196,7 +205,8 @@ class PersonHeroCopy extends StatelessWidget {
           children: [
             for (final (i, part) in _parts(
               context,
-              short: context.screen.short,
+              // So does a television.
+              short: context.screen.short || context.input == InputMode.remote,
             ).indexed)
               Reveal(
                 delay: Duration(milliseconds: 60 * i),

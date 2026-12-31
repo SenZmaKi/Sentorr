@@ -2,8 +2,34 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/settings_reset.dart';
+import '../../../components/buttons.dart';
 import '../../../components/confirm_dialog.dart';
 import '../../../shared/title_format.dart';
+import '../settings_group.dart';
+
+class ResetGroup extends ConsumerWidget {
+  const ResetGroup({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => SettingsGroup(
+    title: 'Reset',
+    description: 'Start over with Sentorr\'s defaults',
+    children: [
+      SettingsTile(
+        icon: Icons.restart_alt_rounded,
+        title: 'Reset settings',
+        subtitle:
+            'All but the theme, VPN and proxy, and the space for '
+            'files. Progress, lists and downloads stay',
+        keywords: 'defaults factory restore start over',
+        trailing: SButton.destructive(
+          label: 'Reset',
+          onPressed: () => confirmResetSettings(context, ref),
+        ),
+      ),
+    ],
+  );
+}
 
 /// Asks before resetting settings, saying what happens to downloads as
 /// they stand now, and resets once confirmed.

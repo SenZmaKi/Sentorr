@@ -28,6 +28,9 @@ class SmartTab extends ConsumerWidget {
     final c = context.colors;
     final places = FocusPlaces();
     final shown = settings.enabled ? status : SmartStatus.off;
+    final settingsPage = shown == SmartStatus.overBudget
+        ? SettingsCategory.storage
+        : SettingsCategory.downloads;
     final description = Text(
       _describe(shown),
       style: context.type.bodySmall.copyWith(color: c.foregroundMuted),
@@ -56,8 +59,8 @@ class SmartTab extends ConsumerWidget {
                   'status',
                   InlineLink(
                     semanticLabel:
-                        '${_describe(shown)} Open Settings › Downloads',
-                    onTap: () => ref.openSettings(SettingsCategory.downloads),
+                        '${_describe(shown)} Open Settings › ${settingsPage.title}',
+                    onTap: () => ref.openSettings(settingsPage),
                     child: description,
                   ),
                 )
@@ -100,7 +103,7 @@ class SmartTab extends ConsumerWidget {
     SmartStatus.waitingForWifi => 'Waiting for Wi-Fi.',
     SmartStatus.overBudget =>
       'Paused: no room left. Free up space on the drive, or raise the '
-          'limit in Settings › Downloads.',
+          'limit in Settings › Storage.',
     SmartStatus.nothingToPick =>
       'Nothing more to pick for now. Watch more for new picks.',
   };

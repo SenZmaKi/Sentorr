@@ -69,8 +69,7 @@ class _AddressesTile extends ConsumerStatefulWidget
       'source directory endpoints domains mirrors blocked refresh';
 
   @override
-  bool matches(SettingsSearch? search) =>
-      search == null || search.matches([_title, _keywords]);
+  SettingsTerms get terms => const SettingsTerms(_title, keywords: _keywords);
 
   @override
   ConsumerState<_AddressesTile> createState() => _AddressesTileState();

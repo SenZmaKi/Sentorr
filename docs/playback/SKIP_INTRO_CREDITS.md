@@ -8,7 +8,7 @@ native smoke check and recorded experiment findings are in
 
 ## Sources
 
-The viewer drags them into order and switches them in Settings → Streaming →
+The viewer drags them into order and switches them in Settings → Playback →
 Intros and credits. The default trusts the release's own chapters, then
 measurements on the viewer's file, then IntroDB, then TheIntroDB. On a
 sample of 120 popular-series episodes IntroDB had timestamps for 112 and
@@ -82,7 +82,7 @@ video take the end of the audio match when there is one.
 flutter run -d macos --dart-define-from-file=dart_defines.local.json
 ```
 
-1. Settings → Streaming → Intros and credits → **Clear** to start from nothing.
+1. Settings → Storage → Cache → Clear intro and credits data → **Clear** to start from nothing.
 2. Stream two episodes of one season, e.g. Devil May Cry (2025) S1E1 then
    S1E2. Press **D** in the player for Stats for Nerds: the *Intros and
    credits* section shows each source's progress and what is in use.

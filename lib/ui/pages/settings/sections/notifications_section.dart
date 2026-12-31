@@ -55,7 +55,7 @@ class NotificationsSection extends ConsumerWidget {
           icon: Icons.notifications_outlined,
           title: 'Allow notifications',
           subtitle: 'Turn off to silence everything below',
-          keywords: 'mute silence',
+          keywords: 'mute silence permission',
           trailing: SToggle(
             value: n.enabled,
             semanticLabel: 'Allow notifications',
@@ -66,7 +66,7 @@ class NotificationsSection extends ConsumerWidget {
           icon: Icons.new_releases_outlined,
           title: 'New episodes',
           subtitle: 'When an episode airs for a series you have caught up on',
-          keywords: 'series watching following airing released',
+          keywords: 'series watching following airing released notifications',
           disabledBecause: off,
           trailing: SToggle(
             value: n.newEpisodes,
@@ -80,7 +80,9 @@ class NotificationsSection extends ConsumerWidget {
           icon: Icons.download_done_rounded,
           title: 'Downloads ready',
           subtitle: 'When a download or season finishes, or a download fails',
-          keywords: 'auto download finished complete failed offline',
+          keywords:
+              'auto download finished complete failed offline notifications '
+              '',
           disabledBecause: off,
           trailing: SToggle(
             value: n.downloadsReady,

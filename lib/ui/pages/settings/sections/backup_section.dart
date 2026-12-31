@@ -79,7 +79,7 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
           'picks up where you left off. Settings stay on each device, and '
           'downloaded files are not included. Restoring merges: the latest '
           'change to each wins',
-      keywords: 'backup restore export import sync history google drive',
+      keywords: 'restore sync watch history progress lists new device',
       children: [
         // A television has no files to pick from.
         if (context.input != InputMode.remote) ...[
@@ -90,7 +90,7 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
                 ? 'Saved the backup file'
                 : 'Save a backup as a JSON file',
             below: _problem(_exported?.error),
-            keywords: 'save download',
+            keywords: 'save download json transfer move',
             trailing: SButton(
               label: 'Export',
               loading: _exporting,
@@ -104,7 +104,7 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
                 ? 'Merged the backup into your history'
                 : 'Merge a backup into this device',
             below: _problem(_imported?.error),
-            keywords: 'restore load',
+            keywords: 'restore load json transfer move',
             trailing: SButton(
               label: 'Import',
               loading: _importing,
@@ -121,7 +121,7 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
             subtitle:
                 'Not set up in this build. Run with '
                 '--dart-define-from-file=dart_defines.local.json',
-            keywords: 'cloud sync',
+            keywords: 'cloud sync account sign in',
           ),
         if (driveConfigured)
           SettingsTile(
@@ -133,7 +133,7 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
                       : 'Synced ${agoLabel(backup.lastBackup!)} — pulls and merges changes from Drive'
                 : 'Connect to restore and sync history and lists through '
                       'a private Sentorr folder in your Drive',
-            keywords: 'cloud sync',
+            keywords: 'cloud sync account sign in',
             below: _problem(backup.error),
             trailing: backup.connected
                 ? Row(
@@ -166,7 +166,7 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
             disabledBecause: backup.connected
                 ? null
                 : 'Google Drive is not connected',
-            keywords: 'interval frequency automatic hourly',
+            keywords: 'interval frequency automatic hourly schedule',
             trailing: ChoiceField<int>(
               value: BackupSettings.intervalOptions.contains(minutes)
                   ? minutes

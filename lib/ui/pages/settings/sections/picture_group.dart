@@ -23,13 +23,16 @@ class PictureGroup extends StatelessWidget {
     );
     return SettingsGroup(
       title: 'Picture',
+      keywords: 'video image',
       description: 'Used for every video, and the same as in the player',
       children: [
         SettingsTile(
           icon: Icons.fit_screen_outlined,
           title: 'Picture size',
           subtitle: 'Fit shows all of it. Fill crops it to remove black bars. Stretch changes its shape',
-          keywords: 'crop zoom black bars aspect ratio fullscreen default',
+          keywords:
+              'crop zoom black bars aspect ratio fullscreen default '
+              'fit fill stretch widescreen',
           trailing: ChoiceField<PictureSize>(
             value: picture.size,
             options: PictureSize.values,

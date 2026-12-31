@@ -10,6 +10,7 @@ import '../../../components/confirm_dialog.dart';
 import '../../../shared/theme/theme.dart';
 import '../../../shared/title_format.dart';
 import '../settings_group.dart';
+import '../settings_search.dart';
 import '../settings_validation.dart';
 import '../text_setting_field.dart';
 import 'pairing_sheet.dart';
@@ -53,7 +54,7 @@ class DevicesSection extends ConsumerWidget {
             SettingsTile(
               icon: Icons.badge_outlined,
               title: 'Name',
-              keywords: 'rename device',
+              keywords: 'rename device computer',
               trailing: TextSettingField(
                 value: devices.identity.name,
                 semanticLabel: 'Device name',
@@ -82,7 +83,7 @@ class DevicesSection extends ConsumerWidget {
               icon: Icons.add_link_rounded,
               title: 'Pair a device',
               subtitle: 'Confirm the same code on both devices',
-              keywords: 'add connect link',
+              keywords: 'add connect link phone tablet tv laptop computer code',
               trailing: SButton(
                 label: 'Pair',
                 onPressed: () => showPairingSheet(context, ref),
@@ -95,11 +96,15 @@ class DevicesSection extends ConsumerWidget {
   }
 }
 
-class _DeviceTile extends ConsumerWidget {
+class _DeviceTile extends ConsumerWidget implements SettingsSearchable {
   const _DeviceTile({required this.device, this.peer});
 
   final PairedDevice device;
   final PeerStatus? peer;
+
+  @override
+  SettingsTerms get terms =>
+      SettingsTerms(device.name, keywords: 'unpair remove sync device');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

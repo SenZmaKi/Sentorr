@@ -1,112 +1,29 @@
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sentorr/library/models.dart';
-import 'package:sentorr/library/notifier.dart';
 
-import 'package:sentorr/app/services.dart';
-import 'package:sentorr/player/models.dart';
-import 'package:sentorr/player/stream/session_config.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/settings/notifier.dart';
 import 'package:sentorr/settings/picture_settings.dart';
-import 'package:sentorr/settings/repository.dart';
 import 'package:sentorr/settings/sound_settings.dart';
-import 'package:sentorr/shared/net/net.dart';
-import 'package:sentorr/shared/persistence/json_file_store.dart';
 import 'package:sentorr/torrents/models.dart';
 import 'package:sentorr/torrents/providers.dart';
-import 'package:sentorr/torrents/repository.dart';
 import 'package:sentorr/ui/pages/settings/settings_category.dart';
 import 'package:sentorr/ui/pages/settings/settings_group.dart';
-import 'package:sentorr/ui/pages/settings/settings_page.dart';
 import 'package:sentorr/ui/pages/settings/settings_nav.dart';
 import 'package:sentorr/ui/components/interactive.dart';
 import 'package:sentorr/ui/components/toggle.dart';
 import 'package:sentorr/ui/pages/settings/settings_search.dart';
-import 'package:sentorr/ui/shared/theme/theme.dart';
-import 'package:sentorr/watching/models.dart';
 import 'package:torrent_stream/torrent_stream.dart' show TorrentProxyKind;
 
-import '../support/fake_following.dart';
-import '../support/fake_lists.dart';
-import '../support/fake_library.dart';
-import '../support/fake_sync.dart';
-import '../support/fake_history.dart';
-import '../support/fake_imdb.dart';
-import '../support/fake_torrents.dart';
 import '../support/library_entry.dart';
+import '../support/settings_app.dart';
 
 Finder _fieldOf(String tile) => find.descendant(
   of: find.ancestor(of: find.text(tile), matching: find.byType(SettingsTile)),
   matching: find.byType(TextField),
 );
-
-class _Source extends FakeTorrentSource {
-  _Source(this.id) : super((_) async => []);
-  @override
-  final TorrentSourceId id;
-}
-
-/// Saves in memory: real file IO never completes in a widget test.
-class _MemorySettings extends SettingsRepository {
-  _MemorySettings() : super(JsonFileStore(File('unused')));
-
-  @override
-  Future<void> save(AppSettings settings) async {}
-}
-
-Future<ProviderContainer> _pump(
-  WidgetTester tester,
-  Size size, {
-  AppSettings settings = const AppSettings(),
-  List<LibraryEntry> library = const [],
-}) async {
-  tester.view.physicalSize = size;
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-  final network = NetworkClient(http2: false, logging: false);
-  addTearDown(network.close);
-  final container = ProviderContainer(
-    overrides: [
-      networkClientProvider.overrideWithValue(network),
-      initialSettingsProvider.overrideWithValue(settings),
-      settingsRepositoryProvider.overrideWithValue(_MemorySettings()),
-      torrentDirectoryProvider.overrideWithValue('/torrents'),
-      downloadsDirectoryProvider.overrideWithValue('/downloads'),
-      ...watchListsOverrides(),
-      ...followedSeriesOverrides(),
-      ...syncOverrides(),
-      ...libraryOverrides(library),
-      ...watchHistoryOverrides([
-        WatchEntry.of(
-          PlaybackItem(title: fakeTitle(1)),
-          position: const Duration(minutes: 30),
-          duration: const Duration(hours: 1),
-        ),
-      ]),
-      torrentRepositoryProvider.overrideWithValue(
-        TorrentRepository([
-          for (final id in TorrentSourceId.values) _Source(id),
-        ]),
-      ),
-    ],
-  );
-  addTearDown(container.dispose);
-  await tester.pumpWidget(
-    UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        theme: buildSentorrTheme(Brightness.dark),
-        home: const Scaffold(body: SettingsPage()),
-      ),
-    ),
-  );
-  return container;
-}
 
 Finder _menuItem(String label) => find.descendant(
   of: find.byType(MenuItemButton),
@@ -115,7 +32,7 @@ Finder _menuItem(String label) => find.descendant(
 
 void main() {
   testWidgets('changing the download folder says what stays', (tester) async {
-    final container = await _pump(
+    final container = await pumpSettings(
       tester,
       const Size(1440, 1000),
       settings: const AppSettings(
@@ -147,14 +64,14 @@ void main() {
   testWidgets('settings selection glides between rows across group headings', (
     tester,
   ) async {
-    await _pump(tester, const Size(1440, 1000));
+    await pumpSettings(tester, const Size(1440, 1000));
     await tester.pumpAndSettle();
     final nav = find.byType(SettingsNav);
     final indicator = find.descendant(
       of: nav,
       matching: find.byType(AnimatedPositioned),
     );
-    for (final label in ['Streaming', 'General', 'Finding torrents']) {
+    for (final label in ['Streaming', 'General', 'Playback']) {
       final start = tester.getTopLeft(indicator).dy;
       final text = find.descendant(of: nav, matching: find.text(label));
       final row = find
@@ -174,7 +91,7 @@ void main() {
   });
 
   testWidgets('compact category opening animates', (tester) async {
-    await _pump(tester, const Size(390, 844));
+    await pumpSettings(tester, const Size(390, 844));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Streaming'));
     await tester.pump();
@@ -193,7 +110,7 @@ void main() {
   testWidgets('category content fades on first visit and when returning', (
     tester,
   ) async {
-    await _pump(tester, const Size(1440, 1000));
+    await pumpSettings(tester, const Size(1440, 1000));
     await tester.pumpAndSettle();
     for (final label in ['Streaming', 'Finding torrents']) {
       await tester.tap(find.text(label).first);
@@ -219,7 +136,7 @@ void main() {
     ('desktop', const Size(1440, 1000)),
   ]) {
     testWidgets('every category lays out at $name width', (tester) async {
-      await _pump(tester, size);
+      await pumpSettings(tester, size);
       for (final category in SettingsCategory.available) {
         if (size.width < 840) {
           await tester.ensureVisible(find.text(category.title));
@@ -241,7 +158,7 @@ void main() {
   testWidgets('search shows matching settings from every category', (
     tester,
   ) async {
-    await _pump(tester, const Size(1440, 1000));
+    await pumpSettings(tester, const Size(1440, 1000));
     await tester.enterText(find.byType(TextField).first, 'tray');
     await tester.pumpAndSettle();
     expect(find.text('Close to tray'), findsOneWidget);
@@ -254,7 +171,7 @@ void main() {
   testWidgets('a format gets its own decoder and returns to the default', (
     tester,
   ) async {
-    final container = await _pump(tester, const Size(1440, 1000));
+    final container = await pumpSettings(tester, const Size(1440, 1000));
     StreamingSettings streaming() => container.read(settingsProvider).streaming;
     await tester.enterText(find.byType(TextField).first, 'av1');
     await tester.pumpAndSettle();
@@ -282,7 +199,7 @@ void main() {
   testWidgets('video compatibility choices are searchable and persist', (
     tester,
   ) async {
-    final container = await _pump(tester, const Size(1440, 1000));
+    final container = await pumpSettings(tester, const Size(1440, 1000));
     await tester.enterText(
       find.byType(TextField).first,
       'detect best configuration',
@@ -330,7 +247,7 @@ void main() {
   testWidgets('player defaults are searchable and saved for the player', (
     tester,
   ) async {
-    final container = await _pump(tester, const Size(1440, 1000));
+    final container = await pumpSettings(tester, const Size(1440, 1000));
     await tester.pumpAndSettle();
     StreamingSettings saved() => container.read(settingsProvider).streaming;
     Finder controlOf(String tile, Type type) => find.descendant(
@@ -385,7 +302,7 @@ void main() {
   testWidgets('search forgives typos only when nothing matches as typed', (
     tester,
   ) async {
-    await _pump(tester, const Size(1440, 1000));
+    await pumpSettings(tester, const Size(1440, 1000));
     await tester.enterText(find.byType(TextField).first, 'qualty');
     await tester.pumpAndSettle();
     expect(find.text('Preferred quality'), findsOneWidget);
@@ -398,7 +315,7 @@ void main() {
   });
 
   testWidgets('a result names its category and opens it', (tester) async {
-    await _pump(tester, const Size(1440, 1000));
+    await pumpSettings(tester, const Size(1440, 1000));
     await tester.enterText(find.byType(TextField).first, 'proxy');
     await tester.pumpAndSettle();
     expect(find.text('Proxy and VPN'), findsOneWidget);
@@ -408,13 +325,15 @@ void main() {
     expect(find.text('Proxy and VPN'), findsOneWidget);
   });
 
-  group('settingsMatch', () {
+  group('SettingsSearch', () {
     bool match(String q, String terms, {bool fuzzy = false}) =>
-        settingsMatch(q, [terms], fuzzy: fuzzy);
+        SettingsSearch(q, fuzzy: fuzzy).score(SettingsTerms(terms)) > 0;
 
-    test('every query word starts or sits inside a word', () {
+    test('every query word starts a word, and none sits inside one', () {
       expect(match('pref qual', 'Preferred quality'), isTrue);
-      expect(match('load', 'Simultaneous downloads'), isTrue);
+      expect(match('down', 'Simultaneous downloads'), isTrue);
+      expect(match('ratio', 'Hardware acceleration'), isFalse);
+      expect(match('port', 'Export to a file'), isFalse);
       expect(match('pref seed', 'Preferred quality'), isFalse);
       expect(match('', 'anything'), isTrue);
     });
@@ -422,12 +341,43 @@ void main() {
     test('words written together match words written apart', () {
       expect(match('autodownload', 'Auto-download'), isTrue);
       expect(match('auto download', 'Autodownload'), isTrue);
+      expect(match('wifi', 'Wait for Wi-Fi'), isTrue);
     });
 
     test('synonyms find each other', () {
       expect(match('seeding', 'Share after downloading'), isTrue);
       expect(match('directory', 'Torrent folder'), isTrue);
       expect(match('4k', 'Preferred quality'), isTrue);
+    });
+
+    test('plurals, "-ing" and filler words are seen through', () {
+      expect(match('downloads', 'Download folder'), isTrue);
+      expect(match('pairing', 'Pair a device'), isTrue);
+      expect(match('turn off notifications', 'Allow notifications'), isTrue);
+    });
+
+    test('a row is found through what it sits under', () {
+      int score(String q, String row) => SettingsSearch(q).score(
+        SettingsTerms(row),
+        group: const SettingsTerms('Speed'),
+        category: 'Audio & network',
+      );
+      expect(score('network upload', 'Upload limit'), isPositive);
+      expect(score('speed upload', 'Upload limit'), isPositive);
+      expect(score('speed upload', 'Connections'), 0);
+      // Half a category's name doesn't stand for everything in it.
+      expect(score('audio', 'Connections'), 0);
+      expect(score('audio network', 'Connections'), isPositive);
+    });
+
+    test('titles count for more than keywords, and those than subtitles', () {
+      int score(SettingsTerms row) => SettingsSearch('speed').score(row);
+      final title = score(const SettingsTerms('Playback speed'));
+      final keyword = score(const SettingsTerms('Limit', keywords: 'speed'));
+      final subtitle = score(const SettingsTerms('Limit', subtitle: 'A speed'));
+      expect(title, greaterThan(keyword));
+      expect(keyword, greaterThan(subtitle));
+      expect(subtitle, isPositive);
     });
 
     test('typos are forgiven only when fuzzy', () {
@@ -441,7 +391,7 @@ void main() {
   testWidgets('a disabled source is left out of torrent searches', (
     tester,
   ) async {
-    final container = await _pump(tester, const Size(1440, 1000));
+    final container = await pumpSettings(tester, const Size(1440, 1000));
     await tester.tap(find.text('Finding torrents').first);
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Search YTS'));
@@ -463,7 +413,7 @@ void main() {
   testWidgets('a limit switches between a named value and a custom one', (
     tester,
   ) async {
-    final container = await _pump(tester, const Size(1440, 1000));
+    final container = await pumpSettings(tester, const Size(1440, 1000));
     int limit() =>
         container.read(settingsProvider).network.downloadLimitBytesPerSecond;
     expect(limit(), 0);
@@ -499,7 +449,7 @@ void main() {
   testWidgets('choosing a proxy shows where it is and how to log in', (
     tester,
   ) async {
-    final container = await _pump(tester, const Size(1440, 1000));
+    final container = await pumpSettings(tester, const Size(1440, 1000));
     await tester.tap(find.text('Network').first);
     await tester.pumpAndSettle();
     expect(find.text('Proxy and VPN'), findsOneWidget);
@@ -527,7 +477,7 @@ void main() {
   });
 
   testWidgets('resizing keeps the category that was open', (tester) async {
-    await _pump(tester, const Size(1440, 1000));
+    await pumpSettings(tester, const Size(1440, 1000));
     await tester.tap(find.text('Network').first);
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(420, 900);
@@ -539,7 +489,7 @@ void main() {
   testWidgets('back from a search result returns to the results', (
     tester,
   ) async {
-    await _pump(tester, const Size(420, 900));
+    await pumpSettings(tester, const Size(420, 900));
     await tester.enterText(find.byType(TextField).first, 'proxy');
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();

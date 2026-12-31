@@ -178,33 +178,33 @@ void main() {
     tester,
   ) async {
     await _pump(tester);
-    expect(focusedLabel(), 'Finding torrents');
+    expect(focusedLabel(), 'Playback');
     await press(tester, Remote.down);
-    expect(focusedLabel(), 'Streaming');
+    expect(focusedLabel(), 'Video');
     await press(tester, Remote.select);
     expect(_inContent(), isTrue);
     expectFocusVisible();
     await press(tester, Remote.down, times: 3);
     await _back(tester);
-    expect(focusedLabel(), 'Streaming');
+    expect(focusedLabel(), 'Video');
     await press(tester, Remote.right);
     expect(_inContent(), isTrue);
     for (var i = 0; _inContent() && i < 4; i++) {
       await press(tester, Remote.left);
     }
-    expect(focusedLabel(), 'Streaming');
+    expect(focusedLabel(), 'Video');
   });
 
   testWidgets('Back leaves settings only from the categories', (tester) async {
     final container = await _pump(tester, shell: true);
     container.read(appDestinationProvider.notifier).go(AppDestination.settings);
     await settleTv(tester);
-    expect(focusedLabel(), 'Finding torrents');
+    expect(focusedLabel(), 'Playback');
     await press(tester, Remote.select);
     expect(_inContent(), isTrue);
     await _back(tester);
     expect(container.read(appDestinationProvider), AppDestination.settings);
-    expect(focusedLabel(), 'Finding torrents');
+    expect(focusedLabel(), 'Playback');
     await _back(tester);
     expect(container.read(appDestinationProvider), AppDestination.home);
     expect(focusedLabel(), 'On home');
@@ -261,7 +261,7 @@ void main() {
     expect(_inContent(), isTrue);
     await _back(tester);
     expect(find.text('countdown'), findsNothing);
-    expect(focusedLabel(), 'Finding torrents');
+    expect(focusedLabel(), 'Playback');
   });
 
   testWidgets('a custom value keeps focus as its field comes and goes', (
@@ -285,7 +285,7 @@ void main() {
   testWidgets('a source moved up or down keeps focus on its button', (
     tester,
   ) async {
-    await _pump(tester, open: SettingsCategory.streaming);
+    await _pump(tester, open: SettingsCategory.playback);
     final button = find.byTooltip('Move Episode audio up');
     Focus.of(
       tester.element(find.descendant(of: button, matching: find.byType(Icon))),

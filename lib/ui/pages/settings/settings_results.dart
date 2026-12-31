@@ -5,7 +5,8 @@ import '../../shared/layout/adaptive.dart';
 import 'settings_category.dart';
 import 'settings_search.dart';
 
-/// Settings matching a search, from every category at once.
+/// Settings matching a search, from every category at once, the groups that
+/// match best first.
 class SettingsResults extends StatelessWidget {
   const SettingsResults({
     super.key,
@@ -13,6 +14,7 @@ class SettingsResults extends StatelessWidget {
     required this.fuzzy,
     required this.nothing,
     required this.hits,
+    required this.ranks,
     required this.onOpen,
   });
 
@@ -22,11 +24,24 @@ class SettingsResults extends StatelessWidget {
   /// Whether the search settled without finding anything.
   final bool nothing;
   final SettingsHits? hits;
+
+  /// How well each group matched, by its slot.
+  final Map<Object, int> ranks;
   final ValueChanged<SettingsCategory> onOpen;
 
   @override
   Widget build(BuildContext context) {
     final search = SettingsSearch(query, fuzzy: fuzzy);
+    var order = 0;
+    final results = [
+      for (final category in SettingsCategory.available)
+        for (final (i, group) in category.groups.indexed)
+          (category: category, slot: (category, i), group: group, at: order++),
+    ];
+    results.sort((a, b) {
+      final better = (ranks[b.slot] ?? 0).compareTo(ranks[a.slot] ?? 0);
+      return better != 0 ? better : a.at.compareTo(b.at);
+    });
     return SettingsScroll([
       if (nothing)
         Padding(
@@ -38,14 +53,15 @@ class SettingsResults extends StatelessWidget {
             ),
           ),
         ),
-      for (final category in SettingsCategory.available)
+      for (final result in results)
         SettingsQuery(
-          // A category found by its own name shows everything in it.
-          search: search.matches([category.title]) ? null : search,
+          key: ValueKey(result.slot),
+          search: search,
           hits: hits,
-          category: category.title,
-          onOpenCategory: () => onOpen(category),
-          child: category.content,
+          slot: result.slot,
+          category: result.category.title,
+          onOpenCategory: () => onOpen(result.category),
+          child: result.group,
         ),
     ]);
   }

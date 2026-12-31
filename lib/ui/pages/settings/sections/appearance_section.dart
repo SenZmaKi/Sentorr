@@ -15,14 +15,14 @@ class AppearanceSection extends ConsumerWidget {
     final mode = ref.watch(settingsProvider.select((s) => s.themeMode));
     final intro = ref.watch(settingsProvider.select((s) => s.launchIntro));
     return SettingsGroup(
-      title: 'Theme',
+      title: 'Appearance',
       description: 'How Sentorr looks',
       children: [
         SettingsTile(
           icon: Icons.contrast_rounded,
-          title: 'Mode',
+          title: 'Theme',
           subtitle: 'Follow your system, or always use light or dark',
-          keywords: 'colors night',
+          keywords: 'colors night dark light mode black white',
           trailing: SegmentedTabs(
             value: mode,
             segments: const {
@@ -40,7 +40,7 @@ class AppearanceSection extends ConsumerWidget {
             icon: Icons.animation_rounded,
             title: 'Opening animation',
             subtitle: 'Play the animated logo and its sound as Sentorr opens',
-            keywords: 'intro launch startup',
+            keywords: 'intro launch startup splash logo sound',
             trailing: SToggle(
               value: intro,
               semanticLabel: 'Opening animation',

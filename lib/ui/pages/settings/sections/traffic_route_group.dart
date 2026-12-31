@@ -102,7 +102,8 @@ class _TrafficRouteGroupState extends ConsumerState<TrafficRouteGroup> {
               : n.networkInterface == null
               ? 'Torrents use any connection'
               : 'Torrents stop while ${n.networkInterface} is down',
-          keywords: 'vpn interface bind kill switch leak network adapter',
+          keywords:
+              'vpn interface bind kill switch leak network adapter privacy',
           trailing: DevicePicker(
             selected: n.networkInterface,
             onChanged: (name) => edit(
@@ -123,7 +124,9 @@ class _TrafficRouteGroupState extends ConsumerState<TrafficRouteGroup> {
               : _draft != null
               ? 'Connecting directly until you apply the details below'
               : 'Connect to peers directly',
-          keywords: 'proxy socks socks5 socks4 http vpn',
+          keywords:
+              'socks socks5 socks4 http vpn privacy host server address port '
+              'username password login authentication test',
           trailing: ChoiceField<TorrentProxyKind>(
             value: draft.kind,
             options: TorrentProxyKind.values,

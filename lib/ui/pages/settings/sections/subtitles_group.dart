@@ -23,12 +23,13 @@ class SubtitlesGroup extends StatelessWidget {
         edit((s) => s.copyWith(subtitleStyle: next(s.subtitleStyle)));
     return SettingsGroup(
       title: 'Subtitles',
+      keywords: 'captions',
       children: [
         SettingsTile(
           icon: Icons.closed_caption_outlined,
           title: 'Enable captions by default',
           subtitle: 'Applies when playback starts. You can change captions in the player',
-          keywords: 'subtitles captions on off',
+          keywords: 'subtitles captions on off show hide cc',
           trailing: SToggle(
             value: s.captionsEnabled,
             semanticLabel: 'Enable captions by default',
@@ -57,7 +58,7 @@ class SubtitlesGroup extends StatelessWidget {
           icon: Icons.format_size_rounded,
           title: 'Subtitle size',
           subtitle: 'Follows the height of the picture',
-          keywords: 'captions text font larger smaller appearance',
+          keywords: 'captions text font larger smaller appearance style',
           trailing: ChoiceField<int>(
             value: style.scale,
             options: _with(style.scale, [
@@ -77,7 +78,7 @@ class SubtitlesGroup extends StatelessWidget {
           icon: Icons.vertical_align_bottom_rounded,
           title: 'Subtitle position',
           subtitle: 'How far above their usual place subtitles sit',
-          keywords: 'captions higher raise bottom appearance',
+          keywords: 'captions higher raise bottom appearance style move',
           trailing: ChoiceField<int>(
             value: style.position,
             options: _with(style.position, [
@@ -97,7 +98,7 @@ class SubtitlesGroup extends StatelessWidget {
           icon: Icons.subtitles_outlined,
           title: 'Subtitle background',
           subtitle: 'What keeps the text legible over the picture',
-          keywords: 'captions box outline shadow appearance',
+          keywords: 'captions box outline shadow appearance style color colour',
           below: Padding(
             padding: const EdgeInsets.only(top: Space.s4),
             child: SubtitleSample(style),

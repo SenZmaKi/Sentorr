@@ -16,16 +16,19 @@ class CacheFreshnessGroup extends ConsumerWidget {
       Icons.search_rounded,
       'Search results',
       'Title suggestions and torrent searches',
+      'suggestions torrents',
     ),
     CacheTier.catalogue: (
       Icons.movie_outlined,
       'Catalog pages',
       'Trending, titles, episodes, reviews and recommendations',
+      'metadata imdb ratings trending',
     ),
     CacheTier.reference: (
       Icons.menu_book_outlined,
       'Reference data',
       'Cast, crew and image galleries, which rarely change',
+      'metadata imdb actors people',
     ),
   };
 
@@ -39,12 +42,13 @@ class CacheFreshnessGroup extends ConsumerWidget {
           'are kept for when you are offline',
       keywords: 'ttl duration age stale refresh network http',
       children: [
-        for (final MapEntry(key: tier, value: (icon, title, subtitle))
+        for (final MapEntry(key: tier, value: (icon, title, subtitle, keywords))
             in _tiers.entries)
           SettingsTile(
             icon: icon,
             title: title,
             subtitle: subtitle,
+            keywords: keywords,
             trailing: NumberField(
               value: cache.ttlMinutes(tier),
               min: 1,

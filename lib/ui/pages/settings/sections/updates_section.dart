@@ -62,7 +62,9 @@ class UpdatesSection extends ConsumerWidget {
           icon: Icons.info_outline_rounded,
           title: 'Sentorr ${state.currentVersion}',
           subtitle: status,
-          keywords: 'about check install restart',
+          keywords:
+              'about version changelog release notes check install restart '
+              'nightly stable',
           trailing: SButton(
             label: state.phase == UpdatePhase.ready
                 ? 'Install and restart'

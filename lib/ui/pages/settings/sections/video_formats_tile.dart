@@ -16,13 +16,12 @@ class VideoFormatsTile extends ConsumerStatefulWidget
   const VideoFormatsTile({super.key});
 
   @override
-  bool matches(SettingsSearch? search) =>
-      search == null ||
-      search.matches([
-        'Per format',
+  SettingsTerms get terms => SettingsTerms(
+    'Per format',
+    keywords:
         'video codec decoder renderer h264 h265 x264 x265 avc '
-            '${VideoFormat.values.map((format) => format.label).join(' ')}',
-      ]);
+        '${VideoFormat.values.map((format) => format.label).join(' ')}',
+  );
 
   @override
   ConsumerState<VideoFormatsTile> createState() => _VideoFormatsTileState();

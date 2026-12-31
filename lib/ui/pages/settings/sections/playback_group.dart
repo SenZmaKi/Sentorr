@@ -20,13 +20,15 @@ class PlaybackGroup extends StatelessWidget {
     final speed = s.playback.speed;
     return SettingsGroup(
       title: 'Playback',
+      keywords: 'player',
       children: [
         SettingsTile(
           icon: Icons.replay_rounded,
           title: 'Resume rewind',
           subtitle: 'Seconds replayed when continuing media or reopening the app. Disabled resumes at the saved position',
           keywords:
-              'auto resume delay continue watching seconds rewind recovery',
+              'auto resume delay continue watching seconds rewind '
+              'recovery go back',
           trailing: LimitField(
             value: s.resumeRewindSeconds,
             presets: const {0: 'Disabled'},
@@ -60,7 +62,9 @@ class PlaybackGroup extends StatelessWidget {
           icon: Icons.pause_circle_outline_rounded,
           title: 'Pause when leaving the app',
           subtitle: 'Resumes when you return. Pop-out playback keeps playing',
-          keywords: 'focus background alt tab resume',
+          keywords:
+              'focus background alt tab resume pip picture in picture '
+              'popout minimize',
           trailing: SToggle(
             value: s.pauseOnFocusLoss,
             semanticLabel: 'Pause when leaving the app',

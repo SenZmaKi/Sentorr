@@ -88,7 +88,7 @@ class _VideoTestOfferState extends ConsumerState<VideoTestOffer> {
       title: 'You can test later',
       message:
           'Without the test you may run into playback issues, like stuttering '
-          'or a distorted picture. Run it any time from Settings → Streaming '
+          'or a distorted picture. Run it any time from Settings → Video '
           '→ Video compatibility.',
       action: 'Got it',
     );

@@ -9,11 +9,30 @@ import '../../../shared/title_format.dart';
 import '../limit_field.dart';
 import '../settings_controls.dart';
 import '../settings_group.dart';
+import '../settings_search.dart';
+
+/// How much of the drive downloads may fill.
+class DownloadSpaceGroup extends StatelessWidget {
+  const DownloadSpaceGroup({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      const SettingsGroup(title: 'Downloads', children: [_BudgetTile()]);
+}
 
 /// The space every download and copy may take, and what fills it: the
 /// viewer's own, which stay, and automatic ones, which make room.
-class DownloadBudgetTile extends ConsumerWidget {
-  const DownloadBudgetTile({super.key});
+class _BudgetTile extends ConsumerWidget implements SettingsSearchable {
+  const _BudgetTile();
+
+  static const _title = 'Space for downloads';
+
+  @override
+  SettingsTerms get terms => const SettingsTerms(
+    _title,
+    keywords:
+        'budget limit maximum disk storage quota size full free usage drive',
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -24,11 +43,10 @@ class DownloadBudgetTile extends ConsumerWidget {
     final usage = ref.watch(budgetUsageProvider).value;
     return SettingsTile(
       icon: Icons.data_usage_rounded,
-      title: 'Space for downloads',
+      title: _title,
       subtitle:
           'Downloads and copies together. Automatic ones make room by '
           "deleting what you've watched; Sentorr asks before yours go over",
-      keywords: 'budget limit disk storage quota size full',
       trailing: LimitField(
         value: (budget / gigabyte).round(),
         presets: const {25: '25 GB', 50: '50 GB', 100: '100 GB', 250: '250 GB'},

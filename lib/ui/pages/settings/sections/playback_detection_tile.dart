@@ -18,12 +18,12 @@ class PlaybackDetectionTile extends ConsumerWidget
   final CompatibilityProbeFactory probeFactory;
 
   @override
-  bool matches(SettingsSearch? search) =>
-      search == null ||
-      search.matches([
-        'Detect best configuration',
-        'Test video playback compatibility renderer decoder hardware acceleration',
-      ]);
+  SettingsTerms get terms => const SettingsTerms(
+    'Detect best configuration',
+    keywords:
+        'test video playback compatibility renderer decoder hardware '
+        'acceleration fix black green screen stutter',
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

@@ -31,13 +31,14 @@ class SoundGroup extends StatelessWidget {
     );
     return SettingsGroup(
       title: 'Sound',
+      keywords: 'audio',
       description: 'Used for every video, and the same as in the player',
       children: [
         SettingsTile(
           icon: Icons.translate_rounded,
           title: 'Preferred audio language',
           subtitle: 'Used when playback starts. Falls back to the file default',
-          keywords: 'audio tracks automatic language',
+          keywords: 'audio tracks automatic language dub original',
           trailing: ChoiceField<String>(
             value: s.audioLanguage,
             options: {
@@ -55,7 +56,7 @@ class SoundGroup extends StatelessWidget {
           icon: Icons.volume_up_outlined,
           title: 'Volume',
           subtitle: 'Above 100% makes quiet videos louder',
-          keywords: 'loudness boost default',
+          keywords: 'loudness boost default audio quiet louder',
           trailing: NumberField(
             value: s.playback.volume.round(),
             max: PlaybackPreferences.maxVolume.round(),
@@ -72,7 +73,9 @@ class SoundGroup extends StatelessWidget {
           icon: Icons.nightlight_outlined,
           title: 'Night mode',
           subtitle: 'Makes quiet voices louder and loud scenes softer',
-          keywords: 'volume levelling normalize dialogue compressor loud',
+          keywords:
+              'volume levelling normalize dialogue compressor loud '
+              'audio voices',
           trailing: SToggle(
             value: sound.nightMode,
             semanticLabel: 'Night mode',
@@ -84,7 +87,8 @@ class SoundGroup extends StatelessWidget {
           title: 'Channels',
           subtitle: 'Auto uses the channels your speakers have. Stereo mixes surround sound into two',
           keywords:
-              'surround stereo downmix passthrough receiver 5.1 dolby dts',
+              'surround stereo downmix passthrough receiver 5.1 7.1 '
+              'dolby dts audio speakers headphones',
           trailing: ChoiceField<SoundChannels>(
             value: channels.contains(sound.channels)
                 ? sound.channels

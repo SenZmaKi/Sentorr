@@ -167,8 +167,8 @@ Future<ProviderContainer> _mount(
 void main() {
   test('detect tile is discoverable via settings search', () {
     expect(
-      const PlaybackDetectionTile().matches(const SettingsSearch('detect')),
-      isTrue,
+      SettingsSearch('detect').score(const PlaybackDetectionTile().terms),
+      isPositive,
     );
   });
 

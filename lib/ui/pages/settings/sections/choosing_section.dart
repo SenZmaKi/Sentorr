@@ -49,7 +49,7 @@ class ChoosingSection extends ConsumerWidget {
               icon: Icons.high_quality_outlined,
               title: 'Preferred quality',
               subtitle: 'The closest one is used when this isn\'t available',
-              keywords: 'video hd uhd',
+              keywords: 'video hd uhd full hd resolution',
               trailing: ChoiceField<int>(
                 value: t.preferredResolution,
                 options: TorrentSettings.resolutions,
@@ -61,12 +61,12 @@ class ChoosingSection extends ConsumerWidget {
             ),
             SettingsTile(
               icon: Icons.translate_rounded,
-              title: 'Audio languages',
-              keywords: 'dubs tracks',
+              title: 'Release languages',
+              keywords: 'audio dubs tracks language filter',
               subtitle:
                   'Releases in one of these come first; ones naming only '
                   'others are left out. To pick a file\'s audio track, see '
-                  'Preferred audio language in Streaming',
+                  'Preferred audio language in Audio & subtitles',
               trailing: SizedBox(
                 width: 168,
                 child: SSelect<String>(
@@ -76,7 +76,7 @@ class ChoosingSection extends ConsumerWidget {
                   multiple: true,
                   placeholder: 'Any',
                   onClear: () => edit((t) => t.copyWith(languages: {})),
-                  semanticLabel: 'Audio languages',
+                  semanticLabel: 'Release languages',
                   onSelected: (code) => edit(
                     (t) => t.copyWith(
                       languages: t.languages.contains(code)
@@ -132,7 +132,7 @@ class ChoosingSection extends ConsumerWidget {
               subtitle: t.reviewExactMatches
                   ? 'You see an exact match first and can pick another'
                   : 'An exact match plays straight away',
-              keywords: 'show the torrent watch',
+              keywords: 'show the torrent watch ask confirm review pick',
               trailing: SToggle(
                 value: t.reviewExactMatches,
                 semanticLabel: 'Show the torrent before playing',
@@ -146,7 +146,7 @@ class ChoosingSection extends ConsumerWidget {
               subtitle: reviewDownloads
                   ? 'You see exact matches first and can pick others'
                   : 'Exact matches download straight away',
-              keywords: 'show torrents season batch',
+              keywords: 'show torrents season batch ask confirm review pick',
               trailing: SToggle(
                 value: reviewDownloads,
                 semanticLabel: 'Show torrents before downloading',
@@ -196,7 +196,8 @@ class ChoosingSection extends ConsumerWidget {
                   ? null
                   : 'Neither playing nor downloading counts down',
               keywords:
-                  'auto action delay wait seconds timeout autoplay copy device',
+                  'auto action delay wait seconds timeout autoplay copy '
+                  'device',
               trailing: NumberField(
                 value: t.autoActionDelaySeconds,
                 min: TorrentSettings.minAutoActionDelay,

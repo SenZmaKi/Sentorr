@@ -4,10 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../settings/models.dart';
 import '../../../../settings/notifier.dart';
-import '../../../../skip/store.dart';
 import '../../../../tmdb/client.dart';
 import '../../../components/buttons.dart';
-import '../../../components/confirm_dialog.dart';
 import '../../../components/toggle.dart';
 import '../../../shared/layout/adaptive.dart';
 import '../../../shared/theme/theme.dart';
@@ -27,12 +25,13 @@ class SkipGroup extends ConsumerWidget {
         notifier.update((a) => a.copyWith(skip: change(a.skip)));
     return SettingsGroup(
       title: 'Intros and credits',
+      keywords: 'skip',
       children: [
         SettingsTile(
           icon: Icons.fast_forward_rounded,
           title: 'Skip intros automatically',
           subtitle: 'After a short countdown, unless you choose to watch',
-          keywords: 'auto skip intro opening theme',
+          keywords: 'auto skip intro opening theme song',
           trailing: SToggle(
             value: s.autoSkipIntro,
             semanticLabel: 'Skip intros automatically',
@@ -46,7 +45,7 @@ class SkipGroup extends ConsumerWidget {
           disabledBecause: s.autoSkipIntro
               ? null
               : 'Intros are not skipped automatically',
-          keywords: 'auto skip delay seconds countdown',
+          keywords: 'auto skip intro delay seconds',
           trailing: NumberField(
             value: s.autoSkipDelaySeconds,
             min: 1,
@@ -63,7 +62,9 @@ class SkipGroup extends ConsumerWidget {
           subtitle:
               'Starts the next episode shortly after the credits begin, or at '
               'the end when credits are unknown',
-          keywords: 'autoplay auto play next episode credits countdown',
+          keywords:
+              'autoplay auto play next episode credits countdown binge '
+              'continue',
           trailing: SToggle(
             value: s.autoPlayNext,
             semanticLabel: 'Play next episode automatically',
@@ -71,29 +72,6 @@ class SkipGroup extends ConsumerWidget {
           ),
         ),
         _SourceOrder(settings: s, edit: edit),
-        SettingsTile(
-          icon: Icons.restart_alt_rounded,
-          title: 'Clear intro and credits data',
-          subtitle:
-              'Forgets what was found and the fingerprints used to find it. '
-              'The next episode you play starts over',
-          keywords: 'reset skip intro credits cache fingerprints',
-          trailing: SButton(
-            label: 'Clear',
-            onPressed: () async {
-              final ok = await confirm(
-                context,
-                title: 'Clear intro and credits data?',
-                message:
-                    'Intros and credits are found again as you watch. The '
-                    'next episode of each season you play will not offer to '
-                    'skip its intro.',
-                confirmLabel: 'Clear',
-              );
-              if (ok) await ref.read(skipStoreProvider).clear();
-            },
-          ),
-        ),
       ],
     );
   }
@@ -150,15 +128,14 @@ class _SourceOrder extends StatefulWidget implements SettingsSearchable {
   static const _keywords = 'detection source priority order drag intro credits';
 
   @override
-  bool matches(SettingsSearch? search) =>
-      search == null ||
-      search.matches([
-        _keywords,
-        for (final s in SkipSource.values.where(_available)) ...[
-          _title(s),
-          _subtitle(s),
-        ],
-      ]);
+  SettingsTerms get terms {
+    final sources = SkipSource.values.where(_available);
+    return SettingsTerms(
+      'Intro and credits sources',
+      subtitle: sources.map(_subtitle).join(' '),
+      keywords: '$_keywords ${sources.map(_title).join(' ')}',
+    );
+  }
 
   @override
   State<_SourceOrder> createState() => _SourceOrderState();

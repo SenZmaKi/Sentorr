@@ -6,9 +6,9 @@ import '../../shared/theme/theme.dart';
 import 'settings_search.dart';
 
 /// A titled group of settings on a raised surface, rows divided by fine
-/// rules. Under a search it keeps only matching rows, or every row when
-/// its title or keywords match, and disappears when nothing does. Among
-/// results from many categories it names its category above its title.
+/// rules. Under a search it keeps only rows that match, on their own or with
+/// its title and keywords, and disappears when none do. Among results from
+/// many categories it names its category above its title.
 class SettingsGroup extends StatelessWidget {
   const SettingsGroup({
     super.key,
@@ -35,17 +35,29 @@ class SettingsGroup extends StatelessWidget {
     final c = context.colors;
     final scope = SettingsQuery.of(context);
     final search = scope?.search;
-    final whole = search == null || search.matches([title, keywords]);
-    final rows = [
-      for (final child in children)
-        if (whole ||
-            (child is SettingsSearchable &&
-                (child as SettingsSearchable).matches(search)))
-          child,
-    ];
-    scope?.hits?.report(context, rows.isNotEmpty);
-    if (rows.isEmpty) return const SizedBox.shrink();
     final category = scope?.category;
+    final rows = <Widget>[];
+    var best = 0;
+    for (final child in children) {
+      assert(
+        search == null || child is SettingsSearchable,
+        '${child.runtimeType} in "$title" can\'t be found by search',
+      );
+      final score = search == null
+          ? 1
+          : child is SettingsSearchable
+          ? search.score(
+              (child as SettingsSearchable).terms,
+              group: SettingsTerms(title, keywords: keywords),
+              category: category,
+            )
+          : 0;
+      if (score == 0) continue;
+      rows.add(child);
+      if (score > best) best = score;
+    }
+    scope?.hits?.report(context, scope.slot, best);
+    if (rows.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.s24),
       child: Surface(
@@ -174,8 +186,8 @@ class SettingsTile extends StatelessWidget implements SettingsSearchable {
   final String? disabledBecause;
 
   @override
-  bool matches(SettingsSearch? search) =>
-      search == null || search.matches([title, ?subtitle, keywords]);
+  SettingsTerms get terms =>
+      SettingsTerms(title, subtitle: subtitle, keywords: keywords);
 
   @override
   Widget build(BuildContext context) {

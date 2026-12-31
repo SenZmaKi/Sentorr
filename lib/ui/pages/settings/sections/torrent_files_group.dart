@@ -16,10 +16,7 @@ import '../settings_controls.dart';
 import '../folder_accepted.dart';
 import '../settings_group.dart';
 import '../settings_search.dart';
-
-typedef StreamingEdit = void Function(
-  StreamingSettings Function(StreamingSettings) change,
-);
+import 'streaming_scope.dart';
 
 /// Where streamed torrents are saved, how much space they may keep after
 /// watching, and a way to free it, together.
@@ -51,7 +48,9 @@ class TorrentFilesGroup extends ConsumerWidget {
               ? 'Off; each torrent is deleted when playback ends'
               : 'Watching one again picks up what was already fetched; '
                     'the least recently watched are deleted to make room',
-          keywords: 'keep recent cache reuse budget limit lru disk storage',
+          keywords:
+              'keep recent cache reuse budget limit lru disk storage free '
+              'usage size maximum',
           trailing: LimitField(
             value: (budget / gigabyte).round(),
             presets: const {
@@ -113,8 +112,7 @@ class _FolderTile extends ConsumerWidget implements SettingsSearchable {
   static const _keywords = 'stream location directory path save';
 
   @override
-  bool matches(SettingsSearch? search) =>
-      search == null || search.matches([_title, _keywords]);
+  SettingsTerms get terms => const SettingsTerms(_title, keywords: _keywords);
 
   Future<void> _choose() async {
     final edit = this.edit;
@@ -169,8 +167,7 @@ class _KeptTile extends ConsumerWidget implements SettingsSearchable {
   static const _keywords = 'clear delete space disk cache storage free';
 
   @override
-  bool matches(SettingsSearch? search) =>
-      search == null || search.matches([_title, _keywords]);
+  SettingsTerms get terms => const SettingsTerms(_title, keywords: _keywords);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

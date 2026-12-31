@@ -96,7 +96,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(later), findsOneWidget);
     expect(
-      find.textContaining('Settings → Streaming → Video compatibility'),
+      find.textContaining('Settings → Video → Video compatibility'),
       findsOneWidget,
     );
     expect(launched(container), isFalse);

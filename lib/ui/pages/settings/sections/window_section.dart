@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../discord/presence.dart';
 import '../../../../settings/models.dart';
 import '../../../../settings/notifier.dart';
 import '../../../components/toggle.dart';
@@ -49,6 +48,7 @@ class WindowSection extends ConsumerWidget {
           'Open Sentorr when you sign in to this computer',
           w.launchAtStartup,
           (w, v) => w.copyWith(launchAtStartup: v),
+          keywords: 'start with windows mac linux boot login autostart',
         ),
         // A Linux desktop may have no tray to open the window from.
         if (!Platform.isLinux)
@@ -70,6 +70,7 @@ class WindowSection extends ConsumerWidget {
           'Keep Sentorr running, and downloads going, when the window closes',
           w.closeToTray,
           (w, v) => w.copyWith(closeToTray: v),
+          keywords: 'button minimize background menu bar quit exit',
         ),
         tile(
           Icons.vertical_align_top_rounded,
@@ -77,6 +78,7 @@ class WindowSection extends ConsumerWidget {
           'Keep Sentorr above other windows',
           w.alwaysOnTop,
           (w, v) => w.copyWith(alwaysOnTop: v),
+          keywords: 'pin float front',
         ),
         tile(
           Icons.crop_square_rounded,
@@ -94,15 +96,6 @@ class WindowSection extends ConsumerWidget {
           (w, v) =>
               w.copyWith(startFullScreen: v, startMaximized: v ? false : null),
         ),
-        if (discordPresenceSupported)
-          tile(
-            Icons.podcasts_rounded,
-            'Discord status',
-            'Show what you are watching on your Discord profile',
-            w.discordPresence,
-            (w, v) => w.copyWith(discordPresence: v),
-            keywords: 'discord rich presence activity status',
-          ),
       ],
     );
   }

@@ -128,7 +128,7 @@ yellow, white and black), look for displaced rows or discoloration, and
 verify smooth motion. The generated offline clips exercise non-aligned video buffer layouts.
 
 The mobile/desktop application bundles the same clips for the explicit
-Settings → Streaming → Video compatibility → Detect best configuration test.
+Settings → Video → Video compatibility → Detect best configuration test.
 It checks successful output initialization and playback advancement, samples
 mpv's active decoder and dropped-frame counters, and checks the known colors
 through native readback when available. It picks the best configuration for

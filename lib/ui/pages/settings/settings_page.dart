@@ -35,8 +35,8 @@ extension OpenSettings on WidgetRef {
 
 /// Settings in categories: a sidebar beside the open category from medium
 /// (narrower there), a list that opens each category on compact. Search shows
-/// matching settings from every category at once, each group naming its
-/// category; typos are forgiven only when nothing matches as typed.
+/// matching settings from every category at once, best first, each group
+/// naming its category; typos are forgiven only when nothing matches as typed.
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
 
@@ -50,7 +50,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   /// Keeps the field's state, and so its focus, wherever layouts place it.
   final _searchKey = GlobalKey();
   final _panes = GlobalKey<SettingsPanesState>();
-  SettingsCategory _category = SettingsCategory.torrents;
+  SettingsCategory _category = SettingsCategory.available.first;
 
   /// The category opened on a narrow layout; null shows the list.
   SettingsCategory? _opened;
@@ -66,6 +66,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   /// settling, so no message shows.
   bool _nothing = false;
   SettingsHits? _hits;
+
+  /// How well each group of results matched. Taken once a search, so a
+  /// setting changed from the results doesn't move under the pointer.
+  Map<Object, int> _ranks = const {};
+  bool _ranked = false;
 
   /// Whether Back last claimed from the shell, which then leaves it here.
   bool _claimsBack = false;
@@ -107,12 +112,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   void _renewHits() {
     _hits?.close();
     _hits = _query.isEmpty ? null : SettingsHits(_onSettled);
+    _ranked = false;
   }
 
-  void _onSettled(bool found) {
+  void _onSettled(Map<Object, int> ranks) {
     if (!mounted) return;
-    if (found) {
-      if (_nothing) setState(() => _nothing = false);
+    if (ranks.isNotEmpty) {
+      if (_ranked && !_nothing) return;
+      setState(() {
+        _nothing = false;
+        if (!_ranked) _ranks = ranks;
+        _ranked = true;
+      });
     } else if (!_fuzzy) {
       setState(() {
         _fuzzy = true;
@@ -278,6 +289,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     fuzzy: _fuzzy,
     nothing: _nothing,
     hits: _hits,
+    ranks: _ranks,
     onOpen: onOpen,
   );
 
@@ -288,6 +300,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       subtitle: category.subtitle,
     ),
     const SizedBox(height: Space.s24),
-    category.content,
+    ...category.groups,
   ]);
 }

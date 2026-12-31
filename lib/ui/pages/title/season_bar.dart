@@ -31,12 +31,15 @@ class SeasonBar extends StatelessWidget {
   Widget _remote() {
     final items = [
       if (seasons.length > 1)
-        SSelect<int>(
-          options: seasons,
-          selected: {season},
-          labelOf: seasonLabel,
-          onSelected: onPick,
-          semanticLabel: 'Season',
+        SizedBox(
+          width: 176,
+          child: SSelect<int>(
+            options: seasons,
+            selected: {season},
+            labelOf: seasonLabel,
+            onSelected: onPick,
+            semanticLabel: 'Season',
+          ),
         ),
       ?actions,
     ];

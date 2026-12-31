@@ -151,12 +151,16 @@ class RouteMemoryState extends State<RouteMemory> {
     final sought = _sought;
     if (!mounted || sought == null) return;
     final found = _find(sought);
-    if (found != null || _frames++ > _patience) {
+    if (_frames++ > _patience || (found?.hasPrimaryFocus ?? false)) {
       _sought = null;
-      found?.requestFocus();
       return;
     }
-    _scrollTowards(sought);
+    if (found == null) {
+      _scrollTowards(sought);
+    } else {
+      // Again if the page's own first focus comes between.
+      found.requestFocus();
+    }
     _later();
   }
 

@@ -103,8 +103,53 @@ class PlayerControl extends StatelessWidget {
         ),
       ),
     );
-    return showTooltip ? Tooltip(message: label, child: control) : control;
+    if (!showTooltip) return control;
+    return context.input == InputMode.remote
+        ? _FocusTooltip(message: label, child: control)
+        : Tooltip(message: label, child: control);
   }
+}
+
+/// A remote has no pointer to rest on a glyph and learn its name, so the
+/// tooltip shows while the control is focused.
+class _FocusTooltip extends StatefulWidget {
+  const _FocusTooltip({required this.message, required this.child});
+
+  final String message;
+  final Widget child;
+
+  @override
+  State<_FocusTooltip> createState() => _FocusTooltipState();
+}
+
+class _FocusTooltipState extends State<_FocusTooltip> {
+  final _tooltip = GlobalKey<TooltipState>();
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    includeSemantics: false,
+    onFocusChange: (focused) {
+      Tooltip.dismissAllToolTips();
+      if (!focused) return;
+      // After the control focused before has let go of its own.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && Focus.of(_tooltip.currentContext!).hasFocus) {
+          _tooltip.currentState?.ensureTooltipVisible();
+        }
+      });
+    },
+    child: Tooltip(
+      key: _tooltip,
+      message: widget.message,
+      triggerMode: TooltipTriggerMode.manual,
+      preferBelow: false,
+      // Clear of the seek bar above the buttons.
+      verticalOffset: PlayerMetrics.control,
+      child: widget.child,
+    ),
+  );
 }
 
 /// Glyph size for the player's controls, set by the player for its size

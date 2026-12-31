@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 
 import '../../../settings/notifier.dart';
 import '../../../settings/streaming_settings.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import 'menu_rows.dart';
 import 'player_actions.dart';
@@ -117,6 +118,8 @@ class _VideoCompatibilityMenuState
     final fallback = engine.usingVideoFallback;
     final current = fallback ? engine.currentVideoCompatibility : chosen;
     final renderers = VideoCompatibility.renderers();
+    // A remote's focus would be lost from a row going dead under it.
+    final locked = _applying && context.input != InputMode.remote;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -138,7 +141,7 @@ class _VideoCompatibilityMenuState
               _active?.label,
             ),
             selected: current.decoder == decoder,
-            onTap: _applying
+            onTap: locked
                 ? null
                 : () => _apply(current.copyWith(decoder: decoder)),
           ),
@@ -156,7 +159,9 @@ class _VideoCompatibilityMenuState
                     .label,
               ),
               selected: current.renderer == renderer,
-              onTap: _applying
+              // The decoder, above, is where a remote starts.
+              initial: false,
+              onTap: locked
                   ? null
                   : () => _apply(current.copyWith(renderer: renderer)),
             ),

@@ -33,6 +33,8 @@ import 'route_problem.dart';
 import 'player_input.dart';
 import 'player_layout.dart';
 import 'player_panels.dart';
+import 'player_remote.dart';
+import 'remote_scope.dart';
 import 'player_pip.dart';
 import 'player_ui.dart';
 import 'player_value.dart';
@@ -64,6 +66,9 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
     ui: ui,
     view: ref.read(playerViewProvider.notifier),
   );
+
+  /// Made once a TV remote is known to drive the app.
+  PlayerRemote? _remote;
 
   late final _focusPlayback = FocusPlayback(
     isPlaying: () => engine.state.playing,
@@ -105,11 +110,42 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
       s.position.listen(onCreditsPosition),
       ...listenToPip(),
     ]);
+    engine.streaming.status.addListener(_syncCovered);
     ui.wake();
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_remote != null || context.input != InputMode.remote) return;
+    _remote = PlayerRemote(
+      actions: actions,
+      picture: _focus,
+      isFull: () => mounted && ref.read(playerViewProvider) == PlayerView.full,
+      isPlayable: () =>
+          engine.streaming.status.value?.stage == StreamStage.streaming,
+    )..scrub.addListener(_syncCovered);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncCovered());
+  }
+
+  @override
+  void endedChanged() => _syncCovered();
+
+  /// Before what covers the picture is built, so it finds focus let go.
+  void _syncCovered() {
+    if (!mounted || _remote == null) return;
+    final session = ref.read(playerSessionProvider) ?? _session;
+    // Scrubbing back from the end brings the seek bar up over it.
+    ui.covered =
+        (ended && !_remote!.scrub.active) ||
+        (session != null &&
+            PlayerFailure.shows(session, engine.streaming.status.value));
+  }
+
+  @override
   void dispose() {
+    engine.streaming.status.removeListener(_syncCovered);
+    _remote?.dispose();
     engine.intent.allowed = () => false;
     unawaited(PictureInPicture.instance.sync(null));
     unawaited(ScreenRotation.release());
@@ -131,13 +167,19 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
     ref.watch(sleepTimerProvider);
     ref.listen(playerSessionProvider.select((s) => s?.current?.id), (_, id) {
       if (id == null) return;
+      _remote?.scrub.reset();
       itemChanged();
     });
+    ref.listen(
+      playerSessionProvider.select((s) => (s?.queue == null, s?.error)),
+      (_, _) => _syncCovered(),
+    );
     ref.listen(
       playerSessionProvider.select((s) => (s != null, s?.queue?.next != null)),
       (_, _) => syncPip(),
     );
     ref.listen(playerViewProvider, (_, view) {
+      _remote?.scrub.cancel();
       // Keys belong to the player again once it fills the app.
       if (view != PlayerView.mini) {
         // ExcludeFocus must rebuild before this node can accept focus.
@@ -156,6 +198,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
             .then((_) => engine.intent.release()),
       );
     });
+    final remote = _remote;
     final view = ref.watch(playerViewProvider);
     final full = view == PlayerView.full;
     final session = _session = ref.watch(playerSessionProvider) ?? _session;
@@ -184,157 +227,169 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
       // Docked, Back belongs to the app beneath.
       canPop: view == PlayerView.mini,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(actions.back());
+        if (!didPop) unawaited(remote?.back() ?? actions.back());
       },
       child: PlayerUiScope(
         ui: ui,
-        child: PlayerLayoutScope(
-          child: ExcludeFocus(
-            // A remote has no pointer to reach the docked card's controls.
-            excluding:
-                view == PlayerView.mini && context.input != InputMode.remote,
-            child: PlayerShortcuts(
-              enabled: view != PlayerView.mini,
-              actions: actions,
-              focusNode: _focus,
-              child: ColoredBox(
-                color: Colors.black,
-                // Wide players dock the open panel beside the picture.
-                child: ListenableBuilder(
-                  listenable: ui,
-                  builder: (context, stage) => PlayerDock(
-                    panel: full && !ui.settingsPopup
-                        ? openPlayerPanel(
-                            ui: ui,
+        child: PlayerRemoteScope(
+          remote: remote,
+          child: PlayerLayoutScope(
+            child: ExcludeFocus(
+              // A remote has no pointer to reach the docked card's controls.
+              excluding:
+                  view == PlayerView.mini && context.input != InputMode.remote,
+              child: PlayerShortcuts(
+                enabled: view != PlayerView.mini,
+                remote: remote,
+                actions: actions,
+                focusNode: _focus,
+                child: ColoredBox(
+                  color: Colors.black,
+                  // Wide players dock the open panel beside the picture.
+                  child: ListenableBuilder(
+                    listenable: ui,
+                    builder: (context, stage) => PlayerDock(
+                      panel: full && !ui.settingsPopup
+                          ? openPlayerPanel(
+                              ui: ui,
+                              session: session,
+                              engine: engine,
+                              actions: actions,
+                            )
+                          : null,
+                      child: stage!,
+                    ),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (full)
+                          StageGestures(actions: actions, child: video)
+                        else
+                          video,
+                        ListenableBuilder(
+                          listenable: ui,
+                          builder: (context, _) => CaptionsView(
+                            player: p,
+                            captions: engine.streaming.subtitles,
+                            lifted: full && ui.controlsVisible,
+                            compact: !full,
+                          ),
+                        ),
+                        ValueListenableBuilder<bool>(
+                          valueListenable: engine.buffering,
+                          builder: (context, buffering, _) => BufferingIndicator(
+                            buffering: buffering && !ended,
+                            // The engine distinguishes intentional pauses from
+                            // cache and seek waits, including paused seeks.
+                            playing: true,
+                          ),
+                        ),
+                        if (full) const CenterFeedback(),
+                        ValueListenableBuilder(
+                          valueListenable: engine.streaming.status,
+                          builder: (context, stream, _) => PlayerValue(
+                            stream: p.stream.width,
+                            initial: p.state.width,
+                            builder: (context, width) => AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 450),
+                              child:
+                                  (width == null ||
+                                          width <= 0 ||
+                                          stream?.stage !=
+                                              StreamStage.streaming) &&
+                                      stream?.stage != StreamStage.failed
+                                  ? IgnorePointer(
+                                      child: StreamOpeningCover(
+                                        stream: stream,
+                                        subject:
+                                            session.current?.title ??
+                                            session.request.subject,
+                                        label: !full
+                                            ? ''
+                                            : queue == null &&
+                                                  session.error == null
+                                            ? _resolvingLabel(session.request)
+                                            : streamLabel(stream),
+                                      ),
+                                    )
+                                  : const SizedBox.shrink(),
+                            ),
+                          ),
+                        ),
+                        if (!full) MiniStatus(engine: engine, session: session),
+                        if (ownMini)
+                          MiniChrome(
+                            player: p,
+                            actions: actions,
+                            item: session.current,
+                            hasNext: next != null,
+                            resolvingNext: session.resolving && next == null,
+                            poppedOut: view == PlayerView.popOut,
+                          ),
+                        if (ownMini && next != null && !ended)
+                          Align(
+                            alignment: Alignment.bottomCenter,
+                            child: Padding(
+                              padding: const EdgeInsets.all(Space.s4),
+                              child: CancelNext(engine: engine, small: true),
+                            ),
+                          ),
+                        if (ended && full)
+                          EndScreen(
+                            key: ValueKey(session.current?.id),
+                            next: next,
+                            upcoming: queue?.upcoming,
+                            resolving: session.resolving && next == null,
+                            error: session.error,
+                            onRetry: actions.session.retryNext,
+                            onPlayNext: actions.next,
+                            onReplay: replay,
+                            onBack: actions.close,
+                          ),
+                        // Above the end screen, as on YouTube: scrub back or leave.
+                        if (full)
+                          PlayerChrome(
                             session: session,
                             engine: engine,
                             actions: actions,
-                          )
-                        : null,
-                    child: stage!,
-                  ),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (full)
-                        StageGestures(actions: actions, child: video)
-                      else
-                        video,
-                      ListenableBuilder(
-                        listenable: ui,
-                        builder: (context, _) => CaptionsView(
-                          player: p,
-                          captions: engine.streaming.subtitles,
-                          lifted: full && ui.controlsVisible,
-                          compact: !full,
-                        ),
-                      ),
-                      ValueListenableBuilder<bool>(
-                        valueListenable: engine.buffering,
-                        builder: (context, buffering, _) => BufferingIndicator(
-                          buffering: buffering && !ended,
-                          // The engine distinguishes intentional pauses from
-                          // cache and seek waits, including paused seeks.
-                          playing: true,
-                        ),
-                      ),
-                      if (full) const CenterFeedback(),
-                      ValueListenableBuilder(
-                        valueListenable: engine.streaming.status,
-                        builder: (context, stream, _) => PlayerValue(
-                          stream: p.stream.width,
-                          initial: p.state.width,
-                          builder: (context, width) => AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 450),
-                            child:
-                                (width == null ||
-                                        width <= 0 ||
-                                        stream?.stage !=
-                                            StreamStage.streaming) &&
-                                    stream?.stage != StreamStage.failed
-                                ? IgnorePointer(
-                                    child: StreamOpeningCover(
-                                      stream: stream,
-                                      subject:
-                                          session.current?.title ??
-                                          session.request.subject,
-                                      label: !full
-                                          ? ''
-                                          : queue == null &&
-                                                session.error == null
-                                          ? _resolvingLabel(session.request)
-                                          : streamLabel(stream),
+                            ended: ended,
+                          ),
+                        // Kept in every view, so a recording runs on while
+                        // the player is docked or popped out.
+                        Offstage(
+                          key: const ValueKey('stats'),
+                          offstage: !full,
+                          child: ListenableBuilder(
+                            listenable: ui,
+                            builder: (context, _) =>
+                                ui.statsVisible || ui.statsRecording
+                                ? ExcludeFocus(
+                                    // A remote's focus stays in what is over it.
+                                    excluding:
+                                        remote != null &&
+                                        (ui.panel != PlayerPanel.none ||
+                                            ui.covered),
+                                    child: NerdStats(
+                                      engine: engine,
+                                      title:
+                                          session.queue?.current.label ??
+                                          'Sentorr',
+                                      visible: ui.statsVisible,
+                                      onToggle: ui.toggleStats,
+                                      onRecordingChanged: ui.setStatsRecording,
                                     ),
                                   )
                                 : const SizedBox.shrink(),
                           ),
                         ),
-                      ),
-                      if (!full) MiniStatus(engine: engine, session: session),
-                      if (ownMini)
-                        MiniChrome(
-                          player: p,
-                          actions: actions,
-                          item: session.current,
-                          hasNext: next != null,
-                          resolvingNext: session.resolving && next == null,
-                          poppedOut: view == PlayerView.popOut,
-                        ),
-                      if (ownMini && next != null && !ended)
-                        Align(
-                          alignment: Alignment.bottomCenter,
-                          child: Padding(
-                            padding: const EdgeInsets.all(Space.s4),
-                            child: CancelNext(engine: engine, small: true),
+                        if (full)
+                          PlayerFailure(
+                            session: session,
+                            engine: engine,
+                            actions: actions,
                           ),
-                        ),
-                      if (ended && full)
-                        EndScreen(
-                          key: ValueKey(session.current?.id),
-                          next: next,
-                          upcoming: queue?.upcoming,
-                          resolving: session.resolving && next == null,
-                          error: session.error,
-                          onRetry: actions.session.retryNext,
-                          onPlayNext: actions.next,
-                          onReplay: replay,
-                          onBack: actions.close,
-                        ),
-                      // Above the end screen, as on YouTube: scrub back or leave.
-                      if (full)
-                        PlayerChrome(
-                          session: session,
-                          engine: engine,
-                          actions: actions,
-                          ended: ended,
-                        ),
-                      // Kept in every view, so a recording runs on while
-                      // the player is docked or popped out.
-                      Offstage(
-                        key: const ValueKey('stats'),
-                        offstage: !full,
-                        child: ListenableBuilder(
-                          listenable: ui,
-                          builder: (context, _) =>
-                              ui.statsVisible || ui.statsRecording
-                              ? NerdStats(
-                                  engine: engine,
-                                  title:
-                                      session.queue?.current.label ?? 'Sentorr',
-                                  visible: ui.statsVisible,
-                                  onToggle: ui.toggleStats,
-                                  onRecordingChanged: ui.setStatsRecording,
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                      ),
-                      if (full)
-                        PlayerFailure(
-                          session: session,
-                          engine: engine,
-                          actions: actions,
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

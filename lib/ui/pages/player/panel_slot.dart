@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../components/motion.dart';
+import '../../components/remote/remote.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
+import 'focus_current.dart';
 import 'player_dock.dart';
 import 'player_layout.dart';
 
@@ -44,7 +47,7 @@ class PanelSlot extends StatelessWidget {
         switchInCurve: Motion.enter,
         switchOutCurve: Motion.change,
         layoutBuilder: (current, previous) =>
-            Stack(alignment: alignment, children: [...previous, ?current]),
+            FocusCurrent(current, previous, alignment: alignment),
         transitionBuilder: (child, animation) => FadeTransition(
           opacity: animation,
           child: SlideTransition(
@@ -63,7 +66,7 @@ class PanelSlot extends StatelessWidget {
                 key: panel.child.key,
                 child: SizedBox(
                   width: layout.panelWidth(panel.width, box.maxWidth),
-                  child: panel.child,
+                  child: PageFocus(autofocus: true, child: panel.child),
                 ),
               ),
       ),
@@ -85,7 +88,7 @@ class PanelSlot extends StatelessWidget {
       PanelPlacement.sideSheet => Positioned.fill(
         bottom: keyboard,
         child: SafeArea(
-          minimum: const EdgeInsets.all(Space.s8),
+          minimum: context.clearOfEdges(Space.s8),
           child: content,
         ),
       ),

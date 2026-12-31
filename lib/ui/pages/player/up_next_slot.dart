@@ -7,13 +7,16 @@ import '../../../player/sleep_timer.dart';
 import '../../../settings/notifier.dart';
 import '../../../skip/provider.dart';
 import '../../components/motion.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import 'credits_countdown.dart';
 import 'player_actions.dart';
 import 'player_ending.dart';
+import 'focus_current.dart';
 import 'player_layout.dart';
 import 'player_ui.dart';
 import 'player_value.dart';
+import 'remote_prompt.dart';
 import 'up_next_card.dart';
 
 /// Shows [UpNextCard] over the closing seconds unless dismissed.
@@ -46,7 +49,9 @@ class UpNextSlot extends ConsumerWidget {
     // the chrome would drag its hover preview along.
     return Positioned(
       // Clear of a landscape phone's cut-out on that side.
-      right: Space.s24 + MediaQuery.paddingOf(context).right,
+      right:
+          context.clearOfEdges(Space.s24).right +
+          MediaQuery.paddingOf(context).right,
       bottom: context.playerLayout.barClearance(
         floatingBars: context.player.floatingBars,
       ),
@@ -98,32 +103,40 @@ class UpNextSlot extends ConsumerWidget {
                         countdown.inMilliseconds /
                             creditsCountdown.inMilliseconds
                   : null;
-              return AnimatedSwitcher(
-                duration: reduceMotion(context) ? Duration.zero : Motion.reveal,
-                switchInCurve: Motion.enter,
-                transitionBuilder: (child, a) => FadeTransition(
-                  opacity: a,
-                  child: SlideTransition(
-                    position: Tween(
-                      begin: const Offset(0.04, 0),
-                      end: Offset.zero,
-                    ).animate(a),
-                    child: child,
+              final id = show ? next?.id ?? 'loading-next' : null;
+              return RemotePrompt(
+                id: id,
+                onDecline: ui.dismissUpNext,
+                child: AnimatedSwitcher(
+                  duration: reduceMotion(context)
+                      ? Duration.zero
+                      : Motion.reveal,
+                  switchInCurve: Motion.enter,
+                  layoutBuilder: FocusCurrent.new,
+                  transitionBuilder: (child, a) => FadeTransition(
+                    opacity: a,
+                    child: SlideTransition(
+                      position: Tween(
+                        begin: const Offset(0.04, 0),
+                        end: Offset.zero,
+                      ).animate(a),
+                      child: child,
+                    ),
                   ),
+                  child: show
+                      ? UpNextCard(
+                          key: ValueKey(id),
+                          item: next,
+                          remaining: countdown,
+                          progress: progress,
+                          stopping: sleep?.endOfItem == true,
+                          onPlay: actions.next,
+                          onPlayItem: actions.play,
+                          onDismiss: ui.dismissUpNext,
+                          onDock: actions.minimize,
+                        )
+                      : const SizedBox.shrink(key: ValueKey('none')),
                 ),
-                child: show
-                    ? UpNextCard(
-                        key: ValueKey(next?.id ?? 'loading-next'),
-                        item: next,
-                        remaining: countdown,
-                        progress: progress,
-                        stopping: sleep?.endOfItem == true,
-                        onPlay: actions.next,
-                        onPlayItem: actions.play,
-                        onDismiss: ui.dismissUpNext,
-                        onDock: actions.minimize,
-                      )
-                    : const SizedBox.shrink(),
               );
             },
           ),

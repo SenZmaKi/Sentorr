@@ -53,6 +53,7 @@ final shortcutGroups = <(String, List<PlayerShortcut>)>[
     'View',
     [
       (action: 'Full screen', caps: ['F'], keys: {'f'}),
+      (action: 'Fit, fill or stretch', caps: ['W'], keys: {'w'}),
       (action: 'Mini player', caps: ['I'], keys: {'i'}),
       (action: 'Settings', caps: ['S'], keys: {'s'}),
       (action: 'Take screenshot', caps: ['Shift S'], keys: {'shift', 's'}),
@@ -98,6 +99,7 @@ const keyGlyphs = <String, IconData>{
   'm': Icons.volume_off_rounded,
   'c': Icons.closed_caption_outlined,
   'f': Icons.fullscreen_rounded,
+  'w': Icons.aspect_ratio_rounded,
   'i': Icons.picture_in_picture_alt_rounded,
   'q': Icons.video_library_outlined,
   't': Icons.swap_horiz_rounded,

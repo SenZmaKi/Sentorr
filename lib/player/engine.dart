@@ -23,6 +23,7 @@ import 'playback_intent.dart';
 import 'stream/prepared_stream.dart';
 import 'hot_restart.dart';
 import 'lifecycle.dart';
+import 'picture.dart';
 import 'stream/offline_source.dart';
 import 'stream/parked_stream.dart';
 import 'stream/torrent_playback.dart';
@@ -100,6 +101,13 @@ class PlaybackEngine {
         bufferSettings?.call().playback ?? const PlaybackPreferences();
     volume = PlaybackVolume(player, preferences, savePreferences);
     delay = TrackDelay(player, streaming.status);
+    picture = PlaybackPicture(
+      streaming.status,
+      titleId: () => streaming.item?.titleId,
+      settings: preferences.picture,
+      save: savePreferences,
+      onDeinterlacing: () => _compatibility?.updateDeinterlacing(),
+    );
     _preferencesReady = Future.wait([
       volume.initialize(preferences.volume),
       player.setRate(preferences.speed),
@@ -156,6 +164,7 @@ class PlaybackEngine {
   late final PlaybackIntent intent;
   late final PlaybackVolume volume;
   late final TrackDelay delay;
+  late final PlaybackPicture picture;
   late final StreamingSettings Function()? _settings;
   late final VideoCompatibility _initialVideoCompatibility;
   VideoCompatibilityController? _compatibility;
@@ -166,6 +175,7 @@ class PlaybackEngine {
         shouldResume: () => intent.wanted && intent.allowed(),
         preferred: preferredVideoCompatibility,
         releaseName: () => streaming.status.value?.torrent?.release.name,
+        deinterlacing: () => picture.deinterlacing,
       );
   VideoController get video => _videoPipeline.video;
 
@@ -337,6 +347,7 @@ class PlaybackEngine {
     cacheRanges.dispose,
     intent.dispose,
     delay.dispose,
+    picture.dispose,
     streaming.dispose,
     () => _restartReady,
     player.dispose,

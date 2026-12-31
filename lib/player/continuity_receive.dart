@@ -90,7 +90,11 @@ class ContinuityPlayback {
           .update(
             (s) => s.copyWith(
               streaming: s.streaming.copyWith(
-                playback: settings.applyTo(s.streaming.playback, item.id),
+                playback: settings.applyTo(
+                  s.streaming.playback,
+                  item.id,
+                  titleId: item.titleId,
+                ),
               ),
             ),
           );

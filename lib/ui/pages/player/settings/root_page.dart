@@ -34,12 +34,16 @@ class SettingsRootPage extends ConsumerWidget {
       children: [
         _subtitles(context, track),
         _audio(context, tracks, track),
-        PlayerMenuRow(
-          icon: Icons.aspect_ratio_rounded,
-          label: 'Picture',
-          chevron: true,
-          initial: nav.starts(PlayerSettingsPage.picture),
-          onTap: () => nav.go(PlayerSettingsPage.picture),
+        ListenableBuilder(
+          listenable: actions.picture,
+          builder: (context, _) => PlayerMenuRow(
+            icon: Icons.aspect_ratio_rounded,
+            label: 'Picture',
+            value: actions.picture.size.label,
+            chevron: true,
+            initial: nav.starts(PlayerSettingsPage.picture),
+            onTap: () => nav.go(PlayerSettingsPage.picture),
+          ),
         ),
         PlayerValue(
           stream: player.stream.rate,

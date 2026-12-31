@@ -111,6 +111,10 @@ void _share(Ref ref, SharedStream stream) {
 void followPlaybackSettings(Ref ref, PlaybackEngine engine) {
   _followVideoCompatibility(ref, engine);
   ref.listen(
+    settingsProvider.select((s) => s.streaming.playback.picture),
+    (_, next) => engine.picture.sync(next),
+  );
+  ref.listen(
     settingsProvider.select(
       (s) => (
         s.streaming.playbackResumeBufferSeconds,

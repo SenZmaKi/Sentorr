@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../settings/picture_settings.dart';
 import 'player_actions.dart';
 import 'player_ui.dart';
 import 'player_remote.dart';
@@ -12,7 +13,7 @@ import 'player_remote.dart';
 /// volume, m mute, f full screen, c captions, Shift+N/P next and previous,
 /// </> speed, ,/. a frame back or forward while paused, 0–9 jump to tenths,
 /// i mini player, Esc back. q toggles the episodes panel and ? lists the
-/// shortcuts. S opens settings, Shift+S saves a screenshot, O pops out,
+/// shortcuts. W fits, fills or stretches the picture, S opens settings, Shift+S saves a screenshot, O pops out,
 /// and Shift+X stops and closes playback.
 class PlayerShortcuts extends StatelessWidget {
   const PlayerShortcuts({
@@ -124,6 +125,7 @@ class PlayerShortcuts extends StatelessWidget {
       LogicalKeyboardKey.keyX when shift => run(a.close),
       LogicalKeyboardKey.keyM => run(a.toggleMute),
       LogicalKeyboardKey.keyF => run(a.toggleFullscreen),
+      LogicalKeyboardKey.keyW => run(a.cyclePictureSize),
       LogicalKeyboardKey.keyC => run(a.toggleSubtitles),
       LogicalKeyboardKey.keyQ => run(() => a.ui.toggle(PlayerPanel.queue)),
       LogicalKeyboardKey.keyD => run(a.ui.toggleStats),
@@ -172,6 +174,7 @@ class PlayerShortcuts extends StatelessWidget {
 /// click's toggle, as YouTube does). Touch: a tap shows hidden chrome, and
 /// on shown chrome plays or pauses once no second tap follows; a double tap
 /// on either half seeks 10 s that way, and taps that keep coming seek on.
+/// Pinching out fills the screen with the picture, and in fits it again.
 class StageGestures extends StatefulWidget {
   const StageGestures({super.key, required this.actions, required this.child});
 
@@ -191,6 +194,21 @@ class _StageGesturesState extends State<StageGestures> {
 
   /// When the last double-tap seek landed: taps that keep coming seek on.
   DateTime? _lastSeek;
+
+  /// How far fingers spread or close before a pinch counts.
+  static const _pinchOut = 1.15, _pinchIn = 1 / _pinchOut;
+
+  /// This pinch has been answered; it does so once.
+  bool _pinched = false;
+
+  void _pinch(ScaleUpdateDetails d) {
+    if (_pinched || d.pointerCount < 2) return;
+    if (d.scale > _pinchIn && d.scale < _pinchOut) return;
+    _pinched = true;
+    widget.actions.setPictureSize(
+      d.scale > 1 ? PictureSize.fill : PictureSize.fit,
+    );
+  }
 
   @override
   void dispose() {
@@ -251,10 +269,17 @@ class _StageGesturesState extends State<StageGestures> {
         onHover: (e) {
           if (e.kind == PointerDeviceKind.mouse) ui.wake();
         },
+        // Around the taps rather than on them, so that between two fingers
+        // tapping in quick succession a tap is still preferred.
         child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapUp: (d) => _tap(d, box.maxWidth),
-          child: widget.child,
+          supportedDevices: const {PointerDeviceKind.touch},
+          onScaleStart: (_) => _pinched = false,
+          onScaleUpdate: _pinch,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (d) => _tap(d, box.maxWidth),
+            child: widget.child,
+          ),
         ),
       ),
     );

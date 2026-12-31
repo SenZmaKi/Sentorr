@@ -115,7 +115,9 @@ class PlayerMenuRow extends StatelessWidget {
                     ? ScrollingText(
                         label,
                         style: context.type.label.copyWith(
-                          color: context.colors.foreground,
+                          color: onTap == null
+                              ? context.colors.foregroundDisabled
+                              : context.colors.foreground,
                         ),
                       )
                     : Text(
@@ -123,7 +125,9 @@ class PlayerMenuRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: context.type.label.copyWith(
-                          color: context.colors.foreground,
+                          color: onTap == null
+                              ? context.colors.foregroundDisabled
+                              : context.colors.foreground,
                         ),
                       ),
               ),

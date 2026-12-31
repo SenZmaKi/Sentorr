@@ -1,3 +1,5 @@
+import 'picture_settings.dart';
+
 /// Stable track descriptions, scoped to a movie or episode. Native IDs alone
 /// are unsafe: another release may assign the same ID to a different language.
 class TrackPreference {
@@ -84,22 +86,26 @@ class PlaybackPreferences {
     this.volumeBeforeMute = 100,
     this.speed = 1,
     this.items = const {},
+    this.picture = const PictureSettings(),
   });
   final double volume, speed;
 
   /// The level unmuting goes back to; never 0.
   final double volumeBeforeMute;
   final Map<String, ItemPlaybackPreferences> items;
+  final PictureSettings picture;
   PlaybackPreferences copyWith({
     double? volume,
     double? volumeBeforeMute,
     double? speed,
     Map<String, ItemPlaybackPreferences>? items,
+    PictureSettings? picture,
   }) => PlaybackPreferences(
     volume: volume ?? this.volume,
     volumeBeforeMute: volumeBeforeMute ?? this.volumeBeforeMute,
     speed: speed ?? this.speed,
     items: items ?? this.items,
+    picture: picture ?? this.picture,
   );
   PlaybackPreferences updateItem(
     String id,
@@ -131,6 +137,7 @@ class PlaybackPreferences {
             if (entry.value is Map<String, dynamic>)
               entry.key: ItemPlaybackPreferences.fromJson(entry.value),
       },
+      picture: PictureSettings.fromJson(value['picture']),
     );
   }
   Map<String, dynamic> toJson() => {
@@ -138,5 +145,6 @@ class PlaybackPreferences {
     'volumeBeforeMute': volumeBeforeMute,
     'speed': speed,
     'items': items.map((key, value) => MapEntry(key, value.toJson())),
+    'picture': picture.toJson(),
   };
 }

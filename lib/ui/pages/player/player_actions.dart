@@ -5,6 +5,8 @@ import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
 
 import '../../../player/engine.dart';
+import '../../../player/picture.dart';
+import '../../../settings/picture_settings.dart';
 import '../../../settings/playback_preferences.dart';
 import '../../../player/stream/audio_tracks.dart';
 import '../../../player/stream/subtitles.dart';
@@ -60,6 +62,11 @@ class PlayerActions {
   PlaybackSubtitles get captions => engine.streaming.subtitles;
   PlaybackAudio get audio => engine.streaming.audio;
   TrackDelay get delay => engine.delay;
+  PlaybackPicture get picture => engine.picture;
+
+  /// Whether the decoder in use lets mpv deinterlace.
+  bool get canDeinterlace =>
+      engine.currentVideoCompatibility.resolve().canDeinterlace;
 
   void togglePlay({bool acknowledge = true}) {
     final playing = engine.intent.playing;
@@ -122,6 +129,13 @@ class PlayerActions {
     final next = (i < 0 ? rates.length - 1 : i) + direction;
     setRate(rates[next.clamp(0, rates.length - 1)]);
   }
+
+  void setPictureSize(PictureSize size) {
+    picture.setSize(size);
+    ui.flash(PlayerFeedback(pictureSizeIcon(size), label: size.label));
+  }
+
+  void cyclePictureSize() => setPictureSize(picture.size.next);
 
   /// , and . step one frame, only while paused as on YouTube.
   void stepFrame({required bool forward}) {
@@ -276,6 +290,12 @@ class PlayerActions {
   void _flashVolume(double volume) =>
       ui.flash(PlayerFeedback(volumeIcon(volume), label: '${volume.round()}%'));
 }
+
+IconData pictureSizeIcon(PictureSize size) => switch (size) {
+  PictureSize.fit => Icons.fit_screen_outlined,
+  PictureSize.fill => Icons.crop_rounded,
+  PictureSize.stretch => Icons.open_in_full_rounded,
+};
 
 IconData volumeIcon(double volume) => volume <= 0
     ? Icons.volume_off_rounded

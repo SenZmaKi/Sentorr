@@ -13,6 +13,7 @@ import 'package:sentorr/ui/pages/player/player_layout.dart';
 
 import '../support/fake_playback.dart';
 
+import 'package:sentorr/player/picture.dart';
 import 'package:sentorr/player/stream/audio_tracks.dart';
 import 'package:sentorr/player/stream/subtitles.dart';
 import 'package:sentorr/player/track_delay.dart';
@@ -141,6 +142,11 @@ class _Actions implements PlayerActions {
   );
   @override
   late final delay = TrackDelay(captions.player, ValueNotifier(null));
+  @override
+  late final picture = PlaybackPicture(
+    ValueNotifier(null),
+    titleId: () => null,
+  );
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }

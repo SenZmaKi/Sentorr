@@ -144,8 +144,12 @@ class _MiniChromeState extends State<MiniChrome> {
     // A Stack, not Flex rows: while the card animates to or from full
     // screen it passes through sizes no row of controls fits.
     return Padding(
-      padding: const EdgeInsets.all(Space.s4),
+      // Room for the ring of a remote's focus in the corners.
+      padding: EdgeInsets.all(
+        context.focusStyle.lifts ? context.focusStyle.reach : Space.s4,
+      ),
       child: ClipRect(
+        clipBehavior: context.focusStyle.lifts ? Clip.none : Clip.hardEdge,
         child: Stack(
           children: [
             Align(

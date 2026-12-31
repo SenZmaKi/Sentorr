@@ -16,7 +16,6 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
@@ -56,6 +55,7 @@ import '../player/queue_builder.dart';
 import '../imdb/models.dart';
 import '../torrents/resolution_models.dart';
 import '../player/stream/parked_stream.dart';
+import '../settings/models.dart';
 import '../settings/notifier.dart';
 import '../settings/repository.dart';
 import '../shared/errors/error_reports.dart';
@@ -137,7 +137,7 @@ class AppRuntime with WidgetsBindingObserver {
   static Future<AppRuntime> initialize({
     Directory? rootDirectory,
     bool configureLoginStartup = true,
-    ValueChanged<ThemeMode>? onThemeLoaded,
+    ValueChanged<AppSettings>? onSettingsLoaded,
   }) async {
     WidgetsFlutterBinding.ensureInitialized();
     // The native video plugin links this framework. Loading another copy via
@@ -168,7 +168,7 @@ class AppRuntime with WidgetsBindingObserver {
       credentials: credentials,
     );
     final settings = await repository.load();
-    onThemeLoaded?.call(settings.themeMode);
+    onSettingsLoaded?.call(settings);
     final history = WatchHistoryRepository(
       JsonFileStore(paths.watchHistoryFile),
     );

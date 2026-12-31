@@ -5,6 +5,7 @@ import 'package:sentorr/app/bootstrap.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/app/startup.dart';
+import 'package:sentorr/settings/models.dart';
 
 void main() {
   testWidgets(
@@ -21,7 +22,7 @@ void main() {
       var attempts = 0;
       await tester.pumpWidget(
         AppStartup(
-          initialize: ({onThemeLoaded}) async {
+          initialize: ({onSettingsLoaded}) async {
             attempts++;
             throw StateError('temporary initialization failure');
           },
@@ -50,16 +51,16 @@ void main() {
     );
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final initialization = Completer<AppRuntime>();
-    ValueChanged<ThemeMode>? themeLoaded;
+    ValueChanged<AppSettings>? themeLoaded;
     await tester.pumpWidget(
       AppStartup(
-        initialize: ({onThemeLoaded}) {
-          themeLoaded = onThemeLoaded;
+        initialize: ({onSettingsLoaded}) {
+          themeLoaded = onSettingsLoaded;
           return initialization.future;
         },
       ),
     );
-    themeLoaded!(ThemeMode.light);
+    themeLoaded!(const AppSettings(themeMode: ThemeMode.light));
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(

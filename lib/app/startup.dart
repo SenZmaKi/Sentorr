@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
+import '../settings/models.dart';
 import '../shared/android_tv.dart';
 import '../ui/components/app.dart';
+import '../ui/components/launch_intro.dart';
 import '../ui/shared/theme/theme.dart';
 import '../ui/shared/window_manager.dart';
 import 'bootstrap.dart';
@@ -20,7 +22,9 @@ class AppStartup extends StatefulWidget {
 
   /// What the app was launched with.
   final List<String> arguments;
-  final Future<AppRuntime> Function({ValueChanged<ThemeMode>? onThemeLoaded})
+  final Future<AppRuntime> Function({
+    ValueChanged<AppSettings>? onSettingsLoaded,
+  })
   initialize;
 
   @override
@@ -33,6 +37,9 @@ class _AppStartupState extends State<AppStartup> {
   bool _busy = true;
   bool _firstFrameDeferred = true;
   ThemeMode _themeMode = ThemeMode.system;
+
+  /// Playing over the app as it loads; see [LaunchIntro].
+  LaunchIntroArt? _intro;
 
   @override
   void initState() {
@@ -48,14 +55,17 @@ class _AppStartupState extends State<AppStartup> {
     });
     // Alongside the rest, which outlasts it, so nothing waits on it.
     final tv = settleAndroidTv();
+    Future<void>? intro;
     try {
       final runtime = await widget.initialize(
-        onThemeLoaded: (mode) {
+        onSettingsLoaded: (settings) {
           if (!mounted) return;
-          setState(() => _themeMode = mode);
+          setState(() => _themeMode = settings.themeMode);
+          if (settings.launchIntro) intro = _openWithIntro(tv);
         },
       );
       await tv;
+      await intro;
       if (!mounted) {
         await runtime.dispose();
         return;
@@ -72,10 +82,12 @@ class _AppStartupState extends State<AppStartup> {
     } catch (error, stack) {
       Logger('sentorr.app').severe('Startup failed', error, stack);
       await tv;
+      await intro;
       if (!mounted) return;
       setState(() {
         _error = error;
         _busy = false;
+        _intro = null;
       });
       _allowFirstFrame();
       // Even failures before window initialization must be visible.
@@ -93,6 +105,32 @@ class _AppStartupState extends State<AppStartup> {
     });
   }
 
+  /// On a television, starts the intro as soon as settings allow it, over the
+  /// rest of startup. The first time only: not on Retry, and a running app
+  /// that is opened again does not start up at all.
+  Future<void> _openWithIntro(Future<void> tv) async {
+    await tv;
+    final dispatcher = WidgetsBinding.instance.platformDispatcher;
+    if (!isAndroidTv ||
+        !_firstFrameDeferred ||
+        dispatcher.accessibilityFeatures.disableAnimations) {
+      return;
+    }
+    try {
+      final art = await LaunchIntroArt.load(
+        SentorrBrand.resolve(
+          _themeMode,
+          dispatcher.platformBrightness,
+        ).brightness,
+      );
+      if (!mounted) return;
+      setState(() => _intro = art);
+      _allowFirstFrame();
+    } catch (error, stack) {
+      Logger('sentorr.app').info('Starting without the intro', error, stack);
+    }
+  }
+
   void _allowFirstFrame() {
     if (!_firstFrameDeferred) return;
     _firstFrameDeferred = false;
@@ -107,6 +145,25 @@ class _AppStartupState extends State<AppStartup> {
 
   @override
   Widget build(BuildContext context) {
+    final intro = _intro;
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          _app(),
+          if (intro != null)
+            LaunchIntro(
+              art: intro,
+              ready: _runtime != null,
+              onDone: () => setState(() => _intro = null),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _app() {
     final runtime = _runtime;
     if (runtime != null) {
       return UncontrolledProviderScope(

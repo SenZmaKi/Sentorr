@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../player/engine.dart';
 import '../../../player/session.dart';
 import '../../../player/sleep_timer.dart';
 import '../../../settings/notifier.dart';
-import '../../../skip/provider.dart';
 import '../../components/motion.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
@@ -15,20 +13,14 @@ import 'player_ending.dart';
 import 'focus_current.dart';
 import 'player_layout.dart';
 import 'player_ui.dart';
-import 'player_value.dart';
 import 'remote_prompt.dart';
+import 'skip_segments.dart';
 import 'up_next_card.dart';
 
 /// Shows [UpNextCard] over the closing seconds unless dismissed.
 class UpNextSlot extends ConsumerWidget {
-  const UpNextSlot({
-    super.key,
-    required this.engine,
-    required this.session,
-    required this.actions,
-  });
+  const UpNextSlot({super.key, required this.session, required this.actions});
 
-  final PlaybackEngine engine;
   final PlayerSession session;
   final PlayerActions actions;
 
@@ -40,11 +32,10 @@ class UpNextSlot extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ui = PlayerUiScope.of(context);
-    final detection = ref.watch(skipDetectionProvider);
     final settings = ref.watch(settingsProvider.select((s) => s.skip));
     final sleep = ref.watch(sleepTimerProvider);
     final next = session.queue?.next;
-    final p = engine.player;
+    final controls = actions.controls;
     // Fixed above the bar whether or not it shows: a card that moves with
     // the chrome would drag its hover preview along.
     return Positioned(
@@ -56,20 +47,17 @@ class UpNextSlot extends ConsumerWidget {
         floatingBars: context.player.floatingBars,
       ),
       child: ValueListenableBuilder(
-        valueListenable: detection.segments,
-        builder: (context, segments, _) => PlayerValue(
-          stream: p.stream.duration,
-          initial: p.state.duration,
-          builder: (context, total) => PlayerValue(
-            stream: p.stream.position,
-            initial: p.state.position,
-            builder: (context, position) {
+        valueListenable: controls.duration,
+        builder: (context, total, _) => ValueListenableBuilder(
+          valueListenable: controls.position,
+          builder: (context, position, _) => SkipSegments(
+            controls: controls,
+            builder: (context, segments, ready) {
               final remaining = total - position;
-              final inCredits =
-                  detection.ready && segments.creditsAt(position) != null;
+              final inCredits = ready && segments.creditsAt(position) != null;
               // Skip credits takes this corner until the episode resumes.
               final resumes =
-                  detection.ready &&
+                  ready &&
                   segments.resumesAfterCredits(position, total) != null;
               final show =
                   total > Duration.zero &&
@@ -84,7 +72,7 @@ class UpNextSlot extends ConsumerWidget {
                 settings,
                 position,
                 duration: total,
-                seekGeneration: engine.seekGeneration,
+                seekGeneration: controls.local?.engine.seekGeneration ?? 0,
               );
               final countdown =
                   !advancesOnItsOwn(

@@ -7,8 +7,10 @@ import 'package:media_kit/media_kit.dart';
 import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/player/cache_ranges.dart';
 import 'package:sentorr/player/engine.dart';
+import 'package:sentorr/player/local_controls.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/player/playback_intent.dart';
+import 'package:sentorr/player/session.dart';
 import 'package:sentorr/player/stream/torrent_playback.dart';
 import 'package:sentorr/ui/pages/player/mini_chrome.dart';
 import 'package:sentorr/ui/pages/player/player_actions.dart';
@@ -45,8 +47,9 @@ class _Engine implements PlaybackEngine {
 }
 
 class _Actions implements PlayerActions {
-  @override
   final engine = _Engine();
+  @override
+  late final controls = LocalPlaybackControls(engine, PlayerSessionNotifier());
   @override
   final ui = PlayerUi();
   int expanded = 0, closed = 0;
@@ -96,7 +99,6 @@ void main() {
                     actions: actions,
                     focusNode: player,
                     child: MiniChrome(
-                      player: actions.engine.player,
                       actions: actions,
                       item: PlaybackItem(
                         title: ImdbTitle(id: 'tt1', title: 'Movie'),

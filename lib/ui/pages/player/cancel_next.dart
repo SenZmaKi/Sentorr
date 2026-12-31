@@ -1,25 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../player/engine.dart';
+import '../../../player/playback_controls.dart';
 import '../../../player/sleep_timer.dart';
 import '../../../settings/notifier.dart';
-import '../../../skip/provider.dart';
 import '../../components/buttons.dart';
 import '../../components/interactive.dart';
 import '../../components/surface.dart';
 import '../../shared/theme/theme.dart';
 import 'player_ending.dart';
 import 'player_ui.dart';
-import 'player_value.dart';
+import 'skip_segments.dart';
 
 /// Stands in for the Up next card where it has no room, on phones and the
 /// docked player: over the last seconds, the one thing the viewer cannot
 /// otherwise do in time is stay on this item.
 class CancelNext extends ConsumerWidget {
-  const CancelNext({super.key, required this.engine, this.small = false});
+  const CancelNext({super.key, required this.controls, this.small = false});
 
-  final PlaybackEngine engine;
+  final PlaybackControls controls;
 
   /// For the docked card, whose controls shrink too.
   final bool small;
@@ -37,22 +36,17 @@ class CancelNext extends ConsumerWidget {
       sleep: ref.watch(sleepTimerProvider),
     );
     if (!advances) return const SizedBox.shrink();
-    final detection = ref.watch(skipDetectionProvider);
-    final p = engine.player;
     return ValueListenableBuilder(
-      valueListenable: detection.segments,
-      builder: (context, segments, _) => PlayerValue(
-        stream: p.stream.duration,
-        initial: p.state.duration,
-        builder: (context, total) => PlayerValue(
-          stream: p.stream.position,
-          initial: p.state.position,
-          builder: (context, position) {
+      valueListenable: controls.duration,
+      builder: (context, total, _) => ValueListenableBuilder(
+        valueListenable: controls.position,
+        builder: (context, position, _) => SkipSegments(
+          controls: controls,
+          builder: (context, segments, ready) {
             final left = total - position;
             // As the card does, it waits for a scene after the credits.
             final resumes =
-                detection.ready &&
-                segments.resumesAfterCredits(position, total) != null;
+                ready && segments.resumesAfterCredits(position, total) != null;
             return !resumes &&
                     total > _lead &&
                     left > Duration.zero &&

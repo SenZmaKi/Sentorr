@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../player/engine.dart';
 import '../../../player/session.dart';
 import '../../components/motion.dart';
 import '../../components/surface.dart';
@@ -24,13 +23,11 @@ class PlayerChrome extends StatelessWidget {
   const PlayerChrome({
     super.key,
     required this.session,
-    required this.engine,
     required this.actions,
     required this.ended,
   });
 
   final PlayerSession session;
-  final PlaybackEngine engine;
   final PlayerActions actions;
   final bool ended;
 
@@ -46,7 +43,7 @@ class PlayerChrome extends StatelessWidget {
             ui.panel != PlayerPanel.none &&
             !layout.settingsPopup(ui));
     final offers = !ended && !ui.covered && ui.panel == PlayerPanel.none;
-    final queue = session.queue;
+    final queue = session.queue, local = actions.local;
     final duration = reduceMotion(context) ? Duration.zero : Motion.panel;
     Widget fade(Widget child) =>
         BarVisibility(visible: visible, duration: duration, child: child);
@@ -64,7 +61,7 @@ class PlayerChrome extends StatelessWidget {
               child: TopBar(
                 item: session.current,
                 fallbackTitle: session.request.subject.title,
-                stream: engine.streaming.status,
+                stream: actions.controls.status,
                 onBack: actions.minimize,
                 onClose: actions.close,
               ),
@@ -79,7 +76,6 @@ class PlayerChrome extends StatelessWidget {
             _BarBackdrop(
               top: false,
               child: BottomBar(
-                player: engine.player,
                 actions: actions,
                 queue: queue,
                 resolving: session.resolving,
@@ -89,10 +85,11 @@ class PlayerChrome extends StatelessWidget {
         ),
         // Yields to an open panel, which occupies the same corner.
         // Shown on every layout: skipping an intro matters on phones too.
-        if (offers) SkipSlot(engine: engine),
+        if (local != null && offers)
+          SkipSlot(controls: actions.controls, engine: local.engine),
         if (canAdvance && offers)
           if (layout.showUpNextCard)
-            UpNextSlot(engine: engine, session: session, actions: actions)
+            UpNextSlot(session: session, actions: actions)
           else
             Positioned(
               right:
@@ -101,17 +98,12 @@ class PlayerChrome extends StatelessWidget {
               bottom: layout.barClearance(
                 floatingBars: context.player.floatingBars,
               ),
-              child: CancelNext(engine: engine),
+              child: CancelNext(controls: actions.controls),
             ),
         PanelSlot(
           popup: layout.settingsPopup(ui),
           floatingBars: context.player.floatingBars,
-          panel: openPlayerPanel(
-            ui: ui,
-            session: session,
-            engine: engine,
-            actions: actions,
-          ),
+          panel: openPlayerPanel(ui: ui, session: session, actions: actions),
         ),
       ],
     );

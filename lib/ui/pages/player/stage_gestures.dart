@@ -43,7 +43,7 @@ class _StageGesturesState extends State<StageGestures> {
     if (_pinched || d.pointerCount < 2) return;
     if (d.scale > _pinchIn && d.scale < _pinchOut) return;
     _pinched = true;
-    widget.actions.setPictureSize(
+    widget.actions.local?.setPictureSize(
       d.scale > 1 ? PictureSize.fill : PictureSize.fit,
     );
   }

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:media_kit/media_kit.dart';
 
 import '../../components/buttons.dart';
 import '../../components/remote/remote.dart';
@@ -29,9 +28,8 @@ export 'track_labels.dart' show audioLabel, subtitleLabel;
 /// Player settings: a short list of categories, each a page that may lead to
 /// further ones ([PlayerSettingsPage.parent]). The pages are in `settings/`.
 class SettingsMenu extends StatefulWidget {
-  const SettingsMenu({super.key, required this.player, required this.actions});
+  const SettingsMenu({super.key, required this.actions});
 
-  final Player player;
   final PlayerActions actions;
 
   @override
@@ -72,11 +70,10 @@ class _SettingsMenuState extends State<SettingsMenu> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([
-      widget.actions.captions,
+      widget.actions.controls.captions,
       _ui,
-      widget.actions.delay,
-      widget.actions.sound,
-      widget.actions.audio.failed,
+      widget.actions.controls.delays,
+      widget.actions.local?.sound,
     ]),
     builder: (context, _) => _build(context),
   );
@@ -140,43 +137,48 @@ class _SettingsMenuState extends State<SettingsMenu> {
   }
 
   Widget _content() {
-    final player = widget.player, actions = widget.actions;
+    final actions = widget.actions, local = actions.local;
     final nav = SettingsNav(_ui, _page, _left);
     return switch (_page) {
-      PlayerSettingsPage.root => SettingsRootPage(
-        player: player,
-        actions: actions,
+      PlayerSettingsPage.root => SettingsRootPage(actions: actions, nav: nav),
+      PlayerSettingsPage.picture when local != null => PicturePage(
+        actions: local,
         nav: nav,
       ),
-      PlayerSettingsPage.picture => PicturePage(actions: actions, nav: nav),
-      PlayerSettingsPage.aspect => AspectPage(actions: actions),
-      PlayerSettingsPage.deinterlacing => DeinterlacingPage(actions: actions),
-      PlayerSettingsPage.compatibility => VideoCompatibilityMenu(
-        actions: actions,
+      PlayerSettingsPage.aspect when local != null => AspectPage(
+        actions: local,
       ),
-      PlayerSettingsPage.audio => AudioPage(
-        player: player,
-        actions: actions,
-        nav: nav,
+      PlayerSettingsPage.deinterlacing when local != null => DeinterlacingPage(
+        actions: local,
       ),
-      PlayerSettingsPage.volume => VolumePage(player: player, actions: actions),
+      PlayerSettingsPage.compatibility when local != null =>
+        VideoCompatibilityMenu(actions: local),
+      PlayerSettingsPage.audio => AudioPage(actions: actions, nav: nav),
+      PlayerSettingsPage.volume => VolumePage(actions: actions),
       PlayerSettingsPage.audioOptions => AudioOptionsPage(
         actions: actions,
         nav: nav,
       ),
-      PlayerSettingsPage.channels => ChannelsPage(actions: actions),
-      PlayerSettingsPage.outputDevice => OutputDevicePage(actions: actions),
-      PlayerSettingsPage.subtitles => SubtitlesPage(
-        player: player,
-        actions: actions,
-        nav: nav,
+      PlayerSettingsPage.channels when local != null => ChannelsPage(
+        actions: local,
       ),
+      PlayerSettingsPage.outputDevice when local != null => OutputDevicePage(
+        actions: local,
+      ),
+      PlayerSettingsPage.subtitles => SubtitlesPage(actions: actions, nav: nav),
       PlayerSettingsPage.subtitleOptions => SubtitleOptionsPage(
         actions: actions,
       ),
-      PlayerSettingsPage.speed => SpeedPage(player: player, actions: actions),
+      PlayerSettingsPage.speed => SpeedPage(actions: actions),
       PlayerSettingsPage.sleep => const SleepPage(),
-      PlayerSettingsPage.more => MorePage(player: player, actions: actions),
+      PlayerSettingsPage.more => MorePage(actions: actions),
+      // Nothing leads to these where the picture is not.
+      PlayerSettingsPage.picture ||
+      PlayerSettingsPage.aspect ||
+      PlayerSettingsPage.deinterlacing ||
+      PlayerSettingsPage.compatibility ||
+      PlayerSettingsPage.channels ||
+      PlayerSettingsPage.outputDevice => const SizedBox.shrink(),
     };
   }
 }

@@ -1,35 +1,28 @@
 import 'package:flutter/material.dart';
-import 'package:media_kit/media_kit.dart';
 
 import '../../../shared/layout/adaptive.dart';
 import '../load_subtitle_row.dart';
 import '../menu_rows.dart';
 import '../player_actions.dart';
 import '../player_ui.dart';
-import '../track_labels.dart';
 import 'settings_nav.dart';
 import 'track_state.dart';
 
 /// Subtitle tracks, beneath the ways to add one and into their options,
 /// which a long list would otherwise push out of sight.
 class SubtitlesPage extends StatelessWidget {
-  const SubtitlesPage({
-    super.key,
-    required this.player,
-    required this.actions,
-    required this.nav,
-  });
+  const SubtitlesPage({super.key, required this.actions, required this.nav});
 
-  final Player player;
   final PlayerActions actions;
   final SettingsNav nav;
 
   @override
   Widget build(BuildContext context) {
-    final captions = actions.captions;
+    final controls = actions.controls;
     return TrackState(
-      player: player,
-      builder: (context, _, track) {
+      controls: controls,
+      builder: (context, tracks) {
+        final captions = controls.captions.value;
         Widget choice(
           String label, {
           required bool selected,
@@ -55,28 +48,23 @@ class SubtitlesPage extends StatelessWidget {
               onTap: () => nav.go(PlayerSettingsPage.subtitleOptions),
             ),
             // A television seldom has an app to choose files with.
-            if (context.input != InputMode.remote)
-              LoadSubtitleRow(actions: actions),
+            if (actions.local case final local?
+                when context.input != InputMode.remote)
+              LoadSubtitleRow(actions: local),
             const PlayerMenuHeading('Track'),
-            choice('Off', selected: !captions.enabled, onTap: captions.off),
-            for (final t in captions.embedded)
+            choice(
+              'Off',
+              selected: !captions.enabled,
+              onTap: () => controls.setCaptions(false),
+            ),
+            for (final t in captions.tracks)
               choice(
-                subtitleLabel(t),
+                t.label,
+                value: t.ready ? null : t.status,
                 selected:
                     captions.enabled &&
-                    captions.selectedFile == null &&
-                    track.subtitle.id == t.id,
-                onTap: () => captions.chooseTrack(t),
-              ),
-            for (final f in captions.files)
-              choice(
-                f.label,
-                value: f.ready ? null : f.status,
-                selected:
-                    captions.enabled && captions.selectedFile == f.file.index,
-                onTap: f.failed
-                    ? null
-                    : () => captions.chooseFile(f.file.index),
+                    t.id == (captions.fileId ?? tracks.captions?.id),
+                onTap: t.failed ? null : () => controls.chooseCaptions(t.id),
               ),
           ],
         );

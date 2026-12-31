@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sentorr/ui/pages/player/local_actions.dart';
 import 'package:sentorr/ui/pages/player/player_actions.dart';
 import 'package:sentorr/ui/pages/player/player_input.dart';
 import 'package:sentorr/ui/pages/player/player_ui.dart';
@@ -12,8 +13,7 @@ class _Actions implements PlayerActions {
   final commands = <String>[];
 
   @override
-  Future<void> takeScreenshot(BuildContext context) async =>
-      commands.add('screenshot');
+  late final local = _Local(commands);
 
   @override
   Future<void> popOut() async => commands.add('popOut');
@@ -21,6 +21,17 @@ class _Actions implements PlayerActions {
   @override
   Future<void> close() async => commands.add('close');
 
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Local implements LocalPlayerActions {
+  _Local(this.commands);
+  final List<String> commands;
+
+  @override
+  Future<void> takeScreenshot(BuildContext context) async =>
+      commands.add('screenshot');
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

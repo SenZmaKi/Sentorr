@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:media_kit/media_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../player/playback_controls.dart';
 import '../../../settings/notifier.dart';
 
 import '../../components/motion.dart';
@@ -9,30 +9,26 @@ import '../../components/player_control.dart';
 import '../../components/interactive.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
-import 'player_value.dart';
 
 /// Elapsed or remaining over the runtime; pressing swaps the two.
 class Clock extends ConsumerWidget {
-  const Clock({required this.player});
+  const Clock({required this.controls});
 
-  final Player player;
+  final PlaybackControls controls;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final remaining = ref.watch(
       settingsProvider.select((s) => s.streaming.showRemainingTime),
     );
-    final p = player;
     final style = context.type.timecode.copyWith(
       color: context.player.foreground,
     );
-    return PlayerValue(
-      stream: p.stream.duration,
-      initial: p.state.duration,
-      builder: (context, duration) => PlayerValue(
-        stream: p.stream.position,
-        initial: p.state.position,
-        builder: (context, position) {
+    return ValueListenableBuilder(
+      valueListenable: controls.duration,
+      builder: (context, duration, _) => ValueListenableBuilder(
+        valueListenable: controls.position,
+        builder: (context, position, _) {
           final now = remaining
               ? '−${clockLabel(duration - position)}'
               : clockLabel(position);

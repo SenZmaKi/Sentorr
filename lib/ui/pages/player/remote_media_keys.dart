@@ -44,13 +44,13 @@ class RemoteMediaKeys {
       case LogicalKeyboardKey.mediaPlayPause:
         actions.togglePlay();
       case LogicalKeyboardKey.mediaPlay:
-        if (!actions.engine.intent.playing) actions.togglePlay();
+        if (!actions.controls.playing.value) actions.togglePlay();
       case LogicalKeyboardKey.mediaPause:
-        if (actions.engine.intent.playing) actions.togglePlay();
+        if (actions.controls.playing.value) actions.togglePlay();
       case LogicalKeyboardKey.mediaStop:
         unawaited(actions.close());
       case LogicalKeyboardKey.mediaTrackNext:
-        final queue = actions.session.queue;
+        final queue = actions.controls.session.value?.queue;
         if (queue?.next != null || queue?.canExtend == true) actions.next();
       case LogicalKeyboardKey.mediaTrackPrevious:
         actions.previous();

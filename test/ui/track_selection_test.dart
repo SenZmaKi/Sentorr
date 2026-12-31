@@ -3,130 +3,121 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
-import 'package:sentorr/ui/pages/player/track_selection.dart';
-import 'package:sentorr/ui/pages/player/menu_rows.dart';
-import 'package:sentorr/ui/components/scrolling_text.dart';
-import 'package:sentorr/ui/shared/theme/theme.dart';
-import 'package:sentorr/player/track_labels.dart';
+import 'package:sentorr/player/local_tracks.dart';
+import 'package:sentorr/player/playback_tracks.dart';
 
 import '../support/fake_playback.dart';
 
+class _Player extends FakePlayback {
+  void has(Tracks tracks) =>
+      tracksController.add((state = state.copyWith(tracks: tracks)).tracks);
+
+  /// What MediaKit says is chosen, whatever libmpv then selects.
+  void request(Track track) =>
+      trackController.add((state = state.copyWith(track: track)).track);
+}
+
 void main() {
-  {
-    const brightness = Brightness.dark;
-    testWidgets('shows native audio despite requested state in $brightness', (
-      tester,
-    ) async {
-      final player = Player(platformPlayer: FakePlayback());
-      addTearDown(player.dispose);
-      const japanese = AudioTrack(
-        '2',
-        'Original theatrical surround soundtrack',
-        'jpn',
-      );
-      const tracks = Tracks(audio: [AudioTrack('1', null, 'eng'), japanese]);
-      final pending = Completer<String?>();
-      var nativeId = '2';
-      Future<void> show(Track track) => tester.pumpWidget(
-        MaterialApp(
-          theme: buildSentorrTheme(brightness),
-          home: Scaffold(
-            body: SizedBox(
-              width: 300,
-              child: PlayerTrackSelection(
-                player: player,
-                tracks: tracks,
-                track: track,
-                readAudioId: () async {
-                  await pending.future;
-                  return nativeId;
-                },
-                builder: (selection) => PlayerMenuRow(
-                  label: 'Audio',
-                  value: selection.audio.id == 'auto'
-                      ? '2 available'
-                      : audioLabel(selection.audio),
-                  scrollValue: selection.audio.id != 'auto',
-                  selected: selection.audio.id == japanese.id,
-                  onTap: () {},
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await show(const Track());
-      expect(find.text('2 available'), findsOneWidget);
-      pending.complete('2');
-      await tester.pump();
-      final row = tester.widget<PlayerMenuRow>(find.byType(PlayerMenuRow));
-      expect(row.value, audioLabel(japanese));
-      expect(row.scrollValue, isTrue);
-      expect(row.selected, isTrue);
-      expect(find.byType(ScrollingText), findsOneWidget);
-      await show(const Track(audio: AudioTrack('1', null, null)));
-      await tester.pump();
-      expect(
-        tester.widget<PlayerMenuRow>(find.byType(PlayerMenuRow)).value,
-        audioLabel(japanese),
-      );
-      nativeId = '1';
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pump();
-      expect(
-        tester.widget<PlayerMenuRow>(find.byType(PlayerMenuRow)).value,
-        'English',
-      );
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox());
-    });
-    testWidgets(
-      'native subtitle selection ignores requests and stale reads in $brightness',
-      (tester) async {
-        final player = Player(platformPlayer: FakePlayback());
-        addTearDown(player.dispose);
-        const english = SubtitleTrack('3', null, 'eng');
-        const russian = SubtitleTrack('1', null, 'rus');
-        const tracks = Tracks(subtitle: [english, russian]);
-        var pending = Completer<String?>();
-        var fail = false;
-        Future<void> show(SubtitleTrack requested) => tester.pumpWidget(
-          MaterialApp(
-            theme: buildSentorrTheme(brightness),
-            home: PlayerTrackSelection(
-              player: player,
-              tracks: tracks,
-              track: Track(subtitle: requested),
-              readAudioId: () async => 'no',
-              readSubtitleId: () async {
-                if (fail) throw StateError('unavailable');
-                return pending.future;
-              },
-              builder: (selection) => Text(selection.subtitle.id),
-            ),
-          ),
-        );
-        await show(english);
-        final stale = pending;
-        pending = Completer<String?>();
-        await show(russian);
-        pending.complete('1');
-        await tester.pump();
-        expect(find.text('1'), findsOneWidget);
-        stale.complete('3');
-        await tester.pump();
-        expect(find.text('1'), findsOneWidget);
-        pending = Completer<String?>()..complete('3');
-        await tester.pump(const Duration(seconds: 1));
-        await tester.pump();
-        expect(find.text('3'), findsOneWidget);
-        fail = true;
-        await tester.pump(const Duration(seconds: 1));
-        await tester.pump();
-        expect(find.text('auto'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-        await tester.pumpWidget(const SizedBox());
+  late _Player native;
+  late String shown;
+
+  Future<void> show(
+    WidgetTester tester, {
+    required Future<String?> Function() audio,
+    required Future<String?> Function() subtitle,
+    required String Function(PlaybackTracks) describe,
+  }) => tester.pumpWidget(
+    ValueListenableBuilder(
+      valueListenable: LocalTracks(
+        Player(platformPlayer: native),
+        failed: ValueNotifier(null),
+        readAudioId: audio,
+        readSubtitleId: subtitle,
+      ),
+      builder: (context, tracks, _) {
+        shown = describe(tracks);
+        return const SizedBox();
       },
+    ),
+  );
+
+  setUp(() => native = _Player());
+
+  testWidgets('shows native audio despite requested state', (tester) async {
+    native.has(
+      const Tracks(
+        audio: [
+          AudioTrack('1', null, 'eng'),
+          AudioTrack('2', 'Original', 'jpn'),
+        ],
+      ),
     );
-  }
+    final pending = Completer<void>();
+    var nativeId = '2';
+    await show(
+      tester,
+      audio: () async {
+        await pending.future;
+        return nativeId;
+      },
+      subtitle: () async => 'no',
+      describe: (t) => t.playing?.label ?? '${t.audio.length} available',
+    );
+    expect(shown, '2 available');
+    pending.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(shown, 'Japanese · Original');
+    native.request(const Track(audio: AudioTrack('1', null, null)));
+    await tester.pump();
+    await tester.pump();
+    expect(shown, 'Japanese · Original');
+    nativeId = '1';
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(shown, 'English');
+    // Nothing keeps asking libmpv once the menu is gone.
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('native subtitle selection ignores requests and stale reads', (
+    tester,
+  ) async {
+    const english = SubtitleTrack('3', null, 'eng');
+    const russian = SubtitleTrack('1', null, 'rus');
+    native.has(const Tracks(subtitle: [english, russian]));
+    native.request(const Track(subtitle: english));
+    var pending = Completer<String?>();
+    var fail = false;
+    await show(
+      tester,
+      audio: () async => 'no',
+      subtitle: () async {
+        if (fail) throw StateError('unavailable');
+        return pending.future;
+      },
+      describe: (t) => t.captions?.label ?? 'none',
+    );
+    final stale = pending;
+    pending = Completer<String?>();
+    native.request(const Track(subtitle: russian));
+    await tester.pump();
+    pending.complete('1');
+    await tester.pump();
+    await tester.pump();
+    expect(shown, 'Russian');
+    stale.complete('3');
+    await tester.pump();
+    await tester.pump();
+    expect(shown, 'Russian');
+    pending = Completer<String?>()..complete('3');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(shown, 'English');
+    fail = true;
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(shown, 'none');
+    await tester.pumpWidget(const SizedBox());
+  });
 }

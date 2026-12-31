@@ -45,11 +45,11 @@ class PlayerRemote {
   PlayerUi get ui => actions.ui;
 
   late final scrub = RemoteScrub(
-    position: () => actions.engine.state.position,
-    duration: () => actions.engine.state.duration,
-    seeking: () => actions.engine.buffering.value,
+    position: () => actions.controls.position.value,
+    duration: () => actions.controls.duration.value,
+    seeking: () => actions.controls.buffering.value,
     onSeek: (to) {
-      unawaited(actions.engine.seek(to));
+      unawaited(actions.controls.seek(to));
       if (_inPassing) ui.wake(briefly: true);
     },
   );

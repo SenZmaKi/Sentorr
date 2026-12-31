@@ -6,7 +6,7 @@ import '../../../settings/notifier.dart';
 import '../../../settings/streaming_settings.dart';
 import '../../shared/layout/adaptive.dart';
 import 'menu_rows.dart';
-import 'player_actions.dart';
+import 'local_actions.dart';
 
 final _log = Logger('sentorr.player.compatibility');
 
@@ -14,7 +14,7 @@ final _log = Logger('sentorr.player.compatibility');
 class VideoCompatibilityMenu extends ConsumerStatefulWidget {
   const VideoCompatibilityMenu({super.key, required this.actions});
 
-  final PlayerActions actions;
+  final LocalPlayerActions actions;
 
   @override
   ConsumerState<VideoCompatibilityMenu> createState() =>

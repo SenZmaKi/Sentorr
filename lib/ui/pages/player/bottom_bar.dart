@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'captions_control.dart';
 
 import 'package:flutter/material.dart';
-import 'package:media_kit/media_kit.dart';
 
 import '../../../player/models.dart';
 import '../../components/motion.dart';
@@ -21,11 +20,9 @@ import 'bar_fit.dart';
 import 'bar_more.dart';
 import 'bar_parts.dart';
 import 'next_peek.dart';
-import 'play_state.dart';
 import 'player_layout.dart';
 import 'remote_scope.dart';
 import 'remote_focus.dart';
-import 'player_value.dart';
 import 'scrubber.dart';
 import 'volume_control.dart';
 
@@ -35,13 +32,11 @@ import 'volume_control.dart';
 class BottomBar extends StatelessWidget {
   const BottomBar({
     super.key,
-    required this.player,
     required this.actions,
     required this.queue,
     this.resolving = false,
   });
 
-  final Player player;
   final PlayerActions actions;
   final PlayQueue? queue;
   final bool resolving;
@@ -69,20 +64,18 @@ class BottomBar extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: Space.s8),
-              child: Scrubber(player: player, actions: actions, ui: ui),
+              child: Scrubber(actions: actions, ui: ui),
             ),
             SizedBox(
               height: PlayerMetrics.control,
               // Sized by the player, not the window: it shrinks while
               // docking, when the row must give way rather than overflow.
               child: LayoutBuilder(
-                builder: (context, box) => PlayerValue(
-                  stream: player.stream.rate,
-                  initial: player.state.rate,
-                  builder: (context, rate) => PlayerValue(
-                    stream: player.stream.duration,
-                    initial: player.state.duration,
-                    builder: (context, duration) => _clipped(
+                builder: (context, box) => ValueListenableBuilder(
+                  valueListenable: actions.controls.speed,
+                  builder: (context, rate, _) => ValueListenableBuilder(
+                    valueListenable: actions.controls.duration,
+                    builder: (context, duration, _) => _clipped(
                       context,
                       _row(context, ui, layout, box.maxWidth, rate, duration),
                     ),
@@ -121,7 +114,7 @@ class BottomBar extends StatelessWidget {
   ) {
     final queue = this.queue;
     final next = queue?.next;
-    final s = player.stream;
+    final controls = actions.controls, local = actions.local;
     final badge = rate == 1 ? null : rateLabel(rate);
     final fixed =
         PlayerMetrics.control +
@@ -137,11 +130,13 @@ class BottomBar extends StatelessWidget {
         if (!layout.remote) BarControl.fullscreen,
         BarControl.settings,
         BarControl.captions,
-        BarControl.torrents,
+        if (local != null) BarControl.torrents,
         if (queue != null || resolving) BarControl.episodes,
         if (queue != null || resolving) BarControl.next,
         if (queue?.previous != null) BarControl.previous,
-        if (PictureInPicture.instance.supported && !layout.remote)
+        if (local != null &&
+            PictureInPicture.instance.supported &&
+            !layout.remote)
           BarControl.popOut,
         if (layout.showVolume) BarControl.volume,
       },
@@ -150,9 +145,9 @@ class BottomBar extends StatelessWidget {
     final canOpenQueue = queue != null || resolving;
     return Row(
       children: [
-        PlayState(
-          engine: actions.engine,
-          builder: (context, playing) => RemoteAnchor(
+        ValueListenableBuilder(
+          valueListenable: controls.playing,
+          builder: (context, playing, _) => RemoteAnchor(
             RemoteSpot.play,
             child: PlayerControl(
               icon: Icons.play_arrow_rounded,
@@ -163,13 +158,12 @@ class BottomBar extends StatelessWidget {
           ),
         ),
         if (has(BarControl.previous))
-          PlayerValue(
-            stream: s.position,
-            initial: player.state.position,
-            builder: (context, _) => QueueControl(
-              item: actions.engine.pastStart ? queue!.current : queue!.previous,
+          ValueListenableBuilder(
+            valueListenable: controls.position,
+            builder: (context, _, _) => QueueControl(
+              item: controls.pastStart ? queue!.current : queue!.previous,
               previous: true,
-              restarts: actions.engine.pastStart,
+              restarts: controls.pastStart,
               onPressed: actions.previous,
             ),
           ),
@@ -182,20 +176,19 @@ class BottomBar extends StatelessWidget {
                 : null,
           ),
         if (has(BarControl.volume))
-          PlayerValue(
-            stream: s.volume,
-            initial: player.state.volume,
-            builder: (context, volume) => VolumeControl(
+          ValueListenableBuilder(
+            valueListenable: controls.volume,
+            builder: (context, volume, _) => VolumeControl(
               volume: volume,
               actions: actions,
               spare: fit.spare,
               clockWidth: _clockWidth(context, duration),
-              clock: Clock(player: player),
+              clock: Clock(controls: controls),
             ),
           )
         else ...[
           const SizedBox(width: Space.s8),
-          Clock(player: player),
+          Clock(controls: controls),
         ],
         Expanded(
           child: has(BarControl.episodes)
@@ -240,7 +233,7 @@ class BottomBar extends StatelessWidget {
               icon: Icons.swap_horiz_rounded,
               tooltip: 'Torrents (t)',
               selected: ui.panel == PlayerPanel.torrents,
-              onPressed: actions.toggleTorrents,
+              onPressed: local?.toggleTorrents,
             ),
           ),
         if (has(BarControl.settings))
@@ -327,10 +320,6 @@ class _Outside extends CustomClipper<Rect> {
   @override
   bool shouldReclip(_Outside old) => old.reach != reach;
 }
-
-/// Captions are on when a real subtitle track is chosen.
-bool captionsOn(Track track) =>
-    track.subtitle.id != 'no' && track.subtitle.id != 'auto';
 
 /// "S1 E4 · Name" for episodes, the title for movies.
 String itemLabel(PlaybackItem item) => item.isEpisode

@@ -4,7 +4,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:sentorr/player/sound.dart';
 import 'package:sentorr/settings/sound_settings.dart';
 import 'package:sentorr/ui/components/scrolling_text.dart';
-import 'package:sentorr/ui/pages/player/player_actions.dart';
+import 'package:sentorr/ui/pages/player/local_actions.dart';
 import 'package:sentorr/ui/pages/player/player_ui.dart';
 import 'package:sentorr/ui/pages/player/settings/settings_nav.dart';
 import 'package:sentorr/ui/pages/player/settings/sound_page.dart';
@@ -14,7 +14,7 @@ import '../support/sound_player.dart';
 
 const _long = 'Digital Audio (S/PDIF) on High Definition Audio Device (Rear)';
 
-class _Actions implements PlayerActions {
+class _Actions implements LocalPlayerActions {
   _Actions(this.sound);
   @override
   final PlaybackSound sound;

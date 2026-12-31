@@ -165,8 +165,6 @@ class TvEngine implements PlaybackEngine {
   @override
   int get seekGeneration => seeks.length;
   @override
-  bool get pastStart => state.position > const Duration(seconds: 3);
-  @override
   Future<void> silence() async {}
   @override
   Future<void> setVolume(double level) => player.setVolume(level);

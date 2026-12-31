@@ -3,10 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../player/engine.dart';
+import '../../../player/playback_controls.dart';
 import '../../../player/focus_playback.dart';
 import '../../../settings/notifier.dart';
-import '../../../player/queue_builder.dart';
 import '../../../player/session.dart';
 import '../../../player/sleep_timer.dart';
 import '../../../player/stream/torrent_playback.dart';
@@ -18,33 +17,29 @@ import '../../shared/screen_rotation.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import 'cancel_next.dart';
-import 'captions_view.dart';
 import 'center_feedback.dart';
 import 'end_screen.dart';
 import 'mini_chrome.dart';
 import 'mini_status.dart';
-import 'picture_view.dart';
 import 'player_actions.dart';
 import 'player_chrome.dart';
 import 'player_dock.dart';
 import 'player_ending.dart';
 import 'player_failure.dart';
-import 'route_problem.dart';
 import 'player_input.dart';
 import 'player_layout.dart';
 import 'player_panels.dart';
 import 'player_remote.dart';
 import 'remote_scope.dart';
+import 'player_picture.dart';
 import 'player_pip.dart';
 import 'player_ui.dart';
-import 'player_value.dart';
-import 'stage_gestures.dart';
 import 'stage_states.dart';
 import 'nerd_stats.dart';
-import 'torrent_stats.dart';
 
 /// The full-window player: picture, captions and feedback beneath chrome
-/// that hides while watching, with the end screen and failures on top.
+/// that hides while watching, with the end screen and failures on top. What it
+/// does through [PlaybackControls.local] is left out for playback elsewhere.
 class PlayerPage extends ConsumerStatefulWidget {
   const PlayerPage({super.key});
 
@@ -59,11 +54,10 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
   final _focus = FocusNode(debugLabel: 'Player');
   final _subscriptions = <StreamSubscription<Object?>>[];
   @override
-  late final PlaybackEngine engine = ref.read(playbackEngineProvider);
+  late final PlaybackControls controls = ref.read(playbackControlsProvider);
   @override
   late final actions = PlayerActions(
-    engine: engine,
-    session: ref.read(playerSessionProvider.notifier),
+    controls: controls,
     ui: ui,
     view: ref.read(playerViewProvider.notifier),
   );
@@ -71,11 +65,18 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
   /// Made once a TV remote is known to drive the app.
   PlayerRemote? _remote;
 
-  late final _focusPlayback = FocusPlayback(
-    isPlaying: () => engine.state.playing,
-    pause: engine.player.pause,
-    play: engine.intent.resume,
-  );
+  /// Leaving this app stops only what plays in it.
+  late final FocusPlayback? _focusPlayback = switch (controls.local?.engine) {
+    final engine? => FocusPlayback(
+      isPlaying: () => engine.state.playing,
+      pause: engine.player.pause,
+      play: engine.intent.resume,
+    ),
+    null => null,
+  };
+
+  /// The session last told of; null once it closes.
+  PlayerSession? _latest;
 
   /// Kept so the page can finish fading out after the session closes.
   PlayerSession? _session;
@@ -99,20 +100,40 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
   @override
   void initState() {
     super.initState();
-    _session = ref.read(playerSessionProvider);
-    engine.intent.allowed = _canAutoplay;
-    final s = engine.stream;
-    _subscriptions.addAll([
-      s.playing.listen((playing) {
-        ui.playing = playing;
-        syncPip();
-      }),
-      s.completed.listen(onCompleted),
-      s.position.listen(onCreditsPosition),
-      ...listenToPip(),
-    ]);
-    engine.streaming.status.addListener(_syncCovered);
+    _session = _latest = controls.session.value;
+    controls.running.addListener(_runningChanged);
+    controls.completed.addListener(onCompleted);
+    controls.position.addListener(onCreditsPosition);
+    controls.session.addListener(_sessionChanged);
+    controls.status.addListener(_syncCovered);
+    if (controls.local case final local?) {
+      local.engine.intent.allowed = _canAutoplay;
+      _subscriptions.addAll(listenToPip());
+    } else {
+      // Already under way when this page opens.
+      ui.playing = controls.running.value;
+    }
     ui.wake();
+  }
+
+  void _runningChanged() {
+    ui.playing = controls.running.value;
+    syncPip();
+  }
+
+  void _sessionChanged() {
+    final before = _latest, now = _latest = controls.session.value;
+    if (!mounted) return;
+    setState(() => _session = now ?? _session);
+    if (now?.current?.id != before?.current?.id && now?.current != null) {
+      _remote?.scrub.reset();
+      itemChanged();
+    }
+    _syncCovered();
+    if ((now == null) != (before == null) ||
+        (now?.queue?.next == null) != (before?.queue?.next == null)) {
+      syncPip();
+    }
   }
 
   @override
@@ -123,8 +144,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
       actions: actions,
       picture: _focus,
       isFull: () => mounted && ref.read(playerViewProvider) == PlayerView.full,
-      isPlayable: () =>
-          engine.streaming.status.value?.stage == StreamStage.streaming,
+      isPlayable: () => controls.status.value?.stage == StreamStage.streaming,
     )..scrub.addListener(_syncCovered);
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncCovered());
   }
@@ -135,22 +155,28 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
   /// Before what covers the picture is built, so it finds focus let go.
   void _syncCovered() {
     if (!mounted || _remote == null) return;
-    final session = ref.read(playerSessionProvider) ?? _session;
+    final session = _session;
     // Scrubbing back from the end brings the seek bar up over it.
     ui.covered =
         (ended && !_remote!.scrub.active) ||
         (session != null &&
-            PlayerFailure.shows(session, engine.streaming.status.value));
+            PlayerFailure.shows(session, controls.status.value));
   }
 
   @override
   void dispose() {
-    engine.streaming.status.removeListener(_syncCovered);
+    controls.running.removeListener(_runningChanged);
+    controls.completed.removeListener(onCompleted);
+    controls.position.removeListener(onCreditsPosition);
+    controls.session.removeListener(_sessionChanged);
+    controls.status.removeListener(_syncCovered);
     _remote?.dispose();
-    engine.intent.allowed = () => false;
-    unawaited(PictureInPicture.instance.sync(null));
+    if (controls.local case final local?) {
+      local.engine.intent.allowed = () => false;
+      unawaited(PictureInPicture.instance.sync(null));
+    }
     unawaited(ScreenRotation.release());
-    _focusPlayback.dispose();
+    _focusPlayback?.dispose();
     for (final s in _subscriptions) {
       s.cancel();
     }
@@ -162,23 +188,11 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
   @override
   Widget build(BuildContext context) {
     // Keep the engine and skip detection alive while the page is mounted.
-    ref.watch(playbackEngineProvider);
-    ref.watch(skipDetectionProvider);
+    ref.watch(playbackControlsProvider);
+    final local = actions.local;
+    if (local != null) ref.watch(skipDetectionProvider);
     // Settings may close while a timer stays armed.
     ref.watch(sleepTimerProvider);
-    ref.listen(playerSessionProvider.select((s) => s?.current?.id), (_, id) {
-      if (id == null) return;
-      _remote?.scrub.reset();
-      itemChanged();
-    });
-    ref.listen(
-      playerSessionProvider.select((s) => (s?.queue == null, s?.error)),
-      (_, _) => _syncCovered(),
-    );
-    ref.listen(
-      playerSessionProvider.select((s) => (s != null, s?.queue?.next != null)),
-      (_, _) => syncPip(),
-    );
     ref.listen(playerViewProvider, (_, view) {
       _remote?.scrub.cancel();
       // Keys belong to the player again once it fills the app.
@@ -195,14 +209,14 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
       settlePip(lifecycle);
       unawaited(
         _focusPlayback
-            .change(lifecycle, enabled: _pauseOnFocusLoss && _away(lifecycle))
-            .then((_) => engine.intent.release()),
+            ?.change(lifecycle, enabled: _pauseOnFocusLoss && _away(lifecycle))
+            .then((_) => local!.engine.intent.release()),
       );
     });
     final remote = _remote;
     final view = ref.watch(playerViewProvider);
     final full = view == PlayerView.full;
-    final session = _session = ref.watch(playerSessionProvider) ?? _session;
+    final session = _session;
     if (session == null) return const ColoredBox(color: Colors.black);
     final queue = session.queue;
     final next = queue?.next;
@@ -211,16 +225,6 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
         !full &&
         !(view == PlayerView.popOut &&
             PictureInPicture.instance.systemControls);
-    final p = engine.player;
-    final subtitleStyle = ref.watch(
-      settingsProvider.select((s) => s.streaming.subtitleStyle),
-    );
-
-    final video = PictureView(
-      controller: engine.video,
-      picture: engine.picture,
-      plain: !full,
-    );
     return PopScope(
       // Docked, Back belongs to the app beneath.
       canPop: view == PlayerView.mini,
@@ -251,7 +255,6 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                           ? openPlayerPanel(
                               ui: ui,
                               session: session,
-                              engine: engine,
                               actions: actions,
                             )
                           : null,
@@ -260,22 +263,9 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        if (full)
-                          StageGestures(actions: actions, child: video)
-                        else
-                          video,
-                        ListenableBuilder(
-                          listenable: ui,
-                          builder: (context, _) => CaptionsView(
-                            player: p,
-                            captions: engine.streaming.subtitles,
-                            lifted: full && ui.controlsVisible,
-                            compact: !full,
-                            style: subtitleStyle,
-                          ),
-                        ),
+                        PlayerPicture(actions: actions, full: full),
                         ValueListenableBuilder<bool>(
-                          valueListenable: engine.buffering,
+                          valueListenable: controls.buffering,
                           builder: (context, buffering, _) => BufferingIndicator(
                             buffering: buffering && !ended,
                             // The engine distinguishes intentional pauses from
@@ -284,41 +274,16 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                           ),
                         ),
                         if (full) const CenterFeedback(),
-                        ValueListenableBuilder(
-                          valueListenable: engine.streaming.status,
-                          builder: (context, stream, _) => PlayerValue(
-                            stream: p.stream.width,
-                            initial: p.state.width,
-                            builder: (context, width) => AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 450),
-                              child:
-                                  (width == null ||
-                                          width <= 0 ||
-                                          stream?.stage !=
-                                              StreamStage.streaming) &&
-                                      stream?.stage != StreamStage.failed
-                                  ? IgnorePointer(
-                                      child: StreamOpeningCover(
-                                        stream: stream,
-                                        subject:
-                                            session.current?.title ??
-                                            session.request.subject,
-                                        label: !full
-                                            ? ''
-                                            : queue == null &&
-                                                  session.error == null
-                                            ? _resolvingLabel(session.request)
-                                            : streamLabel(stream),
-                                      ),
-                                    )
-                                  : const SizedBox.shrink(),
-                            ),
+                        if (local != null)
+                          PlayerOpeningCover(
+                            engine: local.engine,
+                            session: session,
+                            full: full,
                           ),
-                        ),
-                        if (!full) MiniStatus(engine: engine, session: session),
+                        if (!full)
+                          MiniStatus(controls: controls, session: session),
                         if (ownMini)
                           MiniChrome(
-                            player: p,
                             actions: actions,
                             item: session.current,
                             hasNext: next != null,
@@ -330,7 +295,10 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                             alignment: Alignment.bottomCenter,
                             child: Padding(
                               padding: const EdgeInsets.all(Space.s4),
-                              child: CancelNext(engine: engine, small: true),
+                              child: CancelNext(
+                                controls: controls,
+                                small: true,
+                              ),
                             ),
                           ),
                         if (ended && full)
@@ -340,7 +308,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                             upcoming: queue?.upcoming,
                             resolving: session.resolving && next == null,
                             error: session.error,
-                            onRetry: actions.session.retryNext,
+                            onRetry: controls.retryNext,
                             onPlayNext: actions.next,
                             onReplay: replay,
                             onBack: actions.close,
@@ -349,44 +317,41 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                         if (full)
                           PlayerChrome(
                             session: session,
-                            engine: engine,
                             actions: actions,
                             ended: ended,
                           ),
                         // Kept in every view, so a recording runs on while
                         // the player is docked or popped out.
-                        Offstage(
-                          key: const ValueKey('stats'),
-                          offstage: !full,
-                          child: ListenableBuilder(
-                            listenable: ui,
-                            builder: (context, _) =>
-                                ui.statsVisible || ui.statsRecording
-                                ? ExcludeFocus(
-                                    // A remote's focus stays in what is over it.
-                                    excluding:
-                                        remote != null &&
-                                        (ui.panel != PlayerPanel.none ||
-                                            ui.covered),
-                                    child: NerdStats(
-                                      engine: engine,
-                                      title:
-                                          session.queue?.current.label ??
-                                          'Sentorr',
-                                      visible: ui.statsVisible,
-                                      onToggle: ui.toggleStats,
-                                      onRecordingChanged: ui.setStatsRecording,
-                                    ),
-                                  )
-                                : const SizedBox.shrink(),
+                        if (local != null)
+                          Offstage(
+                            key: const ValueKey('stats'),
+                            offstage: !full,
+                            child: ListenableBuilder(
+                              listenable: ui,
+                              builder: (context, _) =>
+                                  ui.statsVisible || ui.statsRecording
+                                  ? ExcludeFocus(
+                                      // A remote's focus stays in what is over it.
+                                      excluding:
+                                          remote != null &&
+                                          (ui.panel != PlayerPanel.none ||
+                                              ui.covered),
+                                      child: NerdStats(
+                                        engine: local.engine,
+                                        title:
+                                            session.queue?.current.label ??
+                                            'Sentorr',
+                                        visible: ui.statsVisible,
+                                        onToggle: ui.toggleStats,
+                                        onRecordingChanged:
+                                            ui.setStatsRecording,
+                                      ),
+                                    )
+                                  : const SizedBox.shrink(),
+                            ),
                           ),
-                        ),
                         if (full)
-                          PlayerFailure(
-                            session: session,
-                            engine: engine,
-                            actions: actions,
-                          ),
+                          PlayerFailure(session: session, actions: actions),
                       ],
                     ),
                   ),
@@ -398,9 +363,4 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
       ),
     );
   }
-
-  String _resolvingLabel(PlayRequest request) => switch (request) {
-    PlayTitle(:final title) => 'Finding the first episode of ${title.title}',
-    PlayEpisode() => 'Starting ${request.subject.title}',
-  };
 }

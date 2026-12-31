@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../player/engine.dart';
+import '../../../player/playback_controls.dart';
 import '../../../player/session.dart';
 import '../../../player/stream/torrent_playback.dart';
 import '../../shared/theme/theme.dart';
@@ -8,14 +8,14 @@ import '../../shared/theme/theme.dart';
 /// What stopped playback, in the few words a docked or popped-out player
 /// has room for. Expanding it shows the full explanation and choices.
 class MiniStatus extends StatelessWidget {
-  const MiniStatus({super.key, required this.engine, required this.session});
+  const MiniStatus({super.key, required this.controls, required this.session});
 
-  final PlaybackEngine engine;
+  final PlaybackControls controls;
   final PlayerSession session;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: engine.streaming.status,
+    valueListenable: controls.status,
     builder: (context, stream, _) {
       final text = switch (stream) {
         _ when session.queue == null && session.error != null =>

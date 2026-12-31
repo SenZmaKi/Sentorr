@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../../../settings/picture_settings.dart';
 import '../menu_rows.dart';
-import '../player_actions.dart';
+import '../local_actions.dart';
 import 'picture_page.dart';
 
 /// When to smooth interlaced video.
 class DeinterlacingPage extends StatelessWidget {
   const DeinterlacingPage({super.key, required this.actions});
 
-  final PlayerActions actions;
+  final LocalPlayerActions actions;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(

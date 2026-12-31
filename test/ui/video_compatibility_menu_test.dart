@@ -5,7 +5,7 @@ import 'package:sentorr/app/services.dart';
 import 'package:sentorr/player/engine.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/settings/notifier.dart';
-import 'package:sentorr/ui/pages/player/player_actions.dart';
+import 'package:sentorr/ui/pages/player/local_actions.dart';
 import 'package:sentorr/ui/pages/player/player_ui.dart';
 import 'package:sentorr/ui/pages/player/video_compatibility_menu.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
@@ -49,7 +49,7 @@ class _Engine implements PlaybackEngine {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _Actions implements PlayerActions {
+class _Actions implements LocalPlayerActions {
   _Actions(this.engine);
 
   @override

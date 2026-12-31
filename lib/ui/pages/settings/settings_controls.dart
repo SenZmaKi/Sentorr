@@ -129,6 +129,7 @@ class ChoiceField<T> extends StatelessWidget {
     this.optionLabelOf,
     required this.onChanged,
     required this.semanticLabel,
+    this.width = 168,
   });
 
   final T value;
@@ -139,11 +140,12 @@ class ChoiceField<T> extends StatelessWidget {
   final String Function(T)? optionLabelOf;
   final ValueChanged<T> onChanged;
   final String semanticLabel;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 168,
+      width: width,
       child: SSelect<T>(
         options: options,
         selected: {value},

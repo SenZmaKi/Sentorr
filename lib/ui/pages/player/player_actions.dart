@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
 
 import '../../../player/engine.dart';
@@ -17,6 +18,8 @@ import '../../shared/window_manager.dart';
 import 'player_ui.dart';
 import 'player_screenshot.dart';
 import 'shortcuts_dialog.dart';
+
+final _log = Logger('sentorr.player.actions');
 
 /// Every viewer command, shared by buttons, shortcuts and gestures so each
 /// path behaves and acknowledges the same way.
@@ -39,8 +42,19 @@ class PlayerActions {
 
   late final _screenshot = PlayerScreenshot(engine.player, session, ui);
 
-  Future<void> takeScreenshot(BuildContext context) =>
-      _screenshot.capture(() => context.mounted);
+  Future<void> takeScreenshot(BuildContext context) async {
+    if (!engine.supportsFrameCapture) {
+      _log.info('Screenshot unavailable with current video output');
+      ui.flash(
+        PlayerFeedback(
+          Icons.info_outline_rounded,
+          label: 'Screenshots unavailable with current video output',
+        ),
+      );
+      return;
+    }
+    await _screenshot.capture(() => context.mounted);
+  }
 
   Player get _player => engine.player;
   PlaybackSubtitles get captions => engine.streaming.subtitles;

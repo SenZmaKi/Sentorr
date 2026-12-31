@@ -248,6 +248,82 @@ void main() {
     expect(find.textContaining('No settings match'), findsOneWidget);
   });
 
+  testWidgets('a format gets its own decoder and returns to the default', (
+    tester,
+  ) async {
+    final container = await _pump(tester, const Size(1440, 1000));
+    StreamingSettings streaming() => container.read(settingsProvider).streaming;
+    await tester.enterText(find.byType(TextField).first, 'av1');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.bySemanticsLabel('AV1 decoder: Use default'),
+    );
+    await tester.tap(find.bySemanticsLabel('AV1 decoder: Use default'));
+    await tester.pumpAndSettle();
+    await tester.tap(_menuItem('Software'));
+    await tester.pumpAndSettle();
+    await container.read(settingsProvider.notifier).flushed;
+    expect(
+      streaming().videoFormats[VideoFormat.av1],
+      const VideoCompatibility(decoder: VideoDecoderMode.software),
+    );
+    expect(streaming().videoCompatibility, const VideoCompatibility());
+    await tester.tap(find.bySemanticsLabel('AV1 decoder: Software'));
+    await tester.pumpAndSettle();
+    await tester.tap(_menuItem('Use default'));
+    await tester.pumpAndSettle();
+    await container.read(settingsProvider.notifier).flushed;
+    expect(streaming().videoFormats.isEmpty, isTrue);
+  }, variant: TargetPlatformVariant({TargetPlatform.android}));
+
+  testWidgets('video compatibility choices are searchable and persist', (
+    tester,
+  ) async {
+    final container = await _pump(tester, const Size(1440, 1000));
+    await tester.enterText(
+      find.byType(TextField).first,
+      'detect best configuration',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Detect best configuration'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'video compatibility');
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.bySemanticsLabel('Video decoder: Auto (Hardware copy)'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(_menuItem('Software'));
+    await tester.pumpAndSettle();
+    await container.read(settingsProvider.notifier).flushed;
+    expect(
+      container.read(settingsProvider).streaming.videoCompatibility,
+      const VideoCompatibility(decoder: VideoDecoderMode.software),
+    );
+    await tester.tap(find.bySemanticsLabel('Video renderer: Auto (GPU)'));
+    await tester.pumpAndSettle();
+    await tester.tap(_menuItem('Direct surface'));
+    await tester.pumpAndSettle();
+    await container.read(settingsProvider.notifier).flushed;
+    expect(
+      container.read(settingsProvider).streaming.videoCompatibility,
+      const VideoCompatibility(
+        decoder: VideoDecoderMode.hardware,
+        renderer: VideoRendererMode.directSurface,
+      ),
+    );
+    expect(find.bySemanticsLabel('Video decoder: Hardware'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Video decoder: Hardware'));
+    await tester.pumpAndSettle();
+    await tester.tap(_menuItem('Software'));
+    await tester.pumpAndSettle();
+    await container.read(settingsProvider.notifier).flushed;
+    expect(
+      container.read(settingsProvider).streaming.videoCompatibility,
+      const VideoCompatibility(decoder: VideoDecoderMode.software),
+    );
+    expect(find.bySemanticsLabel('Video renderer: Auto (GPU)'), findsOneWidget);
+  }, variant: TargetPlatformVariant({TargetPlatform.android}));
+
   testWidgets('search forgives typos only when nothing matches as typed', (
     tester,
   ) async {

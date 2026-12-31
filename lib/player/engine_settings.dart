@@ -8,6 +8,7 @@ import '../library/playback.dart';
 import '../media/cached_media.dart';
 import '../media/finder.dart';
 import '../settings/notifier.dart';
+import '../settings/streaming_settings.dart';
 import '../sync/shared_streams.dart';
 import '../torrents/engine.dart';
 import '../torrents/match.dart';
@@ -108,6 +109,7 @@ void _share(Ref ref, SharedStream stream) {
 /// Applies buffer, volume and speed changes made outside the player, e.g.
 /// in settings or by a reset, while it is open.
 void followPlaybackSettings(Ref ref, PlaybackEngine engine) {
+  _followVideoCompatibility(ref, engine);
   ref.listen(
     settingsProvider.select(
       (s) => (
@@ -141,6 +143,62 @@ void followPlaybackSettings(Ref ref, PlaybackEngine engine) {
       if (engine.state.rate != speed) {
         unawaited(engine.player.setRate(speed).catchError(failed));
       }
+    },
+  );
+}
+
+/// Applies a changed choice to the open video when it affects its format.
+/// One the video cannot use is put back as it was.
+void _followVideoCompatibility(Ref ref, PlaybackEngine engine) {
+  var restoring = false;
+  ref.listen(
+    settingsProvider.select(
+      (s) => (s.streaming.videoCompatibility, s.streaming.videoFormats),
+    ),
+    (previous, next) {
+      VideoCompatibility chosen(
+        (VideoCompatibility, VideoFormatOverrides) choice,
+      ) => choice.$2[engine.videoFormat] ?? choice.$1;
+      if (restoring || previous == null || chosen(previous) == chosen(next)) {
+        return;
+      }
+      unawaited(() async {
+        try {
+          await engine.updateVideoCompatibility(chosen(next));
+        } catch (error, stack) {
+          _log.warning(
+            'Could not apply video compatibility settings',
+            error,
+            stack,
+          );
+          if (!ref.mounted) return;
+          restoring = true;
+          try {
+            await ref.read(settingsProvider.notifier).update((s) {
+              // A newer choice owns the settings if it arrived meanwhile.
+              final streaming = s.streaming;
+              if ((streaming.videoCompatibility, streaming.videoFormats) !=
+                  next) {
+                return s;
+              }
+              return s.copyWith(
+                streaming: streaming.copyWith(
+                  videoCompatibility: previous.$1,
+                  videoFormats: previous.$2,
+                ),
+              );
+            });
+          } catch (error, stack) {
+            _log.warning(
+              'Could not restore video compatibility settings',
+              error,
+              stack,
+            );
+          } finally {
+            restoring = false;
+          }
+        }
+      }());
     },
   );
 }

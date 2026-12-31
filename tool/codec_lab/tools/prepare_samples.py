@@ -3,6 +3,8 @@ import json
 import subprocess
 from pathlib import Path
 
+from playback_compatibility_fixtures import generate
+
 ROOT = Path(__file__).resolve().parents[1]
 MEDIA = ROOT / 'assets' / 'media'
 MEDIA.mkdir(parents=True, exist_ok=True)
@@ -76,5 +78,6 @@ if not output.exists():
     print('Generating synthetic 4K60 HEVC Main10 stress clip', flush=True)
     run(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','lavfi','-i','testsrc2=size=3840x2160:rate=60','-t','6','-c:v','libx265','-preset','ultrafast','-pix_fmt','yuv420p10le','-crf','30','-an',str(output)])
 add(output,'4K60 · HEVC Main10 · synthetic','Stress test; SDR pattern and no audio, not a representative movie bitrate or HDR test.','Generated FFmpeg testsrc2 pattern')
+entries.extend(generate())
 (ROOT/'assets'/'samples.json').write_text(json.dumps(entries,indent=2),encoding='utf-8')
 print(f'Prepared and ffprobe-verified {len(entries)} clips ({sum(e["bytes"] for e in entries)/1e6:.1f} MB)',flush=True)

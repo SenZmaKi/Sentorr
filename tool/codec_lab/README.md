@@ -109,7 +109,7 @@ This does not replace visual/audio inspection or a sustained performance benchma
 
 ## Expected sound and subtitles
 
-Clips 1–4 and 13 contain no audio or subtitle streams. Clips 5–12 use generated
+Clips 1–4 and 13–18 contain no audio or subtitle streams. Clips 5–12 use generated
 steady tones, not the original movie soundtrack; the tone is expected.
 Only clip 12 has embedded subtitles (SRT and styled ASS). Its first subtitle
 track is selected on opening; use the subtitle menu to switch tracks or turn
@@ -117,3 +117,33 @@ subtitles off. Native libass rendering preserves ASS formatting. Android uses
 the bundled Noto Sans font (SIL Open Font License in assets/fonts/LICENSE).
 The queue displays these expectations and track menus mark the selected track.
 Reports include current audio/subtitle selection and available tracks.
+
+## Cropped video compatibility fixtures
+
+Five synthetic clips (H.264 8-bit, HEVC 8-bit, HEVC Main10, AV1 10-bit and
+VP9 8-bit) use
+1920×804 at 30 fps for four seconds. They display six solid color bars
+above a moving pattern. Compare the colors left to right (red, green, blue,
+yellow, white and black), look for displaced rows or discoloration, and
+verify smooth motion. The generated offline clips exercise non-aligned video buffer layouts.
+
+The mobile/desktop application bundles the same clips for the explicit
+Settings → Streaming → Video compatibility → Detect best configuration test.
+It checks successful output initialization and playback advancement, samples
+mpv's active decoder and dropped-frame counters, and checks the known colors
+through native readback when available. It picks the best configuration for
+each format, then plays the formats sharing one together for visual
+confirmation. Accepted choices are saved: the most common one as the default,
+and the formats that differ from it on their own.
+Results are local and the test corpus represents these formats, not every
+video or hardware configuration.
+
+To regenerate the test patterns and both copies, run:
+
+```sh
+python tool/codec_lab/tools/playback_compatibility_fixtures.py
+```
+
+The command is idempotent. Remove the specific generated app fixture before
+regenerating it if the encoding recipe changes. `prepare_samples.py` also
+adds these clips to the Codec Lab manifest.

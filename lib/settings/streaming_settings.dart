@@ -3,6 +3,11 @@ import 'dart:math';
 
 import 'json.dart';
 import 'playback_preferences.dart';
+import 'video_compatibility.dart';
+import 'video_formats.dart';
+
+export 'video_compatibility.dart';
+export 'video_formats.dart';
 
 const _mb = 1024 * 1024;
 const _gb = 1024 * _mb;
@@ -12,6 +17,9 @@ class StreamingSettings {
   const StreamingSettings({
     this.pauseOnFocusLoss = false,
     this.playback = const PlaybackPreferences(),
+    this.videoCompatibility = const VideoCompatibility(),
+    this.videoFormats = const VideoFormatOverrides(),
+    this.videoTestOffered = false,
     this.resumeRewindSeconds = 5,
     this.captionsEnabled = false,
     this.subtitleLanguage = '',
@@ -31,6 +39,26 @@ class StreamingSettings {
   /// Pause when leaving the app and resume when returning.
   final bool pauseOnFocusLoss;
   final PlaybackPreferences playback;
+
+  /// Preferred video pipeline, scoped to this installation.
+  final VideoCompatibility videoCompatibility;
+
+  /// Formats that play with their own pipeline instead.
+  final VideoFormatOverrides videoFormats;
+
+  /// The compatibility test was offered, or run, on this installation.
+  final bool videoTestOffered;
+
+  VideoCompatibility videoCompatibilityFor(VideoFormat? format) =>
+      videoFormats[format] ?? videoCompatibility;
+
+  /// Remembers [config] for [format], or for every video when it is unknown.
+  StreamingSettings withVideoCompatibility(
+    VideoFormat? format,
+    VideoCompatibility config,
+  ) => format == null
+      ? copyWith(videoCompatibility: config)
+      : copyWith(videoFormats: videoFormats.set(format, config));
 
   /// Seconds replayed when continuing media or restoring an open player.
   /// Zero disables the rewind, retaining the saved position.
@@ -82,6 +110,9 @@ class StreamingSettings {
   StreamingSettings copyWith({
     bool? pauseOnFocusLoss,
     PlaybackPreferences? playback,
+    VideoCompatibility? videoCompatibility,
+    VideoFormatOverrides? videoFormats,
+    bool? videoTestOffered,
     int? resumeRewindSeconds,
     bool? captionsEnabled,
     String? subtitleLanguage,
@@ -100,6 +131,9 @@ class StreamingSettings {
   }) => StreamingSettings(
     pauseOnFocusLoss: pauseOnFocusLoss ?? this.pauseOnFocusLoss,
     playback: playback ?? this.playback,
+    videoCompatibility: videoCompatibility ?? this.videoCompatibility,
+    videoFormats: videoFormats ?? this.videoFormats,
+    videoTestOffered: videoTestOffered ?? this.videoTestOffered,
     resumeRewindSeconds: resumeRewindSeconds ?? this.resumeRewindSeconds,
     captionsEnabled: captionsEnabled ?? this.captionsEnabled,
     subtitleLanguage: subtitleLanguage ?? this.subtitleLanguage,
@@ -127,6 +161,11 @@ class StreamingSettings {
     final directory = json['torrentDirectory'];
     return StreamingSettings(
       playback: PlaybackPreferences.fromJson(json['playback']),
+      videoCompatibility: VideoCompatibility.fromJson(
+        json['videoCompatibility'],
+      ),
+      videoFormats: VideoFormatOverrides.fromJson(json['videoFormats']),
+      videoTestOffered: json['videoTestOffered'] == true,
       resumeRewindSeconds: jsonInt(
         json['resumeRewindSeconds'],
         d.resumeRewindSeconds,
@@ -188,6 +227,9 @@ class StreamingSettings {
   Map<String, dynamic> toJson() => {
     'pauseOnFocusLoss': pauseOnFocusLoss,
     'playback': playback.toJson(),
+    'videoCompatibility': videoCompatibility.toJson(),
+    'videoFormats': videoFormats.toJson(),
+    'videoTestOffered': videoTestOffered,
     'resumeRewindSeconds': resumeRewindSeconds,
     'captionsEnabled': captionsEnabled,
     'subtitleLanguage': subtitleLanguage,

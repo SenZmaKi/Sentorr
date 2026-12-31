@@ -73,8 +73,15 @@ final playbackLaunchProvider =
       PlaybackLaunchNotifier.new,
     );
 
+/// Something to settle with the viewer before playback starts, e.g. a one-time
+/// offer. The interface sets it; playback waits for it to finish.
+typedef BeforePlayback = Future<void> Function();
+
 class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
   CancelToken? _cancel;
+
+  BeforePlayback? beforePlayback;
+  (PlayRequest, {String? early})? _waiting;
 
   /// The whole queue, when building it was needed to find the first item.
   PlayQueue? _prepared;
@@ -96,6 +103,23 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
   /// viewer has turned review off; anything else waits for [play].
   /// [early] warns about a title not out yet; see [PlaybackLaunch.early].
   void start(PlayRequest request, {String? early}) {
+    final before = beforePlayback;
+    if (before == null) return _start(request, early: early);
+    final asked = _waiting != null;
+    _waiting = (request, early: early);
+    if (asked) return;
+    before()
+        .catchError((Object error, StackTrace stack) {
+          _log.warning('Could not prepare for playback', error, stack);
+        })
+        .whenComplete(() {
+          final next = _waiting;
+          _waiting = null;
+          if (ref.mounted && next != null) _start(next.$1, early: next.early);
+        });
+  }
+
+  void _start(PlayRequest request, {String? early}) {
     _log.info('Launching ${request.subject.title} (${request.subject.id})');
     final cancel = _restart();
     _prepared = null;

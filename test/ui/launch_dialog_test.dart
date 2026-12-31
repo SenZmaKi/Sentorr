@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import 'package:sentorr/library/playback.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/player/launch.dart';
 import 'package:sentorr/player/preparation.dart';
+import 'package:sentorr/player/queue_builder.dart';
 import 'package:sentorr/player/session.dart';
 import 'package:sentorr/player/stream/prepared_stream.dart';
 import 'package:sentorr/player/stream/offline_source.dart';
@@ -216,6 +218,26 @@ void main() {
     await tester.tap(find.text('Play'));
     await tester.pumpAndSettle();
     expect(container.read(playerSessionProvider)!.torrents, contains('tt1'));
+  });
+
+  testWidgets('the warning outlasts an offer made before playback', (
+    tester,
+  ) async {
+    final c = await _pump(tester, (_) async => [fakeRelease(1)]);
+    final launch = c.read(playbackLaunchProvider.notifier)..cancel();
+    await tester.pumpAndSettle();
+    final offer = Completer<void>();
+    launch.beforePlayback = () {
+      launch.beforePlayback = null;
+      return offer.future;
+    };
+    launch.start(PlayTitle(fakeTitle(1)), early: 'Not out yet.');
+    await tester.pump();
+    expect(c.read(playbackLaunchProvider), isNull);
+    offer.complete();
+    await tester.pump();
+    expect(c.read(playbackLaunchProvider)!.early, 'Not out yet.');
+    launch.cancel();
   });
 
   testWidgets('touching the dialog stops the countdown', (tester) async {

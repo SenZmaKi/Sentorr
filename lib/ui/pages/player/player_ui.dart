@@ -10,7 +10,15 @@ import 'credits_countdown.dart';
 /// A floating panel over the video; one at a time.
 enum PlayerPanel { none, settings, queue, torrents }
 
-enum PlayerSettingsPage { root, speed, volume, audio, subtitles, sleep }
+enum PlayerSettingsPage {
+  root,
+  speed,
+  volume,
+  audio,
+  subtitles,
+  sleep,
+  compatibility,
+}
 
 /// A brief acknowledgement in the middle of the picture, YouTube style:
 /// a glyph and optional words that fade out on their own.

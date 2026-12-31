@@ -71,6 +71,7 @@ class TorrentPlayback {
     this.share,
     this.backupGrace = BackupStream.defaultGrace,
     StreamingSettings Function()? bufferSettings,
+    bool Function()? videoReconfiguring,
     void Function(ItemPlaybackPreferences Function(ItemPlaybackPreferences))?
     saveSelection,
   }) : promptDelay = promptDelay ?? (() => switchDelay),
@@ -99,7 +100,9 @@ class TorrentPlayback {
     _errors = PlaybackErrors(
       player: player,
       generation: () => _generation,
-      opening: () => _openingGeneration == _generation,
+      opening: () =>
+          _openingGeneration == _generation ||
+          (videoReconfiguring?.call() ?? false),
       eligible: () => _local || _served != null,
       onFailure: unplayable,
     );

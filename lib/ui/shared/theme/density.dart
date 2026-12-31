@@ -36,7 +36,21 @@ class SentorrDensity {
     minTarget: ControlHeights.touch,
   );
 
-  static SentorrDensity of(InputMode input) => input.isTouch ? touch : pointer;
+  /// A TV remote: as large as touch to be seen, but drawn at that size, as
+  /// the focus ring goes around the whole of it. Nothing needs a hit region.
+  static const remote = SentorrDensity._(
+    control: ControlHeights.touch,
+    iconButton: ControlHeights.touch,
+    iconFace: ControlHeights.touch,
+    menuRow: ControlHeights.touch,
+    minTarget: 0,
+  );
+
+  static SentorrDensity of(InputMode input) => switch (input) {
+    InputMode.touch => touch,
+    InputMode.pointer => pointer,
+    InputMode.remote => remote,
+  };
 
   /// Minimum height of buttons, inputs and selects.
   final double control;

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../layout/adaptive.dart';
 import 'colors.dart';
 import 'brand.dart';
 import 'depth.dart';
@@ -11,15 +12,21 @@ export 'colors.dart';
 export 'brand.dart';
 export 'density.dart';
 export 'depth.dart';
+export 'focus_style.dart';
 export 'player_colors.dart';
 export 'tokens.dart';
 export 'typography.dart';
 
-ThemeData buildSentorrTheme(Brightness brightness) {
+/// The app's theme. [input] is what the app is mostly used with: a TV
+/// remote implies a television, whose type is set for the distance.
+ThemeData buildSentorrTheme(
+  Brightness brightness, {
+  InputMode input = InputMode.pointer,
+}) {
   final c = brightness == Brightness.dark
       ? SentorrColors.dark
       : SentorrColors.light;
-  final type = SentorrType.instance;
+  final type = SentorrType.of(input);
   final scheme = ColorScheme(
     brightness: brightness,
     primary: c.action,
@@ -96,8 +103,15 @@ class ImageOverlayContext extends StatelessWidget {
 
   final Widget child;
 
-  static final _theme = buildSentorrTheme(Brightness.dark);
+  static final _near = buildSentorrTheme(Brightness.dark);
+  static final _tenFoot = buildSentorrTheme(
+    Brightness.dark,
+    input: InputMode.remote,
+  );
 
   @override
-  Widget build(BuildContext context) => Theme(data: _theme, child: child);
+  Widget build(BuildContext context) => Theme(
+    data: context.input == InputMode.remote ? _tenFoot : _near,
+    child: child,
+  );
 }

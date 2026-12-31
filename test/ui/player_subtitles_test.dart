@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:sentorr/player/picture.dart';
 import 'package:sentorr/player/stream/audio_tracks.dart';
 import 'package:sentorr/player/stream/subtitles.dart';
 import 'package:sentorr/player/track_delay.dart';
@@ -32,6 +33,11 @@ class _Actions implements PlayerActions {
   );
   @override
   late final delay = TrackDelay(captions.player, ValueNotifier(null));
+  @override
+  late final picture = PlaybackPicture(
+    ValueNotifier(null),
+    titleId: () => null,
+  );
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }

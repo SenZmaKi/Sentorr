@@ -10,7 +10,9 @@ import 'menu_rows.dart';
 import 'player_actions.dart';
 import 'player_layout.dart';
 import 'player_ui.dart';
+import 'settings/aspect_page.dart';
 import 'settings/audio_page.dart';
+import 'settings/deinterlacing_page.dart';
 import 'settings/more_page.dart';
 import 'settings/picture_page.dart';
 import 'settings/root_page.dart';
@@ -123,6 +125,11 @@ class _SettingsMenuState extends State<SettingsMenu> {
         nav: nav,
       ),
       PlayerSettingsPage.picture => PicturePage(actions: actions, nav: nav),
+      PlayerSettingsPage.aspect => AspectPage(actions: actions, nav: nav),
+      PlayerSettingsPage.deinterlacing => DeinterlacingPage(
+        actions: actions,
+        nav: nav,
+      ),
       PlayerSettingsPage.compatibility => VideoCompatibilityMenu(
         actions: actions,
       ),

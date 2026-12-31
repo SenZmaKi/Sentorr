@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../../player/engine.dart';
 import '../../../player/focus_playback.dart';
@@ -24,6 +23,7 @@ import 'center_feedback.dart';
 import 'end_screen.dart';
 import 'mini_chrome.dart';
 import 'mini_status.dart';
+import 'picture_view.dart';
 import 'player_actions.dart';
 import 'player_chrome.dart';
 import 'player_dock.dart';
@@ -212,16 +212,10 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
             PictureInPicture.instance.systemControls);
     final p = engine.player;
 
-    final video = Video(
+    final video = PictureView(
       controller: engine.video,
-      controls: NoVideoControls,
-      // Sentorr owns focus pausing, including inactive and pop-out behavior.
-      pauseUponEnteringBackgroundMode: false,
-      resumeUponEnteringForegroundMode: false,
-      fill: Colors.black,
-      subtitleViewConfiguration: const SubtitleViewConfiguration(
-        visible: false,
-      ),
+      picture: engine.picture,
+      plain: !full,
     );
     return PopScope(
       // Docked, Back belongs to the app beneath.

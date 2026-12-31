@@ -14,6 +14,8 @@ enum PlayerPanel { none, settings, queue, torrents }
 enum PlayerSettingsPage {
   root(null),
   picture(root),
+  aspect(picture),
+  deinterlacing(picture),
   compatibility(picture),
   audio(root),
   volume(audio),

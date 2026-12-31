@@ -11,6 +11,7 @@ import 'package:sentorr/player/buffering.dart';
 import 'package:sentorr/player/cache_ranges.dart';
 import 'package:sentorr/player/engine.dart';
 import 'package:sentorr/player/models.dart';
+import 'package:sentorr/player/picture.dart';
 import 'package:sentorr/player/playback_events.dart';
 import 'package:sentorr/player/playback_intent.dart';
 import 'package:sentorr/player/preview/controller.dart';
@@ -129,6 +130,11 @@ class TvEngine implements PlaybackEngine {
     remember: (file, value) => delays = value.rememberIn(delays, file),
   );
   @override
+  late final picture = PlaybackPicture(
+    streaming.status,
+    titleId: () => streaming.item?.titleId,
+  );
+  @override
   final buffering = PlaybackBuffering();
   @override
   final events = PlaybackEvents();
@@ -137,8 +143,8 @@ class TvEngine implements PlaybackEngine {
   @override
   PlayerStream get stream => player.stream;
   @override
-  VideoCompatibility get currentVideoCompatibility =>
-      const VideoCompatibility().normalized();
+  VideoCompatibility currentVideoCompatibility = const VideoCompatibility()
+      .normalized();
   @override
   VideoCompatibility preferredVideoCompatibility(VideoFormat? format) =>
       const VideoCompatibility().normalized();
@@ -384,6 +390,7 @@ class TvPlayer {
     engine.cacheRanges.dispose();
     engine.intent.dispose();
     engine.delay.dispose();
+    engine.picture.dispose();
     engine.streaming.dispose();
     engine.previews.dispose();
     await tester.pump(const Duration(minutes: 1));

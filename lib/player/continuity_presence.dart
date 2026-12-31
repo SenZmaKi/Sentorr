@@ -99,6 +99,7 @@ void registerContinuityPlayer(Ref ref, PlaybackEngine engine) {
         volume: engine.state.volume,
         speed: engine.state.rate,
         delays: engine.delay.current,
+        picture: engine.picture.title,
         item: ItemPlaybackPreferences(
           audio: TrackPreference(audio.id, audio.title, audio.language),
           captionsEnabled: engine.streaming.subtitles.enabled,

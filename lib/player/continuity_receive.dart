@@ -98,6 +98,7 @@ class ContinuityPlayback {
                     session.media.release.infoHash,
                     session.media.fileIndex,
                   ),
+                  titleId: item.titleId,
                 ),
               ),
             ),

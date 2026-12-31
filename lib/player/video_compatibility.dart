@@ -11,10 +11,12 @@ import 'package:media_kit_video/media_kit_video.dart';
 // ignore: implementation_imports
 import 'package:media_kit_video/src/video_controller/android_video_controller/android_video_controller.dart';
 
+import '../settings/picture_settings.dart';
 import '../settings/video_compatibility.dart';
 import '../settings/video_formats.dart';
 import 'video_preload_hook.dart';
 
+part 'video_compatibility_deinterlacing.dart';
 part 'video_compatibility_formats.dart';
 part 'video_compatibility_surface.dart';
 part 'video_compatibility_verify.dart';
@@ -31,6 +33,7 @@ class VideoCompatibilityController {
     this.shouldResume,
     this.preferred,
     this.releaseName,
+    this.deinterlacing,
   }) : _selected = initial.normalized() {
     final native = _configured = _selected.resolve();
     video = VideoController(
@@ -55,6 +58,9 @@ class VideoCompatibilityController {
 
   /// What the opened video was released as, a hint at its bit depth.
   final String? Function()? releaseName;
+
+  /// The viewer's choice, left to mpv's own default without it.
+  final Deinterlacing Function()? deinterlacing;
   late final VideoController video;
   late final Future<void> ready;
   VideoCompatibility _selected;
@@ -107,6 +113,7 @@ class VideoCompatibilityController {
       controller.wid.addListener(_surfaceChanged);
     }
     final native = player.platform;
+    if (native is NativePlayer) _deinterlace(native, _configured);
     if (preferred != null && native is NativePlayer) {
       _preload = VideoPreloadHook(
         native,
@@ -133,6 +140,24 @@ class VideoCompatibilityController {
       onError: (Object _, StackTrace _) {},
     );
     return operation;
+  }
+
+  /// Applies a changed [deinterlacing] choice to the open video.
+  void updateDeinterlacing() {
+    _commands = _commands
+        .then((_) async {
+          await ready;
+          final native = player.platform;
+          if (native is! NativePlayer) return;
+          await _locked(() async {
+            if (!_closed && !native.disposed) {
+              _deinterlace(native, _configured);
+            }
+          });
+        })
+        .catchError((Object error) {
+          _log.info('Could not change deinterlacing: $error');
+        });
   }
 
   // MediaKit's Android surface listener takes the surface lock before the
@@ -244,6 +269,7 @@ class VideoCompatibilityController {
     // Set the configuration before releasing the lock so callbacks always
     // restore the same renderer we are trying, including during verification.
     _configured = config;
+    _deinterlace(native, config);
     if (!reinitialize) {
       _set(native, 'hwdec', hwdec);
     } else {

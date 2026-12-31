@@ -3,6 +3,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:sentorr/player/handoff_settings.dart';
 import 'package:sentorr/player/track_selection.dart';
 import 'package:sentorr/settings/file_delays.dart';
+import 'package:sentorr/settings/picture_settings.dart';
 import 'package:sentorr/settings/playback_preferences.dart';
 import 'package:sentorr/player/stream/audio_tracks.dart';
 import 'package:sentorr/player/stream/subtitles.dart';
@@ -53,6 +54,38 @@ void main() {
     });
     expect(receive(intent.toJson()).delays, local.delays);
     expect(receive({...sent, 'delays': 'late'}).delays, local.delays);
+  });
+  test('a title brings its shape and zoom, never how the screen is filled', () {
+    const local = PlaybackPreferences(
+      picture: PictureSettings(
+        size: PictureSize.fill,
+        deinterlacing: Deinterlacing.off,
+        titles: {'tt1': TitlePicture(zoom: 150)},
+      ),
+    );
+    HandoffSettings sent(TitlePicture? picture) => HandoffSettings.decode(
+      HandoffSettings(
+        volume: 100,
+        speed: 1,
+        item: const ItemPlaybackPreferences(),
+        picture: picture,
+      ).toJson(),
+    )!;
+    PictureSettings applied(TitlePicture? picture) =>
+        sent(picture).applyTo(local, 'tt101', titleId: 'tt1').picture;
+
+    const chosen = TitlePicture(aspect: PictureAspect.fourThree, zoom: 110);
+    expect(applied(chosen).titles, {'tt1': chosen});
+    expect(applied(chosen).size, PictureSize.fill);
+    expect(applied(chosen).deinterlacing, Deinterlacing.off);
+    // Unchanged there is unchanged here; an older peer says nothing.
+    expect(applied(const TitlePicture()).titles, isEmpty);
+    expect(sent(null).toJson(), isNot(contains('picture')));
+    expect(applied(null).titled('tt1').zoom, 150);
+    expect(
+      HandoffSettings.decode({...intent.toJson(), 'picture': 'newer'})!.picture,
+      isNull,
+    );
   });
   test('rejects invalid transferred speed and volume', () {
     for (final fields in [

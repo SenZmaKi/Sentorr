@@ -1,4 +1,5 @@
 import 'file_delays.dart';
+import 'picture_settings.dart';
 
 /// Stable track descriptions, scoped to a movie or episode. Native IDs alone
 /// are unsafe: another release may assign the same ID to a different language.
@@ -87,6 +88,7 @@ class PlaybackPreferences {
     this.speed = 1,
     this.items = const {},
     this.delays = const {},
+    this.picture = const PictureSettings(),
   });
   final double volume, speed;
 
@@ -96,18 +98,21 @@ class PlaybackPreferences {
 
   /// Track delays by file; see `torrentFileKey`.
   final Map<String, FileDelays> delays;
+  final PictureSettings picture;
   PlaybackPreferences copyWith({
     double? volume,
     double? volumeBeforeMute,
     double? speed,
     Map<String, ItemPlaybackPreferences>? items,
     Map<String, FileDelays>? delays,
+    PictureSettings? picture,
   }) => PlaybackPreferences(
     volume: volume ?? this.volume,
     volumeBeforeMute: volumeBeforeMute ?? this.volumeBeforeMute,
     speed: speed ?? this.speed,
     items: items ?? this.items,
     delays: delays ?? this.delays,
+    picture: picture ?? this.picture,
   );
 
   PlaybackPreferences withDelays(String file, FileDelays value) =>
@@ -144,6 +149,7 @@ class PlaybackPreferences {
               entry.key: ItemPlaybackPreferences.fromJson(entry.value),
       },
       delays: FileDelays.mapFromJson(value['delays']),
+      picture: PictureSettings.fromJson(value['picture']),
     );
   }
   Map<String, dynamic> toJson() => {
@@ -152,5 +158,6 @@ class PlaybackPreferences {
     'speed': speed,
     'items': items.map((key, value) => MapEntry(key, value.toJson())),
     'delays': delays.map((key, value) => MapEntry(key, value.toJson())),
+    'picture': picture.toJson(),
   };
 }

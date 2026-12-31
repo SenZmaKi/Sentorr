@@ -629,10 +629,10 @@ packages:
     dependency: "direct main"
     description:
       name: libtorrent_dart
-      sha256: a1d128e1bf0c9c9931b778935c5488bff5801189d3a388a03b0ba69c879ba8a7
+      sha256: a8cea3c62f24093c6c9082f1e1b2534e53351663d6317c6366904eee74bc4f5b
       url: "https://pub.dev"
     source: hosted
-    version: "1.2.1"
+    version: "1.2.2"
   lints:
     dependency: "direct dev"
     description:

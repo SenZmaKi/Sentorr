@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import 'layout/layout_size.dart';
+import 'layout/adaptive.dart';
 
 /// Turns a phone's screen for watching without relying on its sensor (or
 /// despite its rotation lock), and gives orientation back to the sensor
@@ -12,11 +12,12 @@ import 'layout/layout_size.dart';
 abstract final class ScreenRotation {
   static bool _locked = false;
 
-  /// Phones only: a tablet's picture fits however it is held, and turning
+  /// Phones only, which a television is as short as: a tablet's picture fits however it is held, and turning
   /// the tablet is easier than finding a button.
   static bool supported(BuildContext context) =>
       !kIsWeb &&
       (Platform.isAndroid || Platform.isIOS) &&
+      context.input != InputMode.remote &&
       MediaQuery.sizeOf(context).shortestSide < Breakpoints.medium;
 
   /// Locks to the orientation [current] is not.

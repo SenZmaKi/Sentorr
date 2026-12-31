@@ -123,7 +123,9 @@ class LivePublication<T extends Object> {
   /// Null when there is nothing, e.g. nothing plays.
   void update(T? value) {
     if (_publisher._topics[_topic.name] != _held) return;
-    _held.value = value == null ? null : _Fields(_topic.encode(value));
+    _held.value = value == null
+        ? null
+        : _Fields(_topic.encode(value), _held.value);
     _held.throttle();
   }
 
@@ -142,12 +144,17 @@ typedef _Sent = ({int sequence, _Fields? value});
 /// A value's top-level keys as JSON text, which compares by content and
 /// cannot change under us.
 class _Fields {
-  _Fields(Map<String, dynamic> json)
+  _Fields(this._source, _Fields? before)
     : _text = {
-        for (final MapEntry(:key, :value) in json.entries)
-          if (value != null) key: jsonEncode(value),
+        for (final MapEntry(:key, :value) in _source.entries)
+          if (value != null)
+            key: value is List && identical(value, before?._source[key])
+                ? before!._text[key]!
+                : jsonEncode(value),
       };
 
+  /// To tell a list encoded before, and spare a long one's encoding.
+  final Map<String, dynamic> _source;
   final Map<String, String> _text;
 
   late final Map<String, dynamic> json = _text.map(

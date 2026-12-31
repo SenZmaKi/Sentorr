@@ -18,7 +18,8 @@ class LiveTopic<T extends Object> {
   final String name;
 
   /// Only changed top-level keys are sent, so what changes often belongs in
-  /// a key of its own. A null value is the same as no key.
+  /// a key of its own. A null value is the same as no key. A list returned
+  /// again is taken to be unchanged, so never change one.
   final Map<String, dynamic> Function(T value) encode;
 
   /// Null, or throwing, when it cannot be read.

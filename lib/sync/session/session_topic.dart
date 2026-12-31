@@ -12,11 +12,15 @@ final sessionTopic = LiveTopic<SharedSession>(
   decode: _decode,
 );
 
+/// The queue is most of a session and seldom changes; the publisher reuses
+/// the text of a value it has seen.
+final _items = Expando<List<Object?>>();
+
 Map<String, dynamic> _encode(SharedSession s) => {
   'id': s.id,
   'profile': s.profileId,
   'epoch': s.epoch,
-  'items': [for (final item in s.items) itemToJson(item)],
+  'items': _items[s.items] ??= [for (final item in s.items) itemToJson(item)],
   'index': s.index,
   'kind': s.kind.name,
   'more': s.more,

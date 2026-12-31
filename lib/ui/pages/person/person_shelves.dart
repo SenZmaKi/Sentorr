@@ -18,6 +18,7 @@ import '../../shared/play_route.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import '../../shared/title_route.dart';
+import '../title/route_memory.dart';
 import '../title/title_shelves.dart';
 import 'photo_viewer.dart';
 
@@ -34,34 +35,40 @@ class KnownForShelf extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final w = layout.posterWidth;
     final known = this.known;
-    return Shelf(
-      icon: Icons.movie_filter_outlined,
-      title: 'Known for',
-      gutter: layout.insets.side,
-      tileWidth: w,
-      artworkHeight: w * 3 / 2,
-      tileHeight: w * 3 / 2 + PosterCard.textHeight(layout.lines),
-      itemCount: known?.length ?? 8,
-      reveal: known != null,
-      itemBuilder: (context, i) {
-        if (known == null) return const CardSkeleton(aspectRatio: 2 / 3);
-        final k = known[i];
-        final t = k.title;
-        final role = k.characters.isNotEmpty ? k.characters.first : k.category;
-        return titlePoster(
-          t,
-          lead: role == null ? null : 'as $role',
-          meta: [
-            if (isUpcomingTitle(t))
-              MetaItem('Coming ${t.releaseYear}', icon: Icons.event_outlined)
-            else if (yearLabel(t) case final year?)
-              MetaItem(year),
-            if (role != null) MetaItem(role),
-          ],
-          onOpen: () => ref.openTitle(t),
-          onPlay: isUpcomingTitle(t) ? null : () => ref.playOrPickUp(t),
-        );
-      },
+    return RouteSection(
+      id: 'known',
+      child: Shelf(
+        itemId: (i) => known?[i].title.id,
+        icon: Icons.movie_filter_outlined,
+        title: 'Known for',
+        gutter: layout.insets.side,
+        tileWidth: w,
+        artworkHeight: w * 3 / 2,
+        tileHeight: w * 3 / 2 + PosterCard.textHeight(layout.lines),
+        itemCount: known?.length ?? 8,
+        reveal: known != null,
+        itemBuilder: (context, i) {
+          if (known == null) return const CardSkeleton(aspectRatio: 2 / 3);
+          final k = known[i];
+          final t = k.title;
+          final role = k.characters.isNotEmpty
+              ? k.characters.first
+              : k.category;
+          return titlePoster(
+            t,
+            lead: role == null ? null : 'as $role',
+            meta: [
+              if (isUpcomingTitle(t))
+                MetaItem('Coming ${t.releaseYear}', icon: Icons.event_outlined)
+              else if (yearLabel(t) case final year?)
+                MetaItem(year),
+              if (role != null) MetaItem(role),
+            ],
+            onOpen: () => ref.openTitle(t),
+            onPlay: isUpcomingTitle(t) ? null : () => ref.playOrPickUp(t),
+          );
+        },
+      ),
     );
   }
 }
@@ -78,36 +85,40 @@ class PhotosShelf extends ConsumerWidget {
     final photos = ref.watch(personPhotosProvider(personId));
     final w = layout.posterWidth;
     final h = w * 4 / 3;
-    return Shelf(
-      icon: Icons.photo_library_outlined,
-      title: 'Photos',
-      count: photos.countLabel,
-      gutter: layout.insets.side,
-      tileWidth: w,
-      artworkHeight: h,
-      tileHeight: h,
-      itemCount: photos.items.length + (photos.hasMore ? 1 : 0),
-      reveal: true,
-      itemBuilder: (context, i) => i == photos.items.length
-          ? ShelfMore(
-              paged: photos,
-              onMore: ref
-                  .read(personPhotosProvider(personId).notifier)
-                  .loadMore,
-              skeleton: const Skeleton(radius: Radii.card),
-            )
-          : Interactive(
-              borderRadius: Radii.card,
-              semanticLabel: 'Open photo ${i + 1}',
-              onTap: () => showPhoto(context, personId, i),
-              builder: (context, s) => ArtworkFrame(
-                active: s.hovered || s.focused,
-                artwork: TitleArtwork(
-                  image: photos.items[i],
-                  alignment: const Alignment(0, -0.4),
+    return RouteSection(
+      id: 'photos',
+      child: Shelf(
+        itemId: (i) => photos.items.elementAtOrNull(i)?.url,
+        icon: Icons.photo_library_outlined,
+        title: 'Photos',
+        count: photos.countLabel,
+        gutter: layout.insets.side,
+        tileWidth: w,
+        artworkHeight: h,
+        tileHeight: h,
+        itemCount: photos.items.length + (photos.hasMore ? 1 : 0),
+        reveal: true,
+        itemBuilder: (context, i) => i == photos.items.length
+            ? ShelfMore(
+                paged: photos,
+                onMore: ref
+                    .read(personPhotosProvider(personId).notifier)
+                    .loadMore,
+                skeleton: const Skeleton(radius: Radii.card),
+              )
+            : Interactive(
+                borderRadius: Radii.card,
+                semanticLabel: 'Open photo ${i + 1}',
+                onTap: () => showPhoto(context, personId, i),
+                builder: (context, s) => ArtworkFrame(
+                  active: s.hovered || s.focused,
+                  artwork: TitleArtwork(
+                    image: photos.items[i],
+                    alignment: const Alignment(0, -0.4),
+                  ),
                 ),
               ),
-            ),
+      ),
     );
   }
 }

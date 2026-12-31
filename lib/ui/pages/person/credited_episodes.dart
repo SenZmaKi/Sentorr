@@ -8,6 +8,7 @@ import '../../components/buttons.dart';
 import '../../components/dialog_actions.dart';
 import '../../components/interactive.dart';
 import '../../components/load_error.dart';
+import '../../components/remote/remote.dart';
 import '../../components/skeleton.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
@@ -75,21 +76,28 @@ class _CreditedEpisodes extends ConsumerWidget {
                 )
               : page.items.isEmpty
               ? Text('IMDb does not say which episodes.', style: note)
-              : ListView.builder(
-                  shrinkWrap: true,
+              : FocusGroup.column(
                   itemCount: page.items.length,
-                  itemBuilder: (context, i) => _Episode(
-                    page.items[i],
-                    onOpen: () {
-                      final e = page.items[i];
-                      final routes = ref.read(openRoutesProvider.notifier);
-                      Navigator.of(context).pop();
-                      routes.open(
-                        series,
-                        season: e.seasonNumber,
-                        episodeId: e.title.id,
-                      );
-                    },
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: page.items.length,
+                    itemBuilder: (context, i) => FocusItem(
+                      index: i,
+                      id: page.items[i].title.id,
+                      child: _Episode(
+                        page.items[i],
+                        onOpen: () {
+                          final e = page.items[i];
+                          final routes = ref.read(openRoutesProvider.notifier);
+                          Navigator.of(context).pop();
+                          routes.open(
+                            series,
+                            season: e.seasonNumber,
+                            episodeId: e.title.id,
+                          );
+                        },
+                      ),
+                    ),
                   ),
                 ),
         ),

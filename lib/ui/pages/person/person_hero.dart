@@ -12,7 +12,9 @@ import 'person_portrait.dart';
 /// The person in front of their work: a wall of the posters they are
 /// known for behind their headshot, name, life facts, awards and the
 /// opening of their biography. Renders from the credit that opened it at once; [details]
-/// fill in the rest as they arrive.
+/// fill in the rest as they arrive. On a television the biography is left to
+/// its button and the remote's Back stands in for the button, so the next
+/// section shows.
 class PersonHero extends StatelessWidget {
   const PersonHero({
     super.key,
@@ -42,14 +44,19 @@ class PersonHero extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final layout = LayoutSize(box.biggest);
-        final wide = layout.expanded;
-        final pad = layout.pick(
-          compact: Space.s16,
-          medium: Space.s24,
-          expanded: Space.s48,
-        );
+        final remote = context.input == InputMode.remote;
+        final wide = layout.expanded && !remote;
+        final pad = remote
+            ? Space.s24
+            : layout.pick(
+                compact: Space.s16,
+                medium: Space.s24,
+                expanded: Space.s48,
+              );
         final portrait = context.screen.short
             ? null
+            : remote
+            ? 144.0
             : layout.pick<double?>(compact: null, medium: 160, expanded: 200);
         return HeroFrame(
           background: Stack(
@@ -62,7 +69,7 @@ class PersonHero extends StatelessWidget {
                 end: Alignment.bottomCenter,
                 stops: [0, 1],
               ),
-              if (wide)
+              if (wide || remote)
                 const ArtworkFade(
                   begin: Alignment.centerRight,
                   end: Alignment.centerLeft,
@@ -71,18 +78,20 @@ class PersonHero extends StatelessWidget {
                 ),
             ],
           ),
-          leading: ImageOverlayContext(
-            child: OverlayIconButton(
-              icon: Icons.arrow_back_rounded,
-              tooltip: 'Back',
-              onPressed: onBack,
-            ),
-          ),
+          leading: remote
+              ? null
+              : ImageOverlayContext(
+                  child: OverlayIconButton(
+                    icon: Icons.arrow_back_rounded,
+                    tooltip: 'Back',
+                    onPressed: onBack,
+                  ),
+                ),
           child: ImageOverlayContext(
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 pad,
-                HeroFrame.topPad(context, box.maxWidth),
+                HeroFrame.topPad(context, box.maxWidth, leading: !remote),
                 pad,
                 pad,
               ),

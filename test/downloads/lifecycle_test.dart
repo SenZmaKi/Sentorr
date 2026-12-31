@@ -59,7 +59,11 @@ void main() {
       JsonFileStore(File('${root.path}/queue.json')),
     );
     torrents = GatedTorrents();
-    queue = DownloadQueue(torrents, repository);
+    queue = DownloadQueue(
+      torrents,
+      repository,
+      releaseTimeout: const Duration(milliseconds: 200),
+    );
     await queue.initialize(
       const DownloadSettings(seedingMode: SeedingMode.disabled),
     );

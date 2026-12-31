@@ -46,7 +46,13 @@ Paths below are relative to `../senpwai/`. Read the relevant branch on demand ra
 ## Multi-agent work
 
 - Agents working in parallel never run the full test suite. Each runs only the test files covering what it changed, plus `flutter analyze`. Put this in every agent's brief.
-- The orchestrating session merges one branch at a time and does one full `flutter test` run after each merge. Never run two full suites at once, including across worktrees.
+- The orchestrating session merges one branch at a time and does one full `tool/run_tests.sh` run after each merge. Never run two full suites at once, including across worktrees.
+
+## Tests
+
+- Run everything with `tool/run_tests.sh`, not a bare `flutter test`: it runs many files in one process (`tool/bundle_tests.dart`), which is far faster. Pass files to it to run just those.
+- Files share a process, so leave no global state, timers or fixed pointer ids behind. A file that needs its own process says `// Runs alone`; native ones (`native` in the name) always get one.
+- Test what would hurt a viewer if it broke: playback, downloads, sync, lost data, matching, being unable to reach a control. Skip tests of animations, colours and exact sizes, of the same page at every size or theme, and of files saved by older versions; the app is pre-release and owes them nothing.
 
 ## Misc
 - Google Drive backup needs build-time OAuth credentials. Local runs and builds: `flutter run --dart-define-from-file=dart_defines.local.json` (gitignored; keys `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET`). Release workflows read the same names from repo secrets. The Drive option is hidden without them.

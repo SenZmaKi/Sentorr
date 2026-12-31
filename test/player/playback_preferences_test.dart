@@ -168,28 +168,6 @@ void main() {
     },
   );
 
-  test(
-    'old settings get playback defaults and invalid numbers are bounded',
-    () {
-      final old = AppSettings.fromJson({});
-      expect(old.streaming.playback.volume, 100);
-      expect(old.streaming.playback.speed, 1);
-      final bounded = PlaybackPreferences.fromJson({
-        'volume': -12,
-        'speed': 50,
-      });
-      expect(bounded.volume, 0);
-      expect(PlaybackPreferences.fromJson({'volume': 250}).volume, 200);
-      expect(bounded.speed, 2);
-      final invalid = PlaybackPreferences.fromJson({
-        'volume': double.nan,
-        'speed': 'fast',
-      });
-      expect(invalid.volume, 100);
-      expect(invalid.speed, 1);
-    },
-  );
-
   test('fresh repository restores playback preferences from disk', () async {
     final directory = await Directory.systemTemp.createTemp(
       'playback-settings',

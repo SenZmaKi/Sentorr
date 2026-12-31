@@ -164,7 +164,7 @@ No. Sentorr's player is built on mpv and bundled with the app.
 ## Contribution
 
 - Open pull requests against `master` and run `flutter analyze` and
-  `flutter test` before submitting.
+  `tool/run_tests.sh` before submitting.
 - The app lives in `lib/`, the torrent streaming engine in
   `packages/torrent_stream/`, and the website in `website/`.
 - Browse the [developer documentation](docs/README.md) for architecture and operations.

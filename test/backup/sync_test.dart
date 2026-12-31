@@ -237,23 +237,6 @@ void main() {
   });
 
   test(
-    'unchanged migrated snapshots are published once into the shared backup',
-    () async {
-      final remote = _Remote()
-        .._content = BackupBundle(
-          watch: const WatchSnapshot([], {}),
-          following: const FollowedSnapshot([], {}),
-        ).encode()
-        ..needsPublication = true;
-      final device = _device(remote);
-      await _sync(device);
-      expect(remote.uploads, 1);
-      await _sync(device);
-      expect(remote.uploads, 1);
-    },
-  );
-
-  test(
     'changes and a sync request during upload run once more afterwards',
     () async {
       final remote = _Remote();

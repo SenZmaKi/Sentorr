@@ -60,14 +60,6 @@ void main() {
     expect(cleared, const VideoFormatOverrides());
   });
 
-  test('older and malformed settings have no format choices', () {
-    expect(AppSettings.fromJson({}).streaming.videoFormats.isEmpty, isTrue);
-    expect(
-      VideoFormatOverrides.fromJson({'av1': 3, 'mystery': {}}).isEmpty,
-      isTrue,
-    );
-  });
-
   test('detection saves the common choice and only what differs', () {
     final saved = withDetectedFormats(const StreamingSettings(), {
       VideoFormat.h264: _auto,

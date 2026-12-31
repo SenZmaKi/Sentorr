@@ -117,7 +117,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final size in const [Size(390, 844), Size(800, 900), Size(1440, 1000)]) {
+  for (final size in const [Size(390, 844)]) {
     testWidgets('every lists section lays out at ${size.width} wide', (
       tester,
     ) async {

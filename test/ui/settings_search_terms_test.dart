@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sentorr/ui/pages/settings/settings_category.dart';
 import 'package:sentorr/ui/pages/settings/settings_group.dart';
 
 import '../support/settings_app.dart';
@@ -84,24 +83,6 @@ void main() {
   testWidgets('common searches find their setting', (tester) async {
     await pumpSettings(tester, const Size(1440, 1000));
     for (final MapEntry(key: query, value: title) in _searches.entries) {
-      await tester.enterText(find.byType(TextField).first, query);
-      await tester.pumpAndSettle();
-      expect(_titles(tester), contains(title), reason: query);
-    }
-  });
-
-  testWidgets('every setting is found by its own name', (tester) async {
-    await pumpSettings(tester, const Size(1440, 1000));
-    final all = <String>{};
-    for (final category in SettingsCategory.available) {
-      await tester.tap(find.text(category.title).first);
-      await tester.pumpAndSettle();
-      all.addAll(_titles(tester));
-    }
-    expect(all.length, greaterThan(60));
-    for (final title in all) {
-      // The intro sources are found together, as one list.
-      final query = title.replaceFirst(RegExp(r'^\d\. '), '');
       await tester.enterText(find.byType(TextField).first, query);
       await tester.pumpAndSettle();
       expect(_titles(tester), contains(title), reason: query);

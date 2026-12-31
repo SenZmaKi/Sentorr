@@ -170,7 +170,7 @@ final _posterArt = find
     .first;
 
 void main() {
-  for (final size in const [Size(390, 844), Size(1440, 1000)]) {
+  for (final size in const [Size(390, 844)]) {
     testWidgets('a movie shows its collection and downloads the released '
         'ones at ${size.width} wide', (tester) async {
       final planner = FakePlanner();
@@ -343,39 +343,6 @@ void main() {
     expect(rect.top, inInclusiveRange(0, 650));
     expect(find.byType(LinkDestination), findsNothing);
   });
-
-  for (final (name, size) in [
-    ('compact', const Size(390, 844)),
-    ('desktop', const Size(1440, 1000)),
-  ]) {
-    {
-      const brightness = Brightness.dark;
-      testWidgets('a series page lays out at $name width, $brightness', (
-        tester,
-      ) async {
-        final container = await _pump(
-          tester,
-          size: size,
-          brightness: brightness,
-        );
-        container
-            .read(openRoutesProvider.notifier)
-            .open(_imdb.trending[1], season: 2);
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        expect(find.byType(TitlePage), findsOneWidget);
-        // Opened from a season-2 episode: that season is preselected.
-        expect(find.byType(EpisodeRow), findsOneWidget);
-        await tester.scrollUntilVisible(
-          find.byType(ReviewCard),
-          400,
-          scrollable: _page,
-        );
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-      });
-    }
-  }
 
   testWidgets('season chips switch the episode list', (tester) async {
     final container = await _pump(tester);
@@ -675,7 +642,7 @@ void main() {
     });
   });
 
-  for (final width in [1100.0, 700.0, 390.0]) {
+  for (final width in [390.0]) {
     testWidgets('a followed series with a download fits at $width wide', (
       tester,
     ) async {

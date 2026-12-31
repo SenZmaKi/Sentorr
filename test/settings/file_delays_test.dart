@@ -20,14 +20,6 @@ void main() {
     expect(reload(saved).speed, 1.05);
   });
 
-  test('settings from before delays still load', () {
-    final old = const PlaybackPreferences(volume: 80).toJson()
-      ..remove('delays');
-    final loaded = PlaybackPreferences.fromJson(old);
-    expect(loaded.volume, 80);
-    expect(loaded.delays, isEmpty);
-  });
-
   test('unreadable delays are none, without losing the others', () {
     final loaded = PlaybackPreferences.fromJson({
       'delays': {

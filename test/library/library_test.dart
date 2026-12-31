@@ -31,17 +31,12 @@ void main() {
       expect(restored.trackers, job.trackers);
     },
   );
-  test(
-    'release metadata URLs survive persistence and old records remain readable',
-    () {
-      final json = releaseToJson(fakeRelease(1));
-      json['torrentUrls'] = ['https://provider.test/movie.torrent'];
-      final release = releaseFromJson(json)!;
-      expect(releaseToJson(release)['torrentUrls'], json['torrentUrls']);
-      json.remove('torrentUrls');
-      expect(releaseFromJson(json)!.torrentUrls, isEmpty);
-    },
-  );
+  test('release metadata URLs survive persistence', () {
+    final json = releaseToJson(fakeRelease(1));
+    json['torrentUrls'] = ['https://provider.test/movie.torrent'];
+    final release = releaseFromJson(json)!;
+    expect(releaseToJson(release)['torrentUrls'], json['torrentUrls']);
+  });
   test('movies get a titled folder and episodes a season folder', () {
     final movie = layoutFor(
       PlaybackItem(title: fakeTitle(1, year: 2024)),

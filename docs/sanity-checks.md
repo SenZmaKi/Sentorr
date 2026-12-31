@@ -12,7 +12,7 @@ From the repository root:
 flutter pub get
 dart format --output=none --set-exit-if-changed lib test packages/torrent_stream/lib packages/torrent_stream/test source-directory/signer/bin
 flutter analyze --no-pub
-flutter test --no-pub --concurrency=1
+tool/run_tests.sh --app
 ```
 
 For engine changes, also run `dart pub get`, `dart analyze` and

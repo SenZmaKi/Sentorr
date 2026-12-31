@@ -59,7 +59,7 @@ void main() {
     previews.dispose();
   });
 
-  for (final brightness in Brightness.values) {
+  for (final brightness in [Brightness.dark]) {
     for (final width in [160.0, 600.0]) {
       testWidgets('seek preview stays inside $width track in $brightness', (
         tester,

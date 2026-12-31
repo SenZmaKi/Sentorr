@@ -178,44 +178,6 @@ void main() {
     expect(routes.exchanges, before);
   });
 
-  test(
-    'legacy peer is probed without posting state or requesting media',
-    () async {
-      final context = host.context()
-        ..setTrustedCertificatesBytes(utf8.encode(phone.certificatePem));
-      final legacy = await HttpServer.bindSecure(
-        '127.0.0.1',
-        0,
-        context,
-        requestClientCertificate: true,
-      );
-      addTearDown(() => legacy.close(force: true));
-      final requests = <String>[];
-      legacy.listen((request) async {
-        requests.add('${request.method} ${request.uri.path}');
-        request.response.statusCode = 404;
-        await request.response.close();
-      });
-      final client = PeerClient(phone, port: () => 1);
-      addTearDown(client.close);
-      final address = (host: '127.0.0.1', port: legacy.port);
-      await expectLater(
-        client.call(
-          address,
-          host.fingerprint,
-          '/v1/sync',
-          body: {'private': 'history'},
-        ),
-        throwsA(isA<PeerException>().having((e) => e.status, 'status', 426)),
-      );
-      await expectLater(
-        client.open(address, host.fingerprint, '/v1/media/tt1'),
-        throwsA(isA<PeerException>()),
-      );
-      expect(requests, ['GET /v1/hello', 'GET /v1/hello']);
-    },
-  );
-
   test('a device that is not paired is refused', () async {
     final client = PeerClient(stranger, port: () => 1);
     addTearDown(client.close);

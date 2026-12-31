@@ -83,32 +83,6 @@ BackupBundle _bundle(int id) => BackupBundle(
 );
 
 void main() {
-  test('both channels share the canonical snapshot name and migrate nightly snapshots', () async {
-    final store = _Store();
-    store.files['stable'] = (
-      name: 'sentorr-backup.json',
-      source: _bundle(1).encode(),
-    );
-    store.files['nightly'] = (
-      name: 'sentorr-nightly-backup.json',
-      source: _bundle(2).encode(),
-    );
-    final client = store.client();
-    final held = (await client.download())!;
-    expect(held.bundle.watch.entries.map((e) => e.id).toSet(), {'tt1', 'tt2'});
-    expect(held.needsPublication, isTrue);
-    final query = store.requests.first.queryParameters['q'] as String;
-    expect(query, contains("name = 'sentorr-backup.json'"));
-    expect(query, contains("name = 'sentorr-nightly-backup.json'"));
-    await client.upload(held.bundle, basedOn: held.revision);
-    expect(store.files.values.single.name, 'sentorr-backup.json');
-    expect(
-      (await store.client().download())!.bundle.watch.entries,
-      hasLength(2),
-    );
-    expect(DriveBackupClient.fileName, 'sentorr-backup.json');
-  });
-
   test(
     'an unsupported snapshot blocks the whole exchange and all writes',
     () async {

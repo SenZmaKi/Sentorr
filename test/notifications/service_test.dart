@@ -128,19 +128,5 @@ void main() {
       );
       expect(round(null), isNull);
     });
-
-    test('from older versions still open', () {
-      expect(
-        NotificationTarget.parse('series:tt1'),
-        isA<SeriesTarget>()
-            .having((t) => t.seriesId, 'series', 'tt1')
-            .having((t) => t.episodeId, 'episode', isNull),
-      );
-      expect(NotificationTarget.parse('downloads:'), isA<DownloadsTarget>());
-      expect(
-        NotificationTarget.parse('downloads:tt1?season=%ZZ'),
-        isA<DownloadsTarget>().having((t) => t.place, 'place', isNull),
-      );
-    });
   });
 }

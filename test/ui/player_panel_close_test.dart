@@ -8,7 +8,7 @@ import 'package:sentorr/player/stream/stream_status.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
 
 void main() {
-  for (final brightness in Brightness.values) {
+  for (final brightness in [Brightness.dark]) {
     testWidgets(
       'fullscreen panels protect player close controls in $brightness',
       (tester) async {

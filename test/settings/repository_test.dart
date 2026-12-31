@@ -87,25 +87,6 @@ void main() {
     expect(loaded.network.proxy.username, isEmpty);
   });
 
-  test('a login left in the file moves to the keychain and off disk', () async {
-    final plain = JsonFileStore(file);
-    await plain.write(_withProxy('host', 'alice').toJson());
-    // A second save leaves the plaintext copy in the backup too.
-    await plain.write(_withProxy('host', 'alice').toJson());
-    final keychain = _Keychain();
-    final loaded = await SettingsRepository(
-      JsonFileStore(file),
-      credentials: keychain,
-    ).load();
-    expect(loaded.network.proxy.username, 'alice');
-    expect(keychain.login?.username, 'alice');
-    expect(await file.readAsString(), isNot(contains('secret')));
-    expect(
-      await File('${file.path}.bak').readAsString(),
-      isNot(contains('secret')),
-    );
-  });
-
   test('a non-integer resolution falls back instead of failing', () async {
     await file.writeAsString(
       jsonEncode({

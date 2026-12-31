@@ -42,34 +42,6 @@ void main() {
       expect(restored.notified, 'tt27');
     });
 
-    test('still reads a history-only file', () {
-      final old = WatchBackup.encode(const WatchSnapshot([], {}));
-      expect(BackupBundle.decode(old).watch.entries, isEmpty);
-    });
-
-    test(
-      'legacy bundles remain readable and new bundles declare shared formats',
-      () {
-        final json = jsonDecode(
-          const BackupBundle(
-            watch: WatchSnapshot([], {}),
-            following: _noFollowing,
-          ).encode(),
-        ) as Map<String, dynamic>;
-        expect(json['version'], 3);
-        expect(json['formats'], {'watch': 2, 'following': 2, 'lists': 2});
-        for (final version in [1, 2]) {
-          final legacy = {...json, 'version': version}
-            ..remove('formats')
-            ..remove('lists');
-          expect(
-            BackupBundle.decode(jsonEncode(legacy), strict: true).watch.entries,
-            isEmpty,
-          );
-        }
-      },
-    );
-
     test('new bundles refuse missing or unsupported format declarations', () {
       final json = jsonDecode(
         const BackupBundle(

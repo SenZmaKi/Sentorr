@@ -25,8 +25,12 @@ class DownloadQueue {
     this.torrents,
     this.repository, {
     this.preparationTimeout = const Duration(seconds: 60),
+    this.releaseTimeout = const Duration(seconds: 5),
   });
   final Duration preparationTimeout;
+
+  /// How long the engine has to let a torrent go.
+  final Duration releaseTimeout;
   final DownloadTorrents torrents;
   final DownloadRepository repository;
   final _items = <DownloadItem>[];

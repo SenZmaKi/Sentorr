@@ -40,7 +40,7 @@ void main() {
     expect(saved, isNotEmpty);
   });
 
-  for (final brightness in Brightness.values) {
+  for (final brightness in [Brightness.dark]) {
     for (final submit in [true, false]) {
       testWidgets('unbounded number rejects below minimum on '
           '${submit ? 'submit' : 'blur'} in ${brightness.name}', (

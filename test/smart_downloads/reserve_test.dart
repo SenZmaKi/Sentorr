@@ -159,12 +159,6 @@ void main() {
     )!;
     expect(smart.origin, LibraryOrigin.smart);
     expect(smart.reason, 'Next episode');
-    final legacy = LibraryEntry.fromJson(
-      {...smart.toJson()}
-        ..remove('origin')
-        ..['automatic'] = true,
-    )!;
-    expect(legacy.origin, LibraryOrigin.series);
     expect(smart.owned(LibraryOrigin.manual).reason, isNull);
   });
 

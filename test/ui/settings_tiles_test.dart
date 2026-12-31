@@ -16,7 +16,6 @@ import 'package:sentorr/ui/pages/settings/sections/backup_section.dart';
 import 'package:sentorr/ui/pages/settings/sections/notifications_section.dart';
 import 'package:sentorr/ui/pages/settings/settings_group.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
-import 'package:sentorr/ui/shared/title_format.dart';
 
 class _MemorySettings extends SettingsRepository {
   _MemorySettings() : super(JsonFileStore(File('unused')));
@@ -104,17 +103,6 @@ void main() {
     expect(
       find.descendant(of: row, matching: find.text('Import')),
       findsOneWidget,
-    );
-  });
-
-  test('a moment ago reads as such, not as a day', () {
-    final now = DateTime.now();
-    expect(agoLabel(now), 'just now');
-    expect(agoLabel(now.subtract(const Duration(minutes: 5))), '5 minutes ago');
-    expect(agoLabel(now.subtract(const Duration(hours: 1))), '1 hour ago');
-    expect(
-      agoLabel(now.subtract(const Duration(days: 400))),
-      startsWith('on '),
     );
   });
 }

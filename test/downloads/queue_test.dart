@@ -296,25 +296,6 @@ void main() {
     });
   }
 
-  test('recovers legacy failed shares with overwritten progress', () async {
-    await queue.configure(const DownloadSettings());
-    await enqueue('seed');
-    torrents['seed'].done = 100;
-    await queue.tick();
-    final item = queue.items.single;
-    await repository.save([
-      item
-          .copyWith(
-            files: [const DownloadFileProgress(1, 'Film S01E01.mkv', 100, 3)],
-          )
-          .withStatus(DownloadStatus.failed, error: 'worker exited'),
-    ]);
-    final recovered = (await repository.load()).single;
-    expect(recovered.status, DownloadStatus.completed);
-    expect(recovered.downloadedBytes, 100);
-    expect(recovered.error, isNull);
-  });
-
   test('sharing preparation failure preserves completed files', () async {
     await queue.configure(const DownloadSettings());
     await enqueue('seed');

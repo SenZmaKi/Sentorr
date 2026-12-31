@@ -108,7 +108,7 @@ void main() {
     Future<void> pinch(WidgetTester tester, double from, double to) async {
       const centre = Offset(400, 300);
       final a = await tester.startGesture(centre - Offset(from, 0));
-      final b = await tester.startGesture(centre + Offset(from, 0), pointer: 9);
+      final b = await tester.startGesture(centre + Offset(from, 0));
       for (var i = 1; i <= 10; i++) {
         final at = Offset(from + (to - from) * i / 10, 0);
         await a.moveTo(centre - at);
@@ -160,7 +160,7 @@ void main() {
     ) async {
       final actions = await pump(tester);
       final a = await tester.startGesture(const Offset(600, 200));
-      final b = await tester.startGesture(const Offset(600, 400), pointer: 9);
+      final b = await tester.startGesture(const Offset(600, 400));
       await a.up();
       await b.up();
       await tester.pump(const Duration(milliseconds: 400));

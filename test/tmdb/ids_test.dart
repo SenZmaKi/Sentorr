@@ -144,10 +144,6 @@ void main() {
     expect(changes, 2);
   });
 
-  test('a payload from before TMDB ids were shared reads as none', () {
-    expect(TmdbIdsSnapshot.fromJson(null).ids, isEmpty);
-  });
-
   test('cancelling a lookup is not mistaken for a miss', () async {
     final cancel = CancelToken()..cancel();
     await expectLater(

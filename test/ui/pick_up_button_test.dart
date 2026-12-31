@@ -3,25 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sentorr/player/models.dart';
 import 'package:sentorr/titles/pick_up.dart';
-import 'package:sentorr/watching/models.dart';
 import 'package:sentorr/ui/components/pick_up_button.dart';
 import 'package:sentorr/ui/components/skeleton.dart';
-import 'package:sentorr/ui/components/surface.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
-
-import '../support/fake_imdb.dart';
-
-PickUp _continue(int episode) => PickUp(
-  season: 2,
-  item: PlaybackItem(
-    title: fakeTitle(3),
-    series: fakeTitle(2, series: true),
-    season: 2,
-    episode: episode,
-  ),
-);
 
 void main() {
   late PickUp? pick;
@@ -91,66 +76,6 @@ void main() {
     await tester.tap(find.byType(PickUpButton));
     expect(plays, 1);
   });
-
-  for (final brightness in Brightness.values) {
-    for (final scale in [1.0, 1.5, 2.0]) {
-      testWidgets('text skeleton keeps its button size in $brightness at '
-          '$scale', (tester) async {
-        pick = const PickUp(season: 2, pending: true);
-        final container = await show(
-          tester,
-          brightness: brightness,
-          scale: scale,
-        );
-        expect(find.byType(Skeleton), findsOneWidget);
-        expect(find.textContaining('Continue'), findsNothing);
-        expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
-        final surface = tester.widget<DepthBox>(
-          find.descendant(
-            of: find.byType(PickUpButton),
-            matching: find.byType(DepthBox),
-          ),
-        );
-        final context = tester.element(find.byType(PickUpButton));
-        expect(surface.style.fill, context.colors.action);
-        expect(
-          tester.widget<Icon>(find.byIcon(Icons.play_arrow_rounded)).color,
-          context.colors.onAction,
-        );
-        final before = tester.getRect(find.byType(PickUpButton));
-        final neighbour = tester.getRect(find.byKey(const ValueKey('next')));
-        final skeleton = tester.getRect(find.byType(Skeleton));
-        final icon = tester.getRect(find.byIcon(Icons.play_arrow_rounded));
-        expect(skeleton.left, greaterThanOrEqualTo(icon.right + 8));
-        expect(skeleton.right, lessThan(before.right));
-        expect(skeleton.height, lessThan(before.height));
-        await tester.tap(find.byType(PickUpButton));
-        expect(plays, 1, reason: 'loading keeps the normal enabled button');
-
-        for (final resolved in [
-          _continue(12),
-          const PickUp(season: 2),
-          PickUp(
-            season: null,
-            item: PlaybackItem(title: fakeTitle(3)),
-            entry: WatchEntry.of(
-              PlaybackItem(title: fakeTitle(3)),
-              position: const Duration(minutes: 5),
-              duration: const Duration(hours: 1),
-            ),
-          ),
-        ]) {
-          pick = resolved;
-          container.invalidate(pickUpPresentationProvider('tt2'));
-          await tester.pump();
-          expect(find.byType(Skeleton), findsNothing);
-          expect(tester.getRect(find.byType(PickUpButton)), before);
-          expect(tester.getRect(find.byKey(const ValueKey('next'))), neighbour);
-          expect(tester.takeException(), isNull);
-        }
-      });
-    }
-  }
 
   testWidgets('caught up opens episodes instead of playing', (tester) async {
     pick = const PickUp(season: 2);

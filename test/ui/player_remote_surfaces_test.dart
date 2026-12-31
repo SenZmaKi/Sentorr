@@ -346,7 +346,7 @@ void main() {
     });
   });
 
-  for (final brightness in Brightness.values) {
+  for (final brightness in [Brightness.dark]) {
     playerTest('controls keep clear of the edges in ${brightness.name}', (
       tester,
       player,

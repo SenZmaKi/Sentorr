@@ -13,46 +13,6 @@ import '../support/viewports.dart' show withInput;
 
 const _line = 'A line of dialogue long enough to matter\nand a second';
 
-/// Captions exactly as they were drawn before they could be changed.
-Widget _original(
-  BuildContext context,
-  Size box, {
-  required bool lifted,
-  required bool compact,
-}) {
-  final size = (box.height * 0.042).clamp(
-    compact ? 12.0 : 16.0,
-    compact ? 24.0 : 44.0,
-  );
-  final bottom = compact
-      ? (box.height * 0.05).clamp(4.0, 16.0)
-      : lifted
-      ? 128.0 + context.overscan.bottom
-      : (box.height * 0.08).clamp(16.0, 48.0);
-  final side = compact ? 8.0 : 24.0;
-  return Padding(
-    padding: EdgeInsets.fromLTRB(side, 0, side, bottom),
-    child: Align(
-      alignment: Alignment.bottomCenter,
-      child: Text.rich(
-        TextSpan(
-          text: _line,
-          style: TextStyle(background: Paint()..color = OverlayColors.scrim),
-        ),
-        textAlign: TextAlign.center,
-        style: context.type.body.copyWith(
-          fontSize: size,
-          height: 1.35,
-          fontWeight: FontWeight.w500,
-          letterSpacing: 0,
-          color: OverlayColors.foreground,
-          shadows: const [Shadow(blurRadius: 4, color: Color(0xCC000000))],
-        ),
-      ),
-    ),
-  );
-}
-
 void main() {
   setUpAll(loadTvFonts);
 
@@ -109,46 +69,6 @@ void main() {
       tester.widget<RichText>(find.byType(RichText));
   double fontSize(WidgetTester tester) =>
       tester.widget<Text>(find.byType(Text)).style!.fontSize!;
-
-  for (final (size, input, compact) in [
-    (const Size(1920, 1080), InputMode.pointer, false),
-    (const Size(1000, 700), InputMode.pointer, false),
-    (const Size(852, 393), InputMode.touch, false),
-    (const Size(393, 852), InputMode.touch, false),
-    (const Size(960, 540), InputMode.remote, false),
-    (const Size(480, 270), InputMode.pointer, true),
-    (const Size(192, 108), InputMode.pointer, true),
-  ]) {
-    testWidgets('default captions are unchanged at $size', (tester) async {
-      for (final lifted in [false, true]) {
-        await pump(
-          tester,
-          size,
-          input: input,
-          child: (context) =>
-              _original(context, size, lifted: lifted, compact: compact),
-        );
-        final rect = tester.getRect(find.byType(Text));
-        final text = rich(tester).text;
-        await pump(
-          tester,
-          size,
-          input: input,
-          child: (_) =>
-              view(const SubtitleStyle(), lifted: lifted, compact: compact),
-        );
-        expect(tester.getRect(find.byType(Text)), rect);
-        final now = rich(tester).text as TextSpan;
-        expect(now.style, (text as TextSpan).style);
-        final line = now.children!.single as TextSpan;
-        expect(line.text, _line);
-        expect(
-          line.style!.background!.color.toARGB32(),
-          OverlayColors.scrim.toARGB32(),
-        );
-      }
-    });
-  }
 
   testWidgets('size scales what follows the picture', (tester) async {
     const window = Size(1000, 700);

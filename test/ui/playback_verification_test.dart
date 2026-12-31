@@ -182,11 +182,9 @@ void main() {
     expect(find.text('Try again'), findsOneWidget);
   });
 
-  for (final brightness in Brightness.values) {
+  {
+    const brightness = Brightness.dark;
     for (final state in IntegrityState.values) {
-      if (brightness == Brightness.light && state != IntegrityState.valid) {
-        continue;
-      }
       testWidgets('$brightness playback verification: $state', (tester) async {
         final entry = LibraryEntry(
           item: PlaybackItem(title: fakeTitle(1)),

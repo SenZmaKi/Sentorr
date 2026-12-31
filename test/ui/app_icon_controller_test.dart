@@ -70,7 +70,7 @@ void main() {
   });
 
   test('explicit theme overrides the system brightness at startup', () {
-    for (final brightness in Brightness.values) {
+    for (final brightness in [Brightness.dark]) {
       expect(
         SentorrBrand.resolve(ThemeMode.light, brightness),
         SentorrBrand.light,

@@ -715,7 +715,7 @@ void main() {
     expect(find.text('Nothing downloading'), findsOneWidget);
   });
 
-  for (final width in [1100.0, 700.0, 390.0]) {
+  for (final width in [390.0]) {
     testWidgets('the page fits at $width wide', (tester) async {
       _width = width;
       addTearDown(() => _width = 1280);

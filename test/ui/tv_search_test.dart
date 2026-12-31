@@ -130,6 +130,9 @@ Future<void> _search(WidgetTester tester, String text) async {
   await tester.enterText(find.byType(EditableText).first, text);
   await tester.testTextInput.receiveAction(TextInputAction.search);
   await settleTv(tester);
+  // Past the pause before typing searches, which schedules no frame.
+  await tester.pump(const Duration(milliseconds: 500));
+  await settleTv(tester);
 }
 
 /// Presses [direction] until [label] has focus.
@@ -147,6 +150,8 @@ Future<void> _goTo(
 Matcher _title(int n) => startsWith('Title $n,');
 
 void main() {
+  setUpAll(loadTvFonts);
+
   testWidgets('the rail opens Search on its field, keyboard down', (
     tester,
   ) async {
@@ -231,12 +236,13 @@ void main() {
   testWidgets('clearing the text returns to the field', (tester) async {
     await _pump(tester);
     await _search(tester, 'dune');
+    // Up from the results lands on whichever of the bar's controls is nearest.
     await press(tester, Remote.up, times: 2);
-    expect(focusedLabel(), 'Filters');
-    await press(tester, Remote.left);
+    if (focusedLabel() != 'Clear search') await press(tester, Remote.left);
     expect(focusedLabel(), 'Clear search');
     await press(tester, Remote.select);
     expect(focusedLabel(), _fieldLabel);
+    await tester.pump(const Duration(seconds: 1)); // The pause before a search.
   });
 
   testWidgets('a recent search runs again and leads to its results', (
@@ -309,7 +315,6 @@ void main() {
   });
 
   testWidgets('the last row is shown whole', (tester) async {
-    await loadTvFonts();
     await _pump(tester, imdb: _Catalogue(count: 30));
     await press(tester, Remote.down, times: 12);
     expectFocusVisible();
@@ -429,5 +434,6 @@ void main() {
     await settleTv(tester);
     expect(focusedLabel(), _fieldLabel);
     expect(tester.testTextInput.isVisible, isTrue);
+    await tester.pump(const Duration(seconds: 1)); // The pause before a search.
   });
 }

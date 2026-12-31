@@ -50,14 +50,6 @@ void main() {
       expect(() => SourceDirectory.fromJson(missing), throwsFormatException);
     },
   );
-  test('older directories retain the built-in Nyaa endpoint', () {
-    final old = directory();
-    (old['sources'] as Map).remove('nyaa');
-    expect(
-      SourceDirectory.fromJson(old).endpoints[TorrentSourceId.nyaa],
-      'https://nyaa.si/',
-    );
-  });
   test(
     'first search waits for refresh and uses endpoint changed during that wait',
     () async {

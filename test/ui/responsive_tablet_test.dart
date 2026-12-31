@@ -30,7 +30,6 @@ import 'package:sentorr/ui/pages/settings/settings_page.dart';
 import 'package:sentorr/ui/pages/title/title_hero.dart';
 import 'package:sentorr/ui/pages/person/person_page.dart';
 import 'package:sentorr/ui/pages/title/title_page.dart';
-import 'package:sentorr/ui/shared/layout/adaptive.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
 import 'package:sentorr/ui/shared/title_route.dart';
 
@@ -45,16 +44,6 @@ import '../support/fake_paths.dart';
 import '../support/viewports.dart';
 
 TestViewport _named(String name) => viewports.firstWhere((v) => v.name == name);
-
-TestViewport _as(TestViewport v, InputMode input) =>
-    (name: '${v.name} (${input.name})', size: v.size, input: input);
-
-/// Tablets and small windows, each with both input modes: a touch laptop
-/// or a tablet with a trackpad still lays out by size.
-final _tablet = [
-  for (final name in ['tablet portrait', 'tablet landscape', 'small window'])
-    for (final input in InputMode.values) _as(_named(name), input),
-];
 
 Future<ProviderContainer> _pumpShell(
   WidgetTester tester,
@@ -204,7 +193,7 @@ Future<void> _pumpLaunch(
 }
 
 void main() {
-  for (final viewport in _tablet.where((v) => v.input == InputMode.touch)) {
+  for (final viewport in [_named('tablet portrait')]) {
     for (final scale in [1.0, 2.0]) {
       testWidgets('launch dialog fits ${viewport.name}, ${scale}x text', (
         tester,

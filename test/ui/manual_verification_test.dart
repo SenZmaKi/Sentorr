@@ -14,11 +14,9 @@ import '../support/fake_torrents.dart';
 import '../support/controlled_integrity.dart' show ControlledIntegrity;
 
 void main() {
-  for (final brightness in Brightness.values) {
+  {
+    const brightness = Brightness.dark;
     for (final state in IntegrityState.values) {
-      if (brightness == Brightness.light && state != IntegrityState.valid) {
-        continue;
-      }
       testWidgets('$brightness manual download verification: $state', (
         tester,
       ) async {

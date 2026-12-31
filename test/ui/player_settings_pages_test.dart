@@ -22,8 +22,13 @@ import 'player_tv_support.dart' show TvEngine;
 void main() {
   setUpAll(loadTvFonts);
 
-  for (final viewport in viewports) {
-    for (final scale in [1.0, 1.5]) {
+  for (final (name, scale) in [
+    ('phone portrait', 1.5),
+    ('phone landscape small', 1.5),
+    ('desktop', 1.0),
+  ]) {
+    {
+      final viewport = viewports.firstWhere((v) => v.name == name);
       testWidgets('settings pages fit a ${viewport.name} at text ×$scale', (
         tester,
       ) async {

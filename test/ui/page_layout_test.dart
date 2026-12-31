@@ -52,14 +52,8 @@ Widget _app(TestViewport viewport, Brightness brightness) => ProviderScope(
 
 void main() {
   final cases = [
-    ('phone portrait', InputMode.touch, 1.0, Brightness.dark),
-    ('phone landscape small', InputMode.touch, 2.0, Brightness.dark),
-    ('tablet portrait', InputMode.touch, 1.0, Brightness.dark),
-    ('tablet landscape', InputMode.touch, 2.0, Brightness.dark),
-    ('small window', InputMode.pointer, 1.0, Brightness.dark),
-    ('laptop', InputMode.pointer, 2.0, Brightness.dark),
+    ('phone portrait', InputMode.touch, 2.0, Brightness.dark),
     ('desktop', InputMode.pointer, 1.0, Brightness.dark),
-    ('phone tall', InputMode.touch, 1.0, Brightness.light),
     ('tablet portrait', InputMode.remote, 1.0, Brightness.dark),
   ];
   for (final (name, input, scale, brightness) in cases) {

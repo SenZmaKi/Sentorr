@@ -60,7 +60,7 @@ extension DownloadReleases on DownloadQueue {
     if (attempt.hash == null) {
       if (!attempt.adding) return;
       try {
-        await attempt.settled.future.timeout(const Duration(seconds: 5));
+        await attempt.settled.future.timeout(releaseTimeout);
       } on TimeoutException {
         _log.warning('${attempt.owner} is still being added; not released');
         throw TorrentReleaseFailed(attempt.owner, 'still being added');
@@ -76,7 +76,7 @@ extension DownloadReleases on DownloadQueue {
     try {
       await torrents
           .release(hash, attempt.owner, deleteFiles: attempt.deleteFiles)
-          .timeout(const Duration(seconds: 5));
+          .timeout(releaseTimeout);
       attempt.released = true;
     } catch (error) {
       _log.warning('Could not release ${attempt.owner}', error);

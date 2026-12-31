@@ -145,30 +145,6 @@ void main() {
     expect(find.byType(CatalogShelf), findsNothing);
   });
 
-  for (final viewport in viewports) {
-    testWidgets('home lays out and pulls to refresh at ${viewport.name}', (
-      tester,
-    ) async {
-      await _pumpHome(
-        tester,
-        viewport,
-        online: true,
-        imdb: FakeImdbRepository(),
-      );
-      expect(tester.takeException(), isNull);
-      final page = tester.widget<CustomScrollView>(
-        find
-            .descendant(
-              of: find.byType(HomePage),
-              matching: find.byType(CustomScrollView),
-            )
-            .first,
-      );
-      expect(page.physics, isA<AlwaysScrollableScrollPhysics>());
-      await tester.pumpWidget(const SizedBox());
-    });
-  }
-
   testWidgets('See all carries a row on in Search', (tester) async {
     final container = await _pumpHome(
       tester,

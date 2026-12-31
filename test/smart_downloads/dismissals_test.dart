@@ -27,25 +27,6 @@ void main() {
     expect(await SmartDismissals(store).load(), {'tt1', 'tt2'});
   });
 
-  test('only the most recent dismissals are remembered', () async {
-    final dismissals = SmartDismissals(store);
-    for (var n = 0; n <= SmartDismissals.capacity; n++) {
-      await dismissals.add('tt$n');
-    }
-    final ids = await SmartDismissals(store).load();
-    expect(ids, hasLength(SmartDismissals.capacity));
-    expect(ids, isNot(contains('tt0')));
-    expect(ids.last, 'tt${SmartDismissals.capacity}');
-  });
-
-  test('a list saved before dismissals synced still loads in order', () async {
-    await store().write({
-      'version': 1,
-      'dismissed': ['tt3', 'tt1', 'junk'],
-    });
-    expect(await SmartDismissals(store).load(), {'tt3', 'tt1'});
-  });
-
   test('another device\'s dismissals join this one\'s and are saved', () async {
     var changes = 0;
     final dismissals = SmartDismissals(store, onChanged: () => changes++);

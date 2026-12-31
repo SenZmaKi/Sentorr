@@ -78,6 +78,8 @@ Future<void> loadTvFonts() async {
 Future<void> settleTv(WidgetTester tester) async {
   for (var i = 0; i < 12; i++) {
     await tester.pump(const Duration(milliseconds: 50));
+    // Two frames at least: focus moves in the one after the press.
+    if (i > 0 && !tester.binding.hasScheduledFrame) return;
   }
 }
 

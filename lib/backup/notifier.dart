@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
@@ -211,6 +212,10 @@ class BackupNotifier extends Notifier<BackupState> {
       final message = switch (error) {
         BackupException() => error.message,
         FileSystemException() => 'That file could not be used.',
+        // E.g. a TV, which has no app to pick files with.
+        PlatformException() =>
+          'This device could not open a file picker. Pair your devices to '
+              'share history instead.',
         _ => 'The backup did not work.',
       };
       return (done: false, error: message);

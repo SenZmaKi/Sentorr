@@ -110,6 +110,8 @@ class _AppStartupState extends State<AppStartup> {
   /// that is opened again does not start up at all.
   Future<void> _openWithIntro(Future<void> tv) async {
     await tv;
+    // Reading settings can hold up the answer past the first wait for it.
+    if (!isAndroidTv) await settleAndroidTv();
     final dispatcher = WidgetsBinding.instance.platformDispatcher;
     if (!isAndroidTv ||
         !_firstFrameDeferred ||

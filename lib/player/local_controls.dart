@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 
+import '../sync/session/session_host.dart';
 import 'cache_ranges.dart';
 import 'engine.dart';
 import 'listenable_views.dart';
@@ -20,6 +21,7 @@ final playbackControlsProvider = Provider.autoDispose<PlaybackControls>((ref) {
     ref.read(playerSessionProvider.notifier),
   );
   ref.listen(playerSessionProvider, (_, _) => controls.sessionChanged());
+  ref.onDispose(ref.read(sessionHostProvider).attach(controls));
   return controls;
 });
 

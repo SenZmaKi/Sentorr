@@ -20,6 +20,8 @@ import 'pairing.dart';
 import 'peer_subtitles.dart';
 import 'peers.dart';
 import 'server.dart';
+import 'session/session_host.dart';
+import 'session/this_device.dart';
 import 'shared_library.dart';
 import 'shared_streams.dart';
 import 'buffered_media.dart';
@@ -106,6 +108,8 @@ class SyncService
     }
     if (_closing || !_ref.mounted) return;
     // Before discovery, which can take a while: the last address may do.
+    _ref.read(sessionHostProvider);
+    _ref.read(thisDeviceProvider);
     _ref.read(linkLayerProvider);
     hub.start(port: server.port);
     final discovery = _discovery = LocalDiscovery(

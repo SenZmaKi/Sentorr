@@ -344,6 +344,7 @@ void main() {
       ),
       library: [_entry(_episode(1), 'd1')],
       downloadStream: changes.stream,
+      state: watchHistoryOverrides(),
     );
     expect(find.byTooltip('Downloading · 25%'), findsNWidgets(2));
     final container = ProviderScope.containerOf(

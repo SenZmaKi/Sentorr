@@ -312,6 +312,86 @@ void main() {
     expect(variables['categories'], personCreditCategories);
   });
 
+  test('a profile keeps the sections IMDb sent when one fails', () async {
+    final full = evidence('person-details');
+    final name = (full['data'] as Map)['name'] as Map;
+    name['images'] = null;
+    // A malformed credit costs itself, a malformed section only itself.
+    final edges = (name['credits'] as Map)['edges'] as List;
+    ((edges.first as Map)['node'] as Map)['title'] = {'id': 5};
+    name['trivia'] = {'edges': 'nonsense'};
+    payload = {
+      ...full,
+      'errors': [
+        {
+          'message': 'timeout',
+          'path': ['name', 'images'],
+        },
+      ],
+    };
+    final person = await repository.getPerson('nm0000138');
+    expect(person.name, 'Leonardo DiCaprio');
+    expect(person.credits, hasLength(6));
+    expect(person.missing, {PersonSection.photos, PersonSection.trivia});
+  });
+
+  test('later credits are asked for from the cursor', () async {
+    payload = {
+      'data': {
+        'name': {
+          'credits': {
+            'total': 300,
+            'pageInfo': {'hasNextPage': false},
+            'edges': [],
+          },
+        },
+      },
+    };
+    final page = await repository.getPersonCredits('nm1', cursor: 'abc');
+    expect(page.nextCursor, isNull);
+    final variables = (request.data as Map)['variables'] as Map;
+    expect(variables['after'], 'abc');
+  });
+
+  test('the episodes of several roles in a series count once', () async {
+    Map<String, Object?> credit(List<int> numbers) => {
+      'node': {
+        'episodeCredits': {
+          'total': numbers.length,
+          'edges': [
+            for (final n in numbers)
+              {
+                'node': {
+                  'title': {
+                    'id': 'tt$n',
+                    'titleText': {'text': 'Episode $n'},
+                    'series': {
+                      'episodeNumber': {'seasonNumber': 2, 'episodeNumber': n},
+                    },
+                  },
+                },
+              },
+          ],
+        },
+      },
+    };
+    payload = {
+      'data': {
+        'name': {
+          'credits': {
+            'edges': [
+              credit([3, 2]),
+              credit([2, 1]),
+            ],
+          },
+        },
+      },
+    };
+    final page = await repository.getPersonEpisodes('nm1', 'tt9', ['actor']);
+    expect([for (final e in page.items) e.episodeNumber], [3, 2, 1]);
+    expect(page.items.first.seasonNumber, 2);
+  });
+
   test('person IDs are checked before any request', () {
     expect(() => repository.getPerson('tt0133093'), throwsArgumentError);
     expect(calls, 0);

@@ -37,7 +37,7 @@ void main() {
       final restored = back.following.series.single;
       expect(restored.series.id, 'tt2');
       expect(restored.reached, (season: 1, episode: 7));
-      expect(restored.progress, .4);
+      expect(restored.place!.progress, .4);
       expect(restored.notify, isFalse);
       expect(restored.notified, 'tt27');
     });

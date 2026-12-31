@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/following/latest_episode.dart';
+import 'package:sentorr/following/marking.dart';
 import 'package:sentorr/following/models.dart';
 import 'package:sentorr/following/releases.dart';
 import 'package:sentorr/imdb/models.dart';
+import 'package:sentorr/player/models.dart';
 
 import '../support/fake_following.dart';
 import '../support/fake_imdb.dart';
@@ -120,9 +122,22 @@ void main() {
     final u = update({(2, 9): 8, (2, 10): 1});
     final s = followedOnly(_series, season: 2, episode: 9, at: ago(5));
     expect(news(s, u), [10]);
-    final started = s.watched((season: 1, episode: 1), 1, now);
-    expect(started.seen((season: 1, episode: 1)), isTrue);
-    expect(started.seen((season: 2, episode: 9)), isFalse);
+    final first = PlaybackItem(
+      title: fakeTitle(11),
+      series: _series,
+      season: 1,
+      episode: 1,
+    );
+    final started = played(
+      s,
+      first,
+      const Duration(hours: 1),
+      1,
+      now,
+      () => 1,
+    )!;
+    expect(started.watchedItem(first), isTrue);
+    expect(started.watched('x', season: 2, episode: 9), isFalse);
     expect(news(started, u), [10]);
   });
 

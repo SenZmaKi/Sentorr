@@ -4,7 +4,8 @@ import '../../../imdb/models.dart';
 import '../../components/adaptive_sheet.dart';
 import '../../components/buttons.dart';
 import '../../components/dialog_actions.dart';
-import '../../components/surface.dart';
+import '../../components/fact_table.dart';
+import '../../components/reading_scroll.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import 'person_format.dart';
@@ -42,13 +43,14 @@ class _BiographySheet extends StatelessWidget {
         ),
         const SizedBox(height: Space.s16),
         Flexible(
-          child: SingleChildScrollView(
+          child: ReadingScroll(
+            label: 'Biography',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: Space.s12,
               children: [
                 if (facts.isNotEmpty) ...[
-                  _Facts(facts),
+                  FactTable(facts),
                   const SizedBox(height: Space.s4),
                 ],
                 for (final p in paragraphs)
@@ -105,56 +107,4 @@ String _died(ImdbPersonDetails p) {
   // "Nov 11, 1930 – Mar 4, 2019 (aged 88)" → "Mar 4, 2019 (aged 88)".
   final dash = life.indexOf(' – ');
   return dash < 0 ? life.replaceFirst('Died ', '') : life.substring(dash + 3);
-}
-
-/// Label and value pairs on one grouped surface, divided by hairlines.
-class _Facts extends StatelessWidget {
-  const _Facts(this.rows);
-
-  final List<(String, String)> rows;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return DepthBox(
-      style: context.depth.of(SurfaceDepth.raised),
-      radius: Radii.card,
-      child: Column(
-        children: [
-          for (final (i, (label, value)) in rows.indexed) ...[
-            if (i > 0) Divider(height: 1, color: c.borderSubtle),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: Space.s16,
-                vertical: Space.s12,
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 112,
-                    child: Text(
-                      label,
-                      style: context.type.caption.copyWith(
-                        color: c.foregroundMuted,
-                        height: 20 / 12,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      value,
-                      style: context.type.bodySmall.copyWith(
-                        color: c.foreground,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
 }

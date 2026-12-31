@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../components/buttons.dart';
 import '../../components/section_header.dart';
 import '../../components/surface.dart';
 import '../../shared/theme/theme.dart';
@@ -11,11 +12,15 @@ class PersonTrivia extends StatelessWidget {
     required this.trivia,
     required this.quotes,
     required this.wide,
+    required this.onMore,
   });
 
   final List<String> trivia;
   final List<String> quotes;
   final bool wide;
+
+  /// Opens IMDb's full list, by its path under the person's page.
+  final ValueChanged<String> onMore;
 
   @override
   Widget build(BuildContext context) {
@@ -25,12 +30,14 @@ class PersonTrivia extends StatelessWidget {
           icon: Icons.lightbulb_outline_rounded,
           title: 'Trivia',
           notes: trivia,
+          onMore: () => onMore('trivia'),
         ),
       if (quotes.isNotEmpty)
         _Notes(
           icon: Icons.format_quote_rounded,
           title: 'In their words',
           notes: quotes,
+          onMore: () => onMore('quotes'),
           quoted: true,
         ),
     ];
@@ -55,12 +62,14 @@ class _Notes extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.notes,
+    required this.onMore,
     this.quoted = false,
   });
 
   final IconData icon;
   final String title;
   final List<String> notes;
+  final VoidCallback onMore;
 
   /// Quotes hang a quotation mark in the margin, so the words lead.
   final bool quoted;
@@ -72,7 +81,16 @@ class _Notes extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(icon: icon, title: title),
+        SectionHeader(
+          icon: icon,
+          title: title,
+          subtitle: 'A few of those on IMDb',
+          action: SButton.ghost(
+            label: 'More on IMDb',
+            icon: Icons.open_in_new_rounded,
+            onPressed: onMore,
+          ),
+        ),
         const SizedBox(height: Space.s16),
         DepthBox(
           style: context.depth.of(SurfaceDepth.raised),

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:sentorr/lists/notifier.dart';
 import 'package:sentorr/watching/repository.dart';
 import 'package:sentorr/watching/notifier.dart';
 import 'package:sentorr/shared/persistence/json_file_store.dart';
@@ -14,8 +15,10 @@ import '../support/fake_following.dart';
 import '../support/fake_lists.dart';
 import '../support/fake_history.dart';
 
+import 'package:sentorr/following/marking.dart';
 import 'package:sentorr/following/models.dart';
 import 'package:sentorr/imdb/models.dart';
+import 'package:sentorr/lists/models.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/titles/pick_up.dart';
 import 'package:sentorr/watching/models.dart';
@@ -53,9 +56,9 @@ WatchEntry _watching(int n, {double progress = .5}) => WatchEntry.of(
   duration: const Duration(hours: 1),
 );
 
-FollowedSeries _followed(int n, double progress) => FollowedSeries(
-  series: _series,
-  reached: (season: 2, episode: n),
+FollowedSeries _followed(int n, double progress) => FollowedSeries.upTo(
+  _series,
+  (season: 2, episode: n),
   progress: progress,
   watchedAt: DateTime.now(),
 );
@@ -372,4 +375,141 @@ void main() {
       expect(pick!.item!.episode, 4);
     },
   );
+
+  group('released episodes IMDb lists without a date', () {
+    ImdbEpisode undated(int n) => ImdbEpisode(
+      title: ImdbTitle(id: 'tt93$n', title: 'Episode $n'),
+      episodeNumber: n,
+    );
+    Future<String?> next(Map<int, List<ImdbEpisode>> seasons) async {
+      final pick = await pickUpFor(
+        FakeImdbRepository(
+          trending: [_series],
+          seasons: {'tt2': seasons.keys.toList()},
+          episodes: {
+            for (final MapEntry(:key, :value) in seasons.entries)
+              'tt2/$key': value,
+          },
+        ),
+        followed: _followed(1, 1),
+      );
+      return pickUpLabel(pick);
+    }
+
+    test('come next when a later one is out', () async {
+      expect(
+        await next({
+          2: [_episode(1), undated(2), _episode(3)],
+        }),
+        'Continue S2 E2',
+      );
+    });
+
+    test('come next when a later season is out, and wait otherwise', () async {
+      expect(
+        await next({
+          2: [_episode(1), undated(2)],
+          3: [_episode(1)],
+        }),
+        'Continue S2 E2',
+      );
+      expect(
+        await next({
+          2: [_episode(1), undated(2)],
+        }),
+        'Caught up',
+      );
+    });
+  });
+
+  test('an episode marked watched after stopping partway is done', () async {
+    final entry = _watching(2);
+    final pick = await pickUpFor(
+      _imdb,
+      entry: entry,
+      followed: _followed(2, 1),
+    );
+    expect(pickUpLabel(pick), 'Continue S2 E3');
+    // Opened again since, it resumes.
+    final again = localPickUp(
+      _watching(2),
+      FollowedSeries.upTo(_series, (
+        season: 2,
+        episode: 2,
+      ), watchedAt: DateTime.now().subtract(const Duration(hours: 1))),
+    );
+    expect(pickUpLabel(again), 'Resume S2 E2');
+  });
+
+  group('a rewatch', () {
+    Future<String> label(List<WatchEntry> history, [WatchEntry? last]) async {
+      final seen = _followed(3, 1);
+      final since = DateTime.now();
+      var followed = rewatchedFromStart(seen, since, () => 1, restart: true)!;
+      if (last != null) {
+        followed = played(
+          followed,
+          last.item,
+          last.position,
+          last.progress,
+          since,
+          () => 2,
+        )!;
+      }
+      final c = ProviderContainer(
+        overrides: [
+          ...watchListsOverrides([
+            ListEntry(
+              title: _series,
+              status: WatchStatus.rewatching,
+              updatedAt: since,
+            ),
+          ]),
+          imdbRepositoryProvider.overrideWithValue(_imdb),
+          ...watchHistoryOverrides([?last, ...history]),
+          ...followedSeriesOverrides([followed]),
+        ],
+      );
+      addTearDown(c.dispose);
+      final sub = c.listen(pickUpPresentationProvider(_series.id), (_, _) {});
+      addTearDown(sub.close);
+      await c.read(pickUpProvider(_series.id).future);
+      await c.pump();
+      return pickUpLabel(sub.read());
+    }
+
+    WatchEntry old(int n) => WatchEntry.of(
+      _watching(n).item,
+      position: const Duration(minutes: 60),
+      duration: const Duration(hours: 1),
+      at: _past,
+    );
+
+    test('starts over, then carries on from what it last played', () async {
+      final before = [old(3), old(2), old(1)];
+      expect(await label(before), startsWith('Continue S'));
+      expect(await label(before, _watching(1)), 'Resume S2 E1');
+      expect(await label(before, _watching(1, progress: 1)), 'Continue S2 E2');
+    });
+  });
+
+  test('an episode of a series taken off the lists starts over', () async {
+    final c = ProviderContainer(
+      overrides: [
+        ...watchListsOverrides(),
+        ...watchHistoryOverrides([_watching(1)]),
+        ...followedSeriesOverrides(),
+      ],
+    );
+    addTearDown(c.dispose);
+    final id = _watching(1).id;
+    final sub = c.listen(partlyWatchedProvider(id), (_, _) {});
+    addTearDown(sub.close);
+    expect(c.read(partlyWatchedProvider(id)), isNotNull);
+    final lists = c.read(watchListsProvider.notifier);
+    await lists.set(_series, WatchStatus.watching);
+    await lists.set(_series, null);
+    await c.pump();
+    expect(c.read(partlyWatchedProvider(id)), isNull);
+  });
 }

@@ -4,6 +4,7 @@ import ServiceManagement
 
 class MainFlutterWindow: NSWindow {
   private var startupReady = false
+  private var launchedAtLogin = false
   private var sparkleUpdateBridge: SparkleUpdateBridge?
 
   override func awakeFromNib() {
@@ -15,10 +16,24 @@ class MainFlutterWindow: NSWindow {
     self.contentViewController = flutterViewController
     self.setFrame(windowFrame, display: true)
 
+    // The open event is only current while launching finishes.
+    NotificationCenter.default.addObserver(
+      forName: NSApplication.didFinishLaunchingNotification, object: nil, queue: nil
+    ) { [weak self] _ in
+      guard let event = NSAppleEventManager.shared().currentAppleEvent else { return }
+      self?.launchedAtLogin = event.eventID == kAEOpenApplication
+        && event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue
+          == keyAELaunchedAsLogInItem
+    }
+
     FlutterMethodChannel(
       name: "sentorr/startup", binaryMessenger: flutterViewController.engine.binaryMessenger
     ).setMethodCallHandler { [weak self] call, result in
       guard let self else { result(false); return }
+      if call.method == "launchedAtLogin" {
+        result(self.launchedAtLogin)
+        return
+      }
       guard call.method == "readyToShow" else {
         result(FlutterMethodNotImplemented)
         return

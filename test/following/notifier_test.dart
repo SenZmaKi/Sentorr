@@ -2,12 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/following/models.dart';
 import 'package:sentorr/following/notifier.dart';
+import 'package:sentorr/following/recovery.dart';
 import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/shared/state_clock.dart';
 import 'package:sentorr/watching/models.dart';
 
 import '../support/fake_following.dart';
+import '../support/fake_history.dart';
 import '../support/fake_imdb.dart';
 
 const _hour = Duration(hours: 1);
@@ -38,7 +40,10 @@ void main() {
   setUp(() {
     repository = _CountingRepository();
     container = ProviderContainer(
-      overrides: followedSeriesOverrides(const [], repository),
+      overrides: [
+        ...followedSeriesOverrides(const [], repository),
+        ...watchHistoryOverrides(),
+      ],
     );
     addTearDown(container.dispose);
   });
@@ -61,13 +66,13 @@ void main() {
       duration: _hour,
     );
     expect(only().reached, (season: 1, episode: 1));
-    expect(only().progress, closeTo(.1, .001));
+    expect(only().place!.progress, closeTo(.1, .001));
     expect(repository.saved, hasLength(1));
   });
 
   test('keeps the furthest episode; finishing keeps it too', () async {
     await notifier().record(_episode(2, 3), position: _hour, duration: _hour);
-    expect(only().seen((season: 2, episode: 3)), true);
+    expect(only().watchedItem(_episode(2, 3)), true);
     // Rewatching an earlier episode does not move it back.
     await notifier().record(
       _episode(1, 4),
@@ -75,13 +80,15 @@ void main() {
       duration: _hour,
     );
     expect(only().reached, (season: 2, episode: 3));
-    // Scrubbing back within the same episode keeps the progress made.
+    expect(only().place!.number, (season: 1, episode: 4));
+    // Watched once, playing it again takes nothing back.
     await notifier().record(
       _episode(2, 3),
       position: const Duration(minutes: 2),
       duration: _hour,
     );
-    expect(only().progress, 1);
+    expect(only().watchedItem(_episode(2, 3)), true);
+    expect(only().watchedItem(_episode(2, 2)), false);
     await notifier().record(
       _episode(2, 4),
       position: const Duration(minutes: 1),
@@ -115,7 +122,7 @@ void main() {
   test('seeds from the furthest episode in the watch history', () {
     WatchEntry entry(int n, Duration position) =>
         WatchEntry.of(_episode(1, n), position: position, duration: _hour);
-    final [seeded] = FollowedSeries.fromHistory([
+    final [seeded] = followedFromHistory([
       entry(2, const Duration(minutes: 5)),
       entry(4, const Duration(minutes: 30)),
       WatchEntry.of(
@@ -125,7 +132,7 @@ void main() {
       ),
     ]);
     expect(seeded.reached, (season: 1, episode: 4));
-    expect(seeded.progress, .5);
+    expect(seeded.place!.progress, .5);
   });
 
   test('round-trips through JSON', () {
@@ -138,7 +145,10 @@ void main() {
 
   test('badly typed fields skip the record or fall back, never throw', () {
     // A cast threw on valid JSON with a wrong type, failing startup.
-    final good = following(_series, episode: 2).toJson();
+    // As saved before episodes had marks.
+    final good = following(_series, episode: 2).toJson()
+      ..remove('watched')
+      ..addAll({'season': 1, 'episode': 2, 'progress': 1});
     expect(FollowedSeries.fromJson({...good, 'watchedAt': 123}), isNull);
     final odd = FollowedSeries.fromJson({
       ...good,
@@ -155,7 +165,7 @@ void main() {
     })!;
     expect(odd.notified, isNull);
     expect(odd.autoDownload, isNull);
-    expect(odd.seasonWatches.keys, [2]);
-    expect(odd.seasonWatches[2]!.revision, 0);
+    expect(odd.before!.seasons.keys, [2]);
+    expect(odd.before!.seasons[2]!.revision, 0);
   });
 }

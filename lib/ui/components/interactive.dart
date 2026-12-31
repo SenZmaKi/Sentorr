@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../shared/layout/adaptive.dart';
 import '../shared/theme/theme.dart';
+import 'preview_host.dart';
 
 /// Control labels name their keyboard shortcut in a trailing "(k)" or
 /// "(Shift+N)". Touch has no keyboard to use it, so the suffix is dropped
@@ -29,6 +30,21 @@ class InteractionState {
   final bool pressed;
   final bool focused;
   final bool enabled;
+}
+
+/// What holding a control's own key (or pressing the menu key) does for the
+/// controls beneath it, e.g. opening a tile's preview with a TV remote.
+/// Their ordinary press then runs on release, once it was not a hold.
+class HoldAction extends InheritedWidget {
+  const HoldAction({super.key, required this.onHold, required super.child});
+
+  final VoidCallback? onHold;
+
+  static VoidCallback? of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<HoldAction>()?.onHold;
+
+  @override
+  bool updateShouldNotify(HoldAction old) => false;
 }
 
 /// Shared hover/press/focus/keyboard behavior with the central focus ring:
@@ -67,6 +83,54 @@ class _InteractiveState extends State<Interactive> {
   bool _hovered = false;
   bool _pressed = false;
   bool _focused = false;
+  late final _node = FocusNode(onKeyEvent: _key);
+
+  // The activation key now down, until it is released or held.
+  LogicalKeyboardKey? _down;
+
+  static final _activators = {
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.space,
+    LogicalKeyboardKey.select,
+    LogicalKeyboardKey.gameButtonA,
+  };
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  KeyEventResult _key(FocusNode node, KeyEvent e) {
+    final hold = HoldAction.of(context);
+    if (hold == null || !node.hasPrimaryFocus) return KeyEventResult.ignored;
+    final key = e.logicalKey;
+    if (key == LogicalKeyboardKey.contextMenu && e is KeyDownEvent) {
+      hold();
+      return KeyEventResult.handled;
+    }
+    if (!_enabled || !_activators.contains(key)) return KeyEventResult.ignored;
+    switch (e) {
+      case KeyDownEvent():
+        _down = key;
+      case KeyRepeatEvent() when _down == key:
+        _down = null;
+        hold();
+      case KeyUpEvent() when _down == key:
+        _down = null;
+        _activate();
+      default:
+        break;
+    }
+    return KeyEventResult.handled;
+  }
+
+  void _activate() {
+    final onTap = widget.onTap;
+    if (onTap == null) return;
+    PreviewHost.acted(context);
+    onTap();
+  }
 
   bool get _enabled => widget.onTap != null;
 
@@ -86,12 +150,14 @@ class _InteractiveState extends State<Interactive> {
       label: widget.semanticLabel,
       child: FocusableActionDetector(
         enabled: _enabled,
+        focusNode: _node,
         mouseCursor: _enabled
             ? SystemMouseCursors.click
             : SystemMouseCursors.basic,
         onShowHoverHighlight: (v) => setState(() => _hovered = v),
         onShowFocusHighlight: (v) => setState(() => _focused = v),
         onFocusChange: (focused) {
+          _down = null;
           if (context.input == InputMode.remote) {
             setState(() => _focused = focused);
           }
@@ -108,14 +174,20 @@ class _InteractiveState extends State<Interactive> {
           }
         },
         shortcuts: const {
-          SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-          SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
-          SingleActivator(LogicalKeyboardKey.select): ActivateIntent(),
-          SingleActivator(LogicalKeyboardKey.gameButtonA): ActivateIntent(),
+          SingleActivator(LogicalKeyboardKey.enter, includeRepeats: false):
+              ActivateIntent(),
+          SingleActivator(LogicalKeyboardKey.space, includeRepeats: false):
+              ActivateIntent(),
+          SingleActivator(LogicalKeyboardKey.select, includeRepeats: false):
+              ActivateIntent(),
+          SingleActivator(
+            LogicalKeyboardKey.gameButtonA,
+            includeRepeats: false,
+          ): ActivateIntent(),
         },
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) => widget.onTap?.call(),
+            onInvoke: (_) => _activate(),
           ),
         },
         child: GestureDetector(
@@ -123,7 +195,7 @@ class _InteractiveState extends State<Interactive> {
           onTapDown: _enabled ? (_) => setState(() => _pressed = true) : null,
           onTapUp: _enabled ? (_) => setState(() => _pressed = false) : null,
           onTapCancel: _enabled ? () => setState(() => _pressed = false) : null,
-          onTap: widget.onTap,
+          onTap: _enabled ? _activate : null,
           child: CustomPaint(
             foregroundPainter: _FocusRingPainter(
               visible: _focused,

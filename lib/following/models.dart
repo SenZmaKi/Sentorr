@@ -126,20 +126,24 @@ class FollowedSeries {
   /// can be watched, but have no place in the series' order.
   late final WatchPlace? place = marks.place ?? before?.place;
 
+  /// Whether any of it was marked unwatched, to be watched yet.
+  bool get leftOpen => marks.hasUnwatched || before?.unbroken == false;
+
   /// Followed from its page, with nothing watched yet.
   bool get manual => place == null;
 
   /// The furthest episode the viewer has watched any of or marked, and
   /// when they first did, as a replay catches them up with nothing. Those
   /// skipped before it are not watched, but are no news either.
-  late final ({EpisodeNumber number, DateTime at}) _furthest = [
-    ?marks.furthest,
-    if (marks.place case final p?) (number: p.number, at: p.at),
-    if (before case final b?) (number: b.reached, at: b.at),
-  ].fold((number: notStarted, at: watchedAt), (a, b) {
-    final order = compareEpisodes(a.number, b.number);
-    return order > 0 || (order == 0 && a.at.isBefore(b.at)) ? a : b;
-  });
+  late final ({EpisodeNumber number, DateTime at}) _furthest =
+      [
+        ?marks.furthest,
+        if (marks.place case final p?) (number: p.number, at: p.at),
+        if (before case final b?) (number: b.reached, at: b.at),
+      ].fold((number: notStarted, at: watchedAt), (a, b) {
+        final order = compareEpisodes(a.number, b.number);
+        return order > 0 || (order == 0 && a.at.isBefore(b.at)) ? a : b;
+      });
 
   /// [notStarted] for a series only followed.
   EpisodeNumber get reached => _furthest.number;

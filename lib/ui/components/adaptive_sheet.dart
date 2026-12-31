@@ -4,6 +4,7 @@ import '../shared/layout/adaptive.dart';
 import '../shared/theme/theme.dart';
 import 'surface.dart';
 import 'dialog_scroll.dart';
+import 'preview_host.dart';
 
 /// How an adaptive sheet presents in a window of a given size.
 enum SheetStyle {
@@ -43,6 +44,8 @@ Future<T?> showAdaptiveSheet<T>(
   bool framed = true,
 }) {
   final style = SheetStyle.of(context.screen);
+  // Opened from a preview, it needs what opened it until it closes.
+  final release = PreviewHost.hold(context);
   Widget content(BuildContext context) => SheetScope(
     style: style,
     child: ScrollConfiguration(
@@ -63,7 +66,7 @@ Future<T?> showAdaptiveSheet<T>(
       elevation: 0,
       barrierColor: OverlayColors.scrim,
       builder: content,
-    );
+    ).whenComplete(release);
   }
   return showDialog<T>(
     context: context,
@@ -78,7 +81,7 @@ Future<T?> showAdaptiveSheet<T>(
           : const EdgeInsets.all(Space.s24),
       child: content(context),
     ),
-  );
+  ).whenComplete(release);
 }
 
 /// The presentation an adaptive sheet's content sits in.

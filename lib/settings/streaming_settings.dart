@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:math';
+
 import 'json.dart';
 import 'playback_preferences.dart';
 
@@ -59,6 +62,11 @@ class StreamingSettings {
   final int playbackResumeBufferSeconds;
 
   final int playerForwardBufferMiB, playerBackwardBufferMiB;
+
+  /// The most memory each may take: phones and TVs close an app using much.
+  static final maxForwardBufferMiB = _mobile ? 256 : 1024;
+  static final maxBackwardBufferMiB = _mobile ? 128 : 512;
+  static final _mobile = Platform.isAndroid || Platform.isIOS;
 
   /// How long to wait for a magnet's metadata, then for any single piece.
   final int metadataTimeoutSeconds, pieceTimeoutSeconds;
@@ -144,14 +152,17 @@ class StreamingSettings {
         min: 1,
         max: 60,
       ),
-      playerForwardBufferMiB: jsonInt(
-        json['playerForwardBufferMiB'],
-        d.playerForwardBufferMiB,
-        min: 1,
+      playerForwardBufferMiB: min(
+        jsonInt(
+          json['playerForwardBufferMiB'],
+          d.playerForwardBufferMiB,
+          min: 1,
+        ),
+        maxForwardBufferMiB,
       ),
-      playerBackwardBufferMiB: jsonInt(
-        json['playerBackwardBufferMiB'],
-        d.playerBackwardBufferMiB,
+      playerBackwardBufferMiB: min(
+        jsonInt(json['playerBackwardBufferMiB'], d.playerBackwardBufferMiB),
+        maxBackwardBufferMiB,
       ),
       metadataTimeoutSeconds: jsonInt(
         json['metadataTimeoutSeconds'],

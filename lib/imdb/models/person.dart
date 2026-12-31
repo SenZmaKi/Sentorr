@@ -12,6 +12,7 @@ class ImdbFilmCredit {
     List<String> jobs = const [],
     this.episodeCount,
     this.episodeYears,
+    this.moreEpisodes = false,
   }) : characters = List.unmodifiable(characters),
        jobs = List.unmodifiable(jobs);
   final ImdbTitle title;
@@ -25,6 +26,9 @@ class ImdbFilmCredit {
   /// Series only: episodes the person appears in, when IMDb counts them.
   final int? episodeCount;
 
+  /// [episodeCount] is of one of several roles, whose episodes may differ.
+  final bool moreEpisodes;
+
   /// Series only: the years of their own episodes, e.g. a guest spot in
   /// 1991 on a series that began in 1985.
   final (int, int?)? episodeYears;
@@ -32,6 +36,19 @@ class ImdbFilmCredit {
   /// When they worked on it: their first episode's year for a series,
   /// else the title's release year. Null for announced titles.
   int? get year => episodeYears?.$1 ?? title.releaseYear;
+
+  /// Newest first by when they worked on it (a series by their own
+  /// episodes), keeping IMDb's order within a year. Announced titles
+  /// without a year follow the dated work rather than burying it.
+  static List<ImdbFilmCredit> newestFirst(List<ImdbFilmCredit> listed) {
+    int year(int i) => listed[i].year ?? -1;
+    final order = [for (var i = 0; i < listed.length; i++) i]
+      ..sort((a, b) {
+        final by = year(b).compareTo(year(a));
+        return by != 0 ? by : a.compareTo(b);
+      });
+    return [for (final i in order) listed[i]];
+  }
 }
 
 /// A title the person is best known for, with the role that made it.
@@ -59,6 +76,28 @@ class ImdbPrestigiousAward {
   final int nominations;
 }
 
+/// The parts of a profile that load on their own: one IMDb could not give
+/// leaves the others readable.
+enum PersonSection {
+  biography('biography', {'bio'}),
+  awards('awards', {
+    'prestigiousAwardSummary',
+    'awardWins',
+    'awardNominations',
+  }),
+  knownFor('best known work', {'knownFor'}),
+  filmography('filmography', {'credits'}),
+  photos('photos', {'images'}),
+  trivia('trivia', {'trivia'}),
+  quotes('quotes', {'quotes'});
+
+  const PersonSection(this.label, this.fields);
+  final String label;
+
+  /// Its fields in the person query.
+  final Set<String> fields;
+}
+
 class ImdbPersonDetails {
   ImdbPersonDetails({
     required this.id,
@@ -75,6 +114,10 @@ class ImdbPersonDetails {
     this.awardWins,
     this.awardNominations,
     this.imageTotal,
+    this.imagesCursor,
+    this.creditTotal,
+    this.creditsCursor,
+    this.missing = const {},
     List<String> professions = const [],
     List<String> nicknames = const [],
     List<ImdbKnownFor> knownFor = const [],
@@ -109,6 +152,17 @@ class ImdbPersonDetails {
 
   /// All photos IMDb has, of which [images] is the first page.
   final int? imageTotal;
+
+  /// Where the photos after [images] start; null when these are all.
+  final String? imagesCursor;
+
+  /// All credits IMDb has in the roles asked for, watchable or not, of
+  /// which [credits] come from the first page.
+  final int? creditTotal;
+  final String? creditsCursor;
+
+  /// Sections that could not be read this time.
+  final Set<PersonSection> missing;
   final List<String> professions;
   final List<String> nicknames;
   final List<ImdbKnownFor> knownFor;

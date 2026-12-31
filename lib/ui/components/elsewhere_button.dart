@@ -22,7 +22,6 @@ class ElsewhereButton extends ConsumerWidget {
     super.key,
     required this.elsewhere,
     this.labelled = false,
-    this.menu = true,
     this.playing = false,
     this.playingFrom,
   });
@@ -35,10 +34,6 @@ class ElsewhereButton extends ConsumerWidget {
   /// device's copy plays.
   final bool playing;
   final String? playingFrom;
-
-  /// False inside a hover preview: a finished item plays from its device,
-  /// one on its way opens the Downloads page.
-  final bool menu;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -82,9 +77,6 @@ class ElsewhereButton extends ConsumerWidget {
       onTap: onTap,
     );
     void showDownloads() => ref.showDownloads(DownloadedItem(e.item.id));
-    if (!menu) {
-      return trigger(e.finished ? () => ref.playElsewhere(e) : showDownloads);
-    }
     return ActionMenu(
       actions: [
         if (e.finished) ...[

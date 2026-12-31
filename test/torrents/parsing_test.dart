@@ -187,18 +187,21 @@ void main() {
     );
     expect(matchesRelease(episode, 'Example.Show.S02E00E01.1080p'), isFalse);
   });
-  test(
-    'explicit language filters do not invent English for unknown releases',
-    () {
-      final query = TorrentQuery(
-        title: 'Example Movie',
-        languages: {'English'},
-      );
-      expect(matchesRelease(query, 'Example.Movie.2020.1080p'), isFalse);
-      expect(matchesRelease(query, 'Example.Movie.2020.1080p.English'), isTrue);
-      expect(matchesRelease(query, 'Example.Movie.2020.1080p.French'), isFalse);
-    },
-  );
+  test('releases are told apart by the audio languages asked for', () {
+    AudioMatch audio(String language, String tags) => releaseAudio(
+      TorrentQuery(title: 'Example Movie', languages: {language}),
+      'Example.Movie.2020.1080p$tags',
+    );
+    expect(audio('English', ''), AudioMatch.wanted, reason: 'the usual one');
+    expect(audio('English', '.English'), AudioMatch.wanted);
+    expect(audio('English', '.French'), AudioMatch.other);
+    expect(audio('English', '.MULTI'), AudioMatch.unknown);
+    expect(audio('French', '.TRUEFRENCH'), AudioMatch.wanted);
+    expect(audio('French', ''), AudioMatch.unknown);
+    expect(audio('French', '.KOREAN'), AudioMatch.other);
+    expect(audio('French', '.MULTI'), AudioMatch.unknown);
+    expect(audio('French', '.English.Subs'), AudioMatch.unknown);
+  });
   test('hashes and sizes are validated and binary units are supported', () {
     expect(infoHash('0' * 40), isNull);
     expect(infoHash('bad'), isNull);

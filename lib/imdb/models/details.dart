@@ -58,6 +58,8 @@ class ImdbTitleDetails {
   final String? originalTitle;
   final ImdbDate? releaseDate;
   final String? certificate;
+
+  /// The first of the cast; [principalCredits] name the leading crew.
   final ImdbPage<ImdbCredit> credits;
   final List<ImdbCredit> principalCredits;
   final ImdbPage<ImdbTitle> recommendations;

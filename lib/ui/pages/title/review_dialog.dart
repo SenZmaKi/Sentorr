@@ -5,6 +5,7 @@ import '../../components/adaptive_sheet.dart';
 import '../../components/buttons.dart';
 import '../../components/cards/card_parts.dart';
 import '../../components/dialog_actions.dart';
+import '../../components/reading_scroll.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 
@@ -68,7 +69,8 @@ class _ReviewDialog extends StatelessWidget {
         ], style: type.bodySmall),
         const SizedBox(height: Space.s16),
         Flexible(
-          child: SingleChildScrollView(
+          child: ReadingScroll(
+            label: 'Review',
             child: Text(
               r.content ?? '',
               style: type.body.copyWith(color: c.foregroundSecondary),

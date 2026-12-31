@@ -61,7 +61,11 @@ void main() {
           expect(c.read(watchHistoryProvider), [entry]);
         }
         await lists.set(title, WatchStatus.rewatching);
-        expect(c.read(continueWatchingProvider).requireValue, hasLength(1));
+        expect(
+          c.read(continueWatchingProvider).requireValue,
+          hasLength(series ? 0 : 1),
+          reason: 'a series starts over, from an episode still to look up',
+        );
       },
     );
   }
@@ -178,7 +182,7 @@ void main() {
           );
       expect(pickUpLabel(c.read(pickUpPresentationProvider(title.id))), 'Play');
       expect(
-        c.read(followedProvider(title.id))!.seen((season: 1, episode: 1)),
+        c.read(followedProvider(title.id))!.watched('x', season: 1, episode: 1),
         true,
       );
     },

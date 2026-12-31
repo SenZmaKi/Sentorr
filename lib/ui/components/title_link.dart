@@ -89,16 +89,13 @@ class TitleLink extends ConsumerWidget {
           ? EpisodePreview(
               series: title,
               episode: episode!,
+              season: season,
               artwork: episode!.title.poster != null
                   ? TitleArtwork(image: episode!.title.poster)
                   : TitleBackdrop(title: title),
               onOpen: open,
               onOpenSeries: openSeries,
-              onPlay:
-                  episode!.releaseDate?.dateTime?.isAfter(DateTime.now()) ==
-                      true
-                  ? null
-                  : () => ref.playEpisode(title, episode!, season: season),
+              onPlay: () => ref.playEpisode(title, episode!, season: season),
             )
           : PickUpPreview(
               title: title,

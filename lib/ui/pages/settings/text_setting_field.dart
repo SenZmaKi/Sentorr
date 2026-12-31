@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 
-import '../../../shared/errors/error_reports.dart';
 import '../../components/inputs.dart';
 
-/// Free text, saved when submitted or left.
+/// Free text, saved when submitted or left. What [validator] rejects stays
+/// to be corrected, with the reason beneath.
 class TextSettingField extends StatefulWidget {
   const TextSettingField({
     super.key,
     required this.value,
-    required this.onSubmitted,
+    this.onSubmitted,
+    this.onEdited,
     required this.semanticLabel,
     this.hint,
     this.obscureText = false,
@@ -16,7 +17,11 @@ class TextSettingField extends StatefulWidget {
   });
 
   final String value;
-  final ValueChanged<String> onSubmitted;
+  final ValueChanged<String>? onSubmitted;
+
+  /// Called with every edit, valid or not, for a form that applies its
+  /// fields together.
+  final ValueChanged<String>? onEdited;
   final String semanticLabel;
   final String? hint;
   final bool obscureText;
@@ -29,6 +34,11 @@ class TextSettingField extends StatefulWidget {
 class _TextSettingFieldState extends State<TextSettingField> {
   late final _controller = TextEditingController(text: widget.value);
   final _focus = FocusNode();
+  String? _error;
+
+  /// Handed over and maybe still saving: leaving the field after pressing
+  /// Done must not hand it over again.
+  String? _sent;
 
   @override
   void initState() {
@@ -43,6 +53,7 @@ class _TextSettingFieldState extends State<TextSettingField> {
     super.didUpdateWidget(old);
     if (!_focus.hasFocus && widget.value != old.value) {
       _controller.text = widget.value;
+      _error = null;
     }
   }
 
@@ -53,18 +64,16 @@ class _TextSettingFieldState extends State<TextSettingField> {
     super.dispose();
   }
 
+  String get _value =>
+      widget.obscureText ? _controller.text : _controller.text.trim();
+
   void _commit() {
-    final value = widget.obscureText
-        ? _controller.text
-        : _controller.text.trim();
-    if (value == widget.value) return;
-    final error = widget.validator?.call(value);
-    if (error != null) {
-      _controller.text = widget.value;
-      ErrorReports.report('Invalid ${widget.semanticLabel}', error);
-      return;
-    }
-    widget.onSubmitted(value);
+    final value = _value;
+    final edited = widget.onEdited != null || value != widget.value;
+    final error = edited ? widget.validator?.call(value) : null;
+    if (error != _error) setState(() => _error = error);
+    if (error != null || value == widget.value || value == _sent) return;
+    widget.onSubmitted?.call(_sent = value);
   }
 
   @override
@@ -77,6 +86,13 @@ class _TextSettingFieldState extends State<TextSettingField> {
       hint: widget.hint,
       obscureText: widget.obscureText,
       semanticLabel: widget.semanticLabel,
+      errorText: _error,
+      onChanged: (_) {
+        _sent = null;
+        if (_error != null) setState(() => _error = null);
+        widget.onEdited?.call(_value);
+      },
+      onTapOutside: (_) => _focus.unfocus(),
       onSubmitted: (_) => _commit(),
     );
   }

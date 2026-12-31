@@ -8,6 +8,7 @@ import 'package:logging/logging.dart';
 
 import '../../updates/controller.dart';
 import '../../notifications/notification_service.dart';
+import '../../settings/notifier.dart';
 import '../../updates/models.dart';
 import '../background_protection.dart';
 import '../manager.dart';
@@ -27,6 +28,10 @@ final downloadServiceProvider = Provider<DownloadForegroundService>((ref) {
         state.phase == UpdatePhase.ready &&
         (previous?.phase == UpdatePhase.downloading ||
             previous?.phase == UpdatePhase.verifying)) {
+      if (!ref.read(settingsProvider).notifications.enabled) {
+        _log.info('Not announcing the ready update: notifications are off');
+        return;
+      }
       unawaited(
         ref
             .read(notificationServiceProvider)

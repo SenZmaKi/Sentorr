@@ -28,32 +28,34 @@ final titleDetailsProvider = FutureProvider.autoDispose
       }
     });
 
-/// A title's reviews, best regarded first; [spoilers] includes reviews that
-/// reveal the plot.
-final titleReviewsProvider =
-    FutureProvider.family<List<ImdbReview>, ({String id, bool spoilers})>((
-      ref,
-      key,
-    ) async {
-      final cancel = CancelToken();
-      ref.onDispose(cancel.cancel);
-      final page = await ref
-          .watch(imdbRepositoryProvider)
-          .getReviews(
-            key.id,
-            limit: 12,
-            hideSpoilers: !key.spoilers,
-            cancelToken: cancel,
-          );
-      return page.items;
-    });
+/// One person's profile and the start of their filmography, for their page.
+final personDetailsProvider = AsyncNotifierProvider.autoDispose
+    .family<PersonDetailsNotifier, ImdbPersonDetails, String>(
+      PersonDetailsNotifier.new,
+    );
 
-/// One person's profile and filmography, for their page.
-final personDetailsProvider = FutureProvider.autoDispose
-    .family<ImdbPersonDetails, String>((ref, id) async {
-      final cancel = CancelToken();
-      ref.onDispose(cancel.cancel);
-      return ref
-          .watch(imdbRepositoryProvider)
-          .getPerson(id, cancelToken: cancel);
-    });
+class PersonDetailsNotifier extends AsyncNotifier<ImdbPersonDetails> {
+  PersonDetailsNotifier(this.id);
+
+  final String id;
+
+  @override
+  Future<ImdbPersonDetails> build() => _fetch();
+
+  Future<ImdbPersonDetails> _fetch({bool refresh = false}) {
+    final cancel = CancelToken();
+    ref.onDispose(cancel.cancel);
+    return ref
+        .read(imdbRepositoryProvider)
+        .getPerson(id, refresh: refresh, cancelToken: cancel);
+  }
+
+  /// Asks IMDb again rather than the cache, whose answer may be what
+  /// failed. A profile already shown stays when this fails.
+  Future<void> retry() async {
+    final shown = state.hasValue;
+    if (!shown) state = const AsyncLoading();
+    final next = await AsyncValue.guard(() => _fetch(refresh: true));
+    if (ref.mounted && !(shown && next.hasError)) state = next;
+  }
+}

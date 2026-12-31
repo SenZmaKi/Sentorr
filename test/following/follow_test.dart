@@ -46,7 +46,7 @@ void main() {
     expect(s.manual, isTrue);
     expect(s.baseline, (season: 2, episode: 2));
     expect(s.newAfter, (season: 2, episode: 2));
-    expect(s.seen((season: 1, episode: 1)), isFalse);
+    expect(s.watched('tt911', season: 1, episode: 1), isFalse);
     expect(s.notified, 'tt922', reason: 'the latest episode is not news');
     expect(repository.saved.single.manual, isTrue);
 

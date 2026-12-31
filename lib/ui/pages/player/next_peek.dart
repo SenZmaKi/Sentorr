@@ -7,8 +7,10 @@ import '../../components/motion.dart';
 import '../../components/player_control.dart';
 import '../../components/title_artwork.dart';
 import '../../components/skeleton.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
+import 'bottom_bar.dart';
 import 'menu_rows.dart';
 
 /// A queue navigation control sharing a floating media preview above the bar.
@@ -48,9 +50,17 @@ class _QueueControlState extends State<QueueControl> {
         ? 'Previous'
         : 'Next';
     final shortcut = widget.previous ? 'Shift+P' : 'Shift+N';
+    void peek(bool show) {
+      if (!show) {
+        _portal.hide();
+      } else if (item != null || widget.loading) {
+        _portal.show();
+      }
+    }
+
     return MouseRegion(
-      onEnter: (_) => item != null || widget.loading ? _portal.show() : null,
-      onExit: (_) => _portal.hide(),
+      onEnter: (_) => peek(true),
+      onExit: (_) => peek(false),
       child: CompositedTransformTarget(
         link: _link,
         child: OverlayPortal(
@@ -64,31 +74,42 @@ class _QueueControlState extends State<QueueControl> {
               alignment: Alignment.bottomLeft,
               child: IgnorePointer(
                 child: item == null
-                    ? const _LoadingPeek()
+                    // The lookup may end without a next item meanwhile.
+                    ? widget.loading
+                          ? const _LoadingPeek()
+                          : const SizedBox.shrink()
                     : _Peek(item: item, label: '$label · $shortcut'),
               ),
             ),
           ),
-          child: PlayerControl(
-            icon: widget.previous
-                ? Icons.skip_previous_rounded
-                : Icons.skip_next_rounded,
-            tooltip: widget.loading
-                ? 'Loading next episode'
-                : item == null && !widget.previous
-                ? widget.onPressed == null
-                      ? 'No next episode'
-                      : 'Next season ($shortcut)'
-                : '$label ($shortcut)',
-            // The preview already identifies the destination.
-            showTooltip: item == null,
-            onPressed: widget.loading ? null : widget.onPressed,
-            child: widget.loading
-                ? const SizedBox.square(
-                    dimension: IconSizes.control,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : null,
+          // A remote has no pointer to rest here; its focus does instead.
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onFocusChange: (focused) =>
+                peek(focused && context.input == InputMode.remote),
+            child: PlayerControl(
+              icon: widget.previous
+                  ? Icons.skip_previous_rounded
+                  : Icons.skip_next_rounded,
+              tooltip: widget.loading
+                  ? 'Loading next episode'
+                  : item == null && !widget.previous
+                  ? widget.onPressed == null
+                        ? 'No next episode'
+                        : 'Next season ($shortcut)'
+                  : '$label ($shortcut)',
+              // The preview already identifies the destination.
+              showTooltip: item == null,
+              detail: item == null ? null : itemLabel(item),
+              onPressed: widget.loading ? null : widget.onPressed,
+              child: widget.loading
+                  ? const SizedBox.square(
+                      dimension: IconSizes.control,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : null,
+            ),
           ),
         ),
       ),

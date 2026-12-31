@@ -54,12 +54,9 @@ final continueWatchingProvider = Provider<AsyncValue<List<WatchEntry>>>((ref) {
       continue;
     }
     final at = followed.place!.number;
-    final cached =
-        ref.watch(savedNextEpisodesProvider)[nextEpisodeKey(
-          followed.id,
-          at.season,
-          at.episode,
-        )];
+    final cached = ref.watch(
+      savedNextEpisodesProvider,
+    )[nextEpisodeKey(followed.id, at.season, at.episode)];
     if (cached == null || !comesNext(followed, cached)) continue;
     entries[followed.id] = WatchEntry.of(
       cached.item,

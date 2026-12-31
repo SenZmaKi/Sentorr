@@ -1,66 +1,75 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/services.dart';
-import '../following/latest_episode.dart';
 import '../following/models.dart';
-import '../following/season_episodes.dart';
 import '../following/notifier.dart';
+import '../following/season_episodes.dart';
 import '../imdb/models.dart';
+import '../titles/airing.dart';
+import 'completed_episodes.dart';
 import 'models.dart';
 import 'notifier.dart';
 import 'series_standing.dart';
 
-/// Whether the viewer has seen [episode] of [seriesId]; a series followed
-/// from its page has not been watched at all.
-final episodeSeenProvider = Provider.family<bool, (String, EpisodeNumber)>((
+/// Whether the viewer has watched an episode of a series, by its id.
+final episodeSeenProvider = Provider.family<bool, (String, EpisodeRef)>((
   ref,
   key,
 ) {
-  final followed = ref.watch(followedProvider(key.$1));
-  return followed != null && !followed.manual && followed.seen(key.$2);
+  final (seriesId, e) = key;
+  return ref
+          .watch(followedProvider(seriesId))
+          ?.watched(e.id, season: e.season, episode: e.episode) ??
+      false;
 });
 
-final seasonMarkerProvider = Provider<SeasonMarker>(SeasonMarker.new);
+final watchedMarkerProvider = Provider<WatchedMarker>(WatchedMarker.new);
 
-/// Marks whole seasons watched, for what the viewer saw elsewhere.
-class SeasonMarker {
-  SeasonMarker(this._ref);
+/// Marks episodes and whole seasons watched or not, for what the viewer saw
+/// elsewhere, and moves the series to the list that fits.
+class WatchedMarker {
+  WatchedMarker(this._ref);
   final Ref _ref;
 
+  FollowedSeriesNotifier get _following =>
+      _ref.read(followedSeriesProvider.notifier);
+
   /// Clears only this season's watched status.
-  Future<void> unmark(ImdbTitle series, int season) async {
-    await _ref
-        .read(followedSeriesProvider.notifier)
-        .unmarkSeason(series.id, season);
-    final lists = _ref.read(watchListsProvider.notifier);
-    if (lists.statusOf(series.id) == WatchStatus.completed) {
-      await lists.set(series, WatchStatus.watching);
-    }
+  Future<void> unmarkSeason(ImdbTitle series, int season) async {
+    await _following.unmarkSeasons(series.id, [season]);
+    await _reopen(series);
   }
 
-  /// Marks every aired episode of [season] seen. A series on no list, or
-  /// only planned, is now being watched, or completed when that was the
-  /// end of a series that has ended.
-  Future<void> mark(ImdbTitle series, int season) async {
+  /// Marks every episode of [season] that is out watched.
+  Future<void> markSeason(ImdbTitle series, int season) async {
     final page = await seasonEpisodes(
       _ref.read(imdbRepositoryProvider),
       series.id,
       season,
     );
-    final today = DateTime.now();
-    final last = page.items
-        .where((e) => airDate(e.releaseDate)?.isAfter(today) == false)
-        .map((e) => e.episodeNumber ?? 0)
-        .fold(0, (a, b) => a > b ? a : b);
-    if (last == 0) return;
-    await markThrough(series, (season: season, episode: last));
+    await mark(series, [
+      for (final e in airedEpisodesOf(page.items, all: allAired(series)))
+        episodeRef(e, season),
+    ]);
   }
 
-  /// Marks [series] seen up to and including [episode], which is all that
-  /// is kept of it: everything before counts as seen too.
-  Future<void> markThrough(ImdbTitle series, EpisodeNumber episode) async {
-    final following = _ref.read(followedSeriesProvider.notifier);
-    await following.markWatched(series, episode);
+  /// Marks every episode of [series] up to and including [episode] watched.
+  Future<void> markThrough(ImdbTitle series, EpisodeNumber episode) async =>
+      mark(
+        series,
+        await airedRefs(
+          _ref.read(imdbRepositoryProvider),
+          series.id,
+          through: episode,
+        ),
+      );
+
+  /// Marks exactly [episodes] watched. A series on no list, or only
+  /// planned, is now being watched, or completed when that was all of a
+  /// series that has ended.
+  Future<void> mark(ImdbTitle series, List<EpisodeRef> episodes) async {
+    if (episodes.isEmpty) return;
+    await _following.mark(series, episodes, watched: true);
     final followed = _ref.read(followedProvider(series.id));
     final lists = _ref.read(watchListsProvider.notifier);
     final status = lists.statusOf(series.id);
@@ -71,6 +80,20 @@ class SeasonMarker {
     if (done && status != WatchStatus.completed) {
       await lists.set(series, WatchStatus.completed);
     } else if (status == null || status == WatchStatus.planned) {
+      await lists.set(series, WatchStatus.watching);
+    }
+  }
+
+  /// Marks exactly [episodes] unwatched.
+  Future<void> unmark(ImdbTitle series, List<EpisodeRef> episodes) async {
+    await _following.mark(series, episodes, watched: false);
+    await _reopen(series);
+  }
+
+  /// With something left to watch, [series] is no longer completed.
+  Future<void> _reopen(ImdbTitle series) async {
+    final lists = _ref.read(watchListsProvider.notifier);
+    if (lists.statusOf(series.id) == WatchStatus.completed) {
       await lists.set(series, WatchStatus.watching);
     }
   }

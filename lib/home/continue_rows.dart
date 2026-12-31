@@ -74,10 +74,10 @@ final continueRowsProvider = Provider<List<ContinueRow>>((ref) {
         at: followed.watchedAt,
         error: pick.error,
       );
-    } else if (pick.value?.item case final item?) {
+    } else if (pick.value case PickUp(:final item?, :final entry)) {
       rows[followed.id] = ContinueRow(
         followed.series,
-        at: followed.watchedAt,
+        at: entry?.updatedAt ?? followed.watchedAt,
         entry: _entryFor(ref, item, followed.watchedAt),
       );
     }

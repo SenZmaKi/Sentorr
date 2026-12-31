@@ -181,11 +181,11 @@ void main() {
       expect(removed.merge(restored).entries, hasLength(1));
       final show = fakeTitle(2, series: true);
       final stale = FollowedSnapshot([
-        following(show, episode: 10, watchedAt: future).copyWith(revision: 1),
+        following(show, episode: 10, watchedAt: future, revision: 1),
       ], {});
       final deletion = FollowedSnapshot([], {show.id: now}, {show.id: 2});
       final refollow = FollowedSnapshot([
-        following(show, episode: 2, watchedAt: now).copyWith(revision: 3),
+        following(show, episode: 2, watchedAt: now, revision: 3),
       ], {});
       expect(
         stale.merge(refollow).merge(deletion).series.single.reached.episode,

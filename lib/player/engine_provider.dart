@@ -53,10 +53,16 @@ final playbackEngineProvider = Provider.autoDispose<PlaybackEngine>((ref) {
       openedRequest = session?.request;
       started.clear();
     }
-    final resume = history.resumePoint(
-      item.id,
-      settings: ref.read(settingsProvider).streaming,
-    );
+    // Taken off the lists, a title is offered as new and starts as new.
+    final resume =
+        ref
+            .read(removedListTitlesProvider)
+            .contains((item.series ?? item.title).id)
+        ? null
+        : history.resumePoint(
+            item.id,
+            settings: ref.read(settingsProvider).streaming,
+          );
     final firstOpen = started.add(item.id);
     unawaited(
       engine

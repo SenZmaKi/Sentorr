@@ -20,12 +20,12 @@ import 'package:sentorr/ui/shared/layout/adaptive.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
 import 'package:sentorr/ui/shared/title_route.dart';
 
+import '../support/fake_history.dart';
 import '../support/fake_imdb.dart';
 import '../support/fake_library.dart';
 import '../support/fake_sync.dart';
 import '../support/fake_lists.dart';
 import '../support/fake_following.dart';
-import '../support/fake_history.dart';
 
 void main() {
   final title = fakeTitle(2, series: true);
@@ -43,6 +43,7 @@ void main() {
       overrides: [
         ...watchListsOverrides(),
         ...libraryOverrides(),
+        ...watchHistoryOverrides(),
         ...syncOverrides(),
         imdbRepositoryProvider.overrideWithValue(FakeImdbRepository()),
         pickUpPresentationProvider(title.id).overrideWith((ref) => null),

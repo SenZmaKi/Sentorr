@@ -5,6 +5,7 @@ import '../../../../player/track_labels.dart';
 import '../../../../settings/models.dart';
 import '../../../../settings/notifier.dart';
 import '../../../components/toggle.dart';
+import '../limit_field.dart';
 import '../settings_controls.dart';
 import '../settings_group.dart';
 import 'skip_group.dart';
@@ -33,7 +34,7 @@ class StreamingSection extends ConsumerWidget {
               trailing: LimitField(
                 value: s.resumeRewindSeconds,
                 presets: const {0: 'Disabled'},
-                customDefault: 5,
+                example: 5,
                 min: 1,
                 unit: 's',
                 semanticLabel: 'Resume rewind',
@@ -120,7 +121,7 @@ class StreamingSection extends ConsumerWidget {
               trailing: LimitField(
                 value: s.limitDownloadAhead ? s.downloadAheadMinutes : 0,
                 presets: const {0: 'Entire file'},
-                customDefault: s.downloadAheadMinutes,
+                example: 10,
                 min: 1,
                 unit: 'min',
                 semanticLabel: 'Download ahead',
@@ -150,27 +151,42 @@ class StreamingSection extends ConsumerWidget {
             SettingsTile(
               icon: Icons.play_circle_outline,
               title: 'Player forward buffer',
-              subtitle: 'Video held in RAM ahead of playback. Applies to the active player',
+              subtitle:
+                  'Video held in memory ahead of playback. 128 MiB suits most '
+                  'devices. Applies to the active player',
               keywords: 'memory ram cache',
-              trailing: NumberField(
+              trailing: LimitField(
                 value: s.playerForwardBufferMiB,
+                presets: const {64: '64 MiB', 128: '128 MiB', 256: '256 MiB'},
+                example: 200,
                 min: 1,
+                max: StreamingSettings.maxForwardBufferMiB,
                 unit: 'MiB',
-                semanticLabel: 'Player forward buffer in MiB',
-                onSubmitted: (n) =>
+                semanticLabel: 'Player forward buffer',
+                onChanged: (n) =>
                     edit((s) => s.copyWith(playerForwardBufferMiB: n)),
               ),
             ),
             SettingsTile(
               icon: Icons.replay_rounded,
               title: 'Player backward buffer',
-              subtitle: 'Played packets retained by the player in RAM for quick backward seeks. Zero disables it',
+              subtitle:
+                  'Played video kept in memory, so jumping back is instant',
               keywords: 'memory ram cache seek',
-              trailing: NumberField(
+              trailing: LimitField(
                 value: s.playerBackwardBufferMiB,
+                presets: const {
+                  0: 'Off',
+                  32: '32 MiB',
+                  64: '64 MiB',
+                  128: '128 MiB',
+                },
+                example: 100,
+                min: 1,
+                max: StreamingSettings.maxBackwardBufferMiB,
                 unit: 'MiB',
-                semanticLabel: 'Player backward buffer in MiB',
-                onSubmitted: (n) =>
+                semanticLabel: 'Player backward buffer',
+                onChanged: (n) =>
                     edit((s) => s.copyWith(playerBackwardBufferMiB: n)),
               ),
             ),

@@ -151,10 +151,7 @@ class FollowedSeriesNotifier extends Notifier<List<FollowedSeries>> {
   }
 
   /// Marks [episodes], all that are out so far, watched. A rewatch ends.
-  Future<void> markAllWatched(
-    ImdbTitle series,
-    Iterable<EpisodeRef> episodes,
-  ) {
+  Future<void> markAllWatched(ImdbTitle series, Iterable<EpisodeRef> episodes) {
     _log.info('Marking all of ${series.title} (${series.id}) watched');
     return _replace(
       markedAll(
@@ -195,9 +192,8 @@ class FollowedSeriesNotifier extends Notifier<List<FollowedSeries>> {
       );
 
   /// Undoes [startRewatch] while nothing was watched since.
-  Future<void> callOffRewatch(String seriesId) => _replace(
-    rewatchCalledOff(_find(seriesId), DateTime.now(), _clock.next),
-  );
+  Future<void> callOffRewatch(String seriesId) =>
+      _replace(rewatchCalledOff(_find(seriesId), DateTime.now(), _clock.next));
 
   Future<void> _replace(FollowedSeries? next) =>
       next == null ? Future.value() : _commit([next, ..._without(next.id)]);

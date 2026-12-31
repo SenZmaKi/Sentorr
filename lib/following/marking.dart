@@ -25,7 +25,10 @@ FollowedSeries? played(
 }) {
   final finished = fraction >= WatchPlace.finishedFraction;
   // Sampling a series does not start it.
-  if ((known == null || known.manual) && position < WatchHistoryNotifier.minimumWatched) return null;
+  if ((known == null || known.manual) &&
+      position < WatchHistoryNotifier.minimumWatched) {
+    return null;
+  }
   final series = item.series!;
   final base = known ?? FollowedSeries(series: series, watchedAt: now);
   final number = FollowedSeries.numberOf(item), place = base.place;
@@ -236,13 +239,7 @@ FollowedSeries? rewatchedFromStart(
   final at = revision();
   return known!.marked(
     known.marks.at(
-      WatchPlace(
-        WatchPlace.beforeFirst,
-        1,
-        again: true,
-        revision: at,
-        at: now,
-      ),
+      WatchPlace(WatchPlace.beforeFirst, 1, again: true, revision: at, at: now),
     ),
     now,
     at,

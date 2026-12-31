@@ -14,7 +14,26 @@ extension _TorrentCacheEviction on TorrentCache {
     String? playing,
     int reserve = 0,
   }) async {
-    final limit = budget();
+    final sizes = await _overBudget(
+      entries,
+      budget(),
+      playing: playing,
+      reserve: reserve,
+    );
+    for (final e in sizes.keys) {
+      _log.info('Evicting kept torrent ${e.hash} from ${e.root}');
+      if (await _deleteEntry(e)) entries.remove(e);
+    }
+    return sizes.isNotEmpty;
+  }
+
+  /// What [_trim] evicts for [entries] to fit [limit], with their sizes.
+  Future<Map<_Entry, int>> _overBudget(
+    List<_Entry> entries,
+    int limit, {
+    String? playing,
+    int reserve = 0,
+  }) async {
     // A live native session still writes into its folder, kept or shared,
     // e.g. a prepared next episode that playback has not pinned yet.
     bool held(_Entry e) =>
@@ -43,11 +62,7 @@ extension _TorrentCacheEviction on TorrentCache {
         total -= sizes[e]!;
       }
     }
-    for (final e in evicted) {
-      _log.info('Evicting kept torrent ${e.hash} from ${e.root}');
-      if (await _deleteEntry(e)) entries.remove(e);
-    }
-    return evicted.isNotEmpty;
+    return {for (final e in evicted) e: sizes[e]!};
   }
 
   Future<void> _remember(

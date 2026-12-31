@@ -38,8 +38,7 @@ List<PlaybackItem> episodeChoices(
       PlaybackItem.episode(series, e, season: season),
 ];
 
-/// What can be done with the episodes [ids] of [choices]. What was seen is
-/// only kept as how far the viewer got, so marking says up to where.
+/// What can be done with the episodes [ids] of [choices].
 /// [preview] is an episode's card: on touch the long press that opens it
 /// elsewhere selects here, so one selected offers it instead.
 List<SelectionAction> episodeSelectionActions(
@@ -54,26 +53,56 @@ List<SelectionAction> episodeSelectionActions(
       if (ids.contains(item.id)) item,
   ];
   if (picked.isEmpty) return const [];
-  final EpisodeNumber last = picked
-      .map((i) => (season: i.season!, episode: i.episode!))
-      .reduce((a, b) => compareEpisodes(a, b) >= 0 ? a : b);
-  final code = episodeCode(last.season, last.episode);
+  final refs = [for (final item in picked) refOf(item)];
+  final seen = [
+    for (final e in refs)
+      if (ref.watch(episodeSeenProvider((series.id, e)))) e,
+  ];
+  final unseen = [
+    for (final e in refs)
+      if (!seen.contains(e)) e,
+  ];
+  final only = refs.length == 1 ? refs.single : null;
+  SelectionAction marking(
+    String label,
+    IconData icon,
+    Future<void> Function(WatchedMarker marker) mark, {
+    String state = 'watched',
+  }) => SelectionAction(
+    label,
+    icon: icon,
+    run: (context) async {
+      final marker = ref.read(watchedMarkerProvider);
+      unawaited(
+        reported("Couldn't mark ${series.title} $state", () => mark(marker)),
+      );
+      return true;
+    },
+  );
+  String some(int n) => n == refs.length ? '' : '$n ';
   return [
     ..._download(ref, picked, 'episode'),
-    if (!ref.watch(episodeSeenProvider((series.id, last))))
-      SelectionAction(
-        'Mark watched up to $code',
-        icon: Icons.done_all_rounded,
-        run: (context) async {
-          final marker = ref.read(seasonMarkerProvider);
-          unawaited(
-            reported(
-              "Couldn't mark ${series.title} watched",
-              () => marker.markThrough(series, last),
-            ),
-          );
-          return true;
-        },
+    if (unseen.isNotEmpty)
+      marking(
+        'Mark ${some(unseen.length)}watched',
+        Icons.done_rounded,
+        (marker) => marker.mark(series, unseen),
+      ),
+    // For catching the app up with what was seen elsewhere.
+    if (only case (:final id, :final season?, :final episode?)
+        when season > 0 && unseen.isNotEmpty && id != choices.first.id)
+      marking(
+        'Mark watched up to ${episodeCode(season, episode)}',
+        Icons.done_all_rounded,
+        (marker) =>
+            marker.markThrough(series, (season: season, episode: episode)),
+      ),
+    if (seen.isNotEmpty)
+      marking(
+        'Mark ${some(seen.length)}unwatched',
+        Icons.remove_done_rounded,
+        (marker) => marker.unmark(series, seen),
+        state: 'unwatched',
       ),
     ...removalSelectionActions(ref, ids),
     if (picked.length == 1 && ref.context.input.isTouch)

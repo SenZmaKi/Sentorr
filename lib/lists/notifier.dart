@@ -68,12 +68,9 @@ class WatchListsNotifier extends Notifier<List<ListEntry>> {
     _opened.remove(title.id);
     final intent = _intents.update(title.id, (n) => n + 1, ifAbsent: () => 1);
     if (status == WatchStatus.completed && title.canHaveEpisodes == true) {
-      final EpisodeNumber? through;
+      final List<EpisodeRef> aired;
       try {
-        through = await completedThrough(
-          ref.read(imdbRepositoryProvider),
-          title.id,
-        );
+        aired = await airedRefs(ref.read(imdbRepositoryProvider), title.id);
       } catch (error, stack) {
         // Menus call this unawaited; the list stays as it was.
         _log.warning(
@@ -87,12 +84,35 @@ class WatchListsNotifier extends Notifier<List<ListEntry>> {
       if (!ref.mounted || _intents[title.id] != intent) return;
       await ref
           .read(followedSeriesProvider.notifier)
-          .markAllWatched(title, through);
+          .markAllWatched(title, aired);
     }
     if (!ref.mounted || _intents[title.id] != intent) return;
+    final held = statusOf(title.id);
     await _set(title, status);
+    if (title.canHaveEpisodes == true && status != held) {
+      final following = ref.read(followedSeriesProvider.notifier);
+      if (status == WatchStatus.rewatching) {
+        // One set aside partway through a rewatch carries on.
+        await following.startRewatch(
+          title.id,
+          restart: held == null || held == WatchStatus.completed,
+        );
+      } else if (held == WatchStatus.rewatching &&
+          status == WatchStatus.watching) {
+        await following.callOffRewatch(title.id);
+      }
+    }
     if (status == WatchStatus.watching && title.canHaveEpisodes == true) {
-      await ref.read(followedSeriesProvider.notifier).follow(title);
+      try {
+        await ref.read(followedSeriesProvider.notifier).follow(title);
+      } catch (error, stack) {
+        // The list change stands; followSetupProvider tries again.
+        _log.warning(
+          'Could not look for new episodes of ${title.title} (${title.id})',
+          error,
+          stack,
+        );
+      }
     }
   }
 
@@ -170,6 +190,7 @@ class WatchListsNotifier extends Notifier<List<ListEntry>> {
     }
     final fraction = position.inMilliseconds / duration.inMilliseconds;
     final status = statusOf(target.id);
+    final intent = _intents[target.id];
     // A movie completes once Continue watching lets go of it.
     final seen = item.isEpisode
         ? FollowedSeries.caughtUpFraction
@@ -179,6 +200,8 @@ class WatchListsNotifier extends Notifier<List<ListEntry>> {
         !await _finishes(item)) {
       return;
     }
+    // The viewer, or another device, may have moved it meanwhile.
+    if (statusOf(target.id) != status || _intents[target.id] != intent) return;
     await _set(
       target,
       WatchStatus.completed,
@@ -193,8 +216,7 @@ class WatchListsNotifier extends Notifier<List<ListEntry>> {
     if (!item.isEpisode) return true;
     try {
       final followed = ref.read(followedProvider(item.series!.id));
-      if (followed != null &&
-          followed.seasonWatches.values.any((watch) => watch.through != null)) {
+      if (followed != null && followed.leftOpen) {
         return await standingOf(ref.read(imdbRepositoryProvider), followed)
             is AllWatched;
       }

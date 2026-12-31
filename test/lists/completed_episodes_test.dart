@@ -43,7 +43,10 @@ void main() {
     'walks past announced seasons and reads every page of the aired season',
     () async {
       final imdb = PagedEpisodes();
-      expect(await completedThrough(imdb, 'tt2'), (season: 1, episode: 51));
+      expect(
+        [for (final e in await airedRefs(imdb, 'tt2')) (e.season, e.episode)],
+        [(1, 1), (1, 51)],
+      );
       expect(imdb.requests, [
         (4, null),
         (3, null),
@@ -54,18 +57,15 @@ void main() {
     },
   );
 
-  test(
-    'a series with no aired episodes has no watched-through position',
-    () async {
-      final imdb = FakeImdbRepository(
-        seasons: {
-          'tt2': [1],
-        },
-        episodes: {
-          'tt2/1': [episode(1, aired: false)],
-        },
-      );
-      expect(await completedThrough(imdb, 'tt2'), isNull);
-    },
-  );
+  test('a series with no aired episodes has nothing to mark', () async {
+    final imdb = FakeImdbRepository(
+      seasons: {
+        'tt2': [1],
+      },
+      episodes: {
+        'tt2/1': [episode(1, aired: false)],
+      },
+    );
+    expect(await airedRefs(imdb, 'tt2'), isEmpty);
+  });
 }

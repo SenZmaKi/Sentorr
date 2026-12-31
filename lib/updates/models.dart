@@ -26,6 +26,9 @@ class UpdateState {
   final int totalBytes;
   final String? error;
 
+  /// When a check last found nothing newer; null until one does.
+  final DateTime? upToDateAt;
+
   const UpdateState({
     this.phase = UpdatePhase.idle,
     this.release,
@@ -35,6 +38,7 @@ class UpdateState {
     this.bytesReceived = 0,
     this.totalBytes = 0,
     this.error,
+    this.upToDateAt,
   });
 
   double? get progress =>
@@ -60,6 +64,7 @@ class UpdateState {
     int? bytesReceived,
     int? totalBytes,
     String? error,
+    DateTime? upToDateAt,
     bool clearError = false,
     bool clearRelease = false,
   }) => UpdateState(
@@ -71,6 +76,7 @@ class UpdateState {
     bytesReceived: bytesReceived ?? this.bytesReceived,
     totalBytes: totalBytes ?? this.totalBytes,
     error: clearError ? null : error ?? this.error,
+    upToDateAt: upToDateAt ?? this.upToDateAt,
   );
 }
 

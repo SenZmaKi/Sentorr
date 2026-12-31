@@ -35,13 +35,25 @@ final class SeasonDone extends SeriesStanding {
 /// Nothing more to watch after the episode watched last: the rest has yet to
 /// air, or was skipped in a series that has ended.
 final class CaughtUp extends SeriesStanding {
-  const CaughtUp();
+  const CaughtUp({this.skipped = false});
+
+  /// The series has ended, but the viewer passed over some of it.
+  final bool skipped;
 }
 
 /// Saw everything of a series that has ended.
 final class AllWatched extends SeriesStanding {
   const AllWatched();
 }
+
+/// Whether [followed] has seen the end of its series: episodes passed over
+/// on the way do not keep it open, ones marked unwatched do.
+bool sawTheEnd(SeriesStanding? standing, FollowedSeries followed) =>
+    switch (standing) {
+      AllWatched() => true,
+      CaughtUp(skipped: true) => !followed.leftOpen,
+      _ => false,
+    };
 
 /// Whether IMDb lists [series] as over.
 bool hasEnded(ImdbTitle series) => series.endYear != null;
@@ -82,7 +94,7 @@ Future<SeriesStanding?> standingOf(
     limit: 1,
     cancel: cancel,
   );
-  return left.isEmpty ? const AllWatched() : const CaughtUp();
+  return left.isEmpty ? const AllWatched() : const CaughtUp(skipped: true);
 }
 
 /// [seriesId]'s standing, from cached IMDb answers where it can; null

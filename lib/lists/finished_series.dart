@@ -32,7 +32,7 @@ class FinishedSeries {
           followed,
         );
         if (!_ref.mounted) return;
-        if (standing is! AllWatched) continue;
+        if (!sawTheEnd(standing, followed)) continue;
         _log.info('${entry.title.title} (${entry.id}) has ended and was seen');
         await _ref.read(watchListsProvider.notifier).completeIfUnchanged(entry);
       } catch (error, stack) {

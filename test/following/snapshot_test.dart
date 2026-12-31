@@ -41,7 +41,7 @@ void main() {
     final theirs = following(_a, episode: 2, progress: 1, watchedAt: _ago(1));
     final merged = _snap([mine]).merge(_snap([theirs])).series.single;
     expect(merged.reached, (season: 1, episode: 3));
-    expect(merged.progress, .5);
+    expect(merged.place!.progress, .5);
     expect(merged.watchedAt, _ago(1));
   });
 

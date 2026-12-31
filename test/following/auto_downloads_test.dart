@@ -185,7 +185,7 @@ void main() {
   }
 
   test(
-    'every aired episode after the one reached is due, oldest first',
+    'the episode left partway is due, then the aired ones after it',
     () async {
       final due = await dueEpisodes(
         _imdb,
@@ -193,7 +193,7 @@ void main() {
       );
       expect(
         [for (final i in due) (i.season, i.episode)],
-        [(1, 2), (1, 3), (2, 1)],
+        [(1, 1), (1, 2), (1, 3), (2, 1)],
       );
       expect(due.first.series!.id, 'tt2');
     },
@@ -207,7 +207,7 @@ void main() {
       limit: 2,
       skip: (item) => item.id == 'tt912',
     );
-    expect([for (final i in due) (i.season, i.episode)], [(1, 3), (2, 1)]);
+    expect([for (final i in due) (i.season, i.episode)], [(1, 1), (1, 3)]);
   });
 
   test('a repeated episode page cursor fails instead of looping', () {
@@ -254,6 +254,9 @@ void main() {
       progress: 1,
       library: [for (var n = 1; n <= 4; n++) _entry(n)],
     );
+    expect(c.read(autoDownloadsProvider).deletedBy(2), 2);
+    expect(c.read(autoDownloadsProvider).deletedBy(4), 0);
+    expect(c.read(libraryProvider), hasLength(4));
     await c.read(autoDownloadsProvider).check('tt2');
     expect([for (final e in c.read(libraryProvider)) e.item.episode]..sort(), [
       3,

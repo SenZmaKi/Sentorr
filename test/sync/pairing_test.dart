@@ -4,6 +4,8 @@ import 'package:sentorr/player/models.dart';
 import 'package:sentorr/sync/devices.dart';
 import 'package:sentorr/sync/pairing.dart';
 import 'package:sentorr/sync/peers.dart';
+import 'package:sentorr/sync/service.dart';
+import 'package:sentorr/ui/pages/settings/settings_category.dart';
 import 'package:sentorr/watching/notifier.dart';
 
 import '../support/fake_imdb.dart';
@@ -88,7 +90,44 @@ void main() {
     final laptop = await syncDevice('Laptop'),
         phone = await syncDevice('Phone');
     await phone.read(pairingProvider.notifier).join(addressOf(laptop));
-    expect(phone.read(pairingProvider), isA<PairingFailed>());
+    final failed = phone.read(pairingProvider) as PairingFailed;
+    expect(failed.message, contains(SettingsCategory.sync.title));
+  });
+
+  test('closing while waiting for the other viewer pairs neither', () async {
+    final laptop = await syncDevice('Laptop'),
+        phone = await syncDevice('Phone');
+    await compareCodes(laptop, phone);
+    final joining = phone.read(pairingProvider.notifier).decide(true);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    phone.read(pairingProvider.notifier).close();
+    await until(() => laptop.read(pairingProvider) is PairingFailed);
+    await joining;
+    await laptop.read(pairingProvider.notifier).decide(true);
+    expect(laptop.read(devicesProvider).paired, isEmpty);
+    expect(phone.read(devicesProvider).paired, isEmpty);
+  });
+
+  test('unpairing on one device unpairs the other', () async {
+    final laptop = await syncDevice('Laptop'),
+        phone = await syncDevice('Phone');
+    await pair(laptop, phone);
+    await phone.read(syncServiceProvider).unpair(idOf(laptop));
+    await until(() => laptop.read(devicesProvider).paired.isEmpty);
+    expect(phone.read(devicesProvider).paired, isEmpty);
+    expect(laptop.read(peersProvider), isEmpty);
+  });
+
+  test('a device told nothing learns it was unpaired when refused', () async {
+    final laptop = await syncDevice('Laptop'),
+        phone = await syncDevice('Phone');
+    await pair(laptop, phone);
+    await phone.read(devicesProvider.notifier).remove(idOf(laptop));
+    await laptop.read(peersProvider.notifier).syncWith(idOf(phone));
+    expect(
+      laptop.read(peersProvider)[idOf(phone)]?.error,
+      contains('no longer paired'),
+    );
   });
 
   test('a host whose joiner backs out waits for another', () async {

@@ -30,7 +30,7 @@ String _statusLine(PairedDevice device, PeerStatus? peer) {
   final synced = device.syncedAt;
   return synced == null
       ? 'Not reachable yet'
-      : 'Not reachable · synced ${relativeDay(synced).toLowerCase()}';
+      : 'Not reachable · synced ${agoLabel(synced)}';
 }
 
 /// This device's name and the devices it syncs and streams with.

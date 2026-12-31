@@ -6,6 +6,7 @@ import '../../../library/download_place.dart';
 import '../../../library/models.dart';
 import '../../../library/notifier.dart';
 import '../../../library/season_offline.dart';
+import '../../../titles/airing.dart';
 import '../../../titles/episodes.dart';
 import '../../components/group_download_button.dart';
 import '../../shared/download_actions.dart';
@@ -28,7 +29,9 @@ class SeasonDownloadButton extends ConsumerWidget {
     final group = ref.watch(seasonOfflineProvider(key));
     return GroupDownloadButton(
       group: group,
-      complete: ref.watch(_completeProvider(key)),
+      complete: ref.watch(
+        _completeProvider((season: key, ended: allAired(series))),
+      ),
       noun: 'season',
       name: 'season $season',
       place: DownloadedSeason(series.id, season),
@@ -42,20 +45,17 @@ class SeasonDownloadButton extends ConsumerWidget {
 
 /// Every aired episode of the season is on this device, as far as the
 /// loaded pages tell; unknown while more pages remain.
-final _completeProvider = Provider.autoDispose.family<bool, SeasonKey>((
-  ref,
-  key,
-) {
-  final episodes = ref.watch(seasonEpisodesProvider(key));
-  if (episodes.loading || episodes.hasMore) return false;
-  final today = DateTime.now();
-  final aired = {
-    for (final e in episodes.items)
-      if (e.releaseDate?.dateTime?.isAfter(today) == false) e.title.id,
-  };
-  if (aired.isEmpty) return false;
-  final states = {
-    for (final id in aired) id: ref.watch(offlineStateProvider(id)),
-  };
-  return states.values.every((s) => s is Downloaded);
-});
+final _completeProvider = Provider.autoDispose
+    .family<bool, ({SeasonKey season, bool ended})>((ref, key) {
+      final episodes = ref.watch(seasonEpisodesProvider(key.season));
+      if (episodes.loading || episodes.hasMore) return false;
+      final aired = {
+        for (final e in airedEpisodesOf(episodes.items, all: key.ended))
+          if (e.episodeNumber != null) e.title.id,
+      };
+      if (aired.isEmpty) return false;
+      final states = {
+        for (final id in aired) id: ref.watch(offlineStateProvider(id)),
+      };
+      return states.values.every((s) => s is Downloaded);
+    });

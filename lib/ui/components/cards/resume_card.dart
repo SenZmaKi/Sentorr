@@ -105,10 +105,12 @@ class ResumeCard extends StatelessWidget {
                     Positioned(
                       right: Space.s4,
                       top: Space.s4,
-                      child: OverlayIconButton(
-                        icon: Icons.close_rounded,
-                        tooltip: 'Remove from Continue watching',
-                        onPressed: onRemove,
+                      child: HoverPreviewControl(
+                        child: OverlayIconButton(
+                          icon: Icons.close_rounded,
+                          tooltip: 'Remove from Continue watching',
+                          onPressed: onRemove,
+                        ),
                       ),
                     ),
                   Positioned(

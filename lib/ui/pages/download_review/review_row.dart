@@ -259,6 +259,7 @@ class _StatusLook {
   static String _concern(MatchConcern concern) => switch (concern) {
     MatchConcern.otherResolution => 'other quality',
     MatchConcern.unknownResolution => 'quality unknown',
+    MatchConcern.unknownLanguage => 'language unknown',
     MatchConcern.seasonPack || MatchConcern.seriesPack => 'batch',
   };
 }

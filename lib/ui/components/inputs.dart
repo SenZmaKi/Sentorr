@@ -24,6 +24,7 @@ class STextField extends StatefulWidget {
     this.textInputAction,
     this.trailing,
     this.obscureText = false,
+    this.onTapOutside,
   });
 
   final TextEditingController? controller;
@@ -50,6 +51,9 @@ class STextField extends StatefulWidget {
 
   /// Hides what is typed, e.g. a password.
   final bool obscureText;
+
+  /// Null keeps the platform's behaviour: a touch elsewhere keeps focus.
+  final TapRegionCallback? onTapOutside;
 
   @override
   State<STextField> createState() => _STextFieldState();
@@ -137,6 +141,7 @@ class _STextFieldState extends State<STextField> {
                       inputFormatters: widget.inputFormatters,
                       textInputAction: widget.textInputAction,
                       obscureText: widget.obscureText,
+                      onTapOutside: widget.onTapOutside,
                       decoration: InputDecoration.collapsed(
                         hintText: widget.hint,
                         hintStyle: textStyle.copyWith(color: c.foregroundMuted),
@@ -162,9 +167,11 @@ class _STextFieldState extends State<STextField> {
                   color: c.error,
                 ),
                 const SizedBox(width: Space.s4),
-                Text(
-                  widget.errorText!,
-                  style: context.type.caption.copyWith(color: c.error),
+                Flexible(
+                  child: Text(
+                    widget.errorText!,
+                    style: context.type.caption.copyWith(color: c.error),
+                  ),
                 ),
               ],
             ),

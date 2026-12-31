@@ -5,6 +5,8 @@ import '../../../../library/budget.dart';
 import '../../../../settings/notifier.dart';
 import '../../../components/space_meter.dart';
 import '../../../shared/theme/theme.dart';
+import '../../../shared/title_format.dart';
+import '../limit_field.dart';
 import '../settings_controls.dart';
 import '../settings_group.dart';
 
@@ -18,6 +20,7 @@ class DownloadBudgetTile extends ConsumerWidget {
     final budget = ref.watch(
       settingsProvider.select((s) => s.downloads.budgetBytes),
     );
+    final settings = ref.read(settingsProvider.notifier);
     final usage = ref.watch(budgetUsageProvider).value;
     return SettingsTile(
       icon: Icons.data_usage_rounded,
@@ -29,17 +32,23 @@ class DownloadBudgetTile extends ConsumerWidget {
       trailing: LimitField(
         value: (budget / gigabyte).round(),
         presets: const {25: '25 GB', 50: '50 GB', 100: '100 GB', 250: '250 GB'},
-        customDefault: 50,
+        example: 300,
         min: 1,
         unit: 'GB',
         semanticLabel: 'Space for downloads',
-        onChanged: (n) => ref
-            .read(settingsProvider.notifier)
-            .update(
-              (s) => s.copyWith(
-                downloads: s.downloads.copyWith(budgetBytes: n * gigabyte),
-              ),
-            ),
+        allow: (n) => confirmLowerLimit(context, () async {
+          final bytes = await ref
+              .read(downloadBudgetProvider)
+              .freedBy(n * gigabyte);
+          if (bytes == 0) return null;
+          return '${sizeLabel(bytes)} of automatic downloads will be deleted '
+              'to fit $n GB. Your own downloads stay.';
+        }),
+        onChanged: (n) => settings.update(
+          (s) => s.copyWith(
+            downloads: s.downloads.copyWith(budgetBytes: n * gigabyte),
+          ),
+        ),
       ),
       below: Padding(
         padding: const EdgeInsets.only(top: Space.s8),

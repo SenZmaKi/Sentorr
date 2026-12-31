@@ -38,7 +38,10 @@ void main() {
               body: SeasonWatchedButton(
                 series: series,
                 season: 2,
-                lastAired: 2,
+                aired: const [
+                  (id: 'x21', season: 2, episode: 1),
+                  (id: 'x22', season: 2, episode: 2),
+                ],
               ),
             ),
           ),
@@ -53,11 +56,15 @@ void main() {
       expect(find.byIcon(Icons.done_all_rounded), findsOneWidget);
       expect(find.byTooltip('Mark season 2 watched'), findsOneWidget);
       expect(
-        c.read(episodeSeenProvider((series.id, (season: 2, episode: 2)))),
+        c.read(
+          episodeSeenProvider((series.id, (id: 'x22', season: 2, episode: 2))),
+        ),
         false,
       );
       expect(
-        c.read(followedProvider(series.id))!.seen((season: 3, episode: 2)),
+        c
+            .read(followedProvider(series.id))!
+            .watched('x32', season: 3, episode: 2),
         true,
       );
       expect(tester.takeException(), isNull);

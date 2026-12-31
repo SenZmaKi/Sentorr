@@ -133,11 +133,14 @@ class OpeningCover extends StatelessWidget {
                 ),
                 if (label != '') ...[
                   const SizedBox(height: Space.s24),
-                  Text(
-                    label ?? 'Starting ${subject.title}',
-                    textAlign: TextAlign.center,
-                    style: context.type.body.copyWith(
-                      color: context.player.foregroundSecondary,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: Text(
+                      label ?? 'Starting ${subject.title}',
+                      textAlign: TextAlign.center,
+                      style: context.type.body.copyWith(
+                        color: context.player.foregroundSecondary,
+                      ),
                     ),
                   ),
                 ],

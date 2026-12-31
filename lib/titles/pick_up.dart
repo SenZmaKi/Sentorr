@@ -5,8 +5,8 @@ import '../following/due_episodes.dart';
 import '../following/models.dart';
 import '../following/notifier.dart';
 import '../imdb/repository.dart';
-import '../lists/series_standing.dart';
 import '../lists/notifier.dart';
+import '../lists/series_standing.dart';
 import '../player/models.dart';
 import '../shared/state_clock.dart';
 import '../watching/models.dart';
@@ -18,15 +18,17 @@ class PickUp {
   const PickUp({
     required this.season,
     this.item,
-    this.resume = false,
+    this.entry,
     this.pending = false,
   });
 
   /// What plays next; null when a series is caught up.
   final PlaybackItem? item;
 
-  /// [item] was left partway; the player picks up where it stopped.
-  final bool resume;
+  /// How far into [item] the viewer is, when it was left partway; the
+  /// player picks up where it stopped.
+  final WatchEntry? entry;
+  bool get resume => entry != null;
 
   /// Local history is known; the next aired episode is still resolving.
   final bool pending;
@@ -60,16 +62,16 @@ final pickUpProvider = FutureProvider.autoDispose.family<PickUp?, String>((
   ref,
   id,
 ) {
-  if (ref.watch(removedListTitlesProvider.select((ids) => ids.contains(id)))) {
-    return null;
-  }
   // Select from source notifiers directly. Selecting through derived history
   // or follow providers can notify another paused branch while TickerMode
   // resumes the covered shell during build (Riverpod 3.4.3).
+  final lists = ref.read(watchListsProvider.notifier);
+  if (ref.watch(watchListsProvider.select((_) => _removed(lists, id)))) {
+    return null;
+  }
   final entry = ref.watch(
     watchHistoryProvider.select(
-      (entries) =>
-          inProgressEntries(entries).where((e) => e.key == id).firstOrNull,
+      (all) => inProgressEntries(all).where((e) => e.key == id).firstOrNull,
     ),
   );
   final followed = ref.watch(
@@ -107,11 +109,57 @@ final pickUpProvider = FutureProvider.autoDispose.family<PickUp?, String>((
   );
 });
 
+/// Whether [id] was taken off the lists.
+bool _removed(WatchListsNotifier lists, String id) =>
+    lists.snapshot.entries.where((e) => e.id == id).firstOrNull?.removed ??
+    false;
+
+/// Whether [entry]'s episode was marked watched since it was left partway.
+bool _doneWith(WatchEntry entry, FollowedSeries followed) {
+  if (!followed.watchedItem(entry.item)) return false;
+  final mark = followed.marks.episodes[entry.id], before = followed.before;
+  final (revision, at) = mark != null
+      ? (mark.revision, mark.at)
+      : (before!.revision, before.at);
+  return compareRevision(entry.revision, entry.updatedAt, revision, at) <= 0;
+}
+
+/// Where the viewer left item [id] partway; null when they never started
+/// it, finished it, marked it watched since, or took its title off their
+/// lists, after which it plays from the start.
+final partlyWatchedProvider = Provider.autoDispose.family<WatchEntry?, String>((
+  ref,
+  id,
+) {
+  final entry = ref.watch(
+    watchHistoryProvider.select(
+      (all) => all.where((e) => e.id == id).firstOrNull,
+    ),
+  );
+  if (entry == null ||
+      entry.position <= Duration.zero ||
+      (entry.series == null
+          ? entry.finished
+          : entry.progress >= FollowedSeries.caughtUpFraction)) {
+    return null;
+  }
+  final lists = ref.read(watchListsProvider.notifier);
+  if (ref.watch(watchListsProvider.select((_) => _removed(lists, entry.key)))) {
+    return null;
+  }
+  final followed = ref.watch(
+    followedSeriesProvider.select(
+      (all) => all.where((s) => s.id == entry.key).firstOrNull,
+    ),
+  );
+  return followed != null && _doneWith(entry, followed) ? null : entry;
+});
+
 /// Resume information needs no metadata request.
 PickUp? localPickUp(WatchEntry? entry, FollowedSeries? followed) {
   final place = followed?.place;
   if (entry != null && _resumes(entry, followed, place)) {
-    return PickUp(item: entry.item, resume: true, season: entry.season);
+    return PickUp(item: entry.item, entry: entry, season: entry.season);
   }
   return place == null
       ? null
@@ -121,18 +169,19 @@ PickUp? localPickUp(WatchEntry? entry, FollowedSeries? followed) {
 /// Whether [entry], left partway, is what the viewer watched last.
 bool _resumes(WatchEntry entry, FollowedSeries? followed, WatchPlace? place) {
   if (place == null) return true;
-  final number = FollowedSeries.numberOf(entry.item);
+  final later =
+      compareRevision(
+        entry.revision,
+        entry.updatedAt,
+        place.revision,
+        place.at,
+      ) >
+      0;
   // Marked watched since, it needs no finishing.
-  if (number == place.number) return !place.finished;
-  // A special, or an episode from a history restored on its own.
-  return compareRevision(
-            entry.revision,
-            entry.updatedAt,
-            place.revision,
-            place.at,
-          ) >
-          0 &&
-      !followed!.watchedItem(entry.item);
+  return FollowedSeries.numberOf(entry.item) == place.number
+      ? !place.finished || later
+      // A special, or an episode from a history restored on its own.
+      : later && !followed!.watchedItem(entry.item);
 }
 
 /// Show known viewing intent immediately while metadata resolves.
@@ -143,7 +192,7 @@ final pickUpPresentationProvider = Provider.autoDispose.family<PickUp?, String>(
   // Subscribe through pickup only. Watching its inputs here as well creates
   // a diamond that Riverpod 3.4.3 can flush while TickerMode resumes in build.
   final resolved = ref.watch(pickUpProvider(id));
-  if (ref.read(removedListTitlesProvider).contains(id)) return null;
+  if (_removed(ref.read(watchListsProvider.notifier), id)) return null;
   final local = localPickUp(
     ref.read(inProgressProvider).where((e) => e.key == id).firstOrNull,
     ref.read(followedProvider(id)),

@@ -68,6 +68,10 @@ UpdateState applyMacUpdateEvent(
     totalBytes: (event['totalBytes'] as num?)?.toInt() ?? 0,
     error: error,
     clearError: error == null,
+    // Sparkle goes idle after a check that found nothing newer.
+    upToDateAt: state.phase == UpdatePhase.checking && phase == UpdatePhase.idle
+        ? DateTime.now()
+        : null,
   );
 }
 

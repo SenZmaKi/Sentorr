@@ -2,12 +2,15 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as path;
 
 import '../library/download_place.dart';
+import '../shared/app_lifecycle.dart';
 
 final _log = Logger('sentorr.notifications');
 
@@ -15,6 +18,22 @@ final notificationServiceProvider = Provider<NotificationService>((ref) {
   final service = NotificationService();
   ref.onDispose(service.dispose);
   return service;
+});
+
+/// Whether the system lets notifications show; null when it can't be told.
+/// Read again on returning to the app, as it changes in system settings.
+final notificationsPermittedProvider = FutureProvider.autoDispose<bool?>((
+  ref,
+) async {
+  ref.watch(
+    AppLifecycleNotifier.provider.select((s) => s == AppLifecycleState.resumed),
+  );
+  try {
+    return await ref.watch(notificationServiceProvider).systemPermission();
+  } on PlatformException catch (error) {
+    _log.warning('Could not read the notification permission: $error');
+    return null;
+  }
 });
 
 /// What a tapped notification points at.
@@ -180,6 +199,37 @@ class NotificationService {
     } catch (error, stack) {
       _log.warning('Notifications unavailable', error, stack);
       return false;
+    }
+  }
+
+  /// Whether the system lets notifications show, without asking for it.
+  /// Null when it can't be told, e.g. where no permission exists.
+  Future<bool?> systemPermission() async {
+    if (!await initialize()) return null;
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      final options = await _plugin
+          .resolvePlatformSpecificImplementation<
+            MacOSFlutterLocalNotificationsPlugin
+          >()
+          ?.checkPermissions();
+      return options?.isEnabled;
+    }
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
+          ?.areNotificationsEnabled();
+    }
+    return null;
+  }
+
+  /// Opens the system's own notification settings for Sentorr.
+  Future<void> openSystemSettings() async {
+    try {
+      await _plugin.openAppNotificationSettings();
+    } on PlatformException catch (error) {
+      _log.warning('Could not open notification settings: $error');
     }
   }
 

@@ -3,14 +3,18 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../shared/layout/adaptive.dart';
 import '../shared/theme/theme.dart';
+import 'interactive.dart';
 import 'motion.dart';
+import 'preview_host.dart';
 import 'preview_layout.dart';
 import 'preview_sheet.dart';
+import 'scroll_beneath.dart';
 
 /// Lets a containing page keep the preview's shelf in place during updates.
 class HoverPreviewVisibility extends Notification {
@@ -36,9 +40,10 @@ enum PreviewAlign {
 /// settle there for [delay]. Content scrolling under a still pointer, a
 /// sweep across a row, or a scroll during the wait never does.
 /// Mouse only: touch taps go straight to the tile, and keyboard focus keeps
-/// the tile's own artwork zoom. One preview is shown at a time. On touch a
-/// long press on the tile opens the same card in a sheet instead
-/// ([showPreviewSheet]).
+/// the tile's own artwork zoom. One preview is shown at a time. Everyone
+/// else gets the same card in a sheet ([showPreviewSheet]): a long press on
+/// touch, holding the tile's own key (or the menu key) with a keyboard or
+/// remote, and a named action for screen readers.
 class HoverPreview extends StatefulWidget {
   const HoverPreview({
     super.key,
@@ -62,12 +67,11 @@ class HoverPreview extends StatefulWidget {
   /// Movement beyond this restarts the wait: the pointer is still travelling.
   static const settleRadius = 6.0;
 
-  /// Keeps a preview mounted while a child menu is being used.
-  static void keepOpen(BuildContext context, bool open) {
-    context.getInheritedWidgetOfExactType<_TriggerScope>()?.state._keepOpen(
-      open,
-    );
-  }
+  /// Opens the preview of the tile around [context] as a sheet.
+  static void openSheet(BuildContext context) => context
+      .getInheritedWidgetOfExactType<_TriggerScope>()
+      ?.state
+      ._showSheet();
 
   @override
   State<HoverPreview> createState() => _HoverPreviewState();
@@ -98,16 +102,37 @@ class _HoverPreviewState extends State<HoverPreview>
   Timer? _hideTimer;
   bool _overTile = false;
   bool _overPreview = false;
-  int _openMenus = 0;
 
-  void _keepOpen(bool open) {
-    _openMenus += open ? 1 : -1;
-    if (_openMenus > 0) {
+  // A menu or dialog opened from the card is in use.
+  bool _held = false;
+
+  // Closed with Escape: stays closed until the pointer leaves the tile.
+  bool _declined = false;
+
+  // Tells the page the card went, even when its tile goes first.
+  NotificationListener<HoverPreviewVisibility>? _watcher;
+
+  late final _beneath = ScrollBeneath(context);
+
+  void _hold(bool held) {
+    _held = held;
+    if (held) {
       _hideTimer?.cancel();
     } else {
-      _openMenus = 0;
       _scheduleHide();
     }
+  }
+
+  KeyEventResult _key(KeyEvent e) {
+    if (e is! KeyDownEvent ||
+        e.logicalKey != LogicalKeyboardKey.escape ||
+        !_portal.isShowing ||
+        _held) {
+      return KeyEventResult.ignored;
+    }
+    _declined = true;
+    _dismiss(animate: true);
+    return KeyEventResult.handled;
   }
 
   @override
@@ -129,6 +154,11 @@ class _HoverPreviewState extends State<HoverPreview>
     _showTimer?.cancel();
     _hideTimer?.cancel();
     if (_shown == this) _shown = null;
+    FocusManager.instance.removeEarlyKeyEventHandler(_key);
+    // The tile is gone, so the page is told directly.
+    if (_portal.isShowing) {
+      _watcher?.onNotification?.call(const HoverPreviewVisibility(false));
+    }
     _curve.dispose();
     _t.dispose();
     super.dispose();
@@ -181,8 +211,17 @@ class _HoverPreviewState extends State<HoverPreview>
     if (_portal.isShowing) _t.forward();
   }
 
+  // On a control of the tile's own, which the card would cover.
+  bool _onControl = false;
+
+  void _overControl(bool over) {
+    _onControl = over;
+    if (over) _showTimer?.cancel();
+  }
+
   void _hoverTrigger(PointerHoverEvent e) {
     if (!_isMouse(e) || widget.preview == null || _portal.isShowing) return;
+    if (_declined || _onControl) return;
     _overTile = true;
     if (_scrolling()) {
       _showTimer?.cancel();
@@ -202,6 +241,7 @@ class _HoverPreviewState extends State<HoverPreview>
 
   void _exitTrigger(PointerExitEvent e) {
     _overTile = false;
+    _declined = false;
     _settleFrom = null;
     _showTimer?.cancel();
     _scheduleHide();
@@ -221,7 +261,7 @@ class _HoverPreviewState extends State<HoverPreview>
   void _scheduleHide() {
     _hideTimer?.cancel();
     _hideTimer = Timer(_grace, () {
-      if (!_overTile && !_overPreview && _openMenus == 0) {
+      if (!_overTile && !_overPreview && !_held) {
         _dismiss(animate: true);
       }
     });
@@ -232,9 +272,18 @@ class _HoverPreviewState extends State<HoverPreview>
     if (!mounted || !_overTile || widget.preview == null) return;
     // A scroll during the wait means the pointer only happens to be here.
     if (_scrolls != _scrollsAtSettle || _scrolling()) return;
-    if (_shown != this) _shown?._dismiss(animate: true);
+    if (_shown != this) {
+      // Its menu is in use; a tile passed on the way to it waits.
+      if (_shown?._held ?? false) return;
+      _shown?._dismiss(animate: true);
+    }
     _shown = this;
+    _watcher = context
+        .findAncestorWidgetOfExactType<
+          NotificationListener<HoverPreviewVisibility>
+        >();
     const HoverPreviewVisibility(true).dispatch(context);
+    FocusManager.instance.addEarlyKeyEventHandler(_key);
     _portal.show();
     if (reduceMotion(context)) {
       _t.value = 1;
@@ -272,6 +321,8 @@ class _HoverPreviewState extends State<HoverPreview>
       return;
     }
     _overPreview = false;
+    _held = false;
+    FocusManager.instance.removeEarlyKeyEventHandler(_key);
     if (_portal.isShowing) {
       _portal.hide();
       const HoverPreviewVisibility(false).dispatch(context);
@@ -295,14 +346,18 @@ class _HoverPreviewState extends State<HoverPreview>
         child: ExcludeFocus(
           child: ExcludeSemantics(
             child: Listener(
-              // A wheel over the card is meant for the row beneath it.
+              // Scrolling over the card is meant for the lists beneath it.
               onPointerSignal: (e) {
-                if (e is PointerScrollEvent) _dismiss(animate: false);
+                if (e is! PointerScrollEvent) return;
+                _dismiss(animate: false);
+                _beneath.wheel(e);
               },
-              // Let actions finish before dismissing; open menus retain the card.
-              onPointerUp: (_) => scheduleMicrotask(() {
-                if (_openMenus == 0) _dismiss(animate: false);
-              }),
+              onPointerPanZoomStart: (e) {
+                _dismiss(animate: false);
+                _beneath.panStart(e);
+              },
+              onPointerPanZoomUpdate: _beneath.panUpdate,
+              onPointerPanZoomEnd: _beneath.panEnd,
               child: MouseRegion(
                 onEnter: _enterPreview,
                 onExit: _exitPreview,
@@ -315,8 +370,9 @@ class _HoverPreviewState extends State<HoverPreview>
                     constrainedAxis: Axis.horizontal,
                     alignment: Alignment.topCenter,
                     clipBehavior: Clip.hardEdge,
-                    child: _TriggerScope(
-                      state: this,
+                    child: PreviewHost(
+                      onDone: () => _dismiss(animate: false),
+                      onHeld: _hold,
                       child: Builder(
                         builder: widget.preview ?? (_) => const SizedBox(),
                       ),
@@ -353,15 +409,26 @@ class _HoverPreviewState extends State<HoverPreview>
 
   @override
   Widget build(BuildContext context) {
-    final touch = context.input.isTouch && widget.preview != null;
+    final has = widget.preview != null;
+    final touch = context.input.isTouch && has;
     return OverlayPortal.overlayChildLayoutBuilder(
       controller: _portal,
       overlayChildBuilder: _overlay,
       child: _TriggerScope(
         state: this,
-        child: touch
-            ? GestureDetector(onLongPress: _showSheet, child: widget.child)
-            : widget.child,
+        child: HoldAction(
+          onHold: has ? _showSheet : null,
+          child: touch
+              ? GestureDetector(onLongPress: _showSheet, child: widget.child)
+              : Semantics(
+                  customSemanticsActions: {
+                    if (has)
+                      const CustomSemanticsAction(label: 'Preview and actions'):
+                          _showSheet,
+                  },
+                  child: widget.child,
+                ),
+        ),
       ),
     );
   }
@@ -391,6 +458,26 @@ class HoverPreviewTrigger extends StatelessWidget {
       onEnter: state._enterTrigger,
       onHover: state._hoverTrigger,
       onExit: state._exitTrigger,
+      child: child,
+    );
+  }
+}
+
+/// A control on a tile's artwork, such as Play: resting on it leaves the
+/// [HoverPreview] closed, so the card never covers what is about to be
+/// pressed. Inert outside one.
+class HoverPreviewControl extends StatelessWidget {
+  const HoverPreviewControl({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.getInheritedWidgetOfExactType<_TriggerScope>()?.state;
+    if (state == null) return child;
+    return MouseRegion(
+      onEnter: (_) => state._overControl(true),
+      onExit: (_) => state._overControl(false),
       child: child,
     );
   }

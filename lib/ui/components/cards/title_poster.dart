@@ -38,6 +38,8 @@ PosterCard titlePoster(
   List<MetaItem>? meta,
   int titleLines = 1,
 }) => PosterCard(
+  // A tile given another title is another tile: its preview closes.
+  key: ValueKey(t.id),
   title: t.title,
   titleLines: titleLines,
   meta: meta ?? titleFacts(t),

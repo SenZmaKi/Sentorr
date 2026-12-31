@@ -78,7 +78,12 @@ Future<SeriesUpdate?> latestEpisode(
   final seasons = details.seasons.where((s) => s > 0).toList()..sort();
   for (final season in seasons.reversed) {
     final page = await episodes(season);
-    final aired = _aired(page, season, today);
+    final aired = _aired(
+      page,
+      season,
+      today,
+      all: allAired(details.title, now: today),
+    );
     if (aired.isEmpty) continue;
     final latest = aired.last;
     final premiere = page.items.where((e) => e.episodeNumber == 1).firstOrNull;
@@ -87,7 +92,8 @@ Future<SeriesUpdate?> latestEpisode(
     // ready for it, so the season before does not matter.
     final earlier = before == null || premiere == null
         ? const <ReleasedEpisode>[]
-        : _aired(await episodes(before), before, today);
+        : // [season] has begun, so this one is over.
+          _aired(await episodes(before), before, today, all: true);
     final finale = earlier.lastOrNull?.number;
     return SeriesUpdate(
       series: details.title,
@@ -107,14 +113,26 @@ Future<SeriesUpdate?> latestEpisode(
   return null;
 }
 
-/// The numbered episodes of [page] that are out, in order.
+/// The numbered episodes of [page] that are out, in order; see
+/// [airedEpisodesOf]. One without a full date is listed for the day of the
+/// dated one after it, by which it was out, else of the one before.
 List<ReleasedEpisode> _aired(
   ImdbPage<ImdbEpisode> page,
   int season,
-  DateTime today,
-) => [
-  for (final e in page.items)
-    if ((e.episodeNumber, airDate(e.releaseDate), e.releaseDate?.dateTime)
-        case (final n?, final aired?, final date?) when !aired.isAfter(today))
-      ReleasedEpisode((season: season, episode: n), e, date),
-]..sort((a, b) => a.number.episode - b.number.episode);
+  DateTime today, {
+  required bool all,
+}) {
+  final out = [
+    for (final e in airedEpisodesOf(page.items, all: all, now: today))
+      if (e.episodeNumber != null) e,
+  ]..sort((a, b) => a.episodeNumber! - b.episodeNumber!);
+  DateTime? dayOf(ImdbEpisode e) => e.releaseDate?.dateTime;
+  return [
+    for (final (i, e) in out.indexed)
+      if (dayOf(e) ??
+              out.skip(i).map(dayOf).nonNulls.firstOrNull ??
+              out.take(i).map(dayOf).nonNulls.lastOrNull
+          case final day?)
+        ReleasedEpisode((season: season, episode: e.episodeNumber!), e, day),
+  ];
+}

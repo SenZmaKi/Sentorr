@@ -62,10 +62,9 @@ void main() {
     await c.read(followedSeriesProvider.notifier).setNotify(running.id, false);
     await c.pump();
     expect(c.read(seriesStandingProvider(running.id).future), same(settled));
-    await c.read(followedSeriesProvider.notifier).markWatched(running, (
-      season: 2,
-      episode: 2,
-    ));
+    await c.read(followedSeriesProvider.notifier).mark(running, const [
+      (id: 'x22', season: 2, episode: 2),
+    ], watched: true);
     expect(
       c.read(seriesStandingProvider(running.id).future),
       isNot(same(settled)),

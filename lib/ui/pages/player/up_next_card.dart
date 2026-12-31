@@ -23,6 +23,7 @@ class UpNextCard extends StatelessWidget {
     this.progress,
     this.stopping = false,
     required this.onPlay,
+    required this.onPlayItem,
     required this.onDismiss,
     required this.onDock,
   });
@@ -38,6 +39,9 @@ class UpNextCard extends StatelessWidget {
   /// The sleep timer ends playback with this item.
   final bool stopping;
   final VoidCallback onPlay, onDismiss;
+
+  /// Plays the item a preview shows, which may by then be the current one.
+  final ValueChanged<PlaybackItem> onPlayItem;
 
   /// Docks the player when the hover preview opens the title page.
   final VoidCallback onDock;
@@ -66,7 +70,7 @@ class UpNextCard extends StatelessWidget {
                     ? null
                     : (_) => ItemPreview(
                         item: item,
-                        onPlay: onPlay,
+                        onPlay: () => onPlayItem(item),
                         onDock: onDock,
                       ),
                 child: HoverPreviewTrigger(

@@ -5,14 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../following/auto_downloads.dart';
 import '../../following/notifier.dart';
+import '../../following/setup.dart';
 import '../../imdb/models.dart';
 import '../../lists/models.dart';
 import '../../lists/notifier.dart';
 import '../../settings/models.dart';
 import '../../settings/notifier.dart';
+import '../shared/list_removal.dart';
 import '../shared/title_icons.dart';
 import 'buttons.dart';
-import 'confirm_dialog.dart';
 import 'menu.dart';
 
 /// Puts [title] on one of the viewer's lists, or moves or takes it off.
@@ -41,13 +42,14 @@ class ListButton extends ConsumerWidget {
             stayOpen: false,
             onPressed: () => lists.set(title, s),
           ),
-        if (status == WatchStatus.watching) ..._episodeActions(ref),
+        if (status == WatchStatus.watching || status == WatchStatus.rewatching)
+          ..._episodeActions(ref),
         if (status != null)
           MenuAction(
             'Remove from lists',
             icon: Icons.close_rounded,
             destructive: true,
-            onPressed: () => removeFromLists(context, ref, title),
+            onPressed: () => removeFromLists(context, title),
           ),
       ],
       builder: (context, menu) => compact
@@ -71,48 +73,52 @@ class ListButton extends ConsumerWidget {
 
   List<MenuAction> _episodeActions(WidgetRef ref) {
     final followed = ref.watch(followedProvider(title.id));
+    // Asked for again here, should it have failed when the list changed.
+    final setup = ref.watch(followSetupProvider(title.id));
+    if (followed == null && setup.hasError) {
+      return [
+        MenuAction(
+          'Retry new episode options',
+          icon: Icons.refresh_rounded,
+          stayOpen: true,
+          onPressed: () => ref.invalidate(followSetupProvider(title.id)),
+        ),
+      ];
+    }
     if (followed == null) return const [];
     final mode = ref.watch(
       settingsProvider.select((s) => s.following.autoDownload),
     );
+    final alerts = ref.watch(
+      settingsProvider.select((s) => s.notifications.notifyNewEpisodes),
+    );
     final notifier = ref.read(followedSeriesProvider.notifier);
-    final downloads = ref.read(autoDownloadsProvider).enabledFor(followed);
+    final auto = ref.read(autoDownloadsProvider);
+    final downloads = auto.enabledFor(followed);
     return [
       MenuAction(
-        'Notify about new episodes',
+        alerts
+            ? 'Notify about new episodes'
+            : 'Notify about new episodes (off in settings)',
         checked: followed.notify,
         onPressed: () => notifier.setNotify(title.id, !followed.notify),
       ),
       if (mode != AutoDownload.off)
         MenuAction(
-          'Download new episodes',
+          'Download new episodes on this device',
           checked: downloads,
           onPressed: () async {
             await notifier.setAutoDownload(title.id, !downloads);
-            if (!downloads) {
-              unawaited(ref.read(autoDownloadsProvider).check(title.id));
-            }
+            if (!downloads) unawaited(auto.check(title.id));
           },
+        ),
+      if (mode != AutoDownload.off && followed.autoDownload != null)
+        MenuAction(
+          'Use the default for downloads',
+          icon: Icons.settings_backup_restore_rounded,
+          stayOpen: true,
+          onPressed: () => notifier.setAutoDownload(title.id, null),
         ),
     ];
   }
-}
-
-/// Takes [title] off the viewer's lists once confirmed.
-Future<void> removeFromLists(
-  BuildContext context,
-  WidgetRef ref,
-  ImdbTitle title,
-) async {
-  final ok = await confirm(
-    context,
-    title: 'Remove ${title.title} from your lists?',
-    message:
-        '${title.canHaveEpisodes == true ? 'New episodes are no longer '
-                  'announced or downloaded. ' : ''}'
-        'Downloads you have or that are already running stay, and so does '
-        'what you have watched.',
-    confirmLabel: 'Remove',
-  );
-  if (ok) await ref.read(watchListsProvider.notifier).set(title, null);
 }

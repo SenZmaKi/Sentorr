@@ -11,13 +11,13 @@ import '../../../lists/notifier.dart';
 import '../../../settings/models.dart';
 import '../../../settings/notifier.dart';
 import '../../components/buttons.dart';
-import '../../components/list_button.dart';
 import '../../components/motion.dart';
 import '../../components/title_link.dart';
 import '../../components/toggle.dart';
 import '../../components/skeleton.dart';
 import '../../shared/theme/theme.dart';
 import '../../../lists/series_standing.dart';
+import '../../shared/list_removal.dart';
 import '../../shared/standing_label.dart';
 import '../../shared/title_format.dart';
 import '../settings/settings_category.dart';
@@ -180,7 +180,7 @@ class SeriesSwitches extends ConsumerWidget {
             SIconButton(
               icon: Icons.close_rounded,
               tooltip: 'Remove from lists',
-              onPressed: () => removeFromLists(context, ref, s.series),
+              onPressed: () => removeFromLists(context, s.series),
             ),
         ],
       ),

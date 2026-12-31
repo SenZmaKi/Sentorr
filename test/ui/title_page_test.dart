@@ -13,13 +13,13 @@ import 'package:sentorr/collections/providers.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:sentorr/watching/models.dart';
 import 'package:sentorr/player/models.dart';
-import 'package:sentorr/lists/mark_watched.dart';
 import 'package:sentorr/library/models.dart';
 import 'package:sentorr/downloads/models.dart';
 import 'package:sentorr/downloads/manager.dart';
 import 'package:sentorr/downloads/queue.dart';
 import 'package:sentorr/downloads/repository.dart';
 import 'package:sentorr/shared/persistence/json_file_store.dart';
+import 'package:sentorr/following/notifier.dart';
 import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/library/planner.dart';
 import 'package:sentorr/player/torrent_search.dart';
@@ -462,11 +462,16 @@ void main() {
     expect(find.text('2 selected'), findsNothing);
 
     await selectAll();
-    await tester.tap(find.text('Mark watched up to S1 E2'));
+    await tester.tap(find.text('Mark watched'));
     await tester.pumpAndSettle();
     expect(
-      container.read(episodeSeenProvider((series.id, (season: 1, episode: 2)))),
-      isTrue,
+      container
+          .read(followedProvider(series.id))!
+          .marks
+          .episodes
+          .values
+          .map((m) => (m.season, m.episode, m.watched)),
+      unorderedEquals([(1, 1, true), (1, 2, true)]),
     );
 
     // The page moved on to where the viewer now is.

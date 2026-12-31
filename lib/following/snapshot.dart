@@ -59,8 +59,7 @@ class FollowedSnapshot {
     final contributions = <String, List<FollowedSeries>>{};
     final marks = <String, WatchMarks>{};
     for (final record in [...series, ...other.series]) {
-      marks[record.id] =
-          marks[record.id]?.merge(record.marks) ?? record.marks;
+      marks[record.id] = marks[record.id]?.merge(record.marks) ?? record.marks;
       for (final value
           in record.versions.isEmpty ? [record] : record.versions) {
         if (!since(value.id, value.revision, value.watchedAt)) continue;
@@ -69,8 +68,7 @@ class FollowedSnapshot {
         (contributions[value.id] ??= []).add(
           value.bare(
             keepBefore:
-                before != null &&
-                since(value.id, before.revision, before.at),
+                before != null && since(value.id, before.revision, before.at),
           ),
         );
       }

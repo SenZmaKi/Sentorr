@@ -7,6 +7,7 @@ import '../../../../smart_downloads/controller.dart';
 import '../../../components/buttons.dart';
 import '../../../components/confirm_dialog.dart';
 import '../../../components/toggle.dart';
+import '../../../shared/theme/theme.dart';
 import '../settings_controls.dart';
 import '../settings_group.dart';
 
@@ -16,6 +17,34 @@ class SmartDownloadGroup extends ConsumerWidget {
   const SmartDownloadGroup({super.key});
 
   static const _targets = [60, 120, 180, 300, 480, 720];
+
+  Future<void> _clear(
+    BuildContext context,
+    WidgetRef ref, {
+    bool turnOff = false,
+  }) async {
+    final settings = ref.read(settingsProvider.notifier);
+    final smart = ref.read(smartDownloadsProvider);
+    final refills = !turnOff && ref.read(settingsProvider).smart.enabled;
+    final ok = await confirm(
+      context,
+      title: turnOff
+          ? 'Clear smart downloads and turn them off?'
+          : 'Clear smart downloads?',
+      message:
+          'Their files are deleted. Downloads you chose to keep stay.'
+          '${refills ? ' New ones download again, as smart downloads stay on.' : ''}',
+      confirmLabel: turnOff ? 'Clear and turn off' : 'Clear',
+    );
+    if (!ok) return;
+    // Off first, so nothing refills the space as it empties.
+    if (turnOff) {
+      await settings.update(
+        (a) => a.copyWith(smart: a.smart.copyWith(enabled: false)),
+      );
+    }
+    await smart.clear();
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -50,7 +79,7 @@ class SmartDownloadGroup extends ConsumerWidget {
           title: 'Keep ready',
           subtitle: 'Unwatched watch time to have downloaded',
           keywords: 'target hours runtime reserve',
-          enabled: s.enabled,
+          disabledBecause: s.enabled ? null : 'Smart downloads are off',
           trailing: ChoiceField<int>(
             value: _targets.contains(s.targetMinutes) ? s.targetMinutes : 180,
             options: _targets,
@@ -62,19 +91,22 @@ class SmartDownloadGroup extends ConsumerWidget {
         SettingsTile(
           icon: Icons.delete_sweep_outlined,
           title: 'Clear smart downloads',
-          subtitle: 'Deletes them; ones you chose to keep stay',
+          subtitle: s.enabled
+              ? 'Deletes them; new ones download while this is on. Ones you '
+                    'chose to keep stay'
+              : 'Deletes them; ones you chose to keep stay',
           keywords: 'remove delete reset',
-          trailing: SButton(
-            label: 'Clear',
-            onPressed: () async {
-              final ok = await confirm(
-                context,
-                title: 'Clear smart downloads?',
-                message: 'Their files are deleted. Downloads you chose to keep stay.',
-                confirmLabel: 'Clear',
-              );
-              if (ok) await ref.read(smartDownloadsProvider).clear();
-            },
+          trailing: Wrap(
+            spacing: Space.s8,
+            runSpacing: Space.s8,
+            children: [
+              SButton(label: 'Clear', onPressed: () => _clear(context, ref)),
+              if (s.enabled)
+                SButton(
+                  label: 'Clear and turn off',
+                  onPressed: () => _clear(context, ref, turnOff: true),
+                ),
+            ],
           ),
         ),
       ],

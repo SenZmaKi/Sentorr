@@ -11,7 +11,14 @@ import 'bootstrap.dart';
 
 /// Keeps startup failures visible and allows retry after failed resources unwind.
 class AppStartup extends StatefulWidget {
-  const AppStartup({super.key, this.initialize = AppRuntime.initialize});
+  const AppStartup({
+    super.key,
+    this.initialize = AppRuntime.initialize,
+    this.arguments = const [],
+  });
+
+  /// What the app was launched with.
+  final List<String> arguments;
   final Future<AppRuntime> Function({ValueChanged<ThemeMode>? onThemeLoaded})
   initialize;
 
@@ -54,7 +61,10 @@ class _AppStartupState extends State<AppStartup> {
         _busy = false;
       });
       _allowFirstFrame();
-      _revealAfterRendering(runtime.window);
+      _revealAfterRendering(
+        runtime.window,
+        hidden: await runtime.startsInTray(widget.arguments),
+      );
     } catch (error, stack) {
       Logger('sentorr.app').severe('Startup failed', error, stack);
       if (!mounted) return;
@@ -68,13 +78,13 @@ class _AppStartupState extends State<AppStartup> {
     }
   }
 
-  void _revealAfterRendering(WindowManager window) {
+  void _revealAfterRendering(WindowManager window, {bool hidden = false}) {
     if (!supportsWindowCustomization) return;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // Every platform submits the app (or its startup error) as its first
       // frame. Desktop also waits for rasterization before showing its window.
       await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
-      if (mounted) await window.reveal();
+      if (mounted) await window.reveal(hidden: hidden);
     });
   }
 

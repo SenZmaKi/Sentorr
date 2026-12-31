@@ -147,7 +147,7 @@ void main() {
     expect(c.read(watchHistoryProvider), isEmpty);
     final s = c.read(followedProvider(show.id))!;
     expect(s.manual, isTrue);
-    expect(s.seen((season: 1, episode: 1)), isFalse);
+    expect(s.watched('x', season: 1, episode: 1), isFalse);
     expect(s.newAfter, (season: 1, episode: 3));
     expect(c.read(continueWatchingProvider).value, isEmpty);
   });

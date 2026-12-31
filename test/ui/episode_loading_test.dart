@@ -87,6 +87,7 @@ void main() {
                       item: value ? next : null,
                       remaining: const Duration(seconds: 20),
                       onPlay: () {},
+                      onPlayItem: (_) {},
                       onDismiss: () {},
                       onDock: () {},
                     ),

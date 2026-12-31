@@ -9,6 +9,7 @@ import '../../player/session.dart';
 import '../../titles/pick_up.dart';
 import '../../watching/models.dart';
 import '../components/app_shell.dart';
+import 'player_view.dart';
 import 'title_format.dart';
 import 'title_route.dart';
 
@@ -17,12 +18,28 @@ final _log = Logger('sentorr.play');
 /// Counts [PlayMedia.playOrPickUp] calls, so only the latest one plays.
 var _pickUps = 0;
 
+/// What is open in the player, wherever it is docked.
+final nowPlayingProvider = Provider<PlaybackItem?>(
+  (ref) => ref.watch(playerSessionProvider.select((s) => s?.current)),
+);
+
 /// Play requests find a torrent first; the player opens once one is chosen.
+/// Asking for what is already playing returns to it instead.
 extension PlayMedia on WidgetRef {
+  void _start(PlayRequest request) =>
+      read(nowPlayingProvider)?.id == request.subject.id
+      ? returnToPlayer()
+      : read(playbackLaunchProvider.notifier).start(request);
+
+  void returnToPlayer() {
+    // Overrides a lookup still under way for something else.
+    _pickUps++;
+    read(playerViewProvider.notifier).expand();
+  }
+
   /// A movie, or a series from its first episode.
   void playTitle(ImdbTitle title, {int? season}) =>
-      read(playbackLaunchProvider.notifier)
-          .start(PlayTitle(title, season: season));
+      _start(PlayTitle(title, season: season));
 
   /// [title] from [pick] when it has something to play, else the start.
   void playFrom(ImdbTitle title, PickUp? pick) => switch (pick?.item) {
@@ -36,6 +53,7 @@ extension PlayMedia on WidgetRef {
   /// viewer may have chosen something else, which then stands.
   Future<void> playOrPickUp(ImdbTitle title) async {
     final id = title.id;
+    if (isPlaying(read(nowPlayingProvider), id)) return returnToPlayer();
     final container = ProviderScope.containerOf(context, listen: false);
     final request = ++_pickUps;
     Object choices() => (
@@ -77,16 +95,18 @@ extension PlayMedia on WidgetRef {
 
   /// One episode, continuing through the rest of its season.
   void playEpisode(ImdbTitle series, ImdbEpisode episode, {int? season}) =>
-      read(playbackLaunchProvider.notifier)
-          .start(PlayEpisode(series, episode, season: season));
+      _start(PlayEpisode(series, episode, season: season));
 
   /// [item] as a movie or an episode; a saved position resumes.
-  void playItem(PlaybackItem item) =>
-      read(playbackLaunchProvider.notifier).start(requestFor(item));
+  void playItem(PlaybackItem item) => _start(requestFor(item));
 
   /// Picks [entry] back up; the player resumes where it stopped.
   void resume(WatchEntry entry) => playItem(entry.item);
 }
+
+/// Whether [item] is the movie [titleId] or an episode of that series.
+bool isPlaying(PlaybackItem? item, String titleId) =>
+    (item?.series ?? item?.title)?.id == titleId;
 
 /// The request that plays [item]: a movie, or its episode onward.
 PlayRequest requestFor(PlaybackItem item) => switch (item.series) {

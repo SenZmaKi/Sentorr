@@ -71,7 +71,7 @@ void main() {
         ...json,
         'seasonWatches': {'1': watch},
       });
-      expect(parsed?.seasonWatches, isEmpty);
+      expect(parsed?.before?.seasons, isEmpty);
     }
   });
 }

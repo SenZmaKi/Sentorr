@@ -3,8 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:logging/logging.dart';
+
 import 'models.dart';
 import 'peer_request.dart';
+
+final _log = Logger('sentorr.sync.client');
 
 const _timedKey = #sentorr_TimedRequests;
 
@@ -55,7 +59,11 @@ Future<HttpClientResponse> sendPeerRequest(
     }
     return await request.close();
   } on SocketException catch (error) {
-    throw PeerException("Couldn't reach the device (${error.message})");
+    _log.info('Could not reach ${to.host}:${to.port}: ${error.message}');
+    throw const PeerException(
+      "Couldn't reach it. Check that Sentorr is open there, on the same "
+      'network.',
+    );
   } on HttpException {
     // A server drops a certificate it does not trust mid-handshake.
     throw const PeerException(

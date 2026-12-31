@@ -14,6 +14,7 @@ import '../../../components/confirm_dialog.dart';
 import '../../../components/toggle.dart';
 import '../../../shared/open_folder.dart';
 import '../../../shared/theme/theme.dart';
+import '../folder_accepted.dart';
 import '../settings_controls.dart';
 import '../settings_group.dart';
 import 'auto_download_group.dart';
@@ -36,7 +37,11 @@ class DownloadsSection extends ConsumerWidget {
     final notifier = ref.read(settingsProvider.notifier);
     void edit(DownloadPreferences Function(DownloadPreferences) change) =>
         notifier.update((a) => a.copyWith(downloads: change(a.downloads)));
-    final limited = d.seeding == SeedingMode.limited;
+    final untimed = switch (d.seeding) {
+      SeedingMode.limited => null,
+      SeedingMode.disabled => 'Sharing after downloading is off',
+      SeedingMode.indefinitely => 'Finished downloads are always shared',
+    };
     return Column(
       children: [
         SettingsGroup(
@@ -124,7 +129,7 @@ class DownloadsSection extends ConsumerWidget {
               title: 'Share at least',
               subtitle: 'Uploaded, as a multiple of the download',
               keywords: 'ratio seed',
-              enabled: limited,
+              disabledBecause: untimed,
               trailing: ChoiceField<double>(
                 value: _ratios.contains(d.seedRatio) ? d.seedRatio : 1,
                 options: _ratios,
@@ -137,7 +142,7 @@ class DownloadsSection extends ConsumerWidget {
               icon: Icons.timer_outlined,
               title: 'Share for at least',
               keywords: 'seed time minutes hours',
-              enabled: limited,
+              disabledBecause: untimed,
               trailing: ChoiceField<int>(
                 value: _minutes.contains(d.seedMinutes) ? d.seedMinutes : 30,
                 options: _minutes,
@@ -154,7 +159,9 @@ class DownloadsSection extends ConsumerWidget {
               icon: Icons.cloud_upload_outlined,
               title: 'Simultaneous shares',
               keywords: 'seeds active',
-              enabled: d.seeding != SeedingMode.disabled,
+              disabledBecause: d.seeding == SeedingMode.disabled
+                  ? 'Sharing after downloading is off'
+                  : null,
               trailing: NumberField(
                 value: d.maxSeeds,
                 min: 1,
@@ -183,6 +190,7 @@ class _FolderTile extends ConsumerWidget {
     );
     if (path == null || !context.mounted) return;
     if (p.equals(path, ref.read(downloadsDirectoryProvider))) return;
+    if (!await folderAccepted(path) || !context.mounted) return;
     if (await _agreed(context, ref)) {
       edit((d) => d.copyWith(directory: path));
     }

@@ -40,8 +40,7 @@ class WatchedBefore {
     final through = seasons[episode.season]?.through;
     if (through != null) return episode.episode <= through;
     final order = compareEpisodes(reached, episode);
-    return order > 0 ||
-        (order == 0 && progress >= WatchPlace.finishedFraction);
+    return order > 0 || (order == 0 && progress >= WatchPlace.finishedFraction);
   }
 
   /// No season up to [reached] was marked unwatched.

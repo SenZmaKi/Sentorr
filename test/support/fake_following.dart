@@ -39,8 +39,6 @@ FollowedSeries followedOnly(
   DateTime? at,
 }) => FollowedSeries(
   series: series,
-  reached: FollowedSeries.notStarted,
-  progress: 0,
   watchedAt: at ?? DateTime.now(),
   baseline: (season: season, episode: episode),
   baselineAt: at ?? DateTime.now(),
@@ -52,11 +50,13 @@ FollowedSeries following(
   required int episode,
   double progress = 1,
   DateTime? watchedAt,
+  int revision = 0,
   String? notified,
-}) => FollowedSeries(
-  series: series,
-  reached: (season: season, episode: episode),
+}) => FollowedSeries.upTo(
+  series,
+  (season: season, episode: episode),
   progress: progress,
   watchedAt: watchedAt ?? DateTime.now(),
+  revision: revision,
   notified: notified,
 );

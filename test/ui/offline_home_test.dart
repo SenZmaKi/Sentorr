@@ -29,6 +29,7 @@ import '../support/fake_lists.dart';
 import '../support/fake_history.dart';
 import '../support/fake_imdb.dart';
 import '../support/fake_library.dart';
+import '../support/fake_queue.dart';
 import '../support/fake_torrents.dart';
 import '../support/fake_sync.dart';
 import '../support/viewports.dart';
@@ -98,6 +99,7 @@ Future<ProviderContainer> _pumpHome(
             ],
       ),
       downloadsProvider.overrideWith((ref) => Stream.value(const [])),
+      downloadQueueProvider.overrideWithValue(FakeQueue(root)),
       imdbRepositoryProvider.overrideWithValue(imdb ?? _OfflineImdb()),
       onlineProvider.overrideWith(() => _Online(online)),
     ],

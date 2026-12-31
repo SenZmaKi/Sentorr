@@ -235,12 +235,26 @@ class AutoDownloads {
   /// would download them again.
   Future<void> _trim(String seriesId) async {
     final keep = _ref.read(settingsProvider).following.keepEpisodes;
-    if (keep == 0) return;
+    for (final old in _past(seriesId, keep)) {
+      if (!_eligible(seriesId)) return;
+      _log.info('Keeping $keep episodes of $seriesId: removing ${old.item}');
+      await _ref.read(libraryProvider.notifier).remove(old.id);
+    }
+  }
+
+  /// How many downloads keeping [keep] episodes of each series would delete.
+  int deletedBy(int keep) => _ref
+      .read(trackedSeriesProvider)
+      .where(enabledFor)
+      .fold(0, (sum, s) => sum + _past(s.id, keep).length);
+
+  List<LibraryEntry> _past(String seriesId, int keep) {
+    if (keep == 0) return const [];
     final series = _ref
         .read(trackedSeriesProvider)
         .where((s) => s.id == seriesId)
         .firstOrNull;
-    if (series == null) return;
+    if (series == null) return const [];
     final entries = [
       for (final e in _ref.read(libraryProvider))
         if (e.origin == LibraryOrigin.series && e.item.series?.id == seriesId)
@@ -251,12 +265,7 @@ class AutoDownloads {
         if (series.watchedItem(e.item)) e,
     ]..sort((a, b) => compareEpisodes(_number(a), _number(b)));
     final excess = entries.length - keep;
-    if (excess <= 0) return;
-    for (final old in watched.take(excess)) {
-      if (!_eligible(seriesId)) return;
-      _log.info('Keeping $keep episodes of $seriesId: removing ${old.item}');
-      await _ref.read(libraryProvider.notifier).remove(old.id);
-    }
+    return excess <= 0 ? const [] : watched.take(excess).toList();
   }
 
   static EpisodeNumber _number(LibraryEntry e) =>

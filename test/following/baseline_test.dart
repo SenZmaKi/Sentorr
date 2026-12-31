@@ -6,6 +6,7 @@ import 'package:sentorr/app/services.dart';
 import 'package:sentorr/backup/backup_bundle.dart';
 import 'package:sentorr/backup/backup_data.dart';
 import 'package:sentorr/following/due_episodes.dart';
+import 'package:sentorr/following/marking.dart';
 import 'package:sentorr/following/models.dart';
 import 'package:sentorr/following/notifier.dart';
 import 'package:sentorr/following/recovery.dart';
@@ -69,7 +70,10 @@ Map<String, dynamic> _old({
     episode: episode,
     progress: progress,
     watchedAt: DateTime(2026, 12),
-  ).toJson(),
+  ).toJson()..remove('watched'),
+  'season': season,
+  'episode': episode,
+  'progress': progress,
   'manual': manual,
   'revision': revision,
 };
@@ -118,8 +122,11 @@ void main() {
     expect(_of(c).manual, isTrue);
 
     await _play(c, _item(1, 1), 1);
-    expect(c.read(episodeSeenProvider((_show.id, first))), isTrue);
-    expect(c.read(episodeSeenProvider((_show.id, last))), isFalse);
+    expect(c.read(episodeSeenProvider((_show.id, refOf(_item(1, 1))))), isTrue);
+    expect(
+      c.read(episodeSeenProvider((_show.id, refOf(_item(2, 2))))),
+      isFalse,
+    );
     expect(
       await standingOf(_imdb, _of(c)),
       isA<UpNext>().having((s) => s.next.episode, 'next', 2),
@@ -145,7 +152,7 @@ void main() {
       await order[0].merge(order[1].current());
       for (final c in [watcher, follower]) {
         expect(_of(c).reached, first, reason: '$watcherFirst');
-        expect(_of(c).progress, 1);
+        expect(_of(c).place!.progress, 1);
         expect(_of(c).newAfter, last);
       }
       expect(
@@ -162,7 +169,7 @@ void main() {
           .single;
       expect(s.manual, isTrue);
       expect(s.baseline, last);
-      expect(s.seen(first), isFalse);
+      expect(s.watchedItem(_item(1, 1)), isFalse);
     });
 
     test('progress a merge buried under a baseline comes back', () {
@@ -175,7 +182,7 @@ void main() {
         },
       ]).series.single;
       expect(s.reached, (season: 1, episode: 2));
-      expect(s.progress, .5);
+      expect(s.place!.progress, .5);
       expect(s.newAfter, last);
       // As much for a device that never met the damaged record.
       expect(_read([baseline]).merge(_read([real])).series.single.toJson(), {
@@ -269,7 +276,14 @@ void main() {
 
   test('records round-trip, followed or watched', () {
     final followed = followedOnly(_show, season: 2, episode: 2);
-    final watched = followed.watched(first, .5, DateTime.now(), revision: 4);
+    final watched = played(
+      followed,
+      _item(1, 1),
+      _hour * .5,
+      .5,
+      DateTime.now(),
+      () => 4,
+    )!;
     for (final s in [followed, watched]) {
       final snapshot = FollowedSnapshot([s], const {});
       final back = FollowedSnapshot.fromJson(

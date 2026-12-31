@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../library/download_place.dart';
 import '../../library/models.dart';
 import '../../library/notifier.dart';
 import '../../library/pending_downloads.dart';
 import '../../library/torrent_changes.dart';
 import '../../player/models.dart';
 import '../../sync/elsewhere.dart';
-import '../pages/downloads/downloads_tabs.dart';
 import '../shared/download_actions.dart';
 import '../shared/theme/theme.dart';
 import 'buttons.dart';
@@ -25,7 +23,6 @@ class DownloadButton extends ConsumerWidget {
     super.key,
     required this.item,
     this.labelled = false,
-    this.menu = true,
     this.playing = false,
     this.playingFrom,
   });
@@ -41,11 +38,6 @@ class DownloadButton extends ConsumerWidget {
   /// icon button for rows and cards.
   final bool labelled;
 
-  /// False where an anchored menu cannot live, e.g. a hover preview that
-  /// closes on any tap: a started download then opens the Downloads page,
-  /// a finished one plays.
-  final bool menu;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(offlineStateProvider(item.id));
@@ -54,7 +46,6 @@ class DownloadButton extends ConsumerWidget {
         return ElsewhereButton(
           elsewhere: elsewhere,
           labelled: labelled,
-          menu: menu,
           playing: playing,
           playingFrom: playingFrom,
         );
@@ -84,14 +75,7 @@ class DownloadButton extends ConsumerWidget {
     );
     return switch (state) {
       NotDownloaded() => trigger(() => ref.download(context, item)),
-      Planning() when asked == null || !menu => trigger(null),
-      Downloaded(:final entry) when !menu => trigger(
-        () => ref.playDownload(entry),
-      ),
-      DownloadFailed(:final entry) when !menu => trigger(
-        () => ref.retryDownload(context, entry),
-      ),
-      _ when !menu => trigger(() => ref.showDownloads(DownloadedItem(item.id))),
+      Planning() when asked == null => trigger(null),
       _ when actions.isEmpty => trigger(null),
       _ => ActionMenu(
         actions: actions,

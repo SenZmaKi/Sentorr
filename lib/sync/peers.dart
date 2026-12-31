@@ -15,6 +15,7 @@ import 'models.dart';
 import 'payload.dart';
 import 'peer_status.dart';
 
+import 'peer_problem.dart';
 import 'peer_requests.dart';
 import 'peer_source.dart';
 import 'server.dart';
@@ -172,7 +173,7 @@ class PeersNotifier extends Notifier<Map<String, PeerStatus>> {
       _set(
         id,
         (s) => PeerStatus(
-          error: '$error',
+          error: peerProblem(error),
           incompatible: error is PeerException && error.status == 426,
         ),
       );
@@ -279,7 +280,7 @@ class PeersNotifier extends Notifier<Map<String, PeerStatus>> {
       _set(
         id,
         (s) => PeerStatus(
-          error: '$error',
+          error: peerProblem(error),
           incompatible: error is PeerException && error.status == 426,
         ),
       );

@@ -5,6 +5,7 @@ import '../../../../settings/models.dart';
 import '../../../../settings/notifier.dart';
 import '../../../components/select.dart';
 import '../../../components/toggle.dart';
+import '../limit_field.dart';
 import '../settings_controls.dart';
 import '../settings_group.dart';
 
@@ -62,10 +63,10 @@ class ChoosingSection extends ConsumerWidget {
               icon: Icons.translate_rounded,
               title: 'Audio languages',
               keywords: 'dubs tracks',
-              subtitle: t.languages.isEmpty
-                  ? 'Any language. Most releases don\'t name theirs, so '
-                        'choosing one hides many results'
-                  : 'Only releases that name one of these are offered',
+              subtitle:
+                  'Releases in one of these come first; ones naming only '
+                  'others are left out. To pick a file\'s audio track, see '
+                  'Preferred audio language in Streaming',
               trailing: SizedBox(
                 width: 168,
                 child: SSelect<String>(
@@ -94,7 +95,7 @@ class ChoosingSection extends ConsumerWidget {
               trailing: LimitField(
                 value: t.minimumSeeders,
                 presets: const {1: 'Any'},
-                customDefault: 5,
+                example: 5,
                 min: 2,
                 unit: 'seeders',
                 semanticLabel: 'Minimum seeders',
@@ -191,6 +192,9 @@ class ChoosingSection extends ConsumerWidget {
               title: 'Countdown length',
               subtitle:
                   'How long prompts that count down wait before going ahead',
+              disabledBecause: t.countDownToPlay || countDownloads
+                  ? null
+                  : 'Neither playing nor downloading counts down',
               keywords:
                   'auto action delay wait seconds timeout autoplay copy device',
               trailing: NumberField(

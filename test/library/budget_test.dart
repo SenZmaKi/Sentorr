@@ -140,6 +140,17 @@ void main() {
     expect(ids(c), ['tt1', 'tt3'], reason: 'the viewer keeps their own');
   });
 
+  test('says what a lower budget would delete, deleting nothing', () async {
+    final c = container(
+      [entry(1), entry(2, origin: LibraryOrigin.series)],
+      history: [watched(1), watched(2)],
+    );
+    final budget = c.read(downloadBudgetProvider);
+    expect(await budget.freedBy(100), 100);
+    expect(await budget.freedBy(200), 0);
+    expect(ids(c), ['tt1', 'tt2']);
+  });
+
   test('a full drive refuses what the budget would allow', () async {
     final c = container([entry(1)], budget: 10000, free: 150);
     final budget = c.read(downloadBudgetProvider);

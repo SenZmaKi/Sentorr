@@ -7,7 +7,8 @@ import '../shared/theme/theme.dart';
 import 'buttons.dart';
 import 'skeleton.dart';
 
-/// A text skeleton while the next episode resolves. All states
+/// Where the viewer carries on with a title, or the way back to it while it
+/// plays. A text skeleton while the next episode resolves. All states
 /// reserve the same space, measured with the active typography and scale.
 class PickUpButton extends ConsumerWidget {
   const PickUpButton({
@@ -23,11 +24,19 @@ class PickUpButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final playing = ref.watch(
+      nowPlayingProvider.select((item) => isPlaying(item, titleId)),
+    );
     final pick = ref.watch(pickUpPresentationProvider(titleId));
     final failed =
         pick?.pending == true && ref.watch(pickUpProvider(titleId)).hasError;
-    final pending = pick?.pending == true && !failed;
-    final label = failed ? 'Retry continue' : pickUpLabel(pick);
+    final pending = pick?.pending == true && !failed && !playing;
+    final caughtUp = pick?.caughtUp == true && !playing;
+    final label = playing
+        ? 'Back to player'
+        : failed
+        ? 'Retry continue'
+        : pickUpLabel(pick);
     return LayoutBuilder(
       builder: (context, constraints) {
         const chrome = Space.s16 * 2 + IconSizes.control + Space.s8;
@@ -52,10 +61,14 @@ class PickUpButton extends ConsumerWidget {
             labelContent: pending
                 ? const Skeleton.text(sample: 'Continue S99 E99')
                 : null,
-            icon: pick?.caughtUp == true
+            icon: playing
+                ? Icons.graphic_eq_rounded
+                : caughtUp
                 ? Icons.video_library_outlined
                 : Icons.play_arrow_rounded,
-            onPressed: pick?.caughtUp == true
+            onPressed: playing
+                ? ref.returnToPlayer
+                : caughtUp
                 ? onCaughtUp ?? onPressed
                 : onPressed,
           ),

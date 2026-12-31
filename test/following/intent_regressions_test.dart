@@ -7,6 +7,7 @@ import 'package:sentorr/app/services.dart';
 import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/following/auto_downloads.dart';
 import 'package:sentorr/following/notifier.dart';
+import 'package:sentorr/following/setup.dart';
 import 'package:sentorr/following/latest_episode.dart';
 import 'package:sentorr/lists/notifier.dart';
 import 'package:sentorr/lists/models.dart';
@@ -19,6 +20,7 @@ import 'package:sentorr/torrents/resolution_models.dart';
 
 import '../support/fake_imdb.dart';
 import '../support/fake_following.dart';
+import '../support/fake_history.dart';
 import '../support/fake_lists.dart';
 import '../support/fake_library.dart';
 import '../support/fake_planner.dart';
@@ -59,6 +61,22 @@ class GatedImdb extends FakeImdbRepository {
       cancelToken: cancelToken,
     );
   }
+}
+
+class OfflineImdb extends GatedImdb {
+  OfflineImdb() : super(show) {
+    gate.complete();
+  }
+  bool online = false;
+  @override
+  Future<ImdbTitleDetails> getTitleDetails(
+    String id, {
+    int previewLimit = 10,
+    bool refresh = false,
+    CancelToken? cancelToken,
+  }) => online
+      ? super.getTitleDetails(id)
+      : Future.error(const ImdbException('offline'));
 }
 
 class PagedImdb extends FakeImdbRepository {
@@ -206,6 +224,60 @@ void main() {
       c.dispose();
     }
   });
+  test('a list change outlasts an older automatic completion', () async {
+    final ended = ImdbTitle(
+      id: 'tt1',
+      title: 'Ended',
+      canHaveEpisodes: true,
+      endYear: 2024,
+    );
+    final imdb = GatedImdb(ended);
+    final c = ProviderContainer(
+      overrides: [
+        imdbRepositoryProvider.overrideWithValue(imdb),
+        ...watchingOverrides([ended]),
+        ...followedSeriesOverrides(),
+      ],
+    );
+    addTearDown(c.dispose);
+    final lists = c.read(watchListsProvider.notifier);
+    final pending = lists.record(
+      PlaybackItem.episode(ended, ep(3), season: 1),
+      position: const Duration(minutes: 57),
+      duration: const Duration(hours: 1),
+    );
+    await imdb.entered.future;
+    await lists.set(ended, WatchStatus.dropped);
+    imdb.gate.complete();
+    await pending;
+    expect(lists.statusOf(ended.id), WatchStatus.dropped);
+  });
+  test('a follow that failed is set up again later', () async {
+    final imdb = OfflineImdb();
+    final c = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        imdbRepositoryProvider.overrideWithValue(imdb),
+        ...watchListsOverrides(),
+        ...followedSeriesOverrides(),
+        ...watchHistoryOverrides(),
+      ],
+    );
+    addTearDown(c.dispose);
+    await c.read(watchListsProvider.notifier).set(show, WatchStatus.watching);
+    expect(c.read(watchStatusProvider(show.id)), WatchStatus.watching);
+    final sub = c.listen(followSetupProvider(show.id), (_, _) {});
+    addTearDown(sub.close);
+    await expectLater(
+      c.read(followSetupProvider(show.id).future),
+      throwsA(isA<ImdbException>()),
+    );
+    expect(c.read(followedProvider(show.id)), isNull);
+    imdb.online = true;
+    c.invalidate(followSetupProvider(show.id));
+    await c.read(followSetupProvider(show.id).future);
+    expect(c.read(followedProvider(show.id))!.newAfter.episode, 3);
+  });
   test('unfollow invalidates a pending follow', () async {
     final imdb = GatedImdb(show);
     final c = ProviderContainer(
@@ -239,7 +311,7 @@ void main() {
       ],
     );
     try {
-      await c.read(seasonMarkerProvider).mark(show, 1);
+      await c.read(watchedMarkerProvider).markSeason(show, 1);
       expect(c.read(followedProvider(show.id))!.reached.episode, 60);
     } finally {
       c.dispose();

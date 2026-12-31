@@ -36,16 +36,25 @@ class MetaItem {
   final bool loading;
 }
 
-/// Facts on one line, icon-led, separated by spacing rather than dots so
+/// Facts on one line (or [maxLines]), icon-led, separated by spacing rather than dots so
 /// each fact reads as its own unit.
 class MetaLine extends StatelessWidget {
-  const MetaLine(this.items, {super.key, this.color, this.style});
+  const MetaLine(
+    this.items, {
+    super.key,
+    this.color,
+    this.style,
+    this.maxLines = 1,
+  });
 
   final List<MetaItem> items;
   final Color? color;
 
   /// Defaults to caption.
   final TextStyle? style;
+
+  /// More than one lets the facts wrap where all of them matter.
+  final int maxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -93,9 +102,9 @@ class MetaLine extends StatelessWidget {
           ],
         ],
       ),
-      maxLines: 1,
+      maxLines: maxLines,
       overflow: TextOverflow.ellipsis,
-      softWrap: false,
+      softWrap: maxLines > 1,
       // Mono and sans runs differ in ascent and descent; mixed on one line
       // they would grow it past the height cards reserve for it.
       strutStyle: StrutStyle.fromTextStyle(base, forceStrutHeight: true),

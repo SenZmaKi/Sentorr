@@ -2,10 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sentorr/app/services.dart';
 import 'package:sentorr/home/continue_rows.dart';
 import 'package:sentorr/home/watch_activity.dart';
 import 'package:sentorr/following/models.dart';
-import 'package:sentorr/following/season_watch.dart';
+import 'package:sentorr/following/marking.dart';
 import 'package:sentorr/watching/next_episode.dart';
 import 'package:sentorr/lists/models.dart';
 import 'package:sentorr/lists/notifier.dart';
@@ -164,9 +165,59 @@ void main() {
 
     final at = following(show, season: 2, episode: 3);
     expect(shown(at), ['tt24']);
-    expect(
-      shown(at.copyWith(seasonWatches: {1: SeasonWatch(5, 1, DateTime(2026))})),
-      isEmpty,
+    expect(shown(unmarkedSeasons(at, [1], DateTime.now(), () => 1)!), isEmpty);
+  });
+
+  test('a rewatch shows its own place, not the furthest episode', () async {
+    final show = fakeTitle(2, series: true);
+    final repository = MemoryWatchHistory();
+    WatchEntry at(int n, Duration position) => WatchEntry.of(
+      PlaybackItem(
+        title: fakeTitle(20 + n),
+        series: show,
+        season: 1,
+        episode: n,
+      ),
+      position: position,
+      duration: const Duration(hours: 1),
+      at: DateTime(2026, 6, 2),
     );
+    repository.nextEpisodes[nextEpisodeKey(show.id, 1, 8)] = at(
+      9,
+      Duration.zero,
+    );
+    final c = ProviderContainer(
+      overrides: [
+        ...watchListsOverrides([
+          ListEntry(
+            title: show,
+            status: WatchStatus.rewatching,
+            updatedAt: DateTime(2026, 6),
+          ),
+        ]),
+        ...watchHistoryOverrides([
+          at(2, const Duration(minutes: 20)),
+        ], repository),
+        ...followedSeriesOverrides([
+          played(
+            following(show, episode: 8, watchedAt: DateTime(2026, 5)),
+            at(2, Duration.zero).item,
+            const Duration(minutes: 20),
+            1 / 3,
+            DateTime(2026, 6, 2),
+            () => 1,
+          )!,
+        ]),
+        imdbRepositoryProvider.overrideWithValue(FakeImdbRepository()),
+      ],
+    );
+    addTearDown(c.dispose);
+    final sub = c.listen(continueRowsProvider, (_, _) {});
+    addTearDown(sub.close);
+    await c.read(pickUpProvider(show.id).future);
+    await c.pump();
+    final row = c.read(continueRowsProvider).single;
+    expect(row.entry!.item.episode, 2);
+    expect(row.at, DateTime(2026, 6, 2));
   });
 }

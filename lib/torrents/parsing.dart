@@ -1,8 +1,10 @@
+import 'languages.dart';
 import 'models.dart';
 import 'diagnostics.dart';
 import 'release_metadata.dart';
 import 'batch_matching.dart';
 
+export 'languages.dart';
 export 'links.dart';
 export 'magnet.dart';
 
@@ -192,38 +194,38 @@ TorrentRejection? releaseRejection(
       return TorrentRejection.titleMismatch;
     }
   }
-  if (query.languages.isNotEmpty) {
-    // Keep bracketed language hints, but never count language words in titles.
-    final raw = name.replaceAll(RegExp(r'[._]'), ' ');
-    final metadata = _marker
-        .allMatches(raw)
-        .where(
-          (m) => !_normalize(query.title).startsWith(
-            _normalize(
-              raw.substring(0, m.end).replaceAll(RegExp(r'\[[^\]]*\]'), ''),
-            ),
+  return releaseAudio(query, name) == AudioMatch.other
+      ? TorrentRejection.languageUnconfirmed
+      : null;
+}
+
+/// Whether [name] has the audio [query] asks for.
+AudioMatch releaseAudio(TorrentQuery query, String name) {
+  if (query.languages.isEmpty) return AudioMatch.wanted;
+  // Keep bracketed language hints, but never count language words in titles.
+  final raw = name.replaceAll(RegExp(r'[._]'), ' ');
+  final metadata = _marker
+      .allMatches(raw)
+      .where(
+        (m) => !_normalize(query.title).startsWith(
+          _normalize(
+            raw.substring(0, m.end).replaceAll(RegExp(r'\[[^\]]*\]'), ''),
           ),
-        )
-        .firstOrNull;
-    if (metadata == null) return TorrentRejection.languageUnconfirmed;
-    // A subtitles-only marker cannot establish the preferred audio language.
-    final lower = raw
-        .substring(metadata.start)
-        .toLowerCase()
-        .replaceAll(
-          RegExp(r'\b(?:subs?|subtitles|subbed)\b\s*[:=-]?\s*\w+\b'),
-          '',
-        )
-        .replaceAll(RegExp(r'\b\w+[\s-]+(?:subs?|subtitles|subbed)\b'), '');
-    if (!query.languages.any(
-      (language) => RegExp(
-        '\\b(?:${languageTokens(language).map(RegExp.escape).join('|')})\\b',
-      ).hasMatch(lower),
-    )) {
-      return TorrentRejection.languageUnconfirmed;
-    }
-  }
-  return null;
+        ),
+      )
+      .firstOrNull;
+  // A subtitles-only marker says nothing about the audio.
+  final audio = metadata == null
+      ? ''
+      : raw
+            .substring(metadata.start)
+            .toLowerCase()
+            .replaceAll(
+              RegExp(r'\b(?:subs?|subtitles|subbed)\b\s*[:=-]?\s*\w+\b'),
+              '',
+            )
+            .replaceAll(RegExp(r'\b\w+[\s-]+(?:subs?|subtitles|subbed)\b'), '');
+  return matchAudio(query.languages, audio);
 }
 
 const _romans = {
@@ -262,26 +264,3 @@ DateTime? unixDate(Object? value) {
   if (seconds == null || seconds < 0 || seconds > 253402300799) return null;
   return DateTime.fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true);
 }
-
-String normalizeLanguage(String language) =>
-    switch (language.trim().toLowerCase()) {
-      'english' || 'eng' => 'en',
-      'french' || 'fre' || 'fra' => 'fr',
-      'spanish' || 'spa' => 'es',
-      'german' || 'ger' || 'deu' => 'de',
-      'japanese' || 'jpn' => 'ja',
-      'hindi' || 'hin' => 'hi',
-      'italian' || 'ita' => 'it',
-      _ => language.trim().toLowerCase(),
-    };
-List<String> languageTokens(String language) =>
-    switch (normalizeLanguage(language)) {
-      'en' => ['english', 'eng', 'en'],
-      'fr' => ['french', 'fre', 'fra', 'fr'],
-      'es' => ['spanish', 'spa', 'es'],
-      'de' => ['german', 'ger', 'deu', 'de'],
-      'ja' => ['japanese', 'jpn', 'ja'],
-      'hi' => ['hindi', 'hin', 'hi'],
-      'it' => ['italian', 'ita', 'it'],
-      _ => [normalizeLanguage(language)],
-    };

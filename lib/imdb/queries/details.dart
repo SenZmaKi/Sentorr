@@ -13,8 +13,8 @@ query SentorrDetails($id: ID!, $first: Int!) {
  title(id: $id) {
   ...SentorrTitleSummary
   releaseDate { year month day } certificate { rating }
-  credits(first: $first) {
-   edges { node { ...SentorrCredit } } pageInfo { hasNextPage endCursor }
+  credits(first: $first, filter: { categories: ["cast"] }) {
+   total edges { node { ...SentorrCredit } } pageInfo { hasNextPage endCursor }
   }
   principalCredits {
    category { id text }
@@ -40,8 +40,9 @@ query SentorrDetails($id: ID!, $first: Int!) {
 const creditsQuery =
     r'''
 query SentorrCredits($id: ID!, $first: Int!, $after: ID) {
- title(id: $id) { credits(first: $first, after: $after) {
-  edges { node { ...SentorrCredit } } pageInfo { hasNextPage endCursor }
+ title(id: $id) {
+ credits(first: $first, after: $after, filter: { categories: ["cast"] }) {
+  total edges { node { ...SentorrCredit } } pageInfo { hasNextPage endCursor }
  } }
 }
 ''' +

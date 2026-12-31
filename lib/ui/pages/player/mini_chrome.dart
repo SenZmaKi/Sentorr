@@ -10,6 +10,7 @@ import '../../shared/layout/adaptive.dart';
 import '../../shared/pop_out_window.dart';
 import '../../shared/theme/theme.dart';
 import 'bottom_bar.dart';
+import 'elsewhere_stage.dart';
 import 'player_actions.dart';
 import 'seek_track.dart';
 
@@ -112,6 +113,27 @@ class _MiniChromeState extends State<MiniChrome> {
                     ),
                   ),
                 ),
+                if (a.linked case final linked?)
+                  Positioned(
+                    left: Space.s8,
+                    right: Space.s8,
+                    bottom: Space.s8,
+                    // The veil has this corner for what is playing.
+                    child: IgnorePointer(
+                      child: AnimatedOpacity(
+                        opacity: _shown ? 0 : 1,
+                        duration: duration,
+                        child: Align(
+                          alignment: Alignment.bottomLeft,
+                          child: ValueListenableBuilder(
+                            valueListenable: linked.device,
+                            builder: (context, device, _) =>
+                                ElsewhereLabel(device),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 Positioned(
                   left: 0,
                   right: 0,
@@ -163,8 +185,8 @@ class _MiniChromeState extends State<MiniChrome> {
               child: PlayerControl(
                 size: control,
                 icon: Icons.close_rounded,
-                tooltip: 'Stop and close',
-                onPressed: a.close,
+                tooltip: a.linked == null ? 'Stop and close' : 'Hide',
+                onPressed: a.linked?.dismiss ?? a.close,
               ),
             ),
             Center(

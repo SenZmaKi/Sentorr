@@ -63,7 +63,7 @@ class PlayerChrome extends StatelessWidget {
                 fallbackTitle: session.request.subject.title,
                 stream: actions.controls.status,
                 onBack: actions.minimize,
-                onClose: actions.close,
+                onClose: local == null ? null : actions.close,
               ),
             ),
           ),
@@ -90,7 +90,7 @@ class PlayerChrome extends StatelessWidget {
         if (canAdvance && offers)
           if (layout.showUpNextCard)
             UpNextSlot(session: session, actions: actions)
-          else
+          else if (local != null)
             Positioned(
               right:
                   context.clearOfEdges(Space.s24).right +

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../player/linked/linked_controls.dart';
 import '../../../player/models.dart';
 import '../../../player/playback_controls.dart';
 import '../../../player/playback_speed.dart';
@@ -30,6 +31,16 @@ class PlayerActions {
     final playback? => LocalPlayerActions(playback, ui),
     null => null,
   };
+
+  /// What there is only for playback on another device.
+  late final LinkedPlaybackControls? linked = switch (controls) {
+    final LinkedPlaybackControls linked => linked,
+    _ => null,
+  };
+
+  /// The device it plays on, by name; null when that is this one.
+  String? get elsewhere =>
+      local != null ? null : linked?.device.value.name ?? 'the other device';
 
   void togglePlay({bool acknowledge = true}) {
     final playing = controls.playing.value;
@@ -118,7 +129,9 @@ class PlayerActions {
     );
   }
 
+  /// Only a picture is worth the whole screen.
   Future<void> toggleFullscreen() async {
+    if (local == null) return;
     final window = WindowManager.getInstance();
     await window.toggleFullScreen();
     ui.fullscreen = await window.isFullScreen;
@@ -130,7 +143,7 @@ class PlayerActions {
   /// Lists the keyboard shortcuts, holding the picture they cover.
   Future<void> showShortcuts(BuildContext context) async {
     final held = local?.hold() ?? false;
-    final shown = showPlayerShortcuts(context);
+    final shown = showPlayerShortcuts(context, elsewhere: local == null);
     ui.closePanel();
     await shown;
     if (held) local!.release();
@@ -191,6 +204,16 @@ class PlayerActions {
     }
   }
 
+  /// Leaves the player for the app. Playback here ends with it, as a
+  /// television docks nothing; elsewhere it plays on.
+  Future<void> leave() async {
+    final linked = this.linked;
+    if (linked == null) return close();
+    if (!ui.remote) return minimize();
+    linked.dismiss();
+  }
+
+  /// Ends playback, wherever it is.
   Future<void> close() async {
     local?.silence();
     unawaited(ScreenRotation.release());

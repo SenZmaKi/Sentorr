@@ -82,11 +82,14 @@ class _StageGesturesState extends State<StageGestures> {
         final back = d.localPosition.dx < width / 2;
         a.seekBy(back ? -PlayerActions.seekStep : PlayerActions.seekStep);
       } else if (visible) {
-        _pendingToggle = Timer(_doubleTap, a.togglePlay);
+        // With no picture under the finger, a stray tap must not stop a film
+        // in another room.
+        if (a.local != null) _pendingToggle = Timer(_doubleTap, a.togglePlay);
       }
       ui.wake();
       return;
     }
+    if (a.local == null) return;
     if (_isDouble()) {
       a.togglePlay(acknowledge: false);
       a.toggleFullscreen();

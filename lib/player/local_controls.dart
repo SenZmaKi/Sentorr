@@ -7,15 +7,23 @@ import 'package:media_kit/media_kit.dart';
 import '../sync/session/session_host.dart';
 import 'cache_ranges.dart';
 import 'engine.dart';
+import 'linked/linked_player.dart';
 import 'listenable_views.dart';
 import 'local_tracks.dart';
 import 'playback_controls.dart';
 import 'session.dart';
 import 'stream/stream_status.dart';
 
-/// What the player's controls act on: the engine in this app. Lives, as the
-/// engine does, while the player page is mounted.
-final playbackControlsProvider = Provider.autoDispose<PlaybackControls>((ref) {
+/// What the player's controls act on: playback here, or on another device
+/// when only that is open.
+final playbackControlsProvider = Provider.autoDispose<PlaybackControls>(
+  (ref) =>
+      ref.watch(linkedControlsProvider) ?? ref.watch(localControlsProvider),
+);
+
+/// Controls for the engine in this app. Lives, as the engine does, while the
+/// player page is mounted.
+final localControlsProvider = Provider.autoDispose<PlaybackControls>((ref) {
   final controls = LocalPlaybackControls(
     ref.watch(playbackEngineProvider),
     ref.read(playerSessionProvider.notifier),

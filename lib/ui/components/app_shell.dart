@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../shared/theme/theme.dart';
-import '../../player/session.dart';
+import '../../player/linked/linked_player.dart';
 import '../shared/player_view.dart';
 import '../shared/search_focus.dart';
 import '../shared/title_route.dart';
@@ -129,7 +129,7 @@ class AppShell extends ConsumerWidget {
     // A full player sits above the shell and handles Back itself; a docked
     // one leaves Back to the app beneath it.
     final playing =
-        ref.watch(playerSessionProvider.select((s) => s != null)) &&
+        ref.watch(playerOpenProvider) &&
         ref.watch(playerViewProvider) != PlayerView.mini;
     final pageBack =
         opened == null && ref.watch(pageBackProvider).contains(current);

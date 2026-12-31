@@ -77,6 +77,9 @@ class PlayerUi extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// There is no picture for the controls to be in the way of.
+  bool pinned = false;
+
   bool _playing = false;
   bool _hovering = false;
   bool _fullscreen = false;
@@ -89,6 +92,7 @@ class PlayerUi extends ChangeNotifier {
   /// Chrome is pinned while paused, pointed at, or a panel is open.
   bool get controlsVisible =>
       _panel != PlayerPanel.none ||
+      pinned ||
       !_putAway && (_awake || !_playing || _hovering);
   PlayerPanel get panel => _panel;
   bool get fullscreen => _fullscreen;

@@ -9,14 +9,21 @@ import 'shortcut_map.dart';
 import 'shortcut_highlight.dart';
 
 /// Shows the player's keyboard shortcuts on a keyboard, with a legend.
-Future<void> showPlayerShortcuts(BuildContext context) => showAdaptiveSheet(
+/// Those for playback [elsewhere] leave out what needs the picture.
+Future<void> showPlayerShortcuts(
+  BuildContext context, {
+  bool elsewhere = false,
+}) => showAdaptiveSheet(
   context,
   maxWidth: 840,
-  builder: (context) => const _ShortcutsBody(),
+  builder: (context) =>
+      _ShortcutsBody(elsewhere ? ShortcutMap.elsewhere : ShortcutMap.here),
 );
 
 class _ShortcutsBody extends StatefulWidget {
-  const _ShortcutsBody();
+  const _ShortcutsBody(this.map);
+
+  final ShortcutMap map;
 
   @override
   State<_ShortcutsBody> createState() => _ShortcutsBodyState();
@@ -46,9 +53,9 @@ class _ShortcutsBodyState extends State<_ShortcutsBody> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ShortcutKeyboard(lit: _lit),
+              ShortcutKeyboard(map: widget.map, lit: _lit),
               const SizedBox(height: Space.s24),
-              _Legend(lit: _lit),
+              _Legend(groups: widget.map.groups, lit: _lit),
             ],
           ),
         ),
@@ -68,8 +75,9 @@ class _ShortcutsBodyState extends State<_ShortcutsBody> {
 
 /// The groups side by side when there is room, else stacked.
 class _Legend extends StatelessWidget {
-  const _Legend({required this.lit});
+  const _Legend({required this.groups, required this.lit});
 
+  final List<(String, List<PlayerShortcut>)> groups;
   final LitShortcuts lit;
 
   @override
@@ -79,7 +87,7 @@ class _Legend extends StatelessWidget {
     child: LayoutBuilder(
       builder: (context, box) {
         final groups = [
-          for (final (title, shortcuts) in shortcutGroups)
+          for (final (title, shortcuts) in this.groups)
             _Group(title: title, shortcuts: shortcuts, lit: lit),
         ];
         if (box.maxWidth < 600) {

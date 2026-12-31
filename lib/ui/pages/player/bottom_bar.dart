@@ -116,18 +116,25 @@ class BottomBar extends StatelessWidget {
     final next = queue?.next;
     final controls = actions.controls, local = actions.local;
     final badge = rate == 1 ? null : rateLabel(rate);
-    final fixed =
+    final around =
         PlayerMetrics.control +
         Space.s8 +
-        _clockWidth(context, duration) +
         (badge == null ? 0 : _badgeWidth(context, badge));
+    // Large text on a phone: the clock shrinks before it takes the room of
+    // Play, one more control and what opens the rest.
+    final clockWidth = math.min(
+      _clockWidth(context, duration),
+      math.max(0.0, width - around - PlayerMetrics.control * 2),
+    );
+    final fixed = around + clockWidth;
     final fit = fitBar(
       width: width,
       fixed: fixed,
       available: {
-        if (ScreenRotation.supported(context)) BarControl.rotate,
+        if (local != null && ScreenRotation.supported(context))
+          BarControl.rotate,
         // A television has one screen, always filled, and its own volume.
-        if (!layout.remote) BarControl.fullscreen,
+        if (local != null && !layout.remote) BarControl.fullscreen,
         BarControl.settings,
         BarControl.captions,
         if (local != null) BarControl.torrents,
@@ -188,7 +195,13 @@ class BottomBar extends StatelessWidget {
           )
         else ...[
           const SizedBox(width: Space.s8),
-          Clock(controls: controls),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: clockWidth),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Clock(controls: controls),
+            ),
+          ),
         ],
         Expanded(
           child: has(BarControl.episodes)

@@ -15,6 +15,7 @@ class RemoteFocus {
     required this.picture,
     required this.isOpen,
     required this.controlsShown,
+    this.hasPicture = true,
   }) {
     FocusManager.instance.addListener(_moved);
   }
@@ -26,6 +27,9 @@ class RemoteFocus {
   /// the app beneath or something over them.
   final bool Function() isOpen;
   final bool Function() controlsShown;
+
+  /// Without one, focus never rests on it while there are controls.
+  final bool hasPicture;
 
   final seekBar = FocusNode(debugLabel: 'Seek bar');
 
@@ -123,8 +127,10 @@ class RemoteFocus {
         _settling = false;
         if (_disposed || _onItsWay || !isOpen()) return;
         final primary = FocusManager.instance.primaryFocus;
-        if (primary == picture || _holds(primary)) return;
-        final play = _away && controlsShown() ? at(RemoteSpot.play) : null;
+        if (primary == picture && hasPicture || _holds(primary)) return;
+        final play = (_away || !hasPicture) && controlsShown()
+            ? at(RemoteSpot.play)
+            : null;
         (play != null && _reachable(play) ? play : picture).requestFocus();
       })
       ..scheduleFrame();

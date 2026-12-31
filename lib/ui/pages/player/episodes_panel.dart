@@ -41,12 +41,17 @@ class EpisodesPanel extends ConsumerStatefulWidget {
     required this.onJump,
     required this.onClose,
     this.onBrowse,
+    this.elsewhere,
   });
 
   final PlayQueue queue;
   final ValueChanged<int> onJump;
   final VoidCallback onClose;
   final VoidCallback? onBrowse;
+
+  /// The device it plays on, when not this one. Only its own queue can be
+  /// played from: anything else would start here.
+  final String? elsewhere;
 
   @override
   ConsumerState<EpisodesPanel> createState() => _EpisodesPanelState();
@@ -116,6 +121,7 @@ class _EpisodesPanelState extends ConsumerState<EpisodesPanel> {
                     title: series,
                     season: season,
                     beforeOpen: widget.onBrowse,
+                    preview: widget.elsewhere == null,
                     child: Text(
                       series.title,
                       maxLines: 1,
@@ -205,6 +211,7 @@ class _EpisodesPanelState extends ConsumerState<EpisodesPanel> {
     currentKey: _currentKey,
     onJump: widget.onJump,
     onBrowse: widget.onBrowse,
+    elsewhere: widget.elsewhere != null,
   );
 
   Widget _seasonList(ImdbTitle series, int season, SeasonEpisodes state) {
@@ -247,8 +254,13 @@ class _EpisodesPanelState extends ConsumerState<EpisodesPanel> {
       );
     }
     _revealCurrent();
+    final elsewhere = widget.elsewhere;
     return PanelList(
       children: [
+        if (elsewhere != null && !state.items.every(_playable))
+          PlayerMenuNote(
+            'Only episodes in the queue on $elsewhere can be played there.',
+          ),
         for (final (i, e) in state.items.indexed) ...[
           if (i > 0) const Divider(),
           _episodeRow(series, season, e),
@@ -269,16 +281,25 @@ class _EpisodesPanelState extends ConsumerState<EpisodesPanel> {
     );
   }
 
+  int _indexOf(ImdbEpisode e) =>
+      widget.queue.items.indexWhere((i) => i.id == e.title.id);
+
+  /// Anywhere else, only what is queued there can be asked for.
+  bool _playable(ImdbEpisode e) =>
+      widget.elsewhere == null || isUpcoming(e) || _indexOf(e) >= 0;
+
   Widget _episodeRow(ImdbTitle series, int season, ImdbEpisode e) {
     final t = e.title;
     final current = t.id == _current.id;
     final aired = e.releaseDate?.dateTime;
     final upcoming = isUpcoming(e);
     final code = episodeCode(e.seasonNumber ?? season, e.episodeNumber);
-    final inQueue = widget.queue.items.indexWhere((i) => i.id == t.id);
-    final VoidCallback? play = current || upcoming
+    final inQueue = _indexOf(e), here = widget.elsewhere == null;
+    final VoidCallback? play = current || upcoming || !_playable(e)
         ? null
-        : () => inQueue >= 0 && !onlyElsewhere(ref, widget.queue.items[inQueue])
+        : () =>
+              inQueue >= 0 &&
+                  !(here && onlyElsewhere(ref, widget.queue.items[inQueue]))
               ? widget.onJump(inQueue)
               : ref.playEpisode(series, e, season: season);
     final still = t.poster != null
@@ -299,6 +320,8 @@ class _EpisodesPanelState extends ConsumerState<EpisodesPanel> {
             episode: e,
             season: season,
             beforeOpen: widget.onBrowse,
+            // Its preview plays here.
+            preview: here,
             child: CardTitle(t.title, large: true),
           ),
           trailing: upcoming

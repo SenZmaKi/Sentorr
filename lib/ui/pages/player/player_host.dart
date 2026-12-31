@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../player/linked/linked_player.dart';
 import '../../../player/session.dart';
 import '../../components/bottom_nav.dart';
 import '../../components/inert.dart';
@@ -16,7 +17,8 @@ import 'player_page.dart';
 /// The player as a layer over the app, as in the original app: over
 /// everything while watching, docked in the corner when minimised so the
 /// app beneath can be browsed. One player instance moves between the two,
-/// so playback never restarts.
+/// so playback never restarts. Playback on another device gets one of its own
+/// while nothing plays here.
 class PlayerHost extends ConsumerWidget {
   const PlayerHost({super.key, required this.child});
 
@@ -24,7 +26,11 @@ class PlayerHost extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final open = ref.watch(playerSessionProvider.select((s) => s != null));
+    final here = ref.watch(playerSessionProvider.select((s) => s != null));
+    final elsewhere = ref.watch(
+      linkedPlaybackProvider.select((l) => l?.deviceId),
+    );
+    final open = here || elsewhere != null;
     final view = ref.watch(playerViewProvider);
     return MiniPlayerShortcut(
       enabled: open && view == PlayerView.mini,
@@ -46,7 +52,10 @@ class PlayerHost extends ConsumerWidget {
                 switchInCurve: Motion.enter,
                 switchOutCurve: Motion.change,
                 child: open
-                    ? _PlayerFrame(key: const ValueKey('player'), view: view)
+                    ? _PlayerFrame(
+                        key: ValueKey(here ? 'player' : 'player on $elsewhere'),
+                        view: view,
+                      )
                     : const SizedBox.shrink(key: ValueKey('closed')),
               ),
             ),

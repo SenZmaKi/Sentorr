@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
+import '../../player/linked/linked_player.dart';
 import '../../player/session.dart';
 import 'picture_in_picture.dart';
 
@@ -40,6 +41,16 @@ class PlayerViewNotifier extends Notifier<PlayerView> {
         state = PlayerView.full;
       }
     });
+    // Playback elsewhere shows up docked, in nobody's way, unless the viewer
+    // opened it. One that moves on to another device stays as it was.
+    ref.listen(linkedPlaybackProvider, (was, now) {
+      if (now == null ||
+          was?.deviceId == now.deviceId ||
+          was?.session.id == now.session.id) {
+        return;
+      }
+      state = now.asked ? PlayerView.full : PlayerView.mini;
+    });
     // The OS opens the window itself when leaving the app mid-playback and
     // closes it when the viewer taps back into the app.
     final changes = PictureInPicture.instance.changes.listen((active) {
@@ -50,7 +61,17 @@ class PlayerViewNotifier extends Notifier<PlayerView> {
       }
     });
     ref.onDispose(changes.cancel);
-    return PlayerView.full;
+    final linked = ref.read(linkedPlaybackProvider);
+    return linked == null || linked.asked ? PlayerView.full : PlayerView.mini;
+  }
+
+  /// Opens the player for what [deviceId] plays, unless something plays here.
+  void openLinked(String deviceId) {
+    if (ref.read(playerSessionProvider) != null) {
+      _log.info('Not opening playback on $deviceId: something plays here');
+    } else if (ref.read(linkedPlayerProvider.notifier).open(deviceId)) {
+      state = PlayerView.full;
+    }
   }
 
   void expand() {
@@ -65,7 +86,7 @@ class PlayerViewNotifier extends Notifier<PlayerView> {
 
   /// Docks a player that covers the app, so what a link opens is seen.
   void uncover() {
-    if (state == PlayerView.full && ref.read(playerSessionProvider) != null) {
+    if (state == PlayerView.full && ref.read(playerOpenProvider)) {
       minimize();
     }
   }

@@ -60,6 +60,7 @@ class PlayerRemote {
     isOpen: () =>
         isFull() && _inFront && ui.panel == PlayerPanel.none && !ui.covered,
     controlsShown: () => ui.controlsVisible,
+    hasPicture: actions.local != null,
   );
 
   /// What is offered over the picture now; see [RemotePrompt].
@@ -233,14 +234,14 @@ class PlayerRemote {
     if (ui.settingsBack()) return;
     if (ui.panel != PlayerPanel.none) return ui.closePanel();
     if (ui.statsVisible) return ui.toggleStats();
-    if (ui.covered) return actions.close();
+    if (ui.covered) return actions.leave();
     if (isPlayable()) {
       if (ui.controlsVisible) return ui.putAway();
       if (offer case final offer? when offer.hasFocus) return offer.decline();
     }
     // Not docked, as elsewhere: the card would cover the page, and is out of
     // a remote's way.
-    await actions.close();
+    await actions.leave();
   }
 
   void _uiChanged() {

@@ -65,6 +65,7 @@ class QueueList extends StatelessWidget {
     required this.onJump,
     this.season,
     this.onBrowse,
+    this.elsewhere = false,
   });
 
   final PlayQueue queue;
@@ -76,6 +77,9 @@ class QueueList extends StatelessWidget {
   final Key currentKey;
   final ValueChanged<int> onJump;
   final VoidCallback? onBrowse;
+
+  /// It plays on another device, so nothing here may start on this one.
+  final bool elsewhere;
 
   @override
   Widget build(BuildContext context) {
@@ -115,6 +119,7 @@ class QueueList extends StatelessWidget {
             current: i == queue.index,
             onJump: () => onJump(i),
             onBrowse: onBrowse,
+            elsewhere: elsewhere,
           ),
         ],
       ],
@@ -129,6 +134,7 @@ class _QueueRow extends ConsumerWidget {
     required this.number,
     required this.current,
     required this.onJump,
+    required this.elsewhere,
     this.onBrowse,
   });
 
@@ -138,6 +144,7 @@ class _QueueRow extends ConsumerWidget {
   final int? number;
   final bool current;
   final VoidCallback onJump;
+  final bool elsewhere;
   final VoidCallback? onBrowse;
 
   @override
@@ -160,6 +167,8 @@ class _QueueRow extends ConsumerWidget {
             : null,
         season: item.season,
         beforeOpen: onBrowse,
+        // Its preview plays here.
+        preview: !elsewhere,
         child: CardTitle(item.name, large: true),
       ),
       trailing: DownloadButton(item: item),
@@ -188,7 +197,9 @@ class _QueueRow extends ConsumerWidget {
         context,
         current
             ? null
-            : () => onlyElsewhere(ref, item) ? ref.playItem(item) : onJump(),
+            : () => !elsewhere && onlyElsewhere(ref, item)
+                  ? ref.playItem(item)
+                  : onJump(),
         current: current,
       ),
     ),

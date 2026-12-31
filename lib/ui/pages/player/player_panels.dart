@@ -36,6 +36,7 @@ SlotPanel? openPlayerPanel({
         onJump: actions.jump,
         onBrowse: actions.minimize,
         onClose: ui.closePanel,
+        elsewhere: actions.elsewhere,
       ),
     ),
     PlayerPanel.queue => (

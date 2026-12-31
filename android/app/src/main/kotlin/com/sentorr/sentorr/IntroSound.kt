@@ -7,7 +7,7 @@ import android.media.MediaPlayer
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
-/** Plays the television intro's short sound, at the device's media volume. */
+/** Plays the launch intro's short sound, at the device's media volume. */
 class IntroSound(private val context: Context, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "sentorr/intro")
     private var player: MediaPlayer? = null
@@ -30,6 +30,8 @@ class IntroSound(private val context: Context, messenger: BinaryMessenger) {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         // Leave whatever another app is playing alone.
         if (audio.isMusicActive) return false
+        // Media volume ignores a phone's silent switch; an app opening should not.
+        if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return false
         val attributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)

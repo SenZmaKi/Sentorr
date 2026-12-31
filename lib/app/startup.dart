@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
@@ -61,7 +62,7 @@ class _AppStartupState extends State<AppStartup> {
         onSettingsLoaded: (settings) {
           if (!mounted) return;
           setState(() => _themeMode = settings.themeMode);
-          if (settings.launchIntro) intro = _openWithIntro(tv);
+          if (settings.launchIntro) intro = _openWithIntro();
         },
       );
       await tv;
@@ -105,15 +106,12 @@ class _AppStartupState extends State<AppStartup> {
     });
   }
 
-  /// On a television, starts the intro as soon as settings allow it, over the
+  /// On Android, starts the intro as soon as settings allow it, over the
   /// rest of startup. The first time only: not on Retry, and a running app
   /// that is opened again does not start up at all.
-  Future<void> _openWithIntro(Future<void> tv) async {
-    await tv;
-    // Reading settings can hold up the answer past the first wait for it.
-    if (!isAndroidTv) await settleAndroidTv();
+  Future<void> _openWithIntro() async {
     final dispatcher = WidgetsBinding.instance.platformDispatcher;
-    if (!isAndroidTv ||
+    if (defaultTargetPlatform != TargetPlatform.android ||
         !_firstFrameDeferred ||
         dispatcher.accessibilityFeatures.disableAnimations) {
       return;

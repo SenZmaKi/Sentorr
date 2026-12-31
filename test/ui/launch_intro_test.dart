@@ -91,6 +91,16 @@ void main() {
     expect(intro.done, [1]);
   });
 
+  testWidgets('a touch skips it without reaching the app', (tester) async {
+    final intro = await pump(tester, ready: true);
+    await tester.tapAt(const Offset(100, 100));
+    expect(sound, ['play', 'stop']);
+    for (var i = 0; i < 20 && intro.done.isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(intro.done, [1]);
+  });
+
   group('at startup', () {
     Future<void> start(
       WidgetTester tester, {
@@ -118,16 +128,20 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('a television opens with it', (tester) async {
-      await start(tester, tv: true);
-      expect(find.byType(LaunchIntro), findsOneWidget);
-      await tester.pump(const Duration(seconds: 1));
-    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+    for (final tv in [true, false]) {
+      testWidgets('a ${tv ? 'television' : 'phone'} opens with it', (
+        tester,
+      ) async {
+        await start(tester, tv: tv);
+        expect(find.byType(LaunchIntro), findsOneWidget);
+        await tester.pump(const Duration(seconds: 1));
+      }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+    }
 
-    testWidgets('nothing else does', (tester) async {
+    testWidgets('a desktop does not', (tester) async {
       await start(tester, tv: false);
       expect(find.byType(LaunchIntro), findsNothing);
-    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+    }, variant: TargetPlatformVariant.desktop());
 
     testWidgets('it can be turned off', (tester) async {
       await start(

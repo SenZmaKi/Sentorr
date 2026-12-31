@@ -60,7 +60,9 @@ void main() {
         },
       ),
     );
-    themeLoaded!(const AppSettings(themeMode: ThemeMode.light));
+    themeLoaded!(
+      const AppSettings(themeMode: ThemeMode.light, launchIntro: false),
+    );
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/layout/adaptive.dart';
+import '../remote/remote.dart';
 import 'selection.dart';
 import 'selection_bar.dart';
 import 'selection_item.dart';
@@ -93,6 +95,26 @@ class _SelectionHostState extends ConsumerState<SelectionHost> {
     });
   }
 
+  /// With a TV remote, Up and Left out of the bar go back to the row it was
+  /// reached from. Rows laid out under the bar would answer otherwise.
+  KeyEventResult _barKey(FocusNode bar, KeyEvent e) {
+    final row = _row;
+    if (e is KeyUpEvent ||
+        context.input != InputMode.remote ||
+        !(row?.context?.mounted ?? false)) {
+      return KeyEventResult.ignored;
+    }
+    final out = switch (e.logicalKey) {
+      LogicalKeyboardKey.arrowUp => true,
+      LogicalKeyboardKey.arrowLeft =>
+        bar.traversalDescendants.firstOrNull?.hasPrimaryFocus ?? false,
+      _ => false,
+    };
+    if (!out) return KeyEventResult.ignored;
+    row!.requestFocus();
+    return KeyEventResult.handled;
+  }
+
   @override
   Widget build(BuildContext context) => SelectionScope(
     controller: _controller,
@@ -118,7 +140,12 @@ class _SelectionHostState extends ConsumerState<SelectionHost> {
               child: widget.child,
             ),
           ),
-          if (_active) Focus(focusNode: _bar, child: const SelectionBar()),
+          if (_active)
+            Focus(
+              focusNode: _bar,
+              onKeyEvent: _barKey,
+              child: const FocusGroup(child: SelectionBar()),
+            ),
         ],
       ),
     ),

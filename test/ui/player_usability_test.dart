@@ -207,7 +207,7 @@ void main() {
           SizedBox(
             width: 152,
             child: Center(
-              child: CancelNextPill(
+              child: CancelNextButton(
                 seconds: 9,
                 small: small,
                 onCancel: () => cancelled++,

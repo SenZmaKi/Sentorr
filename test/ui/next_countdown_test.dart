@@ -125,7 +125,7 @@ void main() {
     ),
     'its compact stand-in': (
       (engine) => CancelNext(engine: engine),
-      CancelNextPill,
+      CancelNextButton,
     ),
   };
   for (final MapEntry(key: name, value: (build, type)) in pieces.entries) {

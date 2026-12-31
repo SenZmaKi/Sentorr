@@ -5,7 +5,9 @@ import '../../../player/engine.dart';
 import '../../../player/sleep_timer.dart';
 import '../../../settings/notifier.dart';
 import '../../../skip/provider.dart';
+import '../../components/buttons.dart';
 import '../../components/interactive.dart';
+import '../../components/surface.dart';
 import '../../shared/theme/theme.dart';
 import 'player_ending.dart';
 import 'player_ui.dart';
@@ -55,7 +57,7 @@ class CancelNext extends ConsumerWidget {
                     total > _lead &&
                     left > Duration.zero &&
                     left <= _lead
-                ? CancelNextPill(
+                ? CancelNextButton(
                     seconds: (left.inMilliseconds / 1000).ceil(),
                     small: small,
                     onCancel: ui.dismissUpNext,
@@ -68,8 +70,10 @@ class CancelNext extends ConsumerWidget {
   }
 }
 
-class CancelNextPill extends StatelessWidget {
-  const CancelNextPill({
+/// One target, drawn as the app's secondary button; the docked card gets the
+/// same surface at a size it has room for.
+class CancelNextButton extends StatelessWidget {
+  const CancelNextButton({
     super.key,
     required this.seconds,
     required this.onCancel,
@@ -82,47 +86,52 @@ class CancelNextPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.player;
+    final c = context.colors;
+    final style = small ? context.type.caption : context.type.label;
+    final spoken = 'Next in $seconds seconds. Cancel';
+    // Large text must not outgrow the docked card.
+    final content = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: Space.s8,
+        children: [
+          Text(
+            'Next in ${seconds}s',
+            style: style.copyWith(
+              color: c.foregroundMuted,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          Text(
+            'Cancel',
+            style: style.copyWith(
+              color: c.foreground,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!small) {
+      return SButton(label: spoken, labelContent: content, onPressed: onCancel);
+    }
+    final raised = context.depth.of(SurfaceDepth.raised);
     return Interactive(
       onTap: onCancel,
-      semanticLabel: 'Next in $seconds seconds. Cancel',
-      borderRadius: Radii.full,
-      focusColor: colors.focus,
-      builder: (context, s) => Container(
-        constraints: BoxConstraints(
-          minHeight: small ? Space.s24 : context.density.control,
-        ),
-        padding: EdgeInsets.symmetric(horizontal: small ? Space.s8 : Space.s16),
-        decoration: BoxDecoration(
-          color: colors.controlSurface,
-          borderRadius: BorderRadius.circular(Radii.full),
-        ),
-        // Large text must not outgrow the docked card.
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: Space.s4,
-            children: [
-              Text(
-                'Next in ${seconds}s',
-                style: (small ? context.type.caption : context.type.label)
-                    .copyWith(
-                      color: colors.foregroundSecondary,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-              ),
-              Text(
-                'Cancel',
-                style: (small ? context.type.caption : context.type.label)
-                    .copyWith(
-                      color: colors.foreground,
-                      fontWeight: FontWeight.w600,
-                    ),
-              ),
-            ],
-          ),
-        ),
+      semanticLabel: spoken,
+      borderRadius: Radii.chip,
+      builder: (context, s) => DepthBox(
+        style: s.pressed
+            ? raised.pressed(c.statePressed)
+            : s.hovered
+            ? raised.hovered()
+            : raised,
+        radius: Radii.chip,
+        border: Border.all(color: c.borderStrong),
+        minHeight: Space.s24,
+        padding: const EdgeInsets.symmetric(horizontal: Space.s8),
+        child: content,
       ),
     );
   }

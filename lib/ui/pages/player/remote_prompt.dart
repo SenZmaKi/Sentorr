@@ -6,6 +6,15 @@ import '../../components/remote/focus_targets.dart';
 import 'player_remote.dart';
 import 'remote_scope.dart';
 
+/// How a prompt enters its corner: fading in with a slight slide from the edge.
+Widget promptTransition(Widget child, Animation<double> a) => FadeTransition(
+  opacity: a,
+  child: SlideTransition(
+    position: Tween(begin: const Offset(0.04, 0), end: Offset.zero).animate(a),
+    child: child,
+  ),
+);
+
 /// Something offered over the picture for a while: Skip intro, Up next. With
 /// a remote its main control takes focus so Select acts on it, but only from
 /// the bare picture, and only once it has been there long enough to have been

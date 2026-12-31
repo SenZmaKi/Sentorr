@@ -5,19 +5,21 @@ import '../../../player/engine.dart';
 import '../../../settings/notifier.dart';
 import '../../../skip/models.dart';
 import '../../../skip/provider.dart';
-import '../../components/interactive.dart';
+import '../../components/buttons.dart';
 import '../../components/motion.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import 'focus_current.dart';
+import 'menu_rows.dart';
 import 'player_layout.dart';
 import 'player_ui.dart';
 import 'player_value.dart';
 import 'remote_prompt.dart';
 
-/// Over an intro, recap or credits, offers to jump past it. With auto-skip on, the
-/// button fills as it counts down and skips on its own unless the viewer
-/// chooses to watch; the countdown holds while playback is paused.
+/// Over an intro, recap or credits, offers to jump past it, with the same
+/// buttons and surface as the Up next card that shares its corner. With
+/// auto-skip on, the button fills as it counts down and skips on its own unless
+/// the viewer chooses to watch; the countdown holds while playback is paused.
 class SkipButton extends StatefulWidget {
   const SkipButton({
     super.key,
@@ -101,116 +103,51 @@ class _SkipButtonState extends State<SkipButton>
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.player;
     final delay = widget.autoDelay;
     final steps = delay?.inSeconds ?? 0;
-    final height = context.density.control;
-    // A pill on the same backdrop as the seek bar's time bubble, so it
-    // reads on any picture in both themes.
-    Widget layers(InteractionState s, double fill, Widget child) => ClipRRect(
-      borderRadius: BorderRadius.circular(Radii.full),
-      child: Stack(
-        children: [
-          Positioned.fill(child: ColoredBox(color: colors.controlSurface)),
-          if (fill > 0)
-            Positioned.fill(
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: FractionallySizedBox(
-                  widthFactor: fill.clamp(0, 1),
-                  heightFactor: 1,
-                  child: ColoredBox(
-                    color: colors.foreground.withValues(alpha: 0.2),
-                  ),
-                ),
-              ),
-            ),
-          if (s.hovered || s.pressed)
-            Positioned.fill(
-              child: ColoredBox(
-                color: s.pressed ? colors.statePressed : colors.stateHover,
-              ),
-            ),
-          child,
-        ],
-      ),
-    );
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        AnimatedBuilder(
-          animation: _countdown,
-          builder: (context, _) {
-            // With reduced motion the fill moves once a second.
-            final value = reduceMotion(context) && steps > 0
-                ? (_countdown.value * steps).floor() / steps
-                : _countdown.value;
-            final left = steps - (_countdown.value * steps).floor();
-            final label = delay == null || widget.paused
-                ? 'Skip $_noun'
-                : 'Skip $_noun in $left';
-            return Interactive(
-              onTap: () => _handle(widget.onSkip),
-              semanticLabel: label,
-              borderRadius: Radii.full,
-              focusColor: colors.focus,
-              builder: (context, s) => layers(
-                s,
-                delay == null ? 0 : value,
-                ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: height),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Space.s16),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.fast_forward_rounded,
-                          size: IconSizes.control,
-                          color: colors.foreground,
-                        ),
-                        const SizedBox(width: Space.s8),
-                        Text(
-                          label,
-                          style: context.type.label.copyWith(
-                            color: colors.foreground,
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-        if (delay != null) ...[
-          const SizedBox(width: Space.s8),
-          Tooltip(
-            message: 'Watch $_noun',
-            child: Interactive(
-              onTap: () => _handle(widget.onWatch),
-              semanticLabel: 'Watch $_noun',
-              borderRadius: Radii.full,
-              focusColor: colors.focus,
-              builder: (context, s) => layers(
-                s,
-                0,
-                SizedBox.square(
-                  dimension: height,
-                  child: Icon(
-                    Icons.close_rounded,
-                    size: IconSizes.control,
-                    color: colors.foreground,
-                  ),
-                ),
-              ),
+    final skip = AnimatedBuilder(
+      animation: _countdown,
+      builder: (context, _) {
+        // With reduced motion the fill moves once a second.
+        final value = reduceMotion(context) && steps > 0
+            ? (_countdown.value * steps).floor() / steps
+            : _countdown.value;
+        final left = steps - (_countdown.value * steps).floor();
+        final label = delay == null || widget.paused
+            ? 'Skip $_noun'
+            : 'Skip $_noun in $left';
+        return SButton.primary(
+          label: label,
+          icon: Icons.fast_forward_rounded,
+          // Even figures, so the button holds still as it counts.
+          labelContent: Text(
+            label,
+            style: const TextStyle(
+              fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
+          progress: delay == null ? null : value,
+          onPressed: () => _handle(widget.onSkip),
+        );
+      },
+    );
+    // The surface keeps both controls distinct from any picture, in either
+    // theme: a dark button alone would fade into a dark scene.
+    return PlayerMenuSurface(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          skip,
+          if (delay != null) ...[
+            const SizedBox(width: Space.s4),
+            SIconButton(
+              icon: Icons.close_rounded,
+              tooltip: 'Watch $_noun',
+              onPressed: () => _handle(widget.onWatch),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -280,6 +217,7 @@ class SkipSlot extends ConsumerWidget {
                       : Motion.reveal,
                   switchInCurve: Motion.enter,
                   layoutBuilder: FocusCurrent.new,
+                  transitionBuilder: promptTransition,
                   child: show
                       ? SkipButton(
                           key: ValueKey(id),

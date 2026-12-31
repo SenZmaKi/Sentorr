@@ -113,16 +113,7 @@ class UpNextSlot extends ConsumerWidget {
                       : Motion.reveal,
                   switchInCurve: Motion.enter,
                   layoutBuilder: FocusCurrent.new,
-                  transitionBuilder: (child, a) => FadeTransition(
-                    opacity: a,
-                    child: SlideTransition(
-                      position: Tween(
-                        begin: const Offset(0.04, 0),
-                        end: Offset.zero,
-                      ).animate(a),
-                      child: child,
-                    ),
-                  ),
+                  transitionBuilder: promptTransition,
                   child: show
                       ? UpNextCard(
                           key: ValueKey(id),

@@ -123,8 +123,7 @@ class SocketLink implements PeerLink {
     _socket.addUtf8Text(bytes);
   }
 
-  /// Pings now, and closes the link unless something arrives [within] that.
-  /// Whether it is still open.
+  @override
   Future<bool> check({Duration within = _answerWithin}) async {
     if (!isOpen) return false;
     final heard = _heard ??= Completer<void>();

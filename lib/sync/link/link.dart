@@ -37,6 +37,10 @@ abstract interface class PeerLink {
   /// Add to this device's [LinkHub.now] for the other's. Null until measured.
   Duration? get clockOffset;
 
+  /// Asks whether the other device is still there, and closes the link when
+  /// nothing arrives [within] that. Whether it is still open.
+  Future<bool> check({Duration within});
+
   Future<void> get closed;
   Future<void> close();
 }

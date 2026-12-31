@@ -13,6 +13,7 @@ import 'discovery.dart';
 import 'file_version.dart';
 import 'identity.dart';
 import 'link/hub.dart';
+import 'link_layer.dart';
 import 'media_proxy.dart';
 import 'models.dart';
 import 'pairing.dart';
@@ -105,6 +106,7 @@ class SyncService
     }
     if (_closing || !_ref.mounted) return;
     // Before discovery, which can take a while: the last address may do.
+    _ref.read(linkLayerProvider);
     hub.start(port: server.port);
     final discovery = _discovery = LocalDiscovery(
       identity: _identity,

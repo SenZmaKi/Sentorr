@@ -95,10 +95,11 @@ class CommandSender implements LinkHandler {
       return;
     }
     // Set first: a transport may answer before send returns.
-    command._timer = Timer(
-      left < _retry ? left : _retry,
-      () => _transmit(command),
-    );
+    command._timer = Timer(left < _retry ? left : _retry, () {
+      // Silence may mean the link is dead, and only a new one would help.
+      unawaited(_links[command.deviceId]?.check());
+      _transmit(command);
+    });
     _links[command.deviceId]?.send(
       CommandMessage(
         id: command.id,

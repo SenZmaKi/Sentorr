@@ -4,8 +4,11 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/sync/devices.dart';
+import 'package:sentorr/sync/link/dispatcher.dart';
 import 'package:sentorr/sync/link/hub.dart';
+import 'package:sentorr/sync/link/link.dart';
 import 'package:sentorr/sync/link/socket_link.dart';
+import 'package:sentorr/sync/link_layer.dart';
 import 'package:sentorr/sync/models.dart';
 import 'package:sentorr/sync/service.dart';
 
@@ -19,9 +22,19 @@ SocketLink linkTo(ProviderContainer from, ProviderContainer to) =>
 bool linked(ProviderContainer a, ProviderContainer b) =>
     hubOf(a).links.containsKey(idOf(b)) && hubOf(b).links.containsKey(idOf(a));
 
-/// Two running devices, the one with the smaller id first.
+/// A device whose links nothing above listens to, so the test can.
+Future<ProviderContainer> bareDevice(String name) => syncDevice(
+  name,
+  overrides: [
+    linkLayerProvider.overrideWith(
+      (ref) => LinkDispatcher(ref.watch(linkHubProvider), const []),
+    ),
+  ],
+);
+
+/// Two running [bareDevice]s, the one with the smaller id first.
 Future<(ProviderContainer, ProviderContainer)> devicesById() async {
-  final one = await syncDevice('One'), two = await syncDevice('Two');
+  final one = await bareDevice('One'), two = await bareDevice('Two');
   return idOf(one).compareTo(idOf(two)) < 0 ? (one, two) : (two, one);
 }
 

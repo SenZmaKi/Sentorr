@@ -54,7 +54,7 @@ String hello(String id, {int protocol = linkProtocol, int turn = 1}) =>
 
 void main() {
   test('what cannot be understood does not cost the link', () async {
-    final host = await syncDevice('Host');
+    final host = await bareDevice('Host');
     final (socket, id) = await bare(host);
     socket
       ..listen((_) {})
@@ -75,7 +75,7 @@ void main() {
   });
 
   test('another protocol is told why it was turned away', () async {
-    final host = await syncDevice('Host');
+    final host = await bareDevice('Host');
     final (socket, id) = await bare(host);
     socket.add(hello(id, protocol: linkProtocol + 1));
     await socket.drain<void>();
@@ -85,7 +85,7 @@ void main() {
   });
 
   test('a choice overtaken on the way does not undo the later one', () async {
-    final host = await syncDevice('Host');
+    final host = await bareDevice('Host');
     final any = DeviceIdentity.generate('Bare');
     // The smallest id, so it is the one that picks.
     final picker = DeviceIdentity(
@@ -109,7 +109,7 @@ void main() {
   });
 
   test('an oversized message is refused and never sent', () async {
-    final host = await syncDevice('Host');
+    final host = await bareDevice('Host');
     final (socket, id) = await bare(host);
     socket
       ..listen((_) {})
@@ -125,7 +125,7 @@ void main() {
   });
 
   test('a device that stops answering loses its link', () async {
-    final host = await syncDevice('Host');
+    final host = await bareDevice('Host');
     final (socket, id) = await bare(host);
     socket
       ..listen((_) {})

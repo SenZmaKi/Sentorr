@@ -64,6 +64,8 @@ class MemoryLink implements PeerLink {
   @override
   Stream<LinkMessage> get messages => _messages.stream;
   @override
+  Future<bool> check({Duration within = Duration.zero}) async => isOpen;
+  @override
   bool get isOpen => !_closed.isCompleted;
   @override
   Future<void> get closed => _closed.future;

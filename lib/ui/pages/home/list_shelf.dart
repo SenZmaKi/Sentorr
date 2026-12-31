@@ -13,6 +13,7 @@ import '../../shared/title_route.dart';
 import '../lists/list_sections.dart';
 import 'async_shelf.dart';
 import 'home_layout.dart';
+import 'tv/billboard_info.dart';
 
 /// The titles on one of the viewer's lists, most recently changed first;
 /// nothing while the list is empty. "See all" opens it on the Lists page.
@@ -38,6 +39,8 @@ class ListShelf extends ConsumerWidget {
       items: AsyncData(titles),
       spec: HomeLayout.of(context).poster,
       onRetry: () {},
+      idOf: (t) => t.id,
+      infoOf: (t, _) => BillboardInfo.title(t),
       action: SButton.ghost(
         label: 'See all',
         onPressed: () {

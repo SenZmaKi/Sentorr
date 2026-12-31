@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import '../artwork_frame.dart';
 import '../hover_preview.dart';
@@ -23,6 +24,7 @@ class EpisodeCard extends StatelessWidget {
     this.preview,
     this.seriesLink,
     this.nameLink,
+    this.showPlot = true,
   });
 
   final String series;
@@ -46,19 +48,25 @@ class EpisodeCard extends StatelessWidget {
   final Widget? seriesLink;
   final Widget? nameLink;
 
-  static double textHeight(CardLines l) =>
+  /// Without it the tile is as tall as `textHeight(lines, plot: false)`.
+  final bool showPlot;
+
+  static double textHeight(CardLines l, {bool plot = true}) =>
       Space.s12 +
       l.caption +
       Space.s2 +
       l.body +
       Space.s2 +
       l.caption +
-      Space.s8 +
-      l.small * 2;
+      (plot ? Space.s8 + l.small * 2 : 0);
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // A remote stops at every link on the way down; the held preview has them.
+    final links = context.input != InputMode.remote || preview == null;
+    final seriesLink = links ? this.seriesLink : null;
+    final nameLink = links ? this.nameLink : null;
     return HoverPreview(
       preview: preview,
       child: Interactive(
@@ -112,14 +120,18 @@ class EpisodeCard extends StatelessWidget {
             nameLink ?? CardTitle(name, large: true),
             const SizedBox(height: Space.s2),
             MetaLine(meta),
-            const SizedBox(height: Space.s8),
-            Text(
-              plot ?? '',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              // Supporting prose stays quieter than the name and facts.
-              style: context.type.bodySmall.copyWith(color: c.foregroundMuted),
-            ),
+            if (showPlot) ...[
+              const SizedBox(height: Space.s8),
+              Text(
+                plot ?? '',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                // Supporting prose stays quieter than the name and facts.
+                style: context.type.bodySmall.copyWith(
+                  color: c.foregroundMuted,
+                ),
+              ),
+            ],
           ],
         ),
       ),

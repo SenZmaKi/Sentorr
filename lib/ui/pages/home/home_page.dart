@@ -17,7 +17,7 @@ import '../../components/hover_preview.dart';
 import 'downloaded_shelf.dart';
 import 'list_shelf.dart';
 import 'featured_section.dart';
-import '../../shared/layout/layout_size.dart';
+import '../../shared/layout/adaptive.dart';
 import 'home_layout.dart';
 import 'home_section.dart';
 import 'continue_shelf.dart';
@@ -26,6 +26,9 @@ import 'home_shelves.dart';
 import 'new_episodes_shelf.dart';
 import 'offline_spotlight.dart';
 import 'spotlight_ambient.dart';
+import 'tv/billboard_actions.dart';
+import 'tv/billboard_info.dart';
+import 'tv/tv_home.dart';
 
 /// Streaming-style landing: a trending spotlight, personal rows (resume,
 /// new releases, more like something watched), then IMDb
@@ -41,6 +44,9 @@ class HomePage extends ConsumerStatefulWidget {
 class _HomePageState extends ConsumerState<HomePage> {
   final _scroll = ScrollController();
   int? _previewSection;
+
+  /// The section a remote is in; those above may change without moving it.
+  int _focusedSection = 0;
 
   /// Rows older than this load again when the app is returned to, or while
   /// it stays open; they stay on screen meanwhile.
@@ -139,53 +145,76 @@ class _HomePageState extends ConsumerState<HomePage> {
       if (state == AppLifecycleState.resumed) _reloadStale();
     });
     final online = ref.watch(onlineProvider);
+    final tv = context.input == InputMode.remote;
     return LayoutBuilder(
       builder: (context, box) => HomeLayout(
         layout: LayoutSize(box.biggest),
         textScaler: MediaQuery.textScalerOf(context),
-        child: Stack(
-          children: [
-            // The wash follows whichever spotlight leads the page.
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: (box.maxWidth * 0.7).clamp(560, 1000),
-              child: SpotlightAmbient(
-                scroll: _scroll,
-                titles: online
-                    ? ref.watch(featuredTitlesProvider).value ?? const []
-                    : [
-                        for (final p in ref.watch(offlineSpotlightProvider))
-                          p.show,
-                      ],
+        tv: tv,
+        child: tv
+            ? TvHome(
+                rows: RevealMemory(child: Builder(builder: _list)),
+              )
+            : Stack(
+                children: [
+                  // The wash follows whichever spotlight leads the page.
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: (box.maxWidth * 0.7).clamp(560, 1000),
+                    child: SpotlightAmbient(
+                      scroll: _scroll,
+                      titles: online
+                          ? ref.watch(featuredTitlesProvider).value ?? const []
+                          : [
+                              for (final p in ref.watch(
+                                offlineSpotlightProvider,
+                              ))
+                                p.show,
+                            ],
+                    ),
+                  ),
+                  RefreshIndicator(
+                    onRefresh: _refresh,
+                    child: RevealMemory(child: Builder(builder: _list)),
+                  ),
+                ],
               ),
-            ),
-            RefreshIndicator(
-              onRefresh: _refresh,
-              child: RevealMemory(child: Builder(builder: _list)),
-            ),
-          ],
-        ),
       ),
     );
   }
 
+  Widget _tvSection(int i, Widget section) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    includeSemantics: false,
+    onFocusChange: (focused) {
+      if (!focused) return;
+      setState(() => _focusedSection = i);
+      // Neither the actions nor a handoff has a tile to describe.
+      if (i < 2) ref.read(browsedProvider.notifier).clear();
+    },
+    child: section,
+  );
+
   Widget _list(BuildContext context) {
     final layout = HomeLayout.of(context);
     final gutter = layout.gutter;
+    final tv = layout.tv;
     final sections = ref.watch(onlineProvider) ? _sections : _offlineSections;
     return CustomScrollView(
       controller: _scroll,
       // Pulling to refresh works however short the page is.
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
-        SliverPadding(padding: EdgeInsets.only(top: gutter)),
+        if (!tv) SliverPadding(padding: EdgeInsets.only(top: gutter)),
         // Separate slivers measure every preceding section exactly, even when
         // its shelf is empty, rather than estimating lazy-list child offsets.
         for (var i = 0; i < sections.length; i++)
           HomeSection(
-            preserveFollowing: _previewSection != null && i < _previewSection!,
+            preserveFollowing:
+                i < (_previewSection ?? 0) || (tv && i < _focusedSection),
             child: NotificationListener<HoverPreviewVisibility>(
               onNotification: (notice) {
                 if (notice.visible) {
@@ -201,7 +230,12 @@ class _HomePageState extends ConsumerState<HomePage> {
                 }
                 return true;
               },
-              child: i == 0
+              child: tv
+                  ? _tvSection(
+                      i,
+                      i == 0 ? const BillboardActions() : sections[i],
+                    )
+                  : i == 0
                   ? Padding(
                       padding: layout.insets.horizontal,
                       child: sections[i],

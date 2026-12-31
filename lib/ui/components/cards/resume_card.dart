@@ -74,6 +74,10 @@ class ResumeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final left = _left;
+    // A remote stops at every link on the way down; the held preview has them.
+    final links = context.input != InputMode.remote || preview == null;
+    final titleLink = links ? this.titleLink : null;
+    final metaLink = links ? this.metaLink : null;
     return HoverPreview(
       preview: preview,
       child: Interactive(
@@ -193,7 +197,11 @@ class _PlayerBar extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  if (runtime != null && (position != null || !started))
+                  // At a television's size there is room for one line; the
+                  // time left and the bar say the rest.
+                  if (context.input != InputMode.remote &&
+                      runtime != null &&
+                      (position != null || !started))
                     Text(
                       started
                           ? '${clockLabel(position!)} / ${clockLabel(runtime)}'

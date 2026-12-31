@@ -17,19 +17,23 @@ class SubtitleOptionsPage extends StatelessWidget {
   final PlayerActions actions;
 
   @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      DelayRow(
-        label: 'Subtitle delay',
-        value: actions.delay.subtitles,
-        remembered: actions.delay.remembers,
-        onChanged: actions.delay.setSubtitles,
-      ),
-      const SubtitleAppearance(),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final delays = actions.controls.delays.value;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DelayRow(
+          label: 'Subtitle delay',
+          value: delays.captions,
+          remembered: delays.remembered,
+          onChanged: actions.controls.setCaptionDelay,
+        ),
+        // Each device draws captions its own way.
+        if (actions.local != null) const SubtitleAppearance(),
+      ],
+    );
+  }
 }
 
 /// Size, place and background, remembered for every video on this device.

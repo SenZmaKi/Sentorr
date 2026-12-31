@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../settings/picture_settings.dart';
 import '../../../components/interactive.dart';
 import '../menu_rows.dart';
-import '../player_actions.dart';
+import '../local_actions.dart';
 import '../player_ui.dart';
 import '../step_row.dart';
 import 'compatibility_row.dart';
@@ -13,7 +13,7 @@ import 'settings_nav.dart';
 class PicturePage extends StatelessWidget {
   const PicturePage({super.key, required this.actions, required this.nav});
 
-  final PlayerActions actions;
+  final LocalPlayerActions actions;
   final SettingsNav nav;
 
   @override

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../settings/video_compatibility.dart';
 import '../menu_rows.dart';
-import '../player_actions.dart';
+import '../local_actions.dart';
 
 /// Opens video compatibility, showing what the open video is using.
 class CompatibilityRow extends StatefulWidget {
@@ -13,7 +13,7 @@ class CompatibilityRow extends StatefulWidget {
     required this.onTap,
   });
 
-  final PlayerActions actions;
+  final LocalPlayerActions actions;
   final bool initial;
   final VoidCallback onTap;
 

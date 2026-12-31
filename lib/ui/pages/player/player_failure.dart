@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../library/notifier.dart';
-import '../../../player/engine.dart';
 import '../../../player/session.dart';
 import '../../../player/stream/torrent_playback.dart';
 import '../../../torrents/route_status.dart';
@@ -23,12 +22,10 @@ class PlayerFailure extends ConsumerWidget {
   const PlayerFailure({
     super.key,
     required this.session,
-    required this.engine,
     required this.actions,
   });
 
   final PlayerSession session;
-  final PlaybackEngine engine;
   final PlayerActions actions;
 
   /// Whether it has something to say.
@@ -41,7 +38,7 @@ class PlayerFailure extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ui = PlayerUiScope.of(context);
     return ValueListenableBuilder(
-      valueListenable: engine.streaming.status,
+      valueListenable: actions.controls.status,
       builder: (context, stream, _) => ui.panel == PlayerPanel.torrents
           ? const SizedBox.shrink()
           : !shows(session, stream)
@@ -51,22 +48,26 @@ class PlayerFailure extends ConsumerWidget {
   }
 
   Widget _content(WidgetRef ref, StreamStatus? stream) {
+    final local = actions.local;
     if (stream?.stage == StreamStage.switching) {
+      // Which torrent to use is asked where it plays.
+      if (local == null) return const SizedBox.shrink();
       return SwitchingPrompt(
         status: stream!,
-        onChoose: actions.chooseTorrent,
-        onNow: engine.streaming.switchNow,
+        onChoose: local.chooseTorrent,
+        onNow: local.engine.streaming.switchNow,
       );
     }
     final message = _problem(stream);
     if (message == null) return const SizedBox.shrink();
     final queue = session.queue;
     final skip = queue?.next == null ? null : actions.next;
-    final choose = queue == null ? null : actions.chooseTorrent;
+    final choose = queue == null ? null : local?.chooseTorrent;
     final chooseLabel = (stream?.options?.candidates.length ?? 0) > 1
         ? 'Choose another torrent'
         : 'Search for torrents';
-    if (stream?.localFile != null &&
+    if (local != null &&
+        stream?.localFile != null &&
         stream?.peer == null &&
         session.current != null) {
       final entry = ref
@@ -79,8 +80,8 @@ class PlayerFailure extends ConsumerWidget {
         return LocalPlaybackProblem(
           key: ValueKey((entry.id, entry.path)),
           entry: entry,
-          onReady: () => unawaited(engine.reopen(entry.item)),
-          onRetry: () => unawaited(engine.reopen(entry.item)),
+          onReady: () => unawaited(local.engine.reopen(entry.item)),
+          onRetry: () => unawaited(local.engine.reopen(entry.item)),
           onBack: actions.close,
           onSkip: skip,
           onChoose: choose,
@@ -101,9 +102,7 @@ class PlayerFailure extends ConsumerWidget {
       onSkip: skip,
       onChoose: route == null ? choose : null,
       chooseLabel: chooseLabel,
-      onRetry: queue == null
-          ? actions.session.retry
-          : () => unawaited(engine.reopen(session.current!)),
+      onRetry: actions.controls.retry,
     );
   }
 

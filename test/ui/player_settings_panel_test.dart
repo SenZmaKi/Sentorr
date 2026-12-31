@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:sentorr/ui/pages/player/local_actions.dart';
 import 'package:sentorr/ui/pages/player/player_actions.dart';
 import 'package:sentorr/ui/pages/player/player_ui.dart';
 import 'package:sentorr/ui/pages/player/settings_menu.dart';
@@ -11,14 +12,10 @@ import 'package:sentorr/ui/pages/player/panel_slot.dart';
 import 'package:sentorr/ui/pages/player/player_dock.dart';
 import 'package:sentorr/ui/pages/player/player_layout.dart';
 
+import '../support/fake_local_player.dart';
 import '../support/fake_playback.dart';
 
-import 'package:sentorr/player/picture.dart';
-import 'package:sentorr/player/stream/audio_tracks.dart';
 import 'package:sentorr/player/stream/subtitles.dart';
-import 'package:sentorr/player/sound.dart';
-import 'package:sentorr/player/track_delay.dart';
-import 'package:sentorr/settings/sound_settings.dart';
 
 void main() {
   for (final size in [const Size(1000, 700), const Size(1920, 1080)]) {
@@ -37,10 +34,8 @@ void main() {
       addTearDown(captions.dispose);
       final actions = _Actions(ui, captions);
       const picture = Key('picture');
-      SlotPanel panel() => (
-        width: 320.0,
-        child: SettingsMenu(key: menu, player: player, actions: actions),
-      );
+      SlotPanel panel() =>
+          (width: 320.0, child: SettingsMenu(key: menu, actions: actions));
       await tester.pumpWidget(
         ProviderScope(
           child: MaterialApp(
@@ -124,7 +119,6 @@ void main() {
 class _Actions implements PlayerActions {
   _Actions(this.ui, this.captions);
 
-  @override
   final PlaybackSubtitles captions;
 
   @override
@@ -138,23 +132,9 @@ class _Actions implements PlayerActions {
   }
 
   @override
-  late final audio = PlaybackAudio(
-    captions.player,
-    preferredLanguage: () => '',
-  );
+  late final controls = captionControls(captions);
   @override
-  late final delay = TrackDelay(captions.player, ValueNotifier(null));
-  @override
-  late final picture = PlaybackPicture(
-    ValueNotifier(null),
-    titleId: () => null,
-  );
-  @override
-  late final sound = PlaybackSound(
-    captions.player,
-    const SoundSettings(),
-    null,
-  );
+  late final local = LocalPlayerActions(controls.local!, ui);
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }

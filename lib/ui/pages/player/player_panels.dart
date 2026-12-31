@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 
-import '../../../player/engine.dart';
 import '../../../player/session.dart';
 import '../../../player/queue_builder.dart';
 import '../../shared/theme/theme.dart';
@@ -21,18 +20,13 @@ const _menuWidthRemote = 360.0;
 SlotPanel? openPlayerPanel({
   required PlayerUi ui,
   required PlayerSession session,
-  required PlaybackEngine engine,
   required PlayerActions actions,
 }) {
-  final queue = session.queue;
+  final queue = session.queue, local = actions.local;
   return switch (ui.panel) {
     PlayerPanel.settings => (
       width: ui.remote ? _menuWidthRemote : PlayerMetrics.menuWidth,
-      child: SettingsMenu(
-        key: const ValueKey('settings'),
-        player: engine.player,
-        actions: actions,
-      ),
+      child: SettingsMenu(key: const ValueKey('settings'), actions: actions),
     ),
     PlayerPanel.queue when queue != null => (
       width: PlayerMetrics.queueWidth,
@@ -53,17 +47,17 @@ SlotPanel? openPlayerPanel({
             session.request.subject.canHaveEpisodes == true,
         failed: session.error != null,
         onClose: ui.closePanel,
-        onRetry: actions.session.retryNext,
+        onRetry: actions.controls.retryNext,
       ),
     ),
-    PlayerPanel.torrents when session.current != null => (
+    PlayerPanel.torrents when local != null && session.current != null => (
       width: PlayerMetrics.torrentsWidth,
       child: TorrentsPanel(
         key: ValueKey('torrents ${session.current!.id}'),
         item: session.current!,
-        status: engine.streaming.status,
+        status: local.engine.streaming.status,
         onSwitch: (torrent, options) =>
-            actions.switchTorrent(torrent, options: options),
+            local.switchTorrent(torrent, options: options),
         onClose: ui.closePanel,
       ),
     ),

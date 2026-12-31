@@ -1,26 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:media_kit/media_kit.dart';
 
 import '../../../../player/playback_speed.dart';
 import '../menu_rows.dart';
 import '../player_actions.dart';
-import '../player_value.dart';
 import '../step_row.dart';
 
 class SpeedPage extends StatelessWidget {
-  const SpeedPage({super.key, required this.player, required this.actions});
+  const SpeedPage({super.key, required this.actions});
 
-  final Player player;
   final PlayerActions actions;
 
   VoidCallback? _to(double? rate) =>
       rate == null ? null : () => actions.setRate(rate);
 
   @override
-  Widget build(BuildContext context) => PlayerValue(
-    stream: player.stream.rate,
-    initial: player.state.rate,
-    builder: (context, rate) => Column(
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: actions.controls.speed,
+    builder: (context, rate, _) => Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         PlayerStepRow(

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/settings/picture_settings.dart';
 import 'package:sentorr/settings/video_compatibility.dart';
 import 'package:sentorr/ui/pages/player/picture_view.dart';
+import 'package:sentorr/ui/pages/player/local_actions.dart';
 import 'package:sentorr/ui/pages/player/player_actions.dart';
 import 'package:sentorr/ui/pages/player/player_input.dart';
 import 'package:sentorr/ui/pages/player/stage_gestures.dart';
@@ -20,13 +21,23 @@ class _Actions implements PlayerActions {
   final done = <Object>[];
 
   @override
-  void setPictureSize(PictureSize size) => done.add(size);
-  @override
-  void cyclePictureSize() => done.add('cycle');
+  late final local = _Local(done);
   @override
   void seekBy(Duration delta) => done.add(delta.inSeconds);
   @override
   void togglePlay({bool acknowledge = true}) => done.add('play');
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Local implements LocalPlayerActions {
+  _Local(this.done);
+  final List<Object> done;
+
+  @override
+  void setPictureSize(PictureSize size) => done.add(size);
+  @override
+  void cyclePictureSize() => done.add('cycle');
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

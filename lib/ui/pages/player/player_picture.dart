@@ -1,0 +1,104 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../player/engine.dart';
+import '../../../player/queue_builder.dart';
+import '../../../player/session.dart';
+import '../../../player/stream/torrent_playback.dart';
+import '../../../settings/notifier.dart';
+import 'captions_view.dart';
+import 'picture_view.dart';
+import 'player_actions.dart';
+import 'route_problem.dart';
+import 'player_value.dart';
+import 'stage_gestures.dart';
+import 'torrent_stats.dart';
+
+/// The picture and the captions drawn on it. In the full player, presses on
+/// it are commands.
+class PlayerPicture extends ConsumerWidget {
+  const PlayerPicture({super.key, required this.actions, required this.full});
+
+  final PlayerActions actions;
+  final bool full;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ui = actions.ui, engine = actions.local?.engine;
+    final style = ref.watch(
+      settingsProvider.select((s) => s.streaming.subtitleStyle),
+    );
+    final video = engine == null
+        ? const SizedBox.expand()
+        : PictureView(
+            controller: engine.video,
+            picture: engine.picture,
+            plain: !full,
+          );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (full) StageGestures(actions: actions, child: video) else video,
+        if (engine != null)
+          ListenableBuilder(
+            listenable: ui,
+            builder: (context, _) => CaptionsView(
+              player: engine.player,
+              captions: engine.streaming.subtitles,
+              lifted: full && ui.controlsVisible,
+              compact: !full,
+              style: style,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Covers the picture with the title's artwork until its first frame.
+class PlayerOpeningCover extends StatelessWidget {
+  const PlayerOpeningCover({
+    super.key,
+    required this.engine,
+    required this.session,
+    required this.full,
+  });
+
+  final PlaybackEngine engine;
+  final PlayerSession session;
+  final bool full;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: engine.streaming.status,
+    builder: (context, stream, _) => PlayerValue(
+      stream: engine.player.stream.width,
+      initial: engine.player.state.width,
+      builder: (context, width) => AnimatedSwitcher(
+        duration: const Duration(milliseconds: 450),
+        child:
+            (width == null ||
+                    width <= 0 ||
+                    stream?.stage != StreamStage.streaming) &&
+                stream?.stage != StreamStage.failed
+            ? IgnorePointer(
+                child: StreamOpeningCover(
+                  stream: stream,
+                  subject: session.current?.title ?? session.request.subject,
+                  label: !full
+                      ? ''
+                      : session.queue == null && session.error == null
+                      ? _resolvingLabel(session.request)
+                      : streamLabel(stream),
+                ),
+              )
+            : const SizedBox.shrink(),
+      ),
+    ),
+  );
+
+  static String _resolvingLabel(PlayRequest request) => switch (request) {
+    PlayTitle(:final title) => 'Finding the first episode of ${title.title}',
+    PlayEpisode() => 'Starting ${request.subject.title}',
+  };
+}

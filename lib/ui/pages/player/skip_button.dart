@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../player/engine.dart';
+import '../../../player/playback_controls.dart';
 import '../../../settings/notifier.dart';
 import '../../../skip/models.dart';
 import '../../../skip/provider.dart';
@@ -13,7 +14,6 @@ import 'focus_current.dart';
 import 'menu_rows.dart';
 import 'player_layout.dart';
 import 'player_ui.dart';
-import 'player_value.dart';
 import 'remote_prompt.dart';
 
 /// Over an intro, recap or credits, offers to jump past it, with the same
@@ -153,10 +153,14 @@ class _SkipButtonState extends State<SkipButton>
 }
 
 /// Places [SkipButton] above the bar while an intro or recap plays, or
-/// credits with more of the episode after them.
+/// credits with more of the episode after them. Only where the picture is:
+/// finding them takes the file.
 class SkipSlot extends ConsumerWidget {
-  const SkipSlot({super.key, required this.engine});
+  const SkipSlot({super.key, required this.controls, required this.engine});
 
+  final PlaybackControls controls;
+
+  /// The engine behind [controls], whose open file the segments are of.
   final PlaybackEngine engine;
 
   /// Too little left to be worth a button.
@@ -167,7 +171,6 @@ class SkipSlot extends ConsumerWidget {
     final ui = PlayerUiScope.of(context);
     final detection = ref.watch(skipDetectionProvider);
     final settings = ref.watch(settingsProvider.select((s) => s.skip));
-    final p = engine.player;
     return Positioned(
       right:
           context.clearOfEdges(Space.s24).right +
@@ -177,20 +180,21 @@ class SkipSlot extends ConsumerWidget {
       ),
       child: ValueListenableBuilder(
         valueListenable: detection.segments,
-        builder: (context, segments, _) => PlayerValue(
-          stream: p.stream.playing,
-          initial: p.state.playing,
-          builder: (context, playing) => PlayerValue(
-            stream: p.stream.position,
-            initial: p.state.position,
-            builder: (context, position) {
+        builder: (context, segments, _) => ValueListenableBuilder(
+          valueListenable: controls.running,
+          builder: (context, running, _) => ValueListenableBuilder(
+            valueListenable: controls.position,
+            builder: (context, position, _) {
               final itemId = engine.streaming.item?.id;
               final credits = segments.creditsAt(position);
               final segment = credits ?? segments.at(position);
               final kind = segment?.kind;
               final end = credits == null
                   ? segment?.end
-                  : segments.resumesAfterCredits(position, p.state.duration);
+                  : segments.resumesAfterCredits(
+                      position,
+                      controls.duration.value,
+                    );
               final offered = switch (kind) {
                 SegmentKind.intro ||
                 SegmentKind.recap => !ui.skipHandled(kind!),
@@ -225,18 +229,18 @@ class SkipSlot extends ConsumerWidget {
                           autoDelay: auto
                               ? Duration(seconds: settings.autoSkipDelaySeconds)
                               : null,
-                          paused: !playing,
+                          paused: !running,
                           onSkip: () {
                             // Outgoing switcher children can finish counting down
                             // after a seek or a decision to watch.
                             if (!detection.ready ||
                                 engine.streaming.item?.id != itemId ||
                                 (credits == null && ui.skipHandled(kind)) ||
-                                !segment.contains(p.state.position)) {
+                                !segment.contains(controls.position.value)) {
                               return;
                             }
                             ui.handleSkip(kind);
-                            if (end != null) engine.seek(end);
+                            if (end != null) controls.seek(end);
                           },
                           onWatch: () => ui.handleSkip(kind),
                         )

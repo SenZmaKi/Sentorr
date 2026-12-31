@@ -10,11 +10,11 @@ class CaptionsControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final captions = actions.captions;
-    return ListenableBuilder(
-      listenable: captions,
-      builder: (context, _) {
-        final file = captions.selected ?? captions.files.firstOrNull;
+    return ValueListenableBuilder(
+      valueListenable: actions.controls.captions,
+      builder: (context, captions, _) {
+        final file =
+            captions.file ?? captions.tracks.where((t) => t.file).firstOrNull;
         final downloading = file != null && !file.ready && !file.failed;
         return PlayerControl(
           icon: Icons.closed_caption_outlined,

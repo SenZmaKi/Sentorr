@@ -325,21 +325,6 @@ class PlaybackEngine {
     await sound.stopPassthrough();
   }
 
-  /// Restart when past the opening seconds, as a Previous press would.
-  bool get pastStart => player.state.position > const Duration(seconds: 3);
-
-  Future<void> seekBy(Duration delta) {
-    final s = player.state;
-    final target = s.position + delta;
-    return seek(
-      target < Duration.zero
-          ? Duration.zero
-          : (s.duration > Duration.zero && target > s.duration
-                ? s.duration
-                : target),
-    );
-  }
-
   /// Volume is a percentage of the original level, up to 200%.
   Future<void> setVolume(double level) => volume.set(level);
 

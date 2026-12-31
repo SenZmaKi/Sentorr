@@ -2,8 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../player/engine.dart';
-import '../../../player/session.dart';
+import '../../../player/playback_controls.dart';
 import '../../../player/sleep_timer.dart';
 import '../../../settings/notifier.dart';
 import '../../../skip/provider.dart';
@@ -22,7 +21,7 @@ bool advancesOnItsOwn({
 /// What the player page does as an item ends: moves to the next one, or
 /// stops on the end screen.
 mixin PlayerEnding<T extends ConsumerStatefulWidget> on ConsumerState<T> {
-  PlaybackEngine get engine;
+  PlaybackControls get controls;
   PlayerUi get ui;
 
   /// The end screen shows.
@@ -39,20 +38,20 @@ mixin PlayerEnding<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   /// cannot skip a second item.
   String? _advancedFrom;
 
-  PlayerSessionNotifier get _session =>
-      ref.read(playerSessionProvider.notifier);
-
-  void onCompleted(bool completed) {
+  void onCompleted() {
     if (!mounted) return;
-    if (!completed) {
+    if (!controls.completed.value) {
       // Seeking back from the end also calls off a next item on its way.
       if (ended) stayOnItem();
       return;
     }
+    final local = controls.local;
+    // What follows is up to the device it plays on.
+    if (local == null) return setState(() => ended = true);
     // Advancing at credits changes the queue before the old file stops.
     // Its final completion event must not advance the replacement too.
-    final session = ref.read(playerSessionProvider);
-    if (engine.streaming.item?.id != session?.current?.id) return;
+    final session = controls.session.value;
+    if (local.engine.streaming.item?.id != session?.current?.id) return;
     final claimed = ref.read(sleepTimerProvider.notifier).consumeEndOfItem();
     // The Up next card already counted down the closing seconds, so the
     // next item simply starts. The end screen is only for when the viewer
@@ -63,18 +62,20 @@ mixin PlayerEnding<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         ref.read(settingsProvider).skip.autoPlayNext &&
         !ui.upNextDismissed;
     final queue = session?.queue;
-    if (advance && queue?.next != null) return _session.next();
+    if (advance && queue?.next != null) return local.session.next();
     if (advance && (session!.resolving || queue?.canExtend == true)) {
-      _session.next();
+      local.session.next();
     }
     setState(() => ended = true);
   }
 
   /// With credits detected, the next item starts once the credits
   /// countdown ends instead of waiting for the file to end.
-  void onCreditsPosition(Duration position) {
-    if (!mounted) return;
-    final session = ref.read(playerSessionProvider);
+  void onCreditsPosition() {
+    final local = controls.local;
+    if (!mounted || local == null) return;
+    final position = controls.position.value;
+    final session = controls.session.value;
     final current = session?.current?.id;
     if (current == null || current == _advancedFrom) return;
     if (session?.queue?.next == null) return;
@@ -91,8 +92,8 @@ mixin PlayerEnding<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       detection.segments.value,
       ref.read(settingsProvider).skip,
       position,
-      duration: engine.state.duration,
-      seekGeneration: engine.seekGeneration,
+      duration: controls.duration.value,
+      seekGeneration: local.engine.seekGeneration,
       // Compact layouts, mini players and open panels hide Up next.
       // Keep playing until the end unless the viewer can dismiss it.
       offered:
@@ -102,17 +103,17 @@ mixin PlayerEnding<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     );
     if (at == null || position < at) return;
     _advancedFrom = current;
-    _session.next();
+    local.session.next();
   }
 
   void replay() {
     stayOnItem();
-    unawaited(engine.seek(Duration.zero));
-    unawaited(engine.intent.play());
+    unawaited(controls.seek(Duration.zero));
+    unawaited(controls.play());
   }
 
   void stayOnItem() {
-    _session.cancelAdvance();
+    controls.local?.session.cancelAdvance();
     setState(() => ended = false);
   }
 

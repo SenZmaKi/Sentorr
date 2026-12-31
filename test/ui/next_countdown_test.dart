@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/player/engine.dart';
+import 'package:sentorr/player/local_controls.dart';
 import 'package:sentorr/player/models.dart';
+import 'package:sentorr/player/playback_controls.dart';
 import 'package:sentorr/player/queue_builder.dart';
 import 'package:sentorr/player/session.dart';
 import 'package:sentorr/settings/models.dart';
@@ -48,6 +50,9 @@ class _Detection implements SkipDetection {
 }
 
 class _Actions implements PlayerActions {
+  _Actions(this.controls);
+  @override
+  final PlaybackControls controls;
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }
@@ -80,7 +85,10 @@ void main() {
   late _Detection detection;
   late PlayerUi ui;
 
-  Future<void> pump(WidgetTester tester, Widget Function(_Engine) child) async {
+  Future<void> pump(
+    WidgetTester tester,
+    Widget Function(PlaybackControls) child,
+  ) async {
     playback = _Playback()..at(592, 600);
     detection = _Detection();
     ui = PlayerUi();
@@ -98,7 +106,11 @@ void main() {
           home: Scaffold(
             body: PlayerUiScope(
               ui: ui,
-              child: Stack(children: [child(engine)]),
+              child: Stack(
+                children: [
+                  child(LocalPlaybackControls(engine, PlayerSessionNotifier())),
+                ],
+              ),
             ),
           ),
         ),
@@ -107,11 +119,10 @@ void main() {
     await tester.pump();
   }
 
-  final pieces = <String, (Widget Function(_Engine), Type)>{
+  final pieces = <String, (Widget Function(PlaybackControls), Type)>{
     'the Up next card': (
-      (engine) => UpNextSlot(
-        engine: engine,
-        actions: _Actions(),
+      (controls) => UpNextSlot(
+        actions: _Actions(controls),
         session: PlayerSession(
           request: PlayTitle(movies.first.title),
           queue: PlayQueue(
@@ -124,7 +135,7 @@ void main() {
       UpNextCard,
     ),
     'its compact stand-in': (
-      (engine) => CancelNext(engine: engine),
+      (controls) => CancelNext(controls: controls),
       CancelNextButton,
     ),
   };

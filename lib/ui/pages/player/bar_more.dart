@@ -28,7 +28,7 @@ class BarMore extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: actions.captions,
+    listenable: actions.controls.captions,
     builder: (context, _) => ActionMenu(
       title: 'More',
       actions: [for (final c in controls) _action(context, c)],
@@ -79,8 +79,8 @@ class BarMore extends StatelessWidget {
           : () {},
     ),
     BarControl.captions => MenuAction(
-      actions.captions.selected != null
-          ? 'Captions · ${actions.captions.status}'
+      actions.controls.captions.value.file != null
+          ? 'Captions · ${actions.controls.captions.value.status}'
           : 'Captions',
       icon: Icons.closed_caption_outlined,
       onPressed: actions.toggleSubtitles,
@@ -88,10 +88,10 @@ class BarMore extends StatelessWidget {
     BarControl.torrents => MenuAction(
       'Torrents',
       icon: Icons.swap_horiz_rounded,
-      onPressed: actions.toggleTorrents,
+      onPressed: () => actions.local?.toggleTorrents(),
     ),
     BarControl.previous => MenuAction(
-      actions.engine.pastStart ? 'Restart' : 'Previous',
+      actions.controls.pastStart ? 'Restart' : 'Previous',
       icon: Icons.skip_previous_rounded,
       onPressed: actions.previous,
     ),

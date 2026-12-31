@@ -115,7 +115,8 @@ class PlayerSessionNotifier extends Notifier<PlayerSession?> {
 
   QueueBuilder get _builder => ref.read(queueBuilderProvider);
 
-  /// The open queue, for callers outside the notifier.
+  /// The open session and its queue, for callers outside the notifier.
+  PlayerSession? get session => state;
   PlayQueue? get queue => state?.queue;
 
   @override

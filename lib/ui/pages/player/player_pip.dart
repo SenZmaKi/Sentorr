@@ -3,15 +3,14 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../player/engine.dart';
-import '../../../player/session.dart';
+import '../../../player/playback_controls.dart';
 import '../../../shared/app_lifecycle.dart';
 import '../../shared/picture_in_picture.dart';
 import 'player_actions.dart';
 
 /// Keeps the system's picture-in-picture window in step with the player.
 mixin PlayerPip<T extends ConsumerStatefulWidget> on ConsumerState<T> {
-  PlaybackEngine get engine;
+  PlaybackControls get controls;
   PlayerActions get actions;
 
   /// The window closing is either the viewer expanding it, which brings the
@@ -37,7 +36,7 @@ mixin PlayerPip<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     if (!_closing || lifecycle == AppLifecycleState.inactive) return;
     _closing = false;
     if (lifecycle != AppLifecycleState.resumed) {
-      unawaited(engine.intent.pause());
+      unawaited(controls.pause());
     }
   }
 
@@ -55,13 +54,14 @@ mixin PlayerPip<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   /// Keeps the OS window's buttons in step, and lets leaving the app while
   /// playing open it.
   void syncPip() {
-    final session = ref.read(playerSessionProvider);
+    if (controls.local == null) return;
+    final session = controls.session.value;
     unawaited(
       PictureInPicture.instance.sync(
         session == null
             ? null
             : PipControls(
-                playing: engine.intent.playing,
+                playing: controls.playing.value,
                 hasNext: session.queue?.next != null,
               ),
       ),

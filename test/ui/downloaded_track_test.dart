@@ -2,9 +2,9 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sentorr/player/local_controls.dart';
 import 'package:sentorr/player/stream/stream_status.dart';
 import 'package:sentorr/ui/pages/player/seek_track.dart';
-import 'package:sentorr/ui/pages/player/downloaded_track.dart';
 import 'package:sentorr/ui/shared/theme/player_colors.dart';
 import 'package:torrent_stream/torrent_stream.dart';
 
@@ -22,10 +22,9 @@ void main() {
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
-          child: DownloadedTrack(
-            status: status,
-            cached: cached,
-            builder: (_, ranges) {
+          child: ValueListenableBuilder(
+            valueListenable: bufferedSpans(status, cached),
+            builder: (_, ranges, _) {
               shown = ranges;
               return const SizedBox();
             },

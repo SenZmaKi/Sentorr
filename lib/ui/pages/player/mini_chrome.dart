@@ -1,20 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:media_kit/media_kit.dart';
 
 import '../../../player/models.dart';
+import '../../../player/playback_controls.dart';
 import '../../components/motion.dart';
 import '../../components/player_control.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/pop_out_window.dart';
 import '../../shared/theme/theme.dart';
 import 'bottom_bar.dart';
-import 'play_state.dart';
 import 'player_actions.dart';
-import 'player_value.dart';
 import 'seek_track.dart';
-import 'downloaded_track.dart';
 
 /// Controls for the docked and popped-out player: a progress line always,
 /// and on hover a veil with expand and close, transport in the middle and
@@ -26,7 +23,6 @@ import 'downloaded_track.dart';
 class MiniChrome extends StatefulWidget {
   const MiniChrome({
     super.key,
-    required this.player,
     required this.actions,
     required this.item,
     required this.hasNext,
@@ -34,7 +30,6 @@ class MiniChrome extends StatefulWidget {
     this.resolvingNext = false,
   });
 
-  final Player player;
   final PlayerActions actions;
   final PlaybackItem? item;
   final bool hasNext;
@@ -122,7 +117,7 @@ class _MiniChromeState extends State<MiniChrome> {
                   right: 0,
                   bottom: 0,
                   height: 3,
-                  child: _ProgressLine(player: widget.player, actions: a),
+                  child: _ProgressLine(controls: a.controls),
                 ),
               ],
             ),
@@ -183,9 +178,9 @@ class _MiniChromeState extends State<MiniChrome> {
                       tooltip: 'Back 10 seconds',
                       onPressed: () => a.seekBy(-PlayerActions.seekStep),
                     ),
-                  PlayState(
-                    engine: a.engine,
-                    builder: (context, playing) => PlayerControl(
+                  ValueListenableBuilder(
+                    valueListenable: a.controls.playing,
+                    builder: (context, playing, _) => PlayerControl(
                       size: control,
                       icon: playing
                           ? Icons.pause_rounded
@@ -242,25 +237,19 @@ class _MiniChromeState extends State<MiniChrome> {
 }
 
 class _ProgressLine extends StatelessWidget {
-  const _ProgressLine({required this.player, required this.actions});
+  const _ProgressLine({required this.controls});
 
-  final PlayerActions actions;
-
-  final Player player;
+  final PlaybackControls controls;
 
   @override
   Widget build(BuildContext context) {
-    final s = player.stream;
-    return DownloadedTrack(
-      status: actions.engine.streaming.status,
-      cached: actions.engine.cacheRanges,
-      builder: (context, downloaded) => PlayerValue(
-        stream: s.duration,
-        initial: player.state.duration,
-        builder: (context, total) => PlayerValue(
-          stream: s.position,
-          initial: player.state.position,
-          builder: (context, position) {
+    return ValueListenableBuilder(
+      valueListenable: controls.buffered,
+      builder: (context, downloaded, _) => ValueListenableBuilder(
+        valueListenable: controls.duration,
+        builder: (context, total, _) => ValueListenableBuilder(
+          valueListenable: controls.position,
+          builder: (context, position, _) {
             final ms = total.inMilliseconds;
             return CustomPaint(
               painter: SeekTrackPainter(

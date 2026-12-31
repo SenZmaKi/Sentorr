@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../../../settings/picture_settings.dart';
 import '../menu_rows.dart';
-import '../player_actions.dart';
+import '../local_actions.dart';
 
 /// The shape to show this movie or series in.
 class AspectPage extends StatelessWidget {
   const AspectPage({super.key, required this.actions});
 
-  final PlayerActions actions;
+  final LocalPlayerActions actions;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(

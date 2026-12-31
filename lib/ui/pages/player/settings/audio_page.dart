@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:media_kit/media_kit.dart';
 
 import '../../../../settings/playback_preferences.dart';
 import '../../../shared/layout/adaptive.dart';
@@ -8,8 +7,6 @@ import '../delay_row.dart';
 import '../menu_rows.dart';
 import '../player_actions.dart';
 import '../player_ui.dart';
-import '../player_value.dart';
-import '../track_labels.dart';
 import 'settings_nav.dart';
 import 'sound_page.dart';
 import 'track_state.dart';
@@ -17,28 +14,21 @@ import 'track_state.dart';
 /// The file's audio tracks, beneath the ways into volume and sound options,
 /// which a long list would otherwise push out of sight.
 class AudioPage extends StatelessWidget {
-  const AudioPage({
-    super.key,
-    required this.player,
-    required this.actions,
-    required this.nav,
-  });
+  const AudioPage({super.key, required this.actions, required this.nav});
 
-  final Player player;
   final PlayerActions actions;
   final SettingsNav nav;
 
   @override
   Widget build(BuildContext context) => TrackState(
-    player: player,
-    builder: (context, tracks, track) => Column(
+    controls: actions.controls,
+    builder: (context, tracks) => Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PlayerValue(
-          stream: player.stream.volume,
-          initial: player.state.volume,
-          builder: (context, volume) => PlayerMenuRow(
+        ValueListenableBuilder(
+          valueListenable: actions.controls.volume,
+          builder: (context, volume, _) => PlayerMenuRow(
             icon: volumeIcon(volume),
             label: 'Volume',
             value: '${volume.round()}%',
@@ -55,19 +45,17 @@ class AudioPage extends StatelessWidget {
           onTap: () => nav.go(PlayerSettingsPage.audioOptions),
         ),
         const PlayerMenuHeading('Track'),
-        for (final t in realAudio(tracks))
+        for (final t in tracks.audio)
           PlayerMenuRow(
-            label: audioLabel(t),
+            label: t.label,
             scrollLabel: true,
             // Pressing it again tries again.
-            value: actions.audio.failed.value == t.id
-                ? 'Couldn’t switch'
-                : null,
-            selected: track.audio.id == t.id,
-            initial: !nav.returned && track.audio.id == t.id,
-            onTap: () => actions.audio.choose(t),
+            value: tracks.failed == t.id ? 'Couldn’t switch' : null,
+            selected: tracks.playing?.id == t.id,
+            initial: !nav.returned && tracks.playing?.id == t.id,
+            onTap: () => actions.controls.chooseAudio(t.id),
           ),
-        if (realAudio(tracks).isEmpty)
+        if (tracks.audio.isEmpty)
           const PlayerMenuNote('This video has no audio tracks.'),
       ],
     ),
@@ -82,35 +70,37 @@ class AudioOptionsPage extends StatelessWidget {
   final SettingsNav nav;
 
   @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      SoundRows(actions: actions, nav: nav),
-      DelayRow(
-        label: 'Audio delay',
-        value: actions.delay.audio,
-        remembered: actions.delay.remembers,
-        onChanged: actions.delay.setAudio,
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final delays = actions.controls.delays.value;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (actions.local case final local?)
+          SoundRows(actions: local, nav: nav),
+        DelayRow(
+          label: 'Audio delay',
+          value: delays.audio,
+          remembered: delays.remembered,
+          onChanged: actions.controls.setAudioDelay,
+        ),
+      ],
+    );
+  }
 }
 
 class VolumePage extends StatelessWidget {
-  const VolumePage({super.key, required this.player, required this.actions});
+  const VolumePage({super.key, required this.actions});
 
-  final Player player;
   final PlayerActions actions;
 
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      PlayerValue(
-        stream: player.stream.volume,
-        initial: player.state.volume,
-        builder: (context, volume) => Column(
+      ValueListenableBuilder(
+        valueListenable: actions.controls.volume,
+        builder: (context, volume, _) => Column(
           children: context.input == InputMode.remote
               ? _levels(volume)
               : [

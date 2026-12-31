@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/player/engine.dart';
-import 'package:sentorr/player/session.dart';
+import 'package:sentorr/player/playback_controls.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/app/services.dart';
 import 'package:sentorr/ui/pages/player/panel_slot.dart';
@@ -120,8 +120,7 @@ Future<_Open> _pump(
           body: Consumer(
             builder: (context, ref, _) {
               final actions = PlayerActions(
-                engine: engine,
-                session: ref.read(playerSessionProvider.notifier),
+                controls: ref.read(playbackControlsProvider),
                 ui: ui,
                 view: ref.read(playerViewProvider.notifier),
               );
@@ -137,7 +136,6 @@ Future<_Open> _pump(
                           width: PlayerMetrics.menuWidth,
                           child: SettingsMenu(
                             key: const ValueKey('settings'),
-                            player: engine.player,
                             actions: actions,
                           ),
                         ),

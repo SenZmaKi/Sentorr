@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../search/notifier.dart';
 import '../../components/buttons.dart';
 import '../../components/inputs.dart';
+import '../../components/remote/remote.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 
@@ -27,7 +28,9 @@ class SearchField extends ConsumerWidget {
   final ValueChanged<String> onSubmitted;
   final VoidCallback onClear;
   final bool compact;
-  final bool filtersOpen;
+
+  /// Whether they are expanded below; null when they open on their own.
+  final bool? filtersOpen;
   final VoidCallback onFilters;
 
   /// Down goes on to the page, rather than to the end of the text.
@@ -55,23 +58,25 @@ class SearchField extends ConsumerWidget {
             canRequestFocus: false,
             skipTraversal: true,
             onKeyEvent: (_, event) => _key(context, event),
-            child: STextField(
-              controller: controller,
-              focusNode: focusNode,
-              hint: 'Search movies, series and people',
-              semanticLabel: 'Search movies, series and people',
-              prefixIcon: Icons.search,
-              autocorrect: false,
-              textInputAction: TextInputAction.search,
-              onChanged: ref.read(searchProvider.notifier).setTerm,
-              onSubmitted: onSubmitted,
-              trailing: controller.text.isEmpty
-                  ? null
-                  : SIconButton(
-                      icon: Icons.close_rounded,
-                      tooltip: 'Clear search',
-                      onPressed: onClear,
-                    ),
+            child: InitialFocus(
+              child: STextField(
+                controller: controller,
+                focusNode: focusNode,
+                hint: 'Search movies, series and people',
+                semanticLabel: 'Search movies, series and people',
+                prefixIcon: Icons.search,
+                autocorrect: false,
+                textInputAction: TextInputAction.search,
+                onChanged: ref.read(searchProvider.notifier).setTerm,
+                onSubmitted: onSubmitted,
+                trailing: controller.text.isEmpty
+                    ? null
+                    : SIconButton(
+                        icon: Icons.close_rounded,
+                        tooltip: 'Clear search',
+                        onPressed: onClear,
+                      ),
+              ),
             ),
           ),
         ),
@@ -88,7 +93,7 @@ class SearchField extends ConsumerWidget {
             expanded: filtersOpen,
             child: SButton(
               label: label,
-              icon: filtersOpen
+              icon: filtersOpen ?? false
                   ? Icons.expand_less_rounded
                   : Icons.tune_rounded,
               onPressed: onFilters,

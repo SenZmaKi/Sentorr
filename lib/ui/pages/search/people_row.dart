@@ -5,6 +5,7 @@ import '../../../search/notifier.dart';
 import '../../../search/recent.dart';
 import '../../components/cards/card_parts.dart';
 import '../../components/cards/person_card.dart';
+import '../../components/remote/remote.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_route.dart';
 
@@ -31,31 +32,38 @@ class PeopleRow extends ConsumerWidget {
         label: 'People',
         child: SizedBox(
           height: _avatar + PersonCard.textHeight(lines) + _bleed * 2,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            padding: const EdgeInsets.symmetric(vertical: _bleed),
+          child: FocusGroup.row(
             itemCount: people.length,
-            separatorBuilder: (_, _) => const SizedBox(width: Space.s8),
-            itemBuilder: (context, i) {
-              final person = people[i].person;
-              return SizedBox(
-                key: ValueKey(person.id),
-                width: _width,
-                child: PersonCard(
-                  name: person.name,
-                  avatar: _avatar,
-                  image: person.image,
-                  role: people[i].knownFor,
-                  onTap: () {
-                    ref
-                        .read(recentSearchesProvider.notifier)
-                        .add(ref.read(searchProvider).query.term);
-                    ref.openPerson(person);
-                  },
-                ),
-              );
-            },
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              padding: const EdgeInsets.symmetric(vertical: _bleed),
+              itemCount: people.length,
+              separatorBuilder: (_, _) => const SizedBox(width: Space.s8),
+              itemBuilder: (context, i) {
+                final person = people[i].person;
+                return FocusItem(
+                  key: ValueKey(person.id),
+                  index: i,
+                  id: person.id,
+                  child: SizedBox(
+                    width: _width,
+                    child: PersonCard(
+                      name: person.name,
+                      avatar: _avatar,
+                      image: person.image,
+                      role: people[i].knownFor,
+                      onTap: () {
+                        ref
+                            .read(recentSearchesProvider.notifier)
+                            .add(ref.read(searchProvider).query.term);
+                        ref.openPerson(person);
+                      },
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ),

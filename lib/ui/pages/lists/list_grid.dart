@@ -8,6 +8,8 @@ import '../../components/cards/card_parts.dart';
 import '../../components/cards/poster_card.dart';
 import '../../components/grid_cascade.dart';
 import '../../components/motion.dart';
+import '../../components/remote/remote.dart';
+import 'browse_titles.dart';
 import 'collection_poster.dart';
 import 'list_poster.dart';
 import '../../shared/layout/adaptive.dart';
@@ -28,10 +30,13 @@ class ListGrid extends ConsumerStatefulWidget {
 }
 
 class _ListGridState extends ConsumerState<ListGrid> {
-  // Matches the search grid so posters read the same size everywhere.
-  static double _tileWidth(double width) =>
-      LayoutSize(Size(width, 0))
-          .pick(compact: 176.0, medium: 160.0, expanded: 176.0, large: 200.0);
+  // Matches the search grid so posters read the same size everywhere; on a
+  // television the room left by the rail would make them half a screen tall.
+  static double _tileWidth(BuildContext context, double width) =>
+      context.input == InputMode.remote
+      ? 160
+      : LayoutSize(Size(width, 0))
+            .pick(compact: 176.0, medium: 160.0, expanded: 176.0, large: 200.0);
   static const _gap = Space.s16;
 
   /// Collections showing their movies, by id.
@@ -53,28 +58,32 @@ class _ListGridState extends ConsumerState<ListGrid> {
     return SliverLayoutBuilder(
       builder: (context, box) {
         final width = box.crossAxisExtent;
-        final columns = ((width + _gap) / (_tileWidth(width) + _gap))
+        final columns = ((width + _gap) / (_tileWidth(context, width) + _gap))
             .floor()
             .clamp(2, 12);
         final tile = (width - _gap * (columns - 1)) / columns;
-        return SliverGrid.builder(
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columns,
-            crossAxisSpacing: _gap,
-            mainAxisSpacing: Space.s24,
-            mainAxisExtent:
-                tile * 3 / 2 +
-                PosterCard.textHeight(lines, titleLines: titleLines),
-          ),
+        return FocusGroup.grid(
           itemCount: tiles.length,
-          // A tile keeps its state and focus as others come and go.
-          findChildIndexCallback: (key) =>
-              key is ValueKey ? positions[key.value] : null,
-          itemBuilder: (context, i) => cascade.tile(
-            key: _key(tiles[i].$1),
-            index: i,
-            columns: columns,
-            child: tiles[i].$2,
+          columns: columns,
+          child: SliverGrid.builder(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              crossAxisSpacing: _gap,
+              mainAxisSpacing: Space.s24,
+              mainAxisExtent:
+                  tile * 3 / 2 +
+                  PosterCard.textHeight(lines, titleLines: titleLines),
+            ),
+            itemCount: tiles.length,
+            // A tile keeps its state and focus as others come and go.
+            findChildIndexCallback: (key) =>
+                key is ValueKey ? positions[key.value] : null,
+            itemBuilder: (context, i) => cascade.tile(
+              key: _key(tiles[i].$1),
+              index: i,
+              columns: columns,
+              child: tiles[i].$2,
+            ),
           ),
         );
       },
@@ -166,6 +175,7 @@ class _Empty extends StatelessWidget {
                 color: c.foregroundSecondary,
               ),
             ),
+            const BrowseTitles(),
           ],
         ),
       ),

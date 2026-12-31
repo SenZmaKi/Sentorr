@@ -5,8 +5,8 @@ import '../../../search/models.dart';
 import '../../../search/notifier.dart';
 import '../../components/buttons.dart';
 import '../../components/chips.dart';
-import '../../shared/theme/theme.dart';
 import '../../components/range_field.dart';
+import 'chip_line.dart';
 import 'search_filters.dart';
 
 /// "Rated 7–9", "Rated 7+", "Rated up to 5".
@@ -39,53 +39,55 @@ class ActiveFilters extends ConsumerWidget {
     final q = ref.watch(searchProvider.select((s) => s.query));
     final search = ref.read(searchProvider.notifier);
     if (q.filterCount == 0) return const SizedBox.shrink();
-    SChip chip(String label, SearchQuery Function(SearchQuery q) remove) =>
-        SChip(
+    final chips = <String, Widget>{};
+    void chip(String label, SearchQuery Function(SearchQuery q) remove) =>
+        chips[label] = SChip(
           label: label,
           selected: true,
           removable: true,
           onTap: () => search.update(remove),
         );
-    return Wrap(
-      spacing: Space.s8,
-      runSpacing: Space.s4,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        for (final g in q.genres)
-          chip(g, (q) => q.copyWith(genres: toggled(q.genres, g))),
-        for (final k in q.kinds)
-          chip(k.label, (q) => q.copyWith(kinds: toggled(q.kinds, k))),
-        if (!q.rating.isOpen)
-          chip(
-            boundsLabel(q.rating, prefix: 'Rated'),
-            (q) => q.copyWith(rating: const Bounds()),
-          ),
-        if (!q.years.isOpen)
-          chip(
-            boundsLabel(
-              q.years,
-              prefix: 'Released',
-              from: (v) => 'From $v',
-              until: (v) => 'Until $v',
-            ),
-            (q) => q.copyWith(years: const Bounds()),
-          ),
-        if (!q.runtime.isOpen)
-          chip(
-            boundsLabel(
-              q.runtime,
-              prefix: 'Runs',
-              suffix: ' min',
-              from: (v) => 'Over $v min',
-              until: (v) => 'Under $v min',
-            ),
-            (q) => q.copyWith(runtime: const Bounds()),
-          ),
-        SButton.ghost(
-          label: 'Clear all',
-          onPressed: () => search.update((q) => q.withoutFilters()),
+    for (final g in q.genres) {
+      chip(g, (q) => q.copyWith(genres: toggled(q.genres, g)));
+    }
+    for (final k in q.kinds) {
+      chip(k.label, (q) => q.copyWith(kinds: toggled(q.kinds, k)));
+    }
+    if (!q.rating.isOpen) {
+      chip(
+        boundsLabel(q.rating, prefix: 'Rated'),
+        (q) => q.copyWith(rating: const Bounds()),
+      );
+    }
+    if (!q.years.isOpen) {
+      chip(
+        boundsLabel(
+          q.years,
+          prefix: 'Released',
+          from: (v) => 'From $v',
+          until: (v) => 'Until $v',
         ),
-      ],
+        (q) => q.copyWith(years: const Bounds()),
+      );
+    }
+    if (!q.runtime.isOpen) {
+      chip(
+        boundsLabel(
+          q.runtime,
+          prefix: 'Runs',
+          suffix: ' min',
+          from: (v) => 'Over $v min',
+          until: (v) => 'Under $v min',
+        ),
+        (q) => q.copyWith(runtime: const Bounds()),
+      );
+    }
+    return ChipLine(
+      chips: chips,
+      action: SButton.ghost(
+        label: 'Clear all',
+        onPressed: () => search.update((q) => q.withoutFilters()),
+      ),
     );
   }
 }

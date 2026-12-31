@@ -13,11 +13,13 @@ import '../../components/cards/title_poster.dart';
 import '../../components/grid_cascade.dart';
 import '../../components/load_error.dart';
 import '../../components/motion.dart';
+import '../../components/remote/remote.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import '../../shared/title_route.dart';
 import '../../shared/play_route.dart';
+import 'search_remote.dart';
 
 /// Poster grid of results: skeletons while the first search loads, the last
 /// results dimmed while a new one does, more skeletons while the next page loads, and plain-language empty and
@@ -25,7 +27,9 @@ import '../../shared/play_route.dart';
 /// Posters ripple in diagonally as results arrive, as the grid scrolls to
 /// them and as each further page loads; a new search plays it afresh.
 class SearchResults extends ConsumerStatefulWidget {
-  const SearchResults({super.key});
+  const SearchResults({super.key, required this.remote});
+
+  final SearchRemote remote;
 
   @override
   ConsumerState<SearchResults> createState() => _SearchResultsState();
@@ -49,6 +53,11 @@ class _SearchResultsState extends ConsumerState<SearchResults> {
     open();
   }
 
+  /// What was pressed goes as the search runs again.
+  void _again() {
+    if (context.input == InputMode.remote) widget.remote.awaitResults();
+  }
+
   Widget _poster(ImdbTitle title) => titlePoster(
     title,
     onOpen: () => _follow(() => ref.openTitle(title)),
@@ -69,10 +78,13 @@ class _SearchResultsState extends ConsumerState<SearchResults> {
                 padding: const EdgeInsets.only(top: Space.s24),
                 child: LoadError(
                   message: "Couldn't search. Check your connection.",
-                  onRetry: search.retry,
+                  onRetry: () {
+                    _again();
+                    search.retry();
+                  },
                 ),
               )
-            : const Reveal(child: _NoResults()),
+            : Reveal(child: _NoResults(onCleared: _again)),
       );
     }
     final lines = CardLines(MediaQuery.textScalerOf(context));
@@ -93,23 +105,28 @@ class _SearchResultsState extends ConsumerState<SearchResults> {
             SliverAnimatedOpacity(
               opacity: r.loading && r.items.isNotEmpty ? 0.5 : 1,
               duration: reduceMotion(context) ? Duration.zero : Motion.panel,
-              sliver: SliverGrid(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  crossAxisSpacing: _gap,
-                  mainAxisSpacing: Space.s24,
-                  mainAxisExtent: tile * 3 / 2 + PosterCard.textHeight(lines),
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, i) => i < r.items.length
-                      ? _cascade.tile(
-                          key: r.items[i].id,
-                          index: i,
-                          columns: columns,
-                          child: _poster(r.items[i]),
-                        )
-                      : const CardSkeleton(aspectRatio: 2 / 3),
-                  childCount: r.items.length + skeletons,
+              sliver: FocusGroup.grid(
+                key: widget.remote.grid,
+                itemCount: r.items.length,
+                columns: columns,
+                child: SliverGrid(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    crossAxisSpacing: _gap,
+                    mainAxisSpacing: Space.s24,
+                    mainAxisExtent: tile * 3 / 2 + PosterCard.textHeight(lines),
+                  ),
+                  delegate: SliverChildBuilderDelegate(
+                    (context, i) => i < r.items.length
+                        ? _cascade.tile(
+                            key: r.items[i].id,
+                            index: i,
+                            columns: columns,
+                            child: _poster(r.items[i]),
+                          )
+                        : const CardSkeleton(aspectRatio: 2 / 3),
+                    childCount: r.items.length + skeletons,
+                  ),
                 ),
               ),
             ),
@@ -119,7 +136,12 @@ class _SearchResultsState extends ConsumerState<SearchResults> {
                   padding: const EdgeInsets.only(top: Space.s24),
                   child: LoadError(
                     message: "Couldn't load more results.",
-                    onRetry: search.retry,
+                    onRetry: () {
+                      if (context.input == InputMode.remote) {
+                        widget.remote.backToGrid();
+                      }
+                      search.retry();
+                    },
                   ),
                 ),
               ),
@@ -131,7 +153,9 @@ class _SearchResultsState extends ConsumerState<SearchResults> {
 }
 
 class _NoResults extends ConsumerWidget {
-  const _NoResults();
+  const _NoResults({required this.onCleared});
+
+  final VoidCallback onCleared;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -167,9 +191,12 @@ class _NoResults extends ConsumerWidget {
             SButton(
               label: 'Clear filters',
               icon: Icons.filter_alt_off_outlined,
-              onPressed: () => ref
-                  .read(searchProvider.notifier)
-                  .update((q) => q.withoutFilters()),
+              onPressed: () {
+                onCleared();
+                ref
+                    .read(searchProvider.notifier)
+                    .update((q) => q.withoutFilters());
+              },
             ),
           ],
         ],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../shared/layout/adaptive.dart';
 import '../shared/theme/theme.dart';
 import 'field_keys.dart';
 import 'focus_frame.dart';
@@ -150,6 +151,9 @@ class _STextFieldState extends State<STextField> {
                           onTap: keys.onTap,
                           onEditingComplete: keys.onEditingComplete,
                           focusNode: _focus,
+                          // Its handles are for a finger.
+                          enableInteractiveSelection:
+                              context.input != InputMode.remote,
                           style: textStyle,
                           textAlign: widget.textAlign,
                           cursorColor: c.foreground,

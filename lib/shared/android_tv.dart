@@ -1,10 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:logging/logging.dart';
 
 bool _isAndroidTv = false;
 
 /// Whether this is an Android TV; false until [detectAndroidTv] has run,
-/// which the app does as it starts.
+/// which startup does before the first frame.
 bool get isAndroidTv => _isAndroidTv;
 
 @visibleForTesting
@@ -18,9 +19,20 @@ Future<bool> detectAndroidTv() async {
         await const MethodChannel('sentorr/device')
             .invokeMethod<bool>('isTv') ??
         false;
-  } on PlatformException {
-    return false;
-  } on MissingPluginException {
+  } on Exception catch (error) {
+    Logger('sentorr.app').info('TV detection failed; assuming none', error);
     return false;
   }
 }
+
+/// Settles [isAndroidTv] for the first frame, which waits no longer than
+/// this for it. The app also takes a later answer.
+Future<void> settleAndroidTv({
+  Duration patience = const Duration(milliseconds: 400),
+}) => detectAndroidTv().timeout(
+  patience,
+  onTimeout: () {
+    Logger('sentorr.app').info('TV detection is slow; starting without it');
+    return false;
+  },
+);

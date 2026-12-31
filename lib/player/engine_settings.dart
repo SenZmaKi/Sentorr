@@ -23,9 +23,16 @@ import 'torrent_search.dart';
 
 final _log = Logger('sentorr.player');
 
-/// The engine with the app's torrents, settings and caches behind it.
-PlaybackEngine createPlaybackEngine(Ref ref) => PlaybackEngine(
+/// The engine with the app's torrents, settings and caches behind it. One
+/// nobody watches yet plays with settings as [adjust] has them and changes
+/// none until [saves].
+PlaybackEngine createPlaybackEngine(
+  Ref ref, {
+  StreamingSettings Function(StreamingSettings)? adjust,
+  bool Function()? saves,
+}) => PlaybackEngine(
   savePreferences: (change) {
+    if (saves?.call() == false) return;
     unawaited(
       ref
           .read(settingsProvider.notifier)
@@ -41,7 +48,10 @@ PlaybackEngine createPlaybackEngine(Ref ref) => PlaybackEngine(
           }),
     );
   },
-  bufferSettings: () => ref.read(settingsProvider).streaming,
+  bufferSettings: () {
+    final settings = ref.read(settingsProvider).streaming;
+    return adjust?.call(settings) ?? settings;
+  },
   lifecycle: ref.read(playerLifecycleProvider),
   torrents: ref.read(torrentEngineProvider),
   configFor: (release) => sessionConfigFor(ref, release),

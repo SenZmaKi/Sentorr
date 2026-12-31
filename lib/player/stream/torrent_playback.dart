@@ -253,7 +253,7 @@ class TorrentPlayback {
     TorrentResolution? options,
     Duration? start,
     Set<Uri> failedPeers = const {},
-    PeerFile? source,
+    OfflineSource? source,
     bool pinSource = false,
     bool remembered = false,
   }) async {
@@ -267,7 +267,7 @@ class TorrentPlayback {
     if (generation == null) return;
     _item = item;
     _peerFile = null;
-    _pinnedSource = pinSource && source != null;
+    _pinnedSource = pinSource && source is PeerFile;
     _failedPeers = {...failedPeers};
     _start = start;
     _autoSwitches = 0;

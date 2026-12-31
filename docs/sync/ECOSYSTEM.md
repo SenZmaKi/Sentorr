@@ -267,6 +267,15 @@ those, adopted by the page on landing. Check that Android decodes a first frame
 before a view is mounted, including with direct surface output.
 Done when a warmed item starts within target and an unused one leaves no trace.
 
+**Checked:** On macOS, mpv and MediaKit's texture hold the first frame with no
+widget, and play on from it in 50 to 90 ms with one test film and about 400 ms
+with another. No real window has shown it yet. Moving that frame needs an exact
+seek, which decodes everything since the last keyframe: 290 to 530 ms for 1 to
+4 s on one Mac with 1080p H.264, once mpv drops the frames nobody sees. So the
+source should keep playing until it reaches the held position, and only then
+hand over. The code of Flutter and MediaKit says Android holds the frame too,
+on every output; no device has shown it yet. See `lib/player/warm/`.
+
 **7. Move.** The four steps and every failure rule, with the queue. A device
 picker component, used by the player first. Replaces
 `lib/sync/continuity/` and `ContinuityCard`, and works over an open player.

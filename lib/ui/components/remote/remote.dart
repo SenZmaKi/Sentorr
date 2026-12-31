@@ -6,5 +6,6 @@ export 'focus_group.dart' show FocusGroup;
 export 'focus_item.dart' show FocusItem;
 export 'focus_rail.dart' show FocusRail;
 export 'focus_scroll.dart' show FocusScroll;
+export 'focus_spot.dart' show FocusSpot, FocusSpotState;
 export 'page_focus.dart' show PageFocus, InitialFocus;
 export 'remote_host.dart' show RemoteHost;

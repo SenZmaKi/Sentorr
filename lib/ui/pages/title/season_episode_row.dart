@@ -15,6 +15,7 @@ import '../../components/cards/title_preview.dart';
 import '../../components/download_button.dart';
 import '../../components/elsewhere_button.dart';
 import '../../components/title_artwork.dart';
+import '../../shared/early_search.dart';
 import '../../shared/play_route.dart';
 import '../../shared/title_format.dart';
 
@@ -45,7 +46,7 @@ class SeasonEpisodeRow extends ConsumerWidget {
       nowPlayingProvider.select((now) => now?.id == e.id),
     );
     final unnumbered = _unsearchable(ref, episode);
-    final unavailable = upcoming || unnumbered;
+    final unavailable = ref.awaitsEpisode(episode) || unnumbered;
     final VoidCallback? play = playing
         ? ref.returnToPlayer
         : _play(ref, series, season, episode);
@@ -154,6 +155,6 @@ VoidCallback? _play(
   ImdbTitle series,
   int season,
   ImdbEpisode episode,
-) => isUpcoming(episode) || _unsearchable(ref, episode)
+) => ref.awaitsEpisode(episode) || _unsearchable(ref, episode)
     ? null
     : () => ref.playEpisode(series, episode, season: season);

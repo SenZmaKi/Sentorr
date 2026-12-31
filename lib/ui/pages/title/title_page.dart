@@ -11,9 +11,9 @@ import '../../../library/notifier.dart';
 import '../../../player/models.dart';
 import '../../../player/prefetch.dart';
 import '../../../player/queue_builder.dart';
-import '../../../titles/airing.dart';
 import '../../../titles/cast.dart';
 import '../../../titles/pick_up.dart';
+import '../../components/buttons.dart';
 import '../../components/download_button.dart';
 import '../../components/list_button.dart';
 import '../../../shared/net/online.dart';
@@ -22,6 +22,7 @@ import '../../components/motion.dart';
 import '../../components/pick_up_button.dart';
 import '../../components/selection/selection_host.dart';
 import '../../components/upcoming_button.dart';
+import '../../shared/early_search.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_route.dart';
 import '../../shared/play_route.dart';
@@ -130,9 +131,7 @@ class _TitlePageState extends ConsumerState<TitlePage> {
     final downloaded = d == null && !loading && _title.canHaveEpisodes == true
         ? ref.watch(downloadedEpisodesProvider(_title.id))
         : const <PlaybackItem>[];
-    final upcoming =
-        isUpcomingTitle(title, released: d?.releaseDate) &&
-        ref.watch(offlineStateProvider(title.id)) is NotDownloaded;
+    final upcoming = ref.awaitsTitle(title, released: d?.releaseDate);
     final pickUp = ref.watch(pickUpProvider(_title.id));
     final pick = ref.watch(pickUpPresentationProvider(_title.id));
     if (!pickUp.isLoading &&
@@ -202,6 +201,15 @@ class _TitlePageState extends ConsumerState<TitlePage> {
                         ? null
                         : _showEpisodes,
                     actions: [
+                      if (upcoming && title.canHaveEpisodes != true)
+                        SButton(
+                          label: searchAnywayLabel,
+                          icon: Icons.search_rounded,
+                          onPressed: () => ref.searchTitleAnyway(
+                            title,
+                            released: d?.releaseDate,
+                          ),
+                        ),
                       ListButton(title: title),
                       // A series downloads by episode, from its episodes.
                       if (title.canHaveEpisodes != true &&

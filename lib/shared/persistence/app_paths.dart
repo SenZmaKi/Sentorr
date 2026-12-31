@@ -25,6 +25,8 @@ class AppPaths {
   /// What was searched for on this device; never synced or backed up.
   File get recentSearchesFile =>
       File(path.join(rootDirectory.path, 'state', 'recent_searches.json'));
+  File get previewHintFile =>
+      File(path.join(rootDirectory.path, 'state', 'preview_hint.json'));
   File get playbackRecoveryFile =>
       File(path.join(rootDirectory.path, 'state', 'playback.json'));
   File get watchHistoryFile =>

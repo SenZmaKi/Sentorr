@@ -1,11 +1,14 @@
-import '../media/finder.dart';
+import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
+import '../library/planner.dart';
 import '../library/playback.dart';
+import '../media/finder.dart';
 import '../settings/notifier.dart';
+import '../shared/errors/error_reports.dart';
 import '../torrents/match.dart';
 import '../torrents/models.dart';
 import '../torrents/providers.dart';
@@ -34,6 +37,7 @@ class PlaybackLaunch {
     this.error,
     this.peer,
     this.peerBuffered = false,
+    this.early,
   });
 
   final PlayRequest request;
@@ -55,6 +59,10 @@ class PlaybackLaunch {
   /// The paired device that has [item], offered before any search.
   final String? peer;
   final bool peerBuffered;
+
+  /// Set when [request] is not out yet and the viewer asked to look anyway:
+  /// what to warn them of. Nothing then starts until they choose it.
+  final String? early;
 
   bool get searching => resolution == null && error == null && peer == null;
 }
@@ -86,7 +94,8 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
 
   /// Finds a torrent for [request]. An exact match plays at once when the
   /// viewer has turned review off; anything else waits for [play].
-  void start(PlayRequest request) {
+  /// [early] warns about a title not out yet; see [PlaybackLaunch.early].
+  void start(PlayRequest request, {String? early}) {
     _log.info('Launching ${request.subject.title} (${request.subject.id})');
     final cancel = _restart();
     _prepared = null;
@@ -94,21 +103,23 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
     state = PlaybackLaunch(
       request: request,
       preferences: torrentPreferencesFor(ref.read(settingsProvider).torrents),
+      early: early,
     );
-    _run(cancel, reuseSaved: true);
+    _run(cancel, reuseSaved: early == null);
   }
 
   /// Searches again, optionally under another [title].
   void retry({String? title}) {
     final s = state;
     if (s == null) return;
-    if (s.item == null) return start(s.request);
+    if (s.item == null) return start(s.request, early: s.early);
     final cancel = _restart();
     state = PlaybackLaunch(
       request: s.request,
       preferences: s.preferences,
       item: s.item,
       query: s.query,
+      early: s.early,
     );
     final name = title?.trim();
     _log.info(
@@ -143,8 +154,9 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
       request: s.request,
       preferences: s.preferences,
       item: s.item,
+      early: s.early,
     );
-    _run(cancel, reuseSaved: true, skipPeer: true);
+    _run(cancel, reuseSaved: s.early == null, skipPeer: true);
   }
 
   /// Opens the player on the launch's item with [torrent].
@@ -159,6 +171,26 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
     ref
         .read(playerSessionProvider.notifier)
         .play(s.request, queue: queue, torrent: torrent, options: s.resolution);
+  }
+
+  /// Downloads the launch's item with [torrent] instead of playing it.
+  void download(TorrentCandidate torrent) {
+    final item = state?.item;
+    if (item == null) return;
+    cancel();
+    unawaited(
+      ref
+          .read(downloadPlannerProvider)
+          .download(item, torrent: torrent)
+          .then<void>(
+            (_) {},
+            onError: (Object error, StackTrace stack) => ErrorReports.report(
+              "Couldn't download ${item.label}",
+              error,
+              stack,
+            ),
+          ),
+    );
   }
 
   void cancel() {
@@ -268,6 +300,7 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
             item: item,
             peer: offline.deviceName,
             peerBuffered: offline.buffered,
+            early: state!.early,
           );
           return;
         }
@@ -315,6 +348,7 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
         preferences: preferences,
         item: item,
         query: query,
+        early: state!.early,
       );
       final resolution = await lookup.torrents;
       lookup.close();
@@ -334,7 +368,9 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
         query: query,
         resolution: resolution,
         match: match,
+        early: state!.early,
       );
+      if (state!.early != null) return;
       if (match != null && match.exact) {
         ref.read(preparedStreamsProvider).start(item, match.candidate);
       }
@@ -350,6 +386,7 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
         item: s.item,
         query: s.query,
         error: error,
+        early: s.early,
       );
     }
   }

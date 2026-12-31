@@ -357,6 +357,7 @@ void main() {
       _Imdb(releaseDate: const ImdbDate(year: 2999, month: 5, day: 2)),
       TitleRoute(movie),
     );
+    expect(find.text('Search anyway'), findsOneWidget);
     expect(find.text('Coming May 2, 2999'), findsOneWidget);
     expect(find.text('Play'), findsNothing);
     expect(find.byType(DownloadButton), findsNothing);

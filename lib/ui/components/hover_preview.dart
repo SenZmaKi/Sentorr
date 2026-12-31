@@ -11,6 +11,7 @@ import '../shared/layout/adaptive.dart';
 import '../shared/theme/theme.dart';
 import 'interactive.dart';
 import 'motion.dart';
+import 'preview_hint.dart';
 import 'preview_host.dart';
 import 'preview_layout.dart';
 import 'preview_sheet.dart';
@@ -140,8 +141,22 @@ class _HoverPreviewState extends State<HoverPreview>
     super.didChangeDependencies();
     // A page hidden mid-preview freezes its tickers; never leave a card
     // stranded over the page that replaced it.
-    if (!TickerMode.valuesOf(context).enabled) _dismiss(animate: false);
+    final visible = TickerMode.valuesOf(context).enabled;
+    if (!visible) _dismiss(animate: false);
+    if (visible &&
+        !_announced &&
+        widget.preview != null &&
+        widget.align == PreviewAlign.center &&
+        context.input.isTouch) {
+      _announced = true;
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) const HeldPreview(opened: false).dispatch(context);
+      });
+    }
   }
+
+  // The hint that posters can be held was offered for this one.
+  bool _announced = false;
 
   @override
   void didUpdateWidget(HoverPreview old) {
@@ -404,6 +419,9 @@ class _HoverPreviewState extends State<HoverPreview>
     final preview = widget.preview;
     if (preview == null) return;
     HapticFeedback.selectionClick();
+    if (context.input.isTouch) {
+      const HeldPreview(opened: true).dispatch(context);
+    }
     showPreviewSheet(context, preview: preview, maxWidth: widget.width ?? 400);
   }
 

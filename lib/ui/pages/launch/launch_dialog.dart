@@ -90,9 +90,10 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
     _title.text = launch.query?.title ?? _title.text;
     final match = launch.match;
     _selected = match?.candidate;
-    _showAll = match != null && !match.exact;
+    final early = launch.early != null;
+    _showAll = match != null && (early || !match.exact);
     final ready = launch.peer != null || (match != null && match.exact);
-    if (ready && _countsDown && !_countdownSpent) {
+    if (ready && !early && _countsDown && !_countdownSpent) {
       _counting = true;
       _countdown.forward(from: 0);
     } else {
@@ -171,6 +172,10 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
                 _heading(launch),
                 style: type.title.copyWith(color: c.foreground),
               ),
+              if (launch.early case final warning?) ...[
+                const SizedBox(height: Space.s12),
+                LaunchNote([warning]),
+              ],
               const SizedBox(height: Space.s16),
               Flexible(child: _body(launch)),
               const SizedBox(height: Space.s24),
@@ -183,12 +188,20 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
                 animation: _countdown,
                 builder: (context, _) => LaunchActions(
                   onCancel: _launch.cancel,
-                  secondary: launch.peer == null
-                      ? null
-                      : SButton(
+                  secondary: launch.peer != null
+                      ? SButton(
                           label: 'Stream instead',
                           onPressed: _streamInstead,
-                        ),
+                        )
+                      : launch.early != null && launch.match != null
+                      ? SButton(
+                          label: 'Download',
+                          icon: Icons.download_rounded,
+                          onPressed: _hidden(launch)
+                              ? null
+                              : () => _launch.download(_selected!),
+                        )
+                      : null,
                   primary: _primary(launch),
                 ),
               ),
@@ -343,6 +356,7 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
     if (launch.searching) return 'Finding a torrent';
     final match = launch.match;
     if (match == null) return 'Couldn’t find a torrent';
+    if (launch.early != null) return 'Choose a torrent';
     return match.exact ? 'Ready to play' : 'Closest match';
   }
 

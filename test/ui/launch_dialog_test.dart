@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/app/services.dart';
 import 'package:sentorr/downloads/manager.dart';
 import 'package:sentorr/downloads/models.dart';
+import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/library/models.dart';
 import 'package:sentorr/library/playback.dart';
 import 'package:sentorr/player/models.dart';
@@ -21,9 +22,11 @@ import 'package:sentorr/torrents/models.dart';
 import 'package:sentorr/torrents/resolution_models.dart';
 import 'package:sentorr/torrents/providers.dart';
 import 'package:sentorr/torrents/repository.dart';
+import 'package:sentorr/ui/components/cards/title_preview.dart';
 import 'package:sentorr/ui/pages/launch/launch_dialog.dart';
 import 'package:sentorr/ui/pages/launch/launch_host.dart';
 import 'package:sentorr/ui/pages/torrent_picker/torrent_option.dart';
+import 'package:sentorr/ui/shared/early_search.dart';
 import 'package:sentorr/ui/shared/play_route.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
 
@@ -32,6 +35,7 @@ import '../support/fake_lists.dart';
 import '../support/fake_library.dart';
 import '../support/fake_history.dart';
 import '../support/fake_imdb.dart';
+import '../support/fake_sync.dart';
 import '../support/fake_torrents.dart';
 import '../support/fake_paths.dart';
 
@@ -58,6 +62,7 @@ Future<ProviderContainer> _pump(
   String? peer,
   bool buffered = false,
   AppSettings settings = const AppSettings(),
+  bool early = false,
 }) async {
   tester.view.physicalSize = const Size(1280, 900);
   tester.view.devicePixelRatio = 1;
@@ -67,6 +72,7 @@ Future<ProviderContainer> _pump(
       initialSettingsProvider.overrideWithValue(settings),
       preparedStreamsProvider.overrideWithValue(_NoPreparation()),
       ...watchListsOverrides(),
+      ...syncOverrides(),
       ...followedSeriesOverrides(),
       ...libraryOverrides(library),
       downloadsProvider.overrideWith((ref) => Stream.value(downloads)),
@@ -98,7 +104,12 @@ Future<ProviderContainer> _pump(
           child: Scaffold(
             body: Consumer(
               builder: (context, ref, _) => TextButton(
-                onPressed: () => ref.playTitle(fakeTitle(1)),
+                onPressed: () => early
+                    ? ref.searchTitleAnyway(
+                        fakeTitle(1),
+                        released: const ImdbDate(year: 2999, month: 3, day: 14),
+                      )
+                    : ref.playTitle(fakeTitle(1)),
                 child: const Text('Play title'),
               ),
             ),
@@ -180,6 +191,32 @@ void main() {
       },
     );
   }
+
+  testWidgets('a title not out yet waits for a choice, whatever matches', (
+    tester,
+  ) async {
+    final container = await _pump(
+      tester,
+      (_) async => [fakeRelease(1)],
+      settings: const AppSettings(
+        torrents: TorrentSettings(reviewExactMatches: false),
+      ),
+      early: true,
+    );
+    await tester.pump(_autoActionDelay * 2);
+    expect(
+      find.textContaining(
+        'Not out until Mar 14, 2999. Results may be fake or trailers.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Choose a torrent'), findsOneWidget);
+    expect(find.text('Download'), findsOneWidget);
+    expect(container.read(playerSessionProvider), isNull);
+    await tester.tap(find.text('Play'));
+    await tester.pumpAndSettle();
+    expect(container.read(playerSessionProvider)!.torrents, contains('tt1'));
+  });
 
   testWidgets('touching the dialog stops the countdown', (tester) async {
     final container = await _pump(
@@ -428,5 +465,47 @@ void main() {
     await tester.pump(_autoActionDelay);
     await tester.pumpAndSettle();
     expect(container.read(playerSessionProvider)!.torrents, contains('tt1'));
+  });
+
+  testWidgets('only an episode still to air offers to search anyway', (
+    tester,
+  ) async {
+    final c = await _pump(tester, (_) async => [fakeRelease(1)]);
+    c.read(playbackLaunchProvider.notifier).cancel();
+    await tester.pumpAndSettle();
+    Future<void> show(int year) => tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: c,
+        child: MaterialApp(
+          theme: buildSentorrTheme(Brightness.dark),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: EpisodePreview(
+                series: fakeTitle(2, series: true),
+                season: 1,
+                episode: ImdbEpisode(
+                  title: fakeTitle(3),
+                  episodeNumber: 4,
+                  releaseDate: ImdbDate(year: year, month: 1, day: 1),
+                ),
+                artwork: const SizedBox(),
+                onOpen: null,
+                onPlay: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await show(2020);
+    expect(find.text('Play episode'), findsOneWidget);
+    expect(find.text('Search anyway'), findsNothing);
+    await show(2999);
+    await tester.tap(find.text('Search anyway'));
+    await tester.pump();
+    final launch = c.read(playbackLaunchProvider)!;
+    expect(launch.early, startsWith('Not out until Jan 1, 2999.'));
+    expect(launch.request.subject.id, 'tt3');
+    c.read(playbackLaunchProvider.notifier).cancel();
   });
 }

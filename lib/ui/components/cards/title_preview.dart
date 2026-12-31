@@ -3,13 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../imdb/models.dart';
 import '../../../imdb/providers.dart';
-import '../../../library/models.dart';
-import '../../../library/notifier.dart';
+import '../../shared/early_search.dart';
 import '../../shared/play_route.dart';
 import '../../shared/title_format.dart';
 import '../../shared/title_icons.dart';
 import '../../../player/models.dart';
-import '../../../titles/airing.dart';
 import '../../../titles/pick_up.dart';
 import '../upcoming_button.dart';
 import '../download_button.dart';
@@ -42,9 +40,7 @@ class TitlePreview extends ConsumerWidget {
     final details = ref.watch(titleDetailsProvider(title.id)).value;
     // Lists and older pages may hold less than the details do.
     final t = details?.title ?? title;
-    final upcoming =
-        isUpcomingTitle(t, released: details?.releaseDate) &&
-        ref.watch(offlineStateProvider(t.id)) is NotDownloaded;
+    final upcoming = ref.awaitsTitle(t, released: details?.releaseDate);
     return PreviewCard(
       title: t.title,
       artwork: TitleBackdrop(title: t, waitForBackdrop: true),
@@ -104,7 +100,9 @@ class EpisodePreview extends ConsumerWidget {
     final e = episode.title;
     final item = PlaybackItem.episode(series, episode, season: season);
     final aired = episode.releaseDate?.dateTime;
-    final upcoming = isUpcoming(episode);
+    final upcoming = ref.awaitsEpisode(episode);
+    // Torrents are searched for by number.
+    final searchable = upcoming && episode.episodeNumber != null;
     final playing = ref.watch(
       nowPlayingProvider.select((now) => now?.id == e.id),
     );
@@ -126,7 +124,9 @@ class EpisodePreview extends ConsumerWidget {
           MetaItem(
             upcoming ? 'Airs ${dateLabel(aired)}' : relativeDay(aired),
             icon: Icons.event_outlined,
-          ),
+          )
+        else if (upcoming)
+          const MetaItem('Not aired yet', icon: Icons.event_outlined),
         if (e.runtimeSeconds case final s?)
           MetaItem(
             stampLabel(Duration(seconds: s)),
@@ -137,6 +137,8 @@ class EpisodePreview extends ConsumerWidget {
       synopsis: e.plot,
       primaryLabel: playing
           ? 'Back to player'
+          : searchable
+          ? searchAnywayLabel
           : upcoming
           ? 'Not aired yet'
           : started != null
@@ -144,11 +146,15 @@ class EpisodePreview extends ConsumerWidget {
           : 'Play episode',
       primaryIcon: playing
           ? Icons.graphic_eq_rounded
+          : searchable
+          ? Icons.search_rounded
           : upcoming
           ? Icons.event_outlined
           : Icons.play_arrow_rounded,
       onPrimary: playing
           ? ref.returnToPlayer
+          : searchable
+          ? () => ref.searchEpisodeAnyway(series, episode, season: season)
           : upcoming
           ? null
           : onPlay,

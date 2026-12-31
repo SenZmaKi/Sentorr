@@ -11,6 +11,7 @@ import 'focus_return.dart';
 import 'motion.dart';
 import 'bottom_nav.dart';
 import 'page_stack.dart';
+import 'preview_hint.dart';
 import 'search_shortcuts.dart';
 import 'side_nav.dart';
 import 'inert.dart';
@@ -138,7 +139,10 @@ class AppShell extends ConsumerWidget {
         current == AppDestination.home;
     // Desktop inputs (Escape, mouse back, a trackpad swipe) arrive as the
     // same pop as Android's Back, so the PopScope below decides for all.
-    final body = BackGesture(enabled: !canPop && !playing, child: content);
+    final body = BackGesture(
+      enabled: !canPop && !playing,
+      child: PreviewHintHost(enabled: !playing, child: content),
+    );
     final shell = PopScope(
       canPop: canPop,
       onPopInvokedWithResult: (didPop, _) {

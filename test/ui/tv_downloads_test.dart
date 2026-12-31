@@ -3,10 +3,12 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/app/services.dart';
 import 'package:sentorr/downloads/manager.dart';
 import 'package:sentorr/downloads/models.dart';
+import 'package:sentorr/following/auto_downloads.dart';
 import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/library/download_place.dart';
 import 'package:sentorr/library/download_review.dart';
@@ -16,6 +18,7 @@ import 'package:sentorr/library/planner.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/player/torrent_search.dart';
 import 'package:sentorr/settings/models.dart';
+import 'package:sentorr/sync/payload.dart';
 import 'package:sentorr/ui/components/buttons.dart';
 import 'package:sentorr/ui/components/remote/remote.dart';
 import 'package:sentorr/ui/pages/download_review/review_host.dart';
@@ -23,7 +26,9 @@ import 'package:sentorr/ui/pages/downloads/change_torrent_dialog.dart';
 import 'package:sentorr/ui/pages/downloads/downloads_page.dart';
 import 'package:sentorr/ui/shared/title_route.dart';
 
+import '../support/fake_collections.dart';
 import '../support/fake_following.dart';
+import '../support/fake_history.dart';
 import '../support/fake_imdb.dart';
 import '../support/fake_library.dart';
 import '../support/fake_planner.dart';
@@ -73,6 +78,9 @@ Future<_Tv> _pump(
   List<DownloadItem>? downloads, {
   FakeSearch? search,
   Widget page = const DownloadsPage(),
+  PlaybackItem Function(int n) itemOf = _episode,
+  LibraryOrigin origin = LibraryOrigin.manual,
+  List<Override> others = const [],
 }) async {
   await loadTvFonts();
   final root = Directory.systemTemp.createTempSync('sentorr-tv-');
@@ -84,11 +92,12 @@ Future<_Tv> _pump(
     overrides: [
       initialSettingsProvider.overrideWithValue(const AppSettings()),
       ...followedSeriesOverrides(),
-      ...syncOverrides(),
+      ...watchHistoryOverrides(),
       ...libraryOverrides([
         for (final n in episodes)
           LibraryEntry(
-            item: _episode(n),
+            item: itemOf(n),
+            origin: origin,
             downloadId: 'd$n',
             release: fakeRelease(n),
             fileIndex: 0,
@@ -124,6 +133,7 @@ Future<_Tv> _pump(
       }),
       downloadQueueProvider.overrideWithValue(queue),
       downloadsDirectoryProvider.overrideWithValue(root.path),
+      if (others.isEmpty) ...syncOverrides() else ...others,
     ],
   );
   addTearDown(container.dispose);
@@ -367,6 +377,81 @@ void main() {
     expect(focusedLabel(), 'Use this torrent');
     await press(tester, Remote.select);
     expect(find.byType(ChangeTorrentDialog), findsNothing);
+  });
+
+  testWidgets('choices to make and other devices are in reach too', (
+    tester,
+  ) async {
+    final laptop = onlinePeer(
+      'Laptop',
+      const [],
+      downloads: [
+        PeerDownload(
+          item: PlaybackItem(title: fakeTitle(9)),
+          transfer: PeerTransfer.downloading,
+          progress: 0.4,
+          size: 1 << 30,
+        ),
+      ],
+    );
+    final tv = await _pump(
+      tester,
+      [1],
+      _moving([1]),
+      others: [
+        ...syncOverrides(devices: [laptop.device]),
+        laptop.peers,
+      ],
+    );
+    final reviews = tv.container.read(autoDownloadReviewsProvider.notifier);
+    for (final n in [5, 6]) {
+      reviews.add(AutoDownloadReview(_episode(n), 'No exact match'));
+    }
+    await settleTv(tester);
+    expect(find.text('Review all'), findsOneWidget);
+    expect(find.text('Download here too'), findsNothing);
+    await expectRemoteReachesAll(tester);
+    for (var i = 0; focusedLabel() != 'Dismiss' && i < 20; i++) {
+      await press(tester, i.isEven ? Remote.down : Remote.right);
+    }
+    expect(focusedLabel(), 'Dismiss');
+    await press(tester, Remote.select);
+    expect(tv.container.read(autoDownloadReviewsProvider), hasLength(1));
+    expectFocusVisible();
+  });
+
+  testWidgets('smart downloads and their settings are in reach', (
+    tester,
+  ) async {
+    final tv = await _pump(
+      tester,
+      [1, 2],
+      [
+        for (final n in [1, 2])
+          _download(n, DownloadStatus.completed, done: 100),
+      ],
+      origin: LibraryOrigin.smart,
+    );
+    expect(focusedLabel(), contains('Open Settings'));
+    await expectRemoteReachesAll(tester);
+    expect(find.byTooltip('Keep download'), findsNWidgets(2));
+    expect(tv.container.read(downloadsTabProvider), isNull);
+  });
+
+  testWidgets('a collection and its movies are in reach', (tester) async {
+    PlaybackItem movie(int n) => PlaybackItem(title: fakeTitle(n));
+    await _pump(
+      tester,
+      [31, 32],
+      _moving([31, 32]),
+      itemOf: movie,
+      others: [
+        ...syncOverrides(),
+        collectionPlaces({'tt31': '2001-01-01', 'tt32': '2002-01-01'}),
+      ],
+    );
+    expect(find.byTooltip('Pause collection'), findsOneWidget);
+    await expectRemoteReachesAll(tester);
   });
 
   group('the download review', () {

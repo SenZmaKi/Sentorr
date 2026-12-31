@@ -9,6 +9,7 @@ import '../../../player/stream/torrent_playback.dart';
 import '../../../torrents/route_status.dart';
 import '../../components/network_settings_button.dart';
 import '../../components/remote/remote.dart';
+import 'elsewhere_stage.dart';
 import 'player_actions.dart';
 import 'player_ui.dart';
 import 'recover_download.dart';
@@ -99,6 +100,7 @@ class PlayerFailure extends ConsumerWidget {
           ? null
           : NetworkSettingsButton(onOpen: actions.close),
       onBack: actions.leave,
+      stop: actions.linked == null ? null : StopElsewhere(actions: actions),
       onSkip: skip,
       onChoose: route == null ? choose : null,
       chooseLabel: chooseLabel,

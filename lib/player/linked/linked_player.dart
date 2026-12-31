@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../../shared/android_tv.dart';
+import '../../shared/errors/error_reports.dart';
 import '../../sync/commands/sender.dart';
 import '../../sync/devices.dart';
 import '../../sync/link/link.dart';
@@ -92,6 +93,11 @@ class LinkedPlayer extends Notifier<LinkedPlayback?> {
       asked?.then((result) {
         if (result.isDone || !ref.mounted) return;
         _log.info('Showing $id again: it was not ended');
+        // Its page has gone, so the app says it.
+        ErrorReports.report(
+          'Couldn’t stop playback on ${was.device.name}',
+          result.reason ?? 'It did not say why.',
+        );
         _dismissed.remove(id);
         if (state == null) open(was.deviceId);
       }),

@@ -19,6 +19,7 @@ import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import 'cancel_next.dart';
 import 'center_feedback.dart';
+import 'elsewhere_stage.dart';
 import 'end_screen.dart';
 import 'mini_chrome.dart';
 import 'mini_status.dart';
@@ -337,6 +338,9 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                             onPlayNext: actions.next,
                             onReplay: replay,
                             onBack: actions.leave,
+                            stop: actions.linked == null
+                                ? null
+                                : StopElsewhere(actions: actions),
                           ),
                         // Above the end screen, as on YouTube: scrub back or leave.
                         if (full)

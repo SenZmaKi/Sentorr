@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +13,7 @@ import 'package:sentorr/player/queue_builder.dart';
 import 'package:sentorr/player/session.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/shared/android_tv.dart';
+import 'package:sentorr/shared/errors/error_reports.dart';
 import 'package:sentorr/shared/net/net.dart';
 import 'package:sentorr/skip/provider.dart';
 import 'package:sentorr/sync/commands/receiver.dart';
@@ -256,6 +259,66 @@ void main() {
     await rest();
     expect(tv.asked, ['close']);
     expect(find.byType(PlayerPage), findsNothing);
+    await close(tester);
+  });
+
+  for (final (name, status, there) in [
+    ('end', SessionStatus.ended, find.byType(EndScreen)),
+    ('failure', SessionStatus.failed, find.text('Try again')),
+  ]) {
+    testWidgets('the $name screen stops the TV, or says why not', (
+      tester,
+    ) async {
+      // Where the end screen has least room.
+      await pump(tester, size: const Size(360, 700), input: InputMode.touch);
+      await openFull(tester);
+      tv.says(index: 2, status: status, position: const Duration(hours: 1));
+      await rest();
+      expect(there, findsOneWidget);
+      // Over the one beneath.
+      final stop = find.text('Stop on Living room TV').last;
+      await tester.ensureVisible(stop);
+
+      final problems = <String>[];
+      final reports = ErrorReports.stream.listen(
+        (r) => problems.add('${r.title}: ${r.message}'),
+      );
+      tv.answer = (_) => CommandReply.refused('The $name is not over.');
+      await tester.tap(stop);
+      await rest();
+      expect(tv.asked, ['close']);
+      expect(problems, [
+        'Couldn’t stop playback on Living room TV: The $name is not over.',
+      ]);
+      expect(there, findsOneWidget);
+      unawaited(reports.cancel());
+
+      tv.answer = (_) => const CommandReply.done();
+      await tester.tap(find.text('Stop on Living room TV').last);
+      await rest();
+      expect(tv.asked, ['close', 'close']);
+      expect(find.byType(PlayerPage), findsNothing);
+      await close(tester);
+    });
+  }
+
+  testWidgets('a phone has the TV’s volume in sight', (tester) async {
+    await pump(tester, size: const Size(360, 700), input: InputMode.touch);
+    await openFull(tester);
+    final slider = find.byType(Slider);
+    await tester.tapAt(tester.getCenter(slider));
+    await rest();
+    expect(tv.asked.last, 'volume');
+    // Half of its normal level, not of the loudest there is.
+    expect(tv.received.last.arguments['volume'], closeTo(50, 3));
+    tv.says(volume: 50);
+    await rest();
+    await tester.tapAt(tester.getTopRight(slider) + const Offset(-4, 20));
+    await rest();
+    expect(tv.received.last.arguments['volume'], 100);
+    await tester.tap(find.byTooltip('Mute'));
+    await rest();
+    expect(tv.asked.last, 'mute');
     await close(tester);
   });
 

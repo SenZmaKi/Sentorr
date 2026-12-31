@@ -10,6 +10,7 @@ import '../../components/section_header.dart';
 import '../../shared/theme/theme.dart';
 import 'settings_category.dart';
 import 'settings_nav.dart';
+import 'settings_panes.dart';
 import 'settings_results.dart';
 import 'settings_search.dart';
 import '../../shared/layout/adaptive.dart';
@@ -48,6 +49,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   /// Keeps the field's state, and so its focus, wherever layouts place it.
   final _searchKey = GlobalKey();
+  final _panes = GlobalKey<SettingsPanesState>();
   SettingsCategory _category = SettingsCategory.torrents;
 
   /// The category opened on a narrow layout; null shows the list.
@@ -67,6 +69,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   /// Whether Back last claimed from the shell, which then leaves it here.
   bool _claimsBack = false;
+
+  /// The panes answer Back themselves.
+  bool _panesTakeBack = false;
 
   /// Back closes an open category before the shell leaves settings.
   void _claimBack(bool claim) {
@@ -148,7 +153,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   /// Leaving a field saves it, which a touch elsewhere may not do.
-  void _saveFields() => FocusManager.instance.primaryFocus?.unfocus();
+  /// A remote has left it already, and must keep what it is on.
+  void _saveFields() {
+    if (context.input == InputMode.remote) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
 
   void _clearQuery() {
     _search.clear();
@@ -165,14 +174,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       _query = '';
       _search.clear();
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) ref.read(settingsRequestProvider.notifier).clear();
+        if (!mounted) return;
+        ref.read(settingsRequestProvider.notifier).clear();
+        _panes.currentState?.enterContent();
       });
     }
     return LayoutBuilder(
       builder: (context, box) {
         final layout = LayoutSize(box.biggest);
         final gutter = gutterFor(layout);
-        _claimBack(layout.compact && !_atList);
+        _claimBack(layout.compact ? !_atList : _panesTakeBack);
         return Padding(
           padding: EdgeInsets.fromLTRB(gutter, gutter, gutter, 0),
           child: layout.compact ? _narrowLayout() : _wideLayout(layout),
@@ -181,48 +192,23 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
-  /// Sidebar, gap and the content's reading cap: on expanded and large
-  /// windows the pair centres instead of hugging the left edge. Medium
-  /// narrows the sidebar and gap so the content keeps its room.
-  Widget _wideLayout(LayoutSize layout) {
-    final sidebar = layout.pick(compact: 200.0, expanded: 240.0);
-    final gap = layout.pick(compact: Space.s24, expanded: Space.s32);
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: sidebar + gap + SettingsScroll.maxWidth,
-        ),
-        child: _sidebarLayout(sidebar, gap),
-      ),
-    );
-  }
-
-  Widget _sidebarLayout(double sidebar, double gap) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      SizedBox(
-        width: sidebar,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _searchField(),
-            const SizedBox(height: Space.s16),
-            Expanded(
-              child: SingleChildScrollView(
-                child: SettingsNav(
-                  active: _showsResults ? null : _category,
-                  onSelect: _open,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-      SizedBox(width: gap),
-      Expanded(child: _showsResults ? _results(_open) : _categories(_category)),
-    ],
+  Widget _wideLayout(LayoutSize layout) => SettingsPanes(
+    key: _panes,
+    layout: layout,
+    search: _searchField(),
+    active: _showsResults ? null : _category,
+    onSelect: _open,
+    searching: _query.isNotEmpty,
+    onClearSearch: _clearQuery,
+    onTakesBack: (takes) => setState(() => _panesTakeBack = takes),
+    child: _showsResults ? _results(_openResult) : _page(_category),
   );
+
+  /// Opens the [category] a result named, a remote going on to it.
+  void _openResult(SettingsCategory category) {
+    _open(category);
+    _panes.currentState?.enterContent();
+  }
 
   Widget _narrowLayout() {
     final opened = _showsResults ? null : _opened;
@@ -285,10 +271,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             tooltip: 'Clear search',
             onPressed: _clearQuery,
           ),
-  );
-
-  Widget _categories(SettingsCategory active) => PageSwitcher(
-    child: KeyedSubtree(key: ValueKey(active), child: _page(active)),
   );
 
   Widget _results(ValueChanged<SettingsCategory> onOpen) => SettingsResults(

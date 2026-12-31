@@ -12,18 +12,6 @@ import 'package:sentorr/ui/components/launch_intro.dart';
 import '../support/tv.dart';
 
 void main() {
-  const channel = MethodChannel('sentorr/intro');
-  final sound = <String>[];
-
-  setUp(() {
-    sound.clear();
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
-          sound.add(call.method);
-          return true;
-        });
-  });
-
   Future<LaunchIntroArt> art(WidgetTester tester) async =>
       (await tester.runAsync(() => LaunchIntroArt.load(Brightness.dark)))!;
 
@@ -53,9 +41,8 @@ void main() {
     return (app: app, done: done, ready: () => readiness.value = true);
   }
 
-  testWidgets('plays with its sound, then gives way once', (tester) async {
+  testWidgets('plays, then gives way once', (tester) async {
     final intro = await pump(tester, ready: true);
-    expect(sound, ['play']);
     await tester.pump(LaunchIntro.beats ~/ 2);
     expect(intro.done, isEmpty);
     await tester.pumpAndSettle();
@@ -79,10 +66,8 @@ void main() {
       return KeyEventResult.handled;
     };
     await tester.sendKeyEvent(LogicalKeyboardKey.audioVolumeUp);
-    expect(sound, ['play']);
     heard.clear();
     await tester.sendKeyEvent(Remote.select);
-    expect(sound, ['play', 'stop']);
     expect(heard, isEmpty);
     // Far sooner than playing it out.
     for (var i = 0; i < 20 && intro.done.isEmpty; i++) {
@@ -94,7 +79,6 @@ void main() {
   testWidgets('a touch skips it without reaching the app', (tester) async {
     final intro = await pump(tester, ready: true);
     await tester.tapAt(const Offset(100, 100));
-    expect(sound, ['play', 'stop']);
     for (var i = 0; i < 20 && intro.done.isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 16));
     }

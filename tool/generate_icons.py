@@ -1,5 +1,6 @@
 """Regenerate Sentorr launcher assets. Requires Python 3 and Pillow."""
 
+import json
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw
@@ -53,16 +54,24 @@ for app in (ROOT, ROOT / "tool/codec_lab"):
 
 def save_splash(res: Path, variant: str, source) -> None:
     """Android splash icon: the mark on its own background, fitted inside the
-    circle Android 12+ masks to (2/3 of the 288dp icon)."""
+    circle Android 12+ masks to (2/3 of the 288dp icon). The launch intro takes
+    over from it, so it gets the same picture and where the artwork is in it."""
     background = source.getpixel((4, 4))
     distance = ImageChops.difference(source, Image.new("RGB", source.size, background))
     left, top, right, bottom = distance.convert("L").point(lambda v: 255 if v > 24 else 0).getbbox()
     mark = source.crop((left, top, right, bottom))
     side = int(((right - left) ** 2 + (bottom - top) ** 2) ** 0.5 * 1.5)
     canvas = Image.new("RGB", (side, side), background)
-    canvas.paste(mark, ((side - mark.width) // 2, (side - mark.height) // 2))
+    x, y = (side - mark.width) // 2, (side - mark.height) // 2
+    canvas.paste(mark, (x, y))
     for density, scale in {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}.items():
         save_png(res / f"drawable-{density}/splash_icon_{variant}.png", int(288 * scale), source=canvas)
+    intro = ROOT / "assets/images/intro"
+    intro.mkdir(parents=True, exist_ok=True)
+    canvas.resize((864, 864), Image.Resampling.LANCZOS).save(
+        intro / f"mark-{variant}.webp", lossless=True, method=6)
+    (intro / f"mark-{variant}.json").write_text(
+        json.dumps({"side": side, "x": x - left, "y": y - top}) + "\n")
 
 
 android_res = ROOT / "android/app/src/main/res"

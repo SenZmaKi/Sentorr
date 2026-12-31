@@ -39,8 +39,8 @@ class AppearanceSection extends ConsumerWidget {
           SettingsTile(
             icon: Icons.animation_rounded,
             title: 'Opening animation',
-            subtitle: 'Play the animated logo and its sound as Sentorr opens',
-            keywords: 'intro launch startup splash logo sound',
+            subtitle: 'Play the animated logo as Sentorr opens',
+            keywords: 'intro launch startup splash logo',
             trailing: SToggle(
               value: intro,
               semanticLabel: 'Opening animation',

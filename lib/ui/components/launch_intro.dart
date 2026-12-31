@@ -1,42 +1,61 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import '../shared/intro_sound.dart';
 import '../shared/theme/theme.dart';
 
 /// The mark as Android's launch screen shows it, ready to draw.
 class LaunchIntroArt {
-  const LaunchIntroArt(this.mark, this.background);
+  const LaunchIntroArt(this.mark, this.background, this._side, this._offset);
+
+  /// Android's launch icon, in logical pixels.
+  static const icon = 288.0;
 
   final ui.Image mark;
+
+  /// The square of icon artwork [mark] shows, and where the artwork starts in
+  /// it. Nightly's differs, making room for its badge (tool/generate_icons.py).
+  final double _side;
+  final Offset _offset;
+
+  double get scale => icon / _side;
+
+  /// A point of the 1024 px icon artwork, in the launch icon.
+  Offset place(Offset artwork) => (artwork + _offset) * scale;
 
   /// The launch screen's (android/app/src/main/res/values/colors.xml).
   final Color background;
 
   static Future<LaunchIntroArt> load(Brightness brightness) async {
     final dark = brightness == Brightness.dark;
-    final data = await rootBundle.load(
-      'assets/images/intro/mark-${dark ? 'dark' : 'light'}.webp',
-    );
+    final path = 'assets/images/intro/mark-${dark ? 'dark' : 'light'}';
+    final placing = jsonDecode(
+      await rootBundle.loadString('$path.json', cache: false),
+    ) as Map<String, dynamic>;
+    final data = await rootBundle.load('$path.webp');
     final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
     final frame = await codec.getNextFrame();
     codec.dispose();
     return LaunchIntroArt(
       frame.image,
       dark ? const Color(0xFF111111) : const Color(0xFFF2F2F2),
+      (placing['side'] as num).toDouble(),
+      Offset(
+        (placing['x'] as num).toDouble(),
+        (placing['y'] as num).toDouble(),
+      ),
     );
   }
 }
 
 /// Opens the app on Android, over whatever is still loading: the mark
-/// Android's launch screen left pulses twice to a sound, then the view goes
-/// through the play shape in it, into the app. Waits on the mark for as long
-/// as the app is not [ready]. Any key or
-/// touch skips it, and does nothing else.
+/// Android's launch screen left pulses twice, then the view goes through
+/// the play shape in it, into the app. Waits on the mark for as long as the
+/// app is not [ready]. Any key or touch skips it, and does nothing else.
 class LaunchIntro extends StatefulWidget {
   const LaunchIntro({
     super.key,
@@ -74,16 +93,7 @@ class _LaunchIntroState extends State<LaunchIntro>
   void initState() {
     super.initState();
     FocusManager.instance.addEarlyKeyEventHandler(_key);
-    unawaited(_play());
-  }
-
-  Future<void> _play() async {
-    // Together with the sound, unless that is slow to come.
-    await IntroSound.play().timeout(
-      const Duration(milliseconds: 300),
-      onTimeout: () {},
-    );
-    if (mounted && !_skipped) unawaited(_beats.forward());
+    unawaited(_beats.forward());
   }
 
   @override
@@ -108,7 +118,6 @@ class _LaunchIntroState extends State<LaunchIntro>
   void _skip() {
     if (_skipped) return;
     _skipped = true;
-    unawaited(IntroSound.stop());
     _beats.stop();
     _through.duration = Motion.hover;
     if (_through.isAnimating) _through.forward();
@@ -164,34 +173,36 @@ class _IntroPainter extends CustomPainter {
   final LaunchIntroArt art;
   final Animation<double> beats, through;
 
-  /// Android's launch icon, in logical pixels; the shapes below are in it.
-  static const _icon = 288.0;
+  static const _icon = LaunchIntroArt.icon;
 
-  /// The middle of the play shape, which the view goes through.
-  static const _middle = Offset(141.7, 142.8);
+  /// The middle of the play shape, which the view goes through. This and the
+  /// shape are in the icon artwork's pixels.
+  static const _center = Offset(503.7, 502.6);
 
   /// The play shape: its edges run on to these corners, rounded off.
   static const _corners = [
-    Offset(125.3, 115.0),
-    Offset(175.6, 142.8),
-    Offset(125.3, 170.7),
+    Offset(430.6, 378.7),
+    Offset(654.9, 502.6),
+    Offset(430.6, 627.0),
   ];
-  static const _rounding = 5.0;
+  static const _rounding = 22.3;
 
   /// When each pulse peaks, over [LaunchIntro.beats], and how far it goes.
-  /// The sound's second beat is 240 ms in (tool/generate_intro_sound.py).
   static const _pulses = [(0.05, 0.04), (0.36, 0.09)];
 
-  static final _play = _rounded();
+  late final _middle = art.place(_center);
+  late final _play = _rounded();
 
-  static Path _rounded() {
+  Path _rounded() {
+    final corners = _corners.map(art.place).toList();
+    final rounding = _rounding * art.scale;
     final path = Path();
-    for (var i = 0; i < _corners.length; i++) {
-      final at = _corners[i];
-      final before = _corners[(i + _corners.length - 1) % _corners.length];
-      final after = _corners[(i + 1) % _corners.length];
-      final from = at + (before - at) / (before - at).distance * _rounding;
-      final to = at + (after - at) / (after - at).distance * _rounding;
+    for (var i = 0; i < corners.length; i++) {
+      final at = corners[i];
+      final before = corners[(i + corners.length - 1) % corners.length];
+      final after = corners[(i + 1) % corners.length];
+      final from = at + (before - at) / (before - at).distance * rounding;
+      final to = at + (after - at) / (after - at).distance * rounding;
       i == 0 ? path.moveTo(from.dx, from.dy) : path.lineTo(from.dx, from.dy);
       path.quadraticBezierTo(at.dx, at.dy, to.dx, to.dy);
     }

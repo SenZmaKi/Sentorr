@@ -44,7 +44,6 @@ class MainActivity : FlutterActivity() {
 
     private var pip: PipController? = null
     private var appearance: AppAppearance? = null
-    private var introSound: IntroSound? = null
     private var driveAuthorization: DriveAuthorization? = null
 
     override fun onUserLeaveHint() {
@@ -64,6 +63,11 @@ class MainActivity : FlutterActivity() {
         Log.i("SentorrLifecycle", "onCreate pid=${Process.myPid()} restored=${savedInstanceState != null}")
         setTheme(AppAppearance.launchTheme(launchThemeMode))
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Flutter's first frame continues from the splash. Android's own
+            // exit animation would fade the logo out in between.
+            splashScreen.setOnExitAnimationListener { it.remove() }
+        }
     }
 
     override fun onResume() {
@@ -92,8 +96,6 @@ class MainActivity : FlutterActivity() {
         driveAuthorization = null
         pip?.dispose()
         pip = null
-        introSound?.dispose()
-        introSound = null
         appearance?.dispose()
         appearance = null
         val destroyEngine = shouldDestroyEngineWithHost()
@@ -109,8 +111,6 @@ class MainActivity : FlutterActivity() {
         driveAuthorization = DriveAuthorization(this, flutterEngine.dartExecutor.binaryMessenger)
         pip?.dispose()
         pip = PipController(this, flutterEngine.dartExecutor.binaryMessenger)
-        introSound?.dispose()
-        introSound = IntroSound(this, flutterEngine.dartExecutor.binaryMessenger)
         appearance?.dispose()
         appearance = AppAppearance(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(

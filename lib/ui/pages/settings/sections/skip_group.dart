@@ -9,6 +9,7 @@ import '../../../../tmdb/client.dart';
 import '../../../components/buttons.dart';
 import '../../../components/confirm_dialog.dart';
 import '../../../components/toggle.dart';
+import '../../../shared/layout/adaptive.dart';
 import '../../../shared/theme/theme.dart';
 import '../settings_controls.dart';
 import '../settings_group.dart';
@@ -198,8 +199,14 @@ class _SourceOrderState extends State<_SourceOrder> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final order = _order;
+    // A remote moves rows with their buttons, and goes past a list within
+    // the page as another pane.
+    if (context.input == InputMode.remote) {
+      return Column(
+        children: [for (var i = 0; i < order.length; i++) _row(i, drag: false)],
+      );
+    }
     return ReorderableListView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -207,82 +214,82 @@ class _SourceOrderState extends State<_SourceOrder> {
       itemCount: order.length,
       // Flutter has already adjusted the destination for the removed row.
       onReorderItem: _move,
-      itemBuilder: (context, i) {
-        final source = order[i];
-        return Semantics(
-          key: ValueKey(source),
-          container: true,
-          customSemanticsActions: {
-            if (i > 0)
-              CustomSemanticsAction(
-                label: 'Trust ${_title(source)} more',
-              ): () =>
-                  _move(i, i - 1),
-            if (i < order.length - 1)
-              CustomSemanticsAction(
-                label: 'Trust ${_title(source)} less',
-              ): () =>
-                  _move(i, i + 1),
-          },
-          child: ColoredBox(
-            // Opaque while dragged, so the lifted row hides those beneath.
-            color: context.depth.of(SurfaceDepth.raised).fill,
-            child: SettingsTile(
-              leading: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ReorderableDragStartListener(
-                    index: i,
-                    child: MouseRegion(
-                      cursor: SystemMouseCursors.grab,
-                      child: Tooltip(
-                        message: 'Drag to reorder',
-                        child: Icon(
-                          Icons.drag_indicator_rounded,
-                          size: IconSizes.control,
-                          color: c.foregroundMuted,
-                        ),
+      itemBuilder: (context, i) => _row(i, drag: true),
+    );
+  }
+
+  Widget _row(int i, {required bool drag}) {
+    final c = context.colors;
+    final order = _order;
+    final source = order[i];
+    return Semantics(
+      key: ValueKey(source),
+      container: true,
+      customSemanticsActions: {
+        if (i > 0)
+          CustomSemanticsAction(label: 'Trust ${_title(source)} more'): () =>
+              _move(i, i - 1),
+        if (i < order.length - 1)
+          CustomSemanticsAction(label: 'Trust ${_title(source)} less'): () =>
+              _move(i, i + 1),
+      },
+      child: ColoredBox(
+        // Opaque while dragged, so the lifted row hides those beneath.
+        color: context.depth.of(SurfaceDepth.raised).fill,
+        child: SettingsTile(
+          leading: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (drag) ...[
+                ReorderableDragStartListener(
+                  index: i,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.grab,
+                    child: Tooltip(
+                      message: 'Drag to reorder',
+                      child: Icon(
+                        Icons.drag_indicator_rounded,
+                        size: IconSizes.control,
+                        color: c.foregroundMuted,
                       ),
                     ),
                   ),
-                  const SizedBox(width: Space.s8),
-                  Icon(
-                    _icon(source),
-                    size: IconSizes.control,
-                    color: c.foregroundMuted,
-                  ),
-                ],
+                ),
+                const SizedBox(width: Space.s8),
+              ],
+              Icon(
+                _icon(source),
+                size: IconSizes.control,
+                color: c.foregroundMuted,
               ),
-              title: '${i + 1}. ${_title(source)}',
-              subtitle: _subtitle(source),
-              keywords: _SourceOrder._keywords,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SIconButton(
-                    icon: Icons.keyboard_arrow_up_rounded,
-                    tooltip: 'Move ${_title(source)} up',
-                    onPressed: i == 0 ? null : () => _move(i, i - 1),
-                  ),
-                  SIconButton(
-                    icon: Icons.keyboard_arrow_down_rounded,
-                    tooltip: 'Move ${_title(source)} down',
-                    onPressed: i == order.length - 1
-                        ? null
-                        : () => _move(i, i + 1),
-                  ),
-                  const SizedBox(width: Space.s8),
-                  SToggle(
-                    value: widget.settings.enabled(source),
-                    semanticLabel: 'Use ${_title(source)}',
-                    onChanged: (v) => widget.edit((s) => s.toggled(source, v)),
-                  ),
-                ],
-              ),
-            ),
+            ],
           ),
-        );
-      },
+          title: '${i + 1}. ${_title(source)}',
+          subtitle: _subtitle(source),
+          keywords: _SourceOrder._keywords,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SIconButton(
+                icon: Icons.keyboard_arrow_up_rounded,
+                tooltip: 'Move ${_title(source)} up',
+                onPressed: i == 0 ? null : () => _move(i, i - 1),
+              ),
+              SIconButton(
+                icon: Icons.keyboard_arrow_down_rounded,
+                tooltip: 'Move ${_title(source)} down',
+                onPressed: i == order.length - 1 ? null : () => _move(i, i + 1),
+              ),
+              const SizedBox(width: Space.s8),
+              SToggle(
+                value: widget.settings.enabled(source),
+                semanticLabel: 'Use ${_title(source)}',
+                onChanged: (v) => widget.edit((s) => s.toggled(source, v)),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

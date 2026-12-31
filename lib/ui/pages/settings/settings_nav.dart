@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../components/interactive.dart';
 import '../../components/motion.dart';
+import '../../components/remote/remote.dart';
 import '../../components/surface.dart';
 import '../../shared/theme/theme.dart';
 import 'settings_category.dart';
@@ -17,7 +18,11 @@ class SettingsNav extends StatelessWidget {
     required this.onSelect,
     this.active,
     this.sidebar = true,
+    this.startsHere = false,
   });
+
+  /// A TV remote starts on the [active] category.
+  final bool startsHere;
 
   final SettingsCategory? active;
   final ValueChanged<SettingsCategory> onSelect;
@@ -49,7 +54,8 @@ class SettingsNav extends StatelessWidget {
     final headingHeight = lineHeight(context.type.caption) + Space.s8;
     var top = 0.0;
     double? selectedTop;
-    for (final c in SettingsCategory.available) {
+    final available = SettingsCategory.available;
+    for (final (i, c) in available.indexed) {
       if (c.area != area) {
         top += headingHeight + (children.isEmpty ? 0 : Space.s24);
         area = c.area;
@@ -62,7 +68,14 @@ class SettingsNav extends StatelessWidget {
       top += rowHeight;
       children.add(
         sidebar
-            ? _SidebarItem(c, c == active, onSelect)
+            ? FocusItem(
+                index: i,
+                id: c,
+                child: InitialFocus(
+                  enabled: startsHere && c == active,
+                  child: _SidebarItem(c, c == active, onSelect),
+                ),
+              )
             : _CardItem(c, onSelect),
       );
     }
@@ -71,40 +84,45 @@ class SettingsNav extends StatelessWidget {
       children: children,
     );
     if (!sidebar) return items;
-    return Stack(
-      children: [
-        AnimatedPositioned(
-          duration: reduceMotion(context) ? Duration.zero : Motion.reveal,
-          curve: Motion.change,
-          top: selectedTop ?? 0,
-          left: 0,
-          right: 0,
-          height: rowHeight,
-          child: IgnorePointer(
-            child: AnimatedOpacity(
-              opacity: selectedTop == null ? 0 : 1,
-              duration: reduceMotion(context) ? Duration.zero : Motion.reveal,
-              child: DepthBox(
-                style: context.depth.of(SurfaceDepth.raised),
-                radius: Radii.control,
-                padding: const EdgeInsets.only(left: Space.s12),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Container(
-                    width: Borders.focus,
-                    height: Space.s16,
-                    decoration: BoxDecoration(
-                      color: context.colors.foreground,
-                      borderRadius: BorderRadius.circular(Radii.full),
+    final selected = active == null ? -1 : available.indexOf(active!);
+    return FocusGroup.column(
+      itemCount: available.length,
+      entry: selected < 0 ? null : selected,
+      child: Stack(
+        children: [
+          AnimatedPositioned(
+            duration: reduceMotion(context) ? Duration.zero : Motion.reveal,
+            curve: Motion.change,
+            top: selectedTop ?? 0,
+            left: 0,
+            right: 0,
+            height: rowHeight,
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: selectedTop == null ? 0 : 1,
+                duration: reduceMotion(context) ? Duration.zero : Motion.reveal,
+                child: DepthBox(
+                  style: context.depth.of(SurfaceDepth.raised),
+                  radius: Radii.control,
+                  padding: const EdgeInsets.only(left: Space.s12),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      width: Borders.focus,
+                      height: Space.s16,
+                      decoration: BoxDecoration(
+                        color: context.colors.foreground,
+                        borderRadius: BorderRadius.circular(Radii.full),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-        items,
-      ],
+          items,
+        ],
+      ),
     );
   }
 }

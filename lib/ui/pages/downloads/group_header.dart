@@ -6,6 +6,7 @@ import '../../components/cards/card_parts.dart';
 import '../../components/progress_track.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
+import 'row_frame.dart';
 import 'transfer_stats.dart';
 
 /// Heads downloads that belong together on the Downloads page: their
@@ -61,25 +62,29 @@ class GroupHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(width: Space.s8),
-          if (s.active)
-            s.allPaused
-                ? SIconButton(
-                    icon: Icons.play_arrow_rounded,
-                    tooltip: 'Resume $noun',
-                    onPressed: () => onPause(false),
-                  )
-                : SIconButton(
-                    icon: Icons.pause_rounded,
-                    tooltip: 'Pause $noun',
-                    onPressed: () => onPause(true),
-                  ),
-          // Failed items go with it too, so the group can be cleared.
-          if (moving || s.failed > 0)
-            SIconButton(
-              icon: Icons.close_rounded,
-              tooltip: 'Cancel $noun',
-              onPressed: onCancel,
-            ),
+          ...keyedActions([
+            if (s.active)
+              s.allPaused
+                  ? SIconButton(
+                      key: const ValueKey('pause'),
+                      icon: Icons.play_arrow_rounded,
+                      tooltip: 'Resume $noun',
+                      onPressed: () => onPause(false),
+                    )
+                  : SIconButton(
+                      key: const ValueKey('pause'),
+                      icon: Icons.pause_rounded,
+                      tooltip: 'Pause $noun',
+                      onPressed: () => onPause(true),
+                    ),
+            // Failed items go with it too, so the group can be cleared.
+            if (moving || s.failed > 0)
+              SIconButton(
+                icon: Icons.close_rounded,
+                tooltip: 'Cancel $noun',
+                onPressed: onCancel,
+              ),
+          ]),
         ],
       ),
     );

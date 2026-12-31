@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../components/buttons.dart';
+import '../../../shared/open_link.dart';
 import '../settings_group.dart';
 
 class SupportSection extends StatelessWidget {
@@ -19,7 +19,10 @@ class SupportSection extends StatelessWidget {
         keywords: 'sponsor donate funding open source',
         trailing: SButton(
           label: 'Sponsor',
-          onPressed: () => _open('https://github.com/sponsors/SenZmaKi'),
+          onPressed: () => openLink(
+            context,
+            Uri.parse('https://github.com/sponsors/SenZmaKi'),
+          ),
         ),
       ),
       SettingsTile(
@@ -29,13 +32,12 @@ class SupportSection extends StatelessWidget {
         keywords: 'repository community support',
         trailing: SButton(
           label: 'Open GitHub',
-          onPressed: () => _open('https://github.com/SenZmaKi/Sentorr'),
+          onPressed: () => openLink(
+            context,
+            Uri.parse('https://github.com/SenZmaKi/Sentorr'),
+          ),
         ),
       ),
     ],
   );
-
-  Future<void> _open(String url) async {
-    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-  }
 }

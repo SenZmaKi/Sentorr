@@ -13,6 +13,8 @@ import '../../../components/adaptive_sheet.dart';
 import '../../../components/buttons.dart';
 import '../../../components/dialog_actions.dart';
 import '../../../components/inputs.dart';
+import '../../../components/remote/remote.dart';
+import '../../../shared/layout/adaptive.dart';
 import '../../../shared/theme/theme.dart';
 
 /// Pairs this device with another: wait for one, or join one, then both
@@ -73,8 +75,15 @@ class _PairingSheetState extends ConsumerState<_PairingSheet> {
   Widget _content(BuildContext context, PairingState state) {
     final pairing = ref.read(pairingProvider.notifier);
     void done() => Navigator.pop(context);
-    return SingleChildScrollView(
+    return FocusScroll(
       child: Column(
+        // Each step anew: focus must not pass to the next step's buttons as
+        // they take the place of the last.
+        key: ValueKey(
+          state is PairingIdle || state is PairingOpen
+              ? 'choose'
+              : state.runtimeType,
+        ),
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: switch (state) {
@@ -82,7 +91,11 @@ class _PairingSheetState extends ConsumerState<_PairingSheet> {
           PairingConnecting(:final name) => [
             _heading(context, 'Connecting to $name'),
             const _Spinner(),
-            _actions([SButton.ghost(label: 'Cancel', onPressed: done)]),
+            _actions([
+              InitialFocus(
+                child: SButton.ghost(label: 'Cancel', onPressed: done),
+              ),
+            ]),
           ],
           PairingCompare(:final code, :final peerName, :final waiting) => [
             _heading(context, 'Does $peerName show this code?'),
@@ -106,9 +119,12 @@ class _PairingSheetState extends ConsumerState<_PairingSheet> {
               _text(context, 'Waiting for $peerName…', center: true),
             ],
             _actions([
-              SButton.ghost(
-                label: "Doesn't match",
-                onPressed: waiting ? null : () => pairing.decide(false),
+              // Not Match: pairing takes looking at the code first.
+              InitialFocus(
+                child: SButton.ghost(
+                  label: "Doesn't match",
+                  onPressed: waiting ? null : () => pairing.decide(false),
+                ),
               ),
               SButton.primary(
                 label: 'Match',
@@ -124,14 +140,23 @@ class _PairingSheetState extends ConsumerState<_PairingSheet> {
               'Your watch history and lists now sync between them, '
               'and each can stream the other’s downloads on this network.',
             ),
-            _actions([SButton.primary(label: 'Done', onPressed: done)]),
+            _actions([
+              InitialFocus(
+                child: SButton.primary(label: 'Done', onPressed: done),
+              ),
+            ]),
           ],
           PairingFailed(:final message) => [
             _heading(context, "Couldn't pair"),
             _text(context, message),
             _actions([
               SButton.ghost(label: 'Close', onPressed: done),
-              SButton.primary(label: 'Try again', onPressed: pairing.close),
+              InitialFocus(
+                child: SButton.primary(
+                  label: 'Try again',
+                  onPressed: pairing.close,
+                ),
+              ),
             ]),
           ],
         },
@@ -152,7 +177,8 @@ class _PairingSheetState extends ConsumerState<_PairingSheet> {
       _heading(context, 'Pair a device'),
       _text(
         context,
-        'Open this screen on your other device too, then tap it below. '
+        'Open this screen on your other device too, then '
+        '${context.input == InputMode.remote ? 'choose' : 'tap'} it below. '
         'Both must be on the same network. This device shows up there as '
         '$name.',
       ),
@@ -172,17 +198,26 @@ class _PairingSheetState extends ConsumerState<_PairingSheet> {
           ],
         )
       else
-        for (final d in nearby)
-          Padding(
-            padding: const EdgeInsets.only(bottom: Space.s8),
-            child: SButton(
-              label: d.name,
-              icon: Icons.devices_rounded,
-              onPressed: () => ref
-                  .read(pairingProvider.notifier)
-                  .join(d.address, name: d.name),
-            ),
+        InitialFocus(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final d in nearby)
+                Padding(
+                  // Devices come, go and change places while one is chosen.
+                  key: ValueKey(d.id),
+                  padding: const EdgeInsets.only(bottom: Space.s8),
+                  child: SButton(
+                    label: d.name,
+                    icon: Icons.devices_rounded,
+                    onPressed: () => ref
+                        .read(pairingProvider.notifier)
+                        .join(d.address, name: d.name),
+                  ),
+                ),
+            ],
           ),
+        ),
       const SizedBox(height: Space.s16),
       const _AddressForm(),
       const _Addresses(),
@@ -251,15 +286,17 @@ class _AddressFormState extends ConsumerState<_AddressForm> {
     spacing: Space.s8,
     children: [
       Expanded(
-        child: STextField(
-          controller: _controller,
-          hint: 'Or enter its address',
-          semanticLabel: 'Address of the device to pair with',
-          technical: true,
-          errorText: _error,
-          keyboardType: TextInputType.url,
-          textInputAction: TextInputAction.go,
-          onSubmitted: (_) => _join(),
+        child: InitialFocus(
+          child: STextField(
+            controller: _controller,
+            hint: 'Or enter its address',
+            semanticLabel: 'Address of the device to pair with',
+            technical: true,
+            errorText: _error,
+            keyboardType: TextInputType.url,
+            textInputAction: TextInputAction.go,
+            onSubmitted: (_) => _join(),
+          ),
         ),
       ),
       SButton(label: 'Join', onPressed: _join),

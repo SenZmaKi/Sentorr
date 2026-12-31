@@ -10,6 +10,7 @@ import '../shared/theme/theme.dart';
 import 'app_shell.dart';
 import 'buttons.dart';
 import 'navigation.dart';
+import 'remote/remote.dart';
 
 /// An update's status stays visible outside settings; ready updates install here.
 class UpdateNavigationAction extends ConsumerWidget {
@@ -49,6 +50,7 @@ class UpdateNavigationAction extends ConsumerWidget {
         installReadyUpdate(ref);
         return;
       }
+      if (rail) FocusRail.chosen(context);
       ref.read(settingsRequestProvider.notifier).open(SettingsCategory.updates);
       ref.read(appDestinationProvider.notifier).go(AppDestination.settings);
     }

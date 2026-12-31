@@ -10,6 +10,8 @@ import '../../../settings/notifier.dart';
 import '../../components/adaptive_sheet.dart';
 import '../../components/buttons.dart';
 import '../../components/progress_track.dart';
+import '../../components/remote/remote.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import '../launch/launch_states.dart';
 import 'review_entry.dart';
@@ -39,6 +41,11 @@ class _ReviewDialogState extends ConsumerState<ReviewDialog>
 
   /// The batch item whose torrents are open.
   String? _open;
+
+  /// The item just closed, whose row a remote goes back to.
+  String? _left;
+  final _rows = GlobalKey<FocusSpotState>();
+  final _primary = GlobalKey<FocusSpotState>();
   bool _counting = false;
 
   /// No countdown starts any more: the viewer acted, or settings turn it off.
@@ -112,10 +119,14 @@ class _ReviewDialogState extends ConsumerState<ReviewDialog>
     if (route?.isCurrent ?? false) Navigator.of(context).pop();
   }
 
-  void _openItem(String? id) => setState(() {
-    _open = id;
-    _sync(_reviews.byId(widget.id));
-  });
+  void _openItem(String? id) {
+    setState(() {
+      _left = id == null ? _open : null;
+      _open = id;
+      _sync(_reviews.byId(widget.id));
+    });
+    if (id == null) _rows.currentState?.focus();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -130,13 +141,14 @@ class _ReviewDialogState extends ConsumerState<ReviewDialog>
     final open = openId == null ? null : review.entry(openId);
     final wide =
         open != null && ReviewEntryView.listsAll(open, expanded: !single);
-    return Listener(
+    final dialog = Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (_) => _interrupt(),
       onPointerSignal: (_) => _interrupt(),
       onPointerPanZoomStart: (_) => _interrupt(),
       child: Focus(
-        autofocus: true,
+        // A TV remote starts on a control instead.
+        autofocus: context.input != InputMode.remote,
         onKeyEvent: (_, event) {
           // The release of the key that opened it is no reading.
           if (event is KeyDownEvent) _interrupt();
@@ -162,7 +174,12 @@ class _ReviewDialogState extends ConsumerState<ReviewDialog>
                 LaunchNote([note]),
               ],
               const SizedBox(height: Space.s16),
-              Flexible(child: _body(review, open, single: single)),
+              Flexible(
+                child: FocusSpot(
+                  key: _rows,
+                  child: _body(review, open, single: single),
+                ),
+              ),
               const SizedBox(height: Space.s24),
               if (_counting) ...[
                 ProgressTrack(progress: _countdown),
@@ -178,7 +195,24 @@ class _ReviewDialogState extends ConsumerState<ReviewDialog>
         ),
       ),
     );
+    if (context.input != InputMode.remote) return dialog;
+    // Back closes an open item before it cancels the review.
+    return PopScope(
+      canPop: open == null || single,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _openItem(null);
+      },
+      child: dialog,
+    );
   }
+
+  /// An open item's own first thing to do: a torrent to choose, or another
+  /// search.
+  static bool _contentLeads(ReviewEntry? open, {required bool single}) =>
+      open != null &&
+      open.settled &&
+      (open.torrent == null ||
+          ReviewEntryView.listsAll(open, expanded: !single));
 
   Widget _body(DownloadReview r, ReviewEntry? open, {required bool single}) {
     if (r.error case final error?) return LaunchFailure(error: error);
@@ -202,6 +236,7 @@ class _ReviewDialogState extends ConsumerState<ReviewDialog>
         onChoose: (torrent) {
           _engage();
           _reviews.choose(widget.id, id, torrent);
+          _primary.currentState?.focus();
         },
         onSearch: (title) {
           _engage();
@@ -209,27 +244,38 @@ class _ReviewDialogState extends ConsumerState<ReviewDialog>
         },
       );
     }
-    return ListView.separated(
+    final style = context.focusStyle;
+    final left = r.entries.indexWhere((e) => e.item.id == _left);
+    final list = ListView.separated(
       shrinkWrap: true,
-      padding: EdgeInsets.zero,
+      padding: EdgeInsets.all(style.lifts ? style.reach : 0),
       itemCount: r.entries.length,
       separatorBuilder: (_, _) =>
           Divider(height: 1, color: context.colors.borderSubtle),
       itemBuilder: (context, i) {
         final e = r.entries[i];
-        return ReviewRow(
-          entry: e,
-          inSeason: r.isSeason,
-          onOpen: () {
-            _engage();
-            _openItem(e.item.id);
-          },
-          onSkip: (skip) {
-            _engage();
-            _reviews.skip(widget.id, e.item.id, skipped: skip);
-          },
+        return FocusItem(
+          index: i,
+          id: e.item.id,
+          child: ReviewRow(
+            entry: e,
+            inSeason: r.isSeason,
+            onOpen: () {
+              _engage();
+              _openItem(e.item.id);
+            },
+            onSkip: (skip) {
+              _engage();
+              _reviews.skip(widget.id, e.item.id, skipped: skip);
+            },
+          ),
         );
       },
+    );
+    return FocusGroup.column(
+      itemCount: r.entries.length,
+      entry: left < 0 ? null : left,
+      child: list,
     );
   }
 
@@ -257,6 +303,8 @@ class _ReviewDialogState extends ConsumerState<ReviewDialog>
     if (open != null && !single) {
       return ReviewActions(
         onCancel: null,
+        startsHere: !_contentLeads(open, single: single),
+        primaryKey: _primary,
         primary: SButton.primary(
           label: 'Done',
           icon: Icons.check_rounded,
@@ -277,6 +325,8 @@ class _ReviewDialogState extends ConsumerState<ReviewDialog>
         : 'Download $count';
     return ReviewActions(
       onCancel: cancel,
+      startsHere: !_contentLeads(open, single: single),
+      primaryKey: _primary,
       missing: missing,
       onSkipMissing: missing == 0 || single
           ? null

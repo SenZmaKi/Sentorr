@@ -12,7 +12,7 @@ import '../../../../settings/streaming_settings.dart';
 import '../../../../shared/app_lifecycle.dart';
 import '../../../components/buttons.dart';
 import '../../../components/dialog_actions.dart';
-import '../../../shared/layout/adaptive.dart';
+import '../../../components/remote/remote.dart';
 import '../../../shared/theme/theme.dart';
 import 'playback_detection_guide.dart';
 import 'playback_detection_summary.dart';
@@ -54,9 +54,6 @@ class _PlaybackDetectionDialogState
   Map<VideoFormat, CompatibilityResult>? _picked;
   Set<VideoFormat> _missed = const {};
   bool _summary = false;
-
-  /// Holds the action buttons, to give a remote the main one at each step.
-  final _actions = FocusNode(canRequestFocus: false, skipTraversal: true);
 
   @override
   void initState() {
@@ -169,7 +166,6 @@ class _PlaybackDetectionDialogState
         _summary = true;
       });
     }
-    _focusMainAction();
   }
 
   /// Shows each format's best result, formats sharing a configuration
@@ -213,17 +209,9 @@ class _PlaybackDetectionDialogState
     if (!mounted || _cancelled) return null;
     final choice = Completer<_Answer>();
     setState(() => _choice = choice);
-    _focusMainAction();
     final answer = await choice.future;
     if (mounted) setState(() => _choice = null);
     return answer;
-  }
-
-  void _focusMainAction() {
-    if (context.input != InputMode.remote) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _actions.traversalDescendants.lastOrNull?.requestFocus();
-    });
   }
 
   void _close() => Navigator.pop<DetectedFormats>(
@@ -249,7 +237,6 @@ class _PlaybackDetectionDialogState
     _cancelled = true;
     _probe.cancel();
     _answer(_Answer.wrong);
-    _actions.dispose();
     super.dispose();
   }
 
@@ -307,7 +294,7 @@ class _PlaybackDetectionDialogState
         mainAxisSize: MainAxisSize.min,
         children: [
           Flexible(
-            child: SingleChildScrollView(
+            child: FocusScroll(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
@@ -370,37 +357,40 @@ class _PlaybackDetectionDialogState
             ),
           ),
           const SizedBox(height: Space.s24),
-          Focus(
-            focusNode: _actions,
-            child: DialogActions(
-              children: [
-                if (_summary) ...[
-                  SButton(label: 'Test all again', onPressed: _start),
-                  SButton.primary(label: 'Done', onPressed: _close),
-                ] else ...[
-                  SButton.ghost(
+          DialogActions(
+            children: [
+              if (_summary) ...[
+                SButton(label: 'Test all again', onPressed: _start),
+                _main('Done', _close),
+              ] else ...[
+                InitialFocus(
+                  key: const ValueKey('cancel'),
+                  enabled: !_failed && !checking,
+                  child: SButton.ghost(
                     label: _failed ? 'Close' : 'Cancel',
                     loading: _cancelled,
                     onPressed: _cancelled ? null : _cancel,
                   ),
-                  if (_failed)
-                    SButton.primary(label: 'Try again', onPressed: _start),
-                ],
-                if (checking) ...[
-                  SButton(
-                    label: "Something's wrong",
-                    onPressed: () => _answer(_Answer.wrong),
-                  ),
-                  SButton.primary(
-                    label: 'Looks good',
-                    onPressed: () => _answer(_Answer.good),
-                  ),
-                ],
+                ),
+                if (_failed) _main('Try again', _start),
               ],
-            ),
+              if (checking) ...[
+                SButton(
+                  label: "Something's wrong",
+                  onPressed: () => _answer(_Answer.wrong),
+                ),
+                _main('Looks good', () => _answer(_Answer.good)),
+              ],
+            ],
           ),
         ],
       ),
     );
   }
+
+  /// The step's main action, which a TV remote starts on.
+  static Widget _main(String label, VoidCallback onPressed) => InitialFocus(
+    key: ValueKey(label),
+    child: SButton.primary(label: label, onPressed: onPressed),
+  );
 }

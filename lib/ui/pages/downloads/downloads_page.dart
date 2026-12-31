@@ -17,18 +17,15 @@ import '../../../player/models.dart';
 import '../../../settings/notifier.dart';
 import '../../../sync/elsewhere.dart';
 import '../../../titles/episodes.dart';
-import '../../components/buttons.dart';
-import '../../components/navigation.dart';
 import '../../components/selection/selection.dart';
 import '../../components/selection/selection_host.dart';
-import '../../components/selection/selection_item.dart';
 import '../../shared/layout/adaptive.dart';
-import '../../shared/open_folder.dart';
 import '../../shared/selection_downloads.dart';
 import '../../shared/theme/theme.dart';
 import '../page_scaffold.dart';
 import 'complete_tab.dart';
 import 'download_groups.dart';
+import 'downloads_header.dart';
 import 'downloads_tabs.dart';
 import 'ongoing_tab.dart';
 import 'smart_tab.dart';
@@ -189,48 +186,16 @@ class DownloadsPage extends ConsumerWidget {
         return PageScaffold(
           maxWidth: _listMax,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    // Three tabs outgrow a phone beside the buttons.
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: SegmentedTabs(
-                        value: tab,
-                        segments: {
-                          DownloadsTab.ongoing: _label(
-                            'Ongoing',
-                            ongoing.length + reviews + pending + comingCount,
-                          ),
-                          DownloadsTab.complete: _label(
-                            'Complete',
-                            complete.length + thereCount,
-                          ),
-                          if (showSmart)
-                            DownloadsTab.smart: _label('Smart', smart.length),
-                        },
-                        onChanged: ref.read(downloadsTabProvider.notifier).pick,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: Space.s8),
-                SelectButton(labelled: !compact),
-                if (tab == DownloadsTab.complete && complete.isNotEmpty)
-                  compact
-                      ? SIconButton(
-                          icon: Icons.folder_open_rounded,
-                          tooltip: 'Open folder',
-                          onPressed: () => _openFolder(ref),
-                        )
-                      : SButton.ghost(
-                          label: 'Open folder',
-                          icon: Icons.folder_open_rounded,
-                          onPressed: () => _openFolder(ref),
-                        ),
-              ],
+            DownloadsHeader(
+              tab: tab,
+              segments: {
+                DownloadsTab.ongoing:
+                    ongoing.length + reviews + pending + comingCount,
+                DownloadsTab.complete: complete.length + thereCount,
+                if (showSmart) DownloadsTab.smart: smart.length,
+              },
+              compact: compact,
+              hasFolder: tab == DownloadsTab.complete && complete.isNotEmpty,
             ),
             const SizedBox(height: Space.s24),
             switch (tab) {
@@ -294,12 +259,6 @@ class DownloadsPage extends ConsumerWidget {
 
   static int _count(List<DeviceHoldings> devices) =>
       devices.fold(0, (n, d) => n + d.items.length);
-
-  static String _label(String name, int count) =>
-      count == 0 ? name : '$name  $count';
-
-  static void _openFolder(WidgetRef ref) =>
-      openFolder(ref.read(downloadsDirectoryProvider));
 
   /// Seasons whose torrents are being found or queued, with their series.
   static Map<SeasonKey, ImdbTitle> _planningSeasons(WidgetRef ref) {

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../imdb/models.dart';
 import '../../../player/models.dart';
 import '../../components/artwork_frame.dart';
+import '../../components/buttons.dart';
 import '../../components/cards/card_parts.dart';
 import '../../components/interactive.dart';
 import '../../components/selection/selection_item.dart';
@@ -12,6 +14,7 @@ import '../../shared/download_actions.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
+import '../../shared/title_route.dart';
 
 /// A status line's role: queued and paused are neutral, moving is info,
 /// done is success and a failure is error.
@@ -19,9 +22,21 @@ enum RowTone { neutral, info, success, error }
 
 typedef RowStatus = (IconData icon, String label, RowTone tone);
 
+/// [actions] keyed by what they do, unless they already are: as they change
+/// with a download's state, focus and a press must not pass from one to
+/// another that takes its place.
+List<Widget> keyedActions(List<Widget> actions) => [
+  for (final action in actions)
+    action.key == null && action is SIconButton
+        ? KeyedSubtree(key: ValueKey(action.tooltip), child: action)
+        : action,
+];
+
 /// What every Downloads row shares: the item's still with its code stamp,
 /// its names, a status line, the transfer's [facts] and trailing
-/// [actions]. A row on the page plane that plays on tap.
+/// [actions]. A row on the page plane that plays on tap. With a TV remote
+/// its names are no links, so Right goes straight to the actions; the last
+/// of those opens the title.
 class DownloadRowFrame extends StatelessWidget {
   const DownloadRowFrame({
     super.key,
@@ -57,6 +72,10 @@ class DownloadRowFrame extends StatelessWidget {
 
   Widget _build(BuildContext context, ItemSelection selection) {
     final c = context.colors;
+    final actions = [
+      ...keyedActions(this.actions),
+      if (context.input == InputMode.remote) _MoreInfo(item),
+    ];
     return Interactive(
       borderRadius: Radii.card,
       onTap: selection.tap(onTap),
@@ -161,6 +180,23 @@ class DownloadRowFrame extends StatelessWidget {
   }
 }
 
+class _MoreInfo extends ConsumerWidget {
+  const _MoreInfo(this.item);
+
+  final PlaybackItem item;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => SIconButton(
+    icon: Icons.info_outline_rounded,
+    tooltip: 'More info',
+    onPressed: () => ref.openTitle(
+      item.series ?? item.title,
+      season: item.season,
+      episodeId: item.isEpisode ? item.title.id : null,
+    ),
+  );
+}
+
 class _Details extends StatelessWidget {
   const _Details(
     this.item,
@@ -181,6 +217,7 @@ class _Details extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final links = context.input != InputMode.remote;
     final (icon, label, tone) = status;
     final color = switch (tone) {
       RowTone.neutral => c.foregroundSecondary,
@@ -192,25 +229,29 @@ class _Details extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (item.series case final series?)
-          TitleLink(
-            title: series,
-            season: item.season,
-            preview: previews,
-            child: CardEyebrow(series.title),
-          ),
-        TitleLink(
-          title: item.series ?? item.title,
-          episode: item.isEpisode
-              ? ImdbEpisode(
-                  title: item.title,
-                  seasonNumber: item.season,
-                  episodeNumber: item.episode,
+          links
+              ? TitleLink(
+                  title: series,
+                  season: item.season,
+                  preview: previews,
+                  child: CardEyebrow(series.title),
                 )
-              : null,
-          season: item.season,
-          preview: previews,
-          child: CardTitle(item.name, large: true),
-        ),
+              : CardEyebrow(series.title),
+        links
+            ? TitleLink(
+                title: item.series ?? item.title,
+                episode: item.isEpisode
+                    ? ImdbEpisode(
+                        title: item.title,
+                        seasonNumber: item.season,
+                        episodeNumber: item.episode,
+                      )
+                    : null,
+                season: item.season,
+                preview: previews,
+                child: CardTitle(item.name, large: true),
+              )
+            : CardTitle(item.name, large: true),
         const SizedBox(height: Space.s4),
         Row(
           children: [

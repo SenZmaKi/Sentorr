@@ -10,6 +10,7 @@ import 'package:sentorr/player/queue_builder.dart';
 import 'package:sentorr/player/session.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/settings/notifier.dart';
+import 'package:sentorr/ui/components/remote/remote.dart';
 import 'package:sentorr/ui/pages/settings/sections/playback_detection_tile.dart';
 import 'package:sentorr/ui/pages/settings/settings_search.dart';
 import 'package:sentorr/ui/shared/layout/adaptive.dart';
@@ -152,6 +153,7 @@ Future<ProviderContainer> _mount(
         input: input,
         child: MaterialApp(
           theme: buildSentorrTheme(Brightness.dark),
+          builder: (context, child) => RemoteHost(child: child!),
           home: Scaffold(
             body: PlaybackDetectionTile(probeFactory: probeFactory),
           ),

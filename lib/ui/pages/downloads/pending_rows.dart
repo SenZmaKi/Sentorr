@@ -7,6 +7,7 @@ import '../../../player/models.dart';
 import '../../../sync/copies.dart';
 import '../../components/buttons.dart';
 import '../../components/cards/card_parts.dart';
+import '../../components/remote/remote.dart';
 import '../../shared/download_actions.dart';
 import '../../shared/play_route.dart';
 import '../../shared/title_format.dart';
@@ -17,8 +18,10 @@ import 'transfer_stats.dart';
 /// Downloads asked for but not queued yet, then copies that failed: each
 /// named, with a way out.
 class PendingRows extends ConsumerWidget {
-  const PendingRows({super.key, required this.compact});
+  const PendingRows({super.key, required this.first, required this.compact});
 
+  /// The first row's place among all a remote steps through.
+  final int first;
   final bool compact;
 
   @override
@@ -27,6 +30,7 @@ class PendingRows extends ConsumerWidget {
       for (final p in ref.watch(pendingDownloadsProvider).values)
         _at(
           p.item,
+          id: p.item.id,
           key: ValueKey('pending-${p.item.id}'),
           DownloadRowFrame(
             item: p.item,
@@ -57,6 +61,7 @@ class PendingRows extends ConsumerWidget {
       for (final f in ref.watch(failedCopiesProvider).values)
         _at(
           f.entry.item,
+          id: 'failed-copy-${f.entry.id}',
           key: ValueKey('failed-copy-${f.entry.id}'),
           DownloadRowFrame(
             item: f.entry.item,
@@ -96,17 +101,27 @@ class PendingRows extends ConsumerWidget {
       children: [
         for (final (i, row) in rows.indexed) ...[
           if (i > 0) const Divider(),
-          row,
+          FocusItem(
+            key: row.key,
+            index: first + i,
+            // An item's id, which its row goes by once queued.
+            id: row.id,
+            child: row.child,
+          ),
         ],
       ],
     );
   }
 
   /// [row], where links to [item] land.
-  static Widget _at(PlaybackItem item, Widget row, {required Key key}) =>
-      DownloadDestination(
-        key: key,
-        isAt: (place) => place.covers(item),
-        child: row,
-      );
+  static ({Key key, Object id, Widget child}) _at(
+    PlaybackItem item,
+    Widget row, {
+    required Object id,
+    required Key key,
+  }) => (
+    key: key,
+    id: id,
+    child: DownloadDestination(isAt: (place) => place.covers(item), child: row),
+  );
 }

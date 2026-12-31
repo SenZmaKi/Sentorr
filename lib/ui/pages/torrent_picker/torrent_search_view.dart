@@ -9,6 +9,7 @@ import '../../../torrents/filters.dart';
 import '../../../torrents/resolution_models.dart';
 import '../../components/buttons.dart';
 import '../../components/inputs.dart';
+import '../../components/remote/remote.dart';
 import '../../shared/theme/theme.dart';
 import '../launch/launch_states.dart';
 import 'torrent_picker.dart';
@@ -102,9 +103,14 @@ class TorrentSearchView extends StatelessWidget {
     this.playing,
     this.current,
     this.failed = const {},
+    this.onChosen,
   });
 
   final TorrentSearchController search;
+
+  /// Told once the viewer picks a torrent, e.g. to send a remote's focus on
+  /// to the button that uses it.
+  final VoidCallback? onChosen;
 
   /// What to pick from, e.g. a list from before any search here.
   final TorrentResolution? options;
@@ -130,10 +136,12 @@ class TorrentSearchView extends StatelessWidget {
         spacing: Space.s12,
         children: [
           Expanded(child: LaunchFailure(error: error)),
-          SButton(
-            label: 'Try again',
-            icon: Icons.refresh_rounded,
-            onPressed: () => unawaited(search.retry()),
+          InitialFocus(
+            child: SButton(
+              label: 'Try again',
+              icon: Icons.refresh_rounded,
+              onPressed: () => unawaited(search.retry()),
+            ),
           ),
         ],
       );
@@ -181,7 +189,10 @@ class TorrentSearchView extends StatelessWidget {
   Widget _picker(TorrentResolution options) => TorrentPicker(
     candidates: options.candidates,
     selected: search.selected,
-    onSelected: search.select,
+    onSelected: (torrent) {
+      search.select(torrent);
+      onChosen?.call();
+    },
     playing: playing,
     current: current,
     failed: failed,

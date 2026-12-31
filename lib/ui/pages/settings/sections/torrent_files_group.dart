@@ -1,4 +1,3 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,6 +7,7 @@ import '../../../../settings/models.dart';
 import '../../../components/buttons.dart';
 import '../../../components/confirm_dialog.dart';
 import '../../../components/space_meter.dart';
+import '../../../shared/layout/adaptive.dart';
 import '../../../shared/open_folder.dart';
 import '../../../shared/theme/theme.dart';
 import '../../../shared/title_format.dart';
@@ -118,9 +118,7 @@ class _FolderTile extends ConsumerWidget implements SettingsSearchable {
 
   Future<void> _choose() async {
     final edit = this.edit;
-    final path = await FilePicker.platform.getDirectoryPath(
-      dialogTitle: 'Choose where torrents are saved',
-    );
+    final path = await chooseFolder('Choose where torrents are saved');
     if (path != null && await folderAccepted(path)) {
       edit((s) => s.copyWith(torrentDirectory: path));
     }
@@ -139,7 +137,9 @@ class _FolderTile extends ConsumerWidget implements SettingsSearchable {
         spacing: Space.s8,
         runSpacing: Space.s8,
         children: [
-          SButton(label: 'Open', onPressed: () => openFolder(path)),
+          // A TV has nothing to show folders with.
+          if (context.input != InputMode.remote)
+            SButton(label: 'Open', onPressed: () => openFolder(path)),
           SButton(label: 'Change', onPressed: _choose),
           if (custom)
             SButton.ghost(

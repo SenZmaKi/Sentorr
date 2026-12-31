@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -12,6 +11,7 @@ import '../../../../settings/notifier.dart';
 import '../../../components/buttons.dart';
 import '../../../components/confirm_dialog.dart';
 import '../../../components/toggle.dart';
+import '../../../shared/layout/adaptive.dart';
 import '../../../shared/open_folder.dart';
 import '../../../shared/theme/theme.dart';
 import '../folder_accepted.dart';
@@ -79,7 +79,9 @@ class DownloadsSection extends ConsumerWidget {
                     edit((d) => d.copyWith(pauseWhileStreaming: v)),
               ),
             ),
-            if (Platform.isAndroid || Platform.isIOS)
+            // A TV has no mobile data.
+            if ((Platform.isAndroid || Platform.isIOS) &&
+                context.input != InputMode.remote)
               SettingsTile(
                 icon: Icons.signal_cellular_alt_rounded,
                 title: 'Automatic downloads on mobile data',
@@ -185,9 +187,7 @@ class _FolderTile extends ConsumerWidget {
   final _Edit edit;
 
   Future<void> _choose(BuildContext context, WidgetRef ref) async {
-    final path = await FilePicker.platform.getDirectoryPath(
-      dialogTitle: 'Choose where downloads are saved',
-    );
+    final path = await chooseFolder('Choose where downloads are saved');
     if (path == null || !context.mounted) return;
     if (p.equals(path, ref.read(downloadsDirectoryProvider))) return;
     if (!await folderAccepted(path) || !context.mounted) return;
@@ -242,7 +242,9 @@ class _FolderTile extends ConsumerWidget {
         spacing: Space.s8,
         runSpacing: Space.s8,
         children: [
-          SButton(label: 'Open', onPressed: () => openFolder(path)),
+          // A TV has nothing to show folders with.
+          if (context.input != InputMode.remote)
+            SButton(label: 'Open', onPressed: () => openFolder(path)),
           SButton(label: 'Change', onPressed: () => _choose(context, ref)),
           if (custom)
             SButton.ghost(

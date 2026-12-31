@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/services.dart';
-import '../../shared/errors/error_reports.dart';
 import '../../shared/persistence/json_file_store.dart';
+import '../shared/open_link.dart';
 import '../shared/theme/theme.dart';
 import 'adaptive_sheet.dart';
 import 'buttons.dart';
@@ -69,21 +68,7 @@ Future<void> showGithubStarPrompt(BuildContext context) async {
     builder: (_) => const _GithubStarPrompt(),
   );
   if (open != true || !context.mounted) return;
-
-  try {
-    if (await launchUrl(
-      Uri.parse(_repositoryUrl),
-      mode: LaunchMode.externalApplication,
-    )) {
-      return;
-    }
-    ErrorReports.report(
-      'Could not open GitHub',
-      'Unable to open the repository.',
-    );
-  } catch (error, stack) {
-    ErrorReports.report('Could not open GitHub', error, stack);
-  }
+  await openLink(context, Uri.parse(_repositoryUrl));
 }
 
 class _GithubStarPrompt extends StatefulWidget {

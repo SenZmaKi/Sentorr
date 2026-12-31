@@ -5,6 +5,7 @@ import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import 'complete_headings.dart';
 import 'download_groups.dart';
+import 'downloads_focus.dart';
 import 'elsewhere_section.dart';
 
 /// Downloads on this device: movies first, then each collection and series
@@ -27,9 +28,21 @@ class CompleteTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final places = FocusPlaces();
     if (views.isEmpty) {
       if (elsewhere.any((d) => d.items.isNotEmpty)) {
-        return ElsewhereSection(elsewhere, compact: compact, first: true);
+        final first = places.take(ElsewhereSection.count(elsewhere));
+        return DownloadsColumn(
+          places: places,
+          children: [
+            ElsewhereSection(
+              elsewhere,
+              place: first,
+              compact: compact,
+              first: true,
+            ),
+          ],
+        );
       }
       return const DownloadsEmpty(
         icon: Icons.download_done_rounded,
@@ -40,8 +53,8 @@ class CompleteTab extends StatelessWidget {
       );
     }
     final c = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return DownloadsColumn(
+      places: places,
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.s12),
@@ -54,24 +67,35 @@ class CompleteTab extends StatelessWidget {
         for (final (name, group) in seriesGroups(views, collections)) ...[
           const SizedBox(height: Space.s24),
           if (name != null)
-            CompleteHeading(
-              name,
-              group,
-              collection: collections[group.first.entry.id],
+            places.place(
+              ('heading', group.first.entry.item.series?.id ?? name),
+              CompleteHeading(
+                name,
+                group,
+                collection: collections[group.first.entry.id],
+              ),
             ),
           for (final season in seasonGroups(group, collections)) ...[
             if (season.first.entry.item.isEpisode)
-              CompleteSeasonHeading(season)
+              places.place((
+                'season',
+                groupKey(season, collections),
+              ), CompleteSeasonHeading(season))
             else
               const SizedBox(height: Space.s8),
             DownloadRows(
               season,
               key: groupKey(season, collections),
+              first: places.take(season.length),
               compact: compact,
             ),
           ],
         ],
-        ElsewhereSection(elsewhere, compact: compact),
+        ElsewhereSection(
+          elsewhere,
+          place: places.take(ElsewhereSection.count(elsewhere)),
+          compact: compact,
+        ),
       ],
     );
   }

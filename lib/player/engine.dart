@@ -24,6 +24,7 @@ import 'stream/prepared_stream.dart';
 import 'hot_restart.dart';
 import 'lifecycle.dart';
 import 'picture.dart';
+import 'sound.dart';
 import 'stream/offline_source.dart';
 import 'stream/parked_stream.dart';
 import 'stream/torrent_playback.dart';
@@ -114,10 +115,11 @@ class PlaybackEngine {
       save: savePreferences,
       onDeinterlacing: () => _compatibility?.updateDeinterlacing(),
     );
+    sound = PlaybackSound(player, preferences.sound, savePreferences);
     _preferencesReady = Future.wait([
       volume.initialize(preferences.volume),
       player.setRate(preferences.speed),
-    ]);
+    ]).then((_) => sound.initialize());
     _errors = player.stream.error.listen(
       (error) => _log.warning('Playback error: $error'),
     );
@@ -171,6 +173,7 @@ class PlaybackEngine {
   late final PlaybackVolume volume;
   late final TrackDelay delay;
   late final PlaybackPicture picture;
+  late final PlaybackSound sound;
   late final StreamingSettings Function()? _settings;
   late final VideoCompatibility _initialVideoCompatibility;
   VideoCompatibilityController? _compatibility;
@@ -319,6 +322,7 @@ class PlaybackEngine {
   Future<void> silence() async {
     final native = player.platform;
     if (native is NativePlayer) await native.setProperty('mute', 'yes');
+    await sound.stopPassthrough();
   }
 
   /// Restart when past the opening seconds, as a Previous press would.
@@ -354,6 +358,7 @@ class PlaybackEngine {
     intent.dispose,
     delay.dispose,
     picture.dispose,
+    sound.dispose,
     streaming.dispose,
     () => _restartReady,
     player.dispose,

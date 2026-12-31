@@ -11,6 +11,7 @@ import '../../../settings/picture_settings.dart';
 import '../../../settings/playback_preferences.dart';
 import '../../../player/stream/audio_tracks.dart';
 import '../../../player/stream/subtitles.dart';
+import '../../../player/sound.dart';
 import '../../../player/track_delay.dart';
 import '../../../player/session.dart';
 import '../../../player/models.dart';
@@ -67,6 +68,7 @@ class PlayerActions {
   /// Whether the decoder in use lets mpv deinterlace.
   bool get canDeinterlace =>
       engine.currentVideoCompatibility.resolve().canDeinterlace;
+  PlaybackSound get sound => engine.sound;
 
   void togglePlay({bool acknowledge = true}) {
     final playing = engine.intent.playing;

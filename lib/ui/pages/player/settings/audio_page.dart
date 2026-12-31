@@ -11,6 +11,7 @@ import '../player_ui.dart';
 import '../player_value.dart';
 import '../track_labels.dart';
 import 'settings_nav.dart';
+import 'sound_page.dart';
 import 'track_state.dart';
 
 /// The file's audio tracks, beneath the ways into volume and sound options,
@@ -87,6 +88,7 @@ class AudioOptionsPage extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       PlayerMenuHeader(title: 'Sound options', onBack: nav.back),
+      SoundRows(actions: actions, nav: nav),
       DelayRow(
         label: 'Audio delay',
         value: actions.delay.audio,

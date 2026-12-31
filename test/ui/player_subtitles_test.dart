@@ -5,7 +5,9 @@ import 'package:media_kit/media_kit.dart';
 import 'package:sentorr/player/picture.dart';
 import 'package:sentorr/player/stream/audio_tracks.dart';
 import 'package:sentorr/player/stream/subtitles.dart';
+import 'package:sentorr/player/sound.dart';
 import 'package:sentorr/player/track_delay.dart';
+import 'package:sentorr/settings/sound_settings.dart';
 import 'package:sentorr/ui/components/player_control.dart';
 import 'package:sentorr/ui/pages/player/captions_control.dart';
 import 'package:sentorr/ui/pages/player/captions_view.dart';
@@ -37,6 +39,12 @@ class _Actions implements PlayerActions {
   late final picture = PlaybackPicture(
     ValueNotifier(null),
     titleId: () => null,
+  );
+  @override
+  late final sound = PlaybackSound(
+    captions.player,
+    const SoundSettings(),
+    null,
   );
   @override
   dynamic noSuchMethod(Invocation invocation) => null;

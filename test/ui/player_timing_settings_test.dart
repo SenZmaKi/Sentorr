@@ -92,7 +92,7 @@ void main() {
     );
     player.ui.openSettings(PlayerSettingsPage.audioOptions);
     await settleTv(tester);
-    expect(find.byType(PlayerMenuNote), findsNothing);
+    expect(find.text('Remembered for this file.'), findsNothing);
     await _reach(tester, 'Audio delay: 0.1 s later');
     await press(tester, Remote.select);
     expect(find.text('Remembered for this file.'), findsOneWidget);

@@ -5,6 +5,7 @@ import 'package:sentorr/player/track_selection.dart';
 import 'package:sentorr/settings/file_delays.dart';
 import 'package:sentorr/settings/picture_settings.dart';
 import 'package:sentorr/settings/playback_preferences.dart';
+import 'package:sentorr/settings/sound_settings.dart';
 import 'package:sentorr/player/stream/audio_tracks.dart';
 import 'package:sentorr/player/stream/subtitles.dart';
 
@@ -86,6 +87,17 @@ void main() {
       HandoffSettings.decode({...intent.toJson(), 'picture': 'newer'})!.picture,
       isNull,
     );
+  });
+  test('handoff leaves how this device sounds alone', () {
+    const sound = SoundSettings(
+      nightMode: true,
+      channels: SoundChannels.stereo,
+      device: SoundDevice('wasapi/tv', 'TV'),
+    );
+    expect(intent.toJson().keys, isNot(contains('sound')));
+    final next = HandoffSettings.decode(intent.toJson())!
+        .applyTo(const PlaybackPreferences(sound: sound), 'movie');
+    expect(next.sound, sound);
   });
   test('rejects invalid transferred speed and volume', () {
     for (final fields in [

@@ -5,6 +5,7 @@ import '../../../downloads/models.dart';
 import '../../../following/models.dart';
 import '../../../library/download_place.dart';
 import '../../../library/models.dart';
+import '../../components/remote/remote.dart';
 import '../../shared/theme/theme.dart';
 import 'download_destination.dart';
 import 'download_row.dart';
@@ -139,9 +140,17 @@ int totalBytes(List<DownloadView> views) =>
 
 /// [views] as rows on the page plane, divided.
 class DownloadRows extends StatelessWidget {
-  const DownloadRows(this.views, {super.key, required this.compact});
+  const DownloadRows(
+    this.views, {
+    super.key,
+    required this.first,
+    required this.compact,
+  });
 
   final List<DownloadView> views;
+
+  /// The first row's place among all a remote steps through.
+  final int first;
   final bool compact;
 
   @override
@@ -159,11 +168,15 @@ class DownloadRows extends StatelessWidget {
             key: ValueKey(v.entry.id),
             isAt: (place) =>
                 place is DownloadedItem && place.covers(v.entry.item),
-            child: DownloadRow(
-              entry: v.entry,
-              state: v.state,
-              download: v.download,
-              compact: compact,
+            child: FocusItem(
+              index: first + i,
+              id: v.entry.id,
+              child: DownloadRow(
+                entry: v.entry,
+                state: v.state,
+                download: v.download,
+                compact: compact,
+              ),
             ),
           ),
         ],

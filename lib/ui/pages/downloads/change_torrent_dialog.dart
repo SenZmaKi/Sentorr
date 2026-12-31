@@ -12,6 +12,7 @@ import '../../../torrents/resolution_models.dart';
 import '../../components/adaptive_sheet.dart';
 import '../../components/buttons.dart';
 import '../../components/dialog_actions.dart';
+import '../../components/remote/remote.dart';
 import '../../shared/download_actions.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
@@ -46,6 +47,7 @@ class _ChangeTorrentDialogState extends ConsumerState<ChangeTorrentDialog> {
     widget.entry.item,
     ref.read(torrentSearchProvider),
   );
+  final _use = GlobalKey<FocusSpotState>();
 
   @override
   void initState() {
@@ -112,21 +114,28 @@ class _ChangeTorrentDialogState extends ConsumerState<ChangeTorrentDialog> {
                 search: _search,
                 options: _search.found,
                 current: current,
+                onChosen: () => _use.currentState?.focus(),
               ),
             ),
             const SizedBox(height: Space.s24),
             DialogActions(
               children: [
-                SButton.ghost(
-                  label: 'Cancel',
-                  onPressed: () => Navigator.of(context).pop(),
+                InitialFocus(
+                  enabled: _search.searching,
+                  child: SButton.ghost(
+                    label: 'Cancel',
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
                 ),
-                SButton.primary(
-                  label: 'Use this torrent',
-                  icon: Icons.swap_horiz_rounded,
-                  onPressed: picked == null
-                      ? null
-                      : () => Navigator.of(context).pop(picked),
+                FocusSpot(
+                  key: _use,
+                  child: SButton.primary(
+                    label: 'Use this torrent',
+                    icon: Icons.swap_horiz_rounded,
+                    onPressed: picked == null
+                        ? null
+                        : () => Navigator.of(context).pop(picked),
+                  ),
                 ),
               ],
             ),

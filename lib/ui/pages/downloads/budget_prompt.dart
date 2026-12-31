@@ -7,6 +7,7 @@ import '../../../library/budget.dart';
 import '../../components/adaptive_sheet.dart';
 import '../../components/buttons.dart';
 import '../../components/dialog_actions.dart';
+import '../../components/remote/remote.dart';
 import '../../components/space_meter.dart';
 import '../../shared/download_actions.dart';
 import '../../shared/theme/theme.dart';
@@ -76,7 +77,7 @@ class _BudgetPrompt extends ConsumerWidget {
     });
     final c = context.colors;
     final r = request;
-    return SingleChildScrollView(
+    return FocusScroll(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -108,9 +109,11 @@ class _BudgetPrompt extends ConsumerWidget {
                 label: 'Skip download',
                 onPressed: () => Navigator.pop(context, false),
               ),
-              SButton.primary(
-                label: 'Raise to ${sizeLabel(r.suggested)}',
-                onPressed: () => Navigator.pop(context, true),
+              InitialFocus(
+                child: SButton.primary(
+                  label: 'Raise to ${sizeLabel(r.suggested)}',
+                  onPressed: () => Navigator.pop(context, true),
+                ),
               ),
             ],
           ),

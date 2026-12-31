@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../following/models.dart';
 import '../../../sync/elsewhere.dart';
+import '../../components/remote/remote.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import 'download_destination.dart';
@@ -13,6 +14,7 @@ class ElsewhereSection extends StatelessWidget {
   const ElsewhereSection(
     this.devices, {
     super.key,
+    required this.place,
     required this.compact,
     this.first = false,
   });
@@ -21,13 +23,22 @@ class ElsewhereSection extends StatelessWidget {
   final List<DeviceHoldings> devices;
   final bool compact;
 
+  /// The first row's place among all a remote steps through.
+  final int place;
+
+  static int count(List<DeviceHoldings> devices) =>
+      devices.fold(0, (n, d) => n + d.items.length);
+
   /// Heads the tab, with nothing of this device's above it.
   final bool first;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
+  Widget build(BuildContext context) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _rows());
+
+  List<Widget> _rows() {
+    var next = place;
+    return [
       for (final (i, d)
           in devices.where((d) => d.items.isNotEmpty).indexed) ...[
         if (i > 0 || !first) const SizedBox(height: Space.s32),
@@ -37,12 +48,16 @@ class ElsewhereSection extends StatelessWidget {
           DownloadDestination(
             key: ValueKey('${d.id}:${e.item.id}'),
             isAt: (place) => place.covers(e.item),
-            child: ElsewhereRow(e, compact: compact),
+            child: FocusItem(
+              index: next++,
+              id: '${d.id}:${e.item.id}',
+              child: ElsewhereRow(e, compact: compact),
+            ),
           ),
         ],
       ],
-    ],
-  );
+    ];
+  }
 
   /// Movies first, then each series' episodes in order.
   static List<Elsewhere> _ordered(List<Elsewhere> items) =>

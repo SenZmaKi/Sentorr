@@ -10,6 +10,7 @@ import '../../shared/title_format.dart';
 import '../settings/settings_category.dart';
 import '../settings/settings_page.dart';
 import 'download_groups.dart';
+import 'downloads_focus.dart';
 
 /// Smart downloads: how full the reserve is, what it is doing, and each
 /// pick with why it was picked.
@@ -25,6 +26,7 @@ class SmartTab extends ConsumerWidget {
     final reserve = ref.watch(smartReserveProvider);
     final status = ref.watch(smartStatusProvider);
     final c = context.colors;
+    final places = FocusPlaces();
     final shown = settings.enabled ? status : SmartStatus.off;
     final description = Text(
       _describe(shown),
@@ -36,8 +38,8 @@ class SmartTab extends ConsumerWidget {
         '${durationLabel(reserve.pending)} on its way',
       'Keep ready ${durationLabel(settings.target)}',
     ].join(' · ');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return DownloadsColumn(
+      places: places,
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.s12),
@@ -50,11 +52,14 @@ class SmartTab extends ConsumerWidget {
               ),
               const SizedBox(height: Space.s4),
               if (shown case SmartStatus.off || SmartStatus.overBudget)
-                InlineLink(
-                  semanticLabel:
-                      '${_describe(shown)} Open Settings › Downloads',
-                  onTap: () => ref.openSettings(SettingsCategory.downloads),
-                  child: description,
+                places.place(
+                  'status',
+                  InlineLink(
+                    semanticLabel:
+                        '${_describe(shown)} Open Settings › Downloads',
+                    onTap: () => ref.openSettings(SettingsCategory.downloads),
+                    child: description,
+                  ),
                 )
               else
                 description,
@@ -72,7 +77,12 @@ class SmartTab extends ConsumerWidget {
         else
           for (final group in seasonGroups(views)) ...[
             const SizedBox(height: Space.s16),
-            DownloadRows(group, key: groupKey(group), compact: compact),
+            DownloadRows(
+              group,
+              key: groupKey(group),
+              first: places.take(group.length),
+              compact: compact,
+            ),
           ],
       ],
     );

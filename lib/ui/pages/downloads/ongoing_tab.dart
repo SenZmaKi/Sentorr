@@ -11,6 +11,7 @@ import '../../shared/theme/theme.dart';
 import 'collection_header.dart';
 import 'download_destination.dart';
 import 'download_groups.dart';
+import 'downloads_focus.dart';
 import 'elsewhere_section.dart';
 import 'pending_rows.dart';
 import 'review_section.dart';
@@ -49,16 +50,28 @@ class OngoingTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final reviews = ref.watch(autoDownloadReviewsProvider).isNotEmpty;
+    final reviews = ref.watch(autoDownloadReviewsProvider).length;
     final local =
         views.isNotEmpty ||
         planning > 0 ||
         pending > 0 ||
         seasons.isNotEmpty ||
-        reviews;
+        reviews > 0;
+    final places = FocusPlaces();
     if (!local) {
       if (elsewhere.any((d) => d.items.isNotEmpty)) {
-        return ElsewhereSection(elsewhere, compact: compact, first: true);
+        final first = places.take(ElsewhereSection.count(elsewhere));
+        return DownloadsColumn(
+          places: places,
+          children: [
+            ElsewhereSection(
+              elsewhere,
+              place: first,
+              compact: compact,
+              first: true,
+            ),
+          ],
+        );
       }
       return const DownloadsEmpty(
         icon: Icons.downloading_rounded,
@@ -70,11 +83,11 @@ class OngoingTab extends ConsumerWidget {
       );
     }
     final c = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return DownloadsColumn(
+      places: places,
       children: [
         const RouteNotice(),
-        const ReviewSection(),
+        ReviewSection(first: places.take(ReviewSection.places(reviews))),
         if (views.isNotEmpty || planning > 0 || seasons.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: Space.s12),
@@ -88,7 +101,7 @@ class OngoingTab extends ConsumerWidget {
           ),
         if (pending > 0) ...[
           const SizedBox(height: Space.s8),
-          PendingRows(compact: compact),
+          PendingRows(first: places.take(pending), compact: compact),
         ],
         for (final MapEntry(key: (_, season), value: series) in seasons.entries)
           if (!views.any(
@@ -96,40 +109,49 @@ class OngoingTab extends ConsumerWidget {
                 v.entry.item.series?.id == series.id &&
                 v.entry.item.season == season,
           ))
-            DownloadDestination(
-              key: ValueKey('header-${series.id}:$season'),
-              isAt: (place) =>
-                  place is DownloadedSeason &&
-                  place.seriesId == series.id &&
-                  place.season == season,
-              child: SeasonHeader(series: series, season: season),
+            places.place(
+              'header-${series.id}:$season',
+              DownloadDestination(
+                isAt: (place) =>
+                    place is DownloadedSeason &&
+                    place.seriesId == series.id &&
+                    place.season == season,
+                child: SeasonHeader(series: series, season: season),
+              ),
             ),
         for (final group in seasonGroups(views, collections)) ...[
           if (group.first.entry.item.series case final series?)
-            SeasonHeader(
-              key: ValueKey(
-                'header-${series.id}:${group.first.entry.item.season}',
+            places.place(
+              'header-${series.id}:${group.first.entry.item.season}',
+              SeasonHeader(
+                series: series,
+                season: group.first.entry.item.season!,
               ),
-              series: series,
-              season: group.first.entry.item.season!,
             )
           else if (collections[group.first.entry.id] case final collection?)
-            CollectionHeader(
-              key: ValueKey('header-collection:${collection.id}'),
-              id: collection.id,
-              name: collection.name,
-              first: collection.items.first.entry.item.title,
-              movies: {for (final v in collection.items) v.entry.id},
+            places.place(
+              'header-collection:${collection.id}',
+              CollectionHeader(
+                id: collection.id,
+                name: collection.name,
+                first: collection.items.first.entry.item.title,
+                movies: {for (final v in collection.items) v.entry.id},
+              ),
             )
           else
             const SizedBox(height: Space.s8),
           DownloadRows(
             group,
             key: groupKey(group, collections),
+            first: places.take(group.length),
             compact: compact,
           ),
         ],
-        ElsewhereSection(elsewhere, compact: compact),
+        ElsewhereSection(
+          elsewhere,
+          place: places.take(ElsewhereSection.count(elsewhere)),
+          compact: compact,
+        ),
       ],
     );
   }

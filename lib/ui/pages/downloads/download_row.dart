@@ -17,6 +17,7 @@ import '../../components/download_menu.dart';
 import '../../components/menu.dart';
 import '../../components/progress_track.dart';
 import '../../shared/download_actions.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/verify_download.dart';
 import 'row_frame.dart';
@@ -188,12 +189,14 @@ class DownloadRow extends ConsumerWidget {
       Downloading(:final status) => [
         if (status == OfflineProgress.paused)
           SIconButton(
+            key: const ValueKey('pause'),
             icon: Icons.play_arrow_rounded,
             tooltip: 'Resume download',
             onPressed: () => ref.resumeDownload(entry),
           )
         else
           SIconButton(
+            key: const ValueKey('pause'),
             icon: Icons.pause_rounded,
             tooltip: 'Pause download',
             onPressed: () => ref.pauseDownload(entry),
@@ -229,11 +232,13 @@ class DownloadRow extends ConsumerWidget {
           tooltip: 'Verify download',
           onPressed: () => verifyDownload(context, entry),
         ),
-        SIconButton(
-          icon: Icons.folder_open_rounded,
-          tooltip: 'Show in folder',
-          onPressed: () => ref.showDownload(entry),
-        ),
+        // A TV has nothing to show folders with.
+        if (context.input != InputMode.remote)
+          SIconButton(
+            icon: Icons.folder_open_rounded,
+            tooltip: 'Show in folder',
+            onPressed: () => ref.showDownload(entry),
+          ),
         SIconButton(
           icon: Icons.delete_outline_rounded,
           tooltip: 'Delete download',

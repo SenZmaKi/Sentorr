@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/sync/link/link.dart';
 import 'package:sentorr/sync/link_layer.dart';
@@ -8,10 +9,16 @@ import 'memory_links.dart';
 /// A phone and a TV with everything above the link, on a clock the test
 /// moves.
 class LinkedDevices {
-  LinkedDevices._(this._tester);
+  /// [onPhone] adds to what the phone's providers are overridden with.
+  LinkedDevices(this._tester, {List<Override> onPhone = const []})
+    : phone = LinkedDevice('phone', onPhone) {
+    for (final device in [phone, tv]) {
+      device.container.read(linkLayerProvider);
+    }
+  }
 
   final WidgetTester _tester;
-  final phone = LinkedDevice('phone');
+  final LinkedDevice phone;
   final tv = LinkedDevice('tv');
 
   /// Both ends of a new link: the phone's, then the TV's.
@@ -28,30 +35,34 @@ class LinkedDevices {
     }
     await _tester.pump();
   }
+
+  void dispose() {
+    phone.container.dispose();
+    tv.container.dispose();
+  }
 }
 
 class LinkedDevice {
-  LinkedDevice(String id) : hub = MemoryHub(id);
+  LinkedDevice(String id, [this._overrides = const []]) : hub = MemoryHub(id);
 
   final MemoryHub hub;
+  final List<Override> _overrides;
   late final container = ProviderContainer(
-    overrides: [linkHubProvider.overrideWithValue(hub)],
+    overrides: [linkHubProvider.overrideWithValue(hub), ..._overrides],
   );
 }
 
-void testLinked(String name, Future<void> Function(LinkedDevices devices) run) {
+void testLinked(
+  String name,
+  Future<void> Function(LinkedDevices devices) run, {
+  List<Override> onPhone = const [],
+}) {
   // For its fake timers only.
   testWidgets(name, (tester) async {
-    final devices = LinkedDevices._(tester);
-    final containers = [devices.phone.container, devices.tv.container];
-    for (final container in containers) {
-      container.read(linkLayerProvider);
-    }
+    final devices = LinkedDevices(tester, onPhone: onPhone);
     await run(devices);
     // Here, so a timer left behind fails the test.
-    for (final container in containers) {
-      container.dispose();
-    }
+    devices.dispose();
   });
 }
 

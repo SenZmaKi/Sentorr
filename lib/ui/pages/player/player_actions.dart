@@ -7,17 +7,20 @@ import 'package:media_kit/media_kit.dart';
 import '../../../player/engine.dart';
 import '../../../settings/playback_preferences.dart';
 import '../../../player/stream/audio_tracks.dart';
+import '../../../player/stream/subtitle_store.dart';
 import '../../../player/stream/subtitles.dart';
 import '../../../player/track_delay.dart';
 import '../../../player/session.dart';
 import '../../../player/models.dart';
 import '../../../torrents/resolution_models.dart';
+import '../../shared/picture_in_picture.dart';
 import '../../shared/player_view.dart';
 import '../../shared/screen_rotation.dart';
 import '../../shared/window_manager.dart';
 import 'player_ui.dart';
 import 'player_screenshot.dart';
 import 'shortcuts_dialog.dart';
+import 'subtitle_picker.dart';
 
 final _log = Logger('sentorr.player.actions');
 
@@ -152,6 +155,26 @@ class PlayerActions {
         label: captions.enabled
             ? 'Captions ${captions.status.toLowerCase()}'
             : 'Captions off',
+      ),
+    );
+  }
+
+  late final _subtitlePicker = SubtitlePicker(captions, session, ui);
+
+  /// Asks for a subtitle file on this device, and shows it.
+  Future<void> loadSubtitles(SubtitleStore store) async {
+    final pip = PictureInPicture.instance;
+    // Older Android takes the picker opening for the viewer leaving.
+    unawaited(pip.sync(null));
+    await _subtitlePicker.choose(store);
+    final queue = session.queue;
+    if (queue == null) return;
+    unawaited(
+      pip.sync(
+        PipControls(
+          playing: engine.intent.playing,
+          hasNext: queue.next != null,
+        ),
       ),
     );
   }

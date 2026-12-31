@@ -18,6 +18,8 @@ enum PlayerSettingsPage {
   audio(root),
   volume(audio),
   audioOptions(audio),
+  channels(audioOptions),
+  outputDevice(audioOptions),
   subtitles(root),
   subtitleOptions(subtitles),
   speed(root),

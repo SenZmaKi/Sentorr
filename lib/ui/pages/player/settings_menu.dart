@@ -16,6 +16,7 @@ import 'settings/picture_page.dart';
 import 'settings/root_page.dart';
 import 'settings/settings_nav.dart';
 import 'settings/sleep_page.dart';
+import 'settings/sound_page.dart';
 import 'settings/speed_page.dart';
 import 'settings/subtitles_page.dart';
 import 'video_compatibility_menu.dart';
@@ -71,6 +72,7 @@ class _SettingsMenuState extends State<SettingsMenu> {
       widget.actions.captions,
       _ui,
       widget.actions.delay,
+      widget.actions.sound,
       widget.actions.audio.failed,
     ]),
     builder: (context, _) => _build(context),
@@ -137,6 +139,11 @@ class _SettingsMenuState extends State<SettingsMenu> {
         nav: nav,
       ),
       PlayerSettingsPage.audioOptions => AudioOptionsPage(
+        actions: actions,
+        nav: nav,
+      ),
+      PlayerSettingsPage.channels => ChannelsPage(actions: actions, nav: nav),
+      PlayerSettingsPage.outputDevice => OutputDevicePage(
         actions: actions,
         nav: nav,
       ),

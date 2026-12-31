@@ -8,6 +8,7 @@ import '../../../player/engine.dart';
 import '../../../settings/playback_preferences.dart';
 import '../../../player/stream/audio_tracks.dart';
 import '../../../player/stream/subtitles.dart';
+import '../../../player/sound.dart';
 import '../../../player/track_delay.dart';
 import '../../../player/session.dart';
 import '../../../player/models.dart';
@@ -60,6 +61,7 @@ class PlayerActions {
   PlaybackSubtitles get captions => engine.streaming.subtitles;
   PlaybackAudio get audio => engine.streaming.audio;
   TrackDelay get delay => engine.delay;
+  PlaybackSound get sound => engine.sound;
 
   void togglePlay({bool acknowledge = true}) {
     final playing = engine.intent.playing;

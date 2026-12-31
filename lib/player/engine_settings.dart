@@ -145,6 +145,10 @@ void followPlaybackSettings(Ref ref, PlaybackEngine engine) {
       }
     },
   );
+  ref.listen(
+    settingsProvider.select((s) => s.streaming.playback.sound),
+    (_, sound) => unawaited(engine.sound.follow(sound)),
+  );
 }
 
 /// Applies a changed choice to the open video when it affects its format.

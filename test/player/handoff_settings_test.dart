@@ -3,6 +3,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:sentorr/player/handoff_settings.dart';
 import 'package:sentorr/player/track_selection.dart';
 import 'package:sentorr/settings/playback_preferences.dart';
+import 'package:sentorr/settings/sound_settings.dart';
 import 'package:sentorr/player/stream/audio_tracks.dart';
 import 'package:sentorr/player/stream/subtitles.dart';
 
@@ -32,6 +33,17 @@ void main() {
     expect(next.items['movie']!.subtitle!.title, 'English SDH');
     expect(next.items['other'], same(local.items['other']));
     expect(HandoffSettings.decode(null), isNull);
+  });
+  test('handoff leaves how this device sounds alone', () {
+    const sound = SoundSettings(
+      nightMode: true,
+      channels: SoundChannels.stereo,
+      device: SoundDevice('wasapi/tv', 'TV'),
+    );
+    expect(intent.toJson().keys, isNot(contains('sound')));
+    final next = HandoffSettings.decode(intent.toJson())!
+        .applyTo(const PlaybackPreferences(sound: sound), 'movie');
+    expect(next.sound, sound);
   });
   test('rejects invalid transferred speed and volume', () {
     for (final fields in [

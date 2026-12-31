@@ -147,6 +147,7 @@ Future<_Open> _pump(
       await tester.pumpWidget(const SizedBox());
       ui.dispose();
       engine.delay.dispose();
+      engine.sound.dispose();
       engine.streaming.dispose();
       await tester.pump(const Duration(minutes: 1));
     },

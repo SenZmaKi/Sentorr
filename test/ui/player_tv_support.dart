@@ -17,11 +17,13 @@ import 'package:sentorr/player/preview/controller.dart';
 import 'package:sentorr/player/queue_builder.dart';
 import 'package:sentorr/player/session.dart';
 import 'package:sentorr/player/stream/torrent_playback.dart';
+import 'package:sentorr/player/sound.dart';
 import 'package:sentorr/player/track_delay.dart';
 import 'package:sentorr/player/volume.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/app/services.dart';
 import 'package:sentorr/settings/playback_preferences.dart';
+import 'package:sentorr/settings/sound_settings.dart';
 import 'package:sentorr/skip/detection.dart';
 import 'package:sentorr/skip/models.dart';
 import 'package:sentorr/skip/provider.dart';
@@ -116,6 +118,8 @@ class TvEngine implements PlaybackEngine {
   late final volume = PlaybackVolume(player, const PlaybackPreferences(), null);
   @override
   late final delay = TrackDelay(player, streaming.status);
+  @override
+  late final sound = PlaybackSound(player, const SoundSettings(), null);
   @override
   final buffering = PlaybackBuffering();
   @override
@@ -372,6 +376,7 @@ class TvPlayer {
     engine.cacheRanges.dispose();
     engine.intent.dispose();
     engine.delay.dispose();
+    engine.sound.dispose();
     engine.streaming.dispose();
     engine.previews.dispose();
     await tester.pump(const Duration(minutes: 1));

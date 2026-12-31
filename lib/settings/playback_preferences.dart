@@ -1,3 +1,5 @@
+import 'sound_settings.dart';
+
 /// Stable track descriptions, scoped to a movie or episode. Native IDs alone
 /// are unsafe: another release may assign the same ID to a different language.
 class TrackPreference {
@@ -83,9 +85,11 @@ class PlaybackPreferences {
     this.volume = 100,
     this.volumeBeforeMute = 100,
     this.speed = 1,
+    this.sound = const SoundSettings(),
     this.items = const {},
   });
   final double volume, speed;
+  final SoundSettings sound;
 
   /// The level unmuting goes back to; never 0.
   final double volumeBeforeMute;
@@ -94,11 +98,13 @@ class PlaybackPreferences {
     double? volume,
     double? volumeBeforeMute,
     double? speed,
+    SoundSettings? sound,
     Map<String, ItemPlaybackPreferences>? items,
   }) => PlaybackPreferences(
     volume: volume ?? this.volume,
     volumeBeforeMute: volumeBeforeMute ?? this.volumeBeforeMute,
     speed: speed ?? this.speed,
+    sound: sound ?? this.sound,
     items: items ?? this.items,
   );
   PlaybackPreferences updateItem(
@@ -125,6 +131,7 @@ class PlaybackPreferences {
       volume: number('volume', 100, 0, maxVolume),
       volumeBeforeMute: number('volumeBeforeMute', 100, 1, maxVolume),
       speed: number('speed', 1, 0.25, 2),
+      sound: SoundSettings.fromJson(value['sound']),
       items: {
         if (value['items'] is Map<String, dynamic>)
           for (final entry in (value['items'] as Map<String, dynamic>).entries)
@@ -137,6 +144,7 @@ class PlaybackPreferences {
     'volume': volume,
     'volumeBeforeMute': volumeBeforeMute,
     'speed': speed,
+    'sound': sound.toJson(),
     'items': items.map((key, value) => MapEntry(key, value.toJson())),
   };
 }

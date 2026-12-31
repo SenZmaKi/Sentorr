@@ -206,7 +206,7 @@ void main() {
   });
 
   group('Back', () {
-    playerTest('goes one step at a time and docks last', (
+    playerTest('goes one step at a time and closes last', (
       tester,
       player,
     ) async {
@@ -228,7 +228,7 @@ void main() {
       expect(player.view, PlayerView.full);
       expect(player.onPicture, isTrue);
       await player.back();
-      expect(player.view, PlayerView.mini);
+      expect(player.container.read(playerSessionProvider), isNull);
     });
 
     playerTest('hides the controls of a paused picture too', (
@@ -253,7 +253,7 @@ void main() {
         physicalKey: PhysicalKeyboardKey.escape,
       );
       await player.back();
-      expect(player.view, PlayerView.mini);
+      expect(player.container.read(playerSessionProvider), isNull);
     });
   });
 

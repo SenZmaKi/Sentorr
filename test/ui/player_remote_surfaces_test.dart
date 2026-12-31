@@ -278,7 +278,7 @@ void main() {
       await press(tester, Remote.down);
       expectFocusVisible();
       await player.back();
-      expect(player.view, PlayerView.mini);
+      expect(player.container.read(playerSessionProvider), isNull);
     });
   });
 
@@ -313,7 +313,8 @@ void main() {
       player,
     ) async {
       await player.openAndWatch();
-      await player.back();
+      player.container.read(playerViewProvider.notifier).minimize();
+      await settleTv(tester);
       expect(player.view, PlayerView.mini);
       expect(focusedLabel(), 'One');
       await press(tester, Remote.right);
@@ -329,7 +330,8 @@ void main() {
 
     playerTest('media keys still work', (tester, player) async {
       await player.openAndWatch();
-      await player.back();
+      player.container.read(playerViewProvider.notifier).minimize();
+      await settleTv(tester);
       await tester.sendKeyEvent(LogicalKeyboardKey.mediaPlayPause);
       expect(player.playback.state.playing, isFalse);
       await settleTv(tester);

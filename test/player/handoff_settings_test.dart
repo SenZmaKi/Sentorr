@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:sentorr/player/handoff_settings.dart';
 import 'package:sentorr/player/track_selection.dart';
+import 'package:sentorr/settings/file_delays.dart';
 import 'package:sentorr/settings/playback_preferences.dart';
 import 'package:sentorr/player/stream/audio_tracks.dart';
 import 'package:sentorr/player/stream/subtitles.dart';
@@ -32,6 +33,26 @@ void main() {
     expect(next.items['movie']!.subtitle!.title, 'English SDH');
     expect(next.items['other'], same(local.items['other']));
     expect(HandoffSettings.decode(null), isNull);
+  });
+  test('delays reach the same file; an older device leaves them alone', () {
+    const here = FileDelays(audio: Duration(seconds: 1));
+    const there = FileDelays(subtitles: Duration(milliseconds: -300));
+    const local = PlaybackPreferences(delays: {'a:0': here, 'b:0': here});
+    PlaybackPreferences receive(Map<String, dynamic> json) =>
+        HandoffSettings.decode(json)!.applyTo(local, 'movie', file: 'a:0');
+    final sent = HandoffSettings(
+      volume: 100,
+      speed: 1.05,
+      item: intent.item,
+      delays: there,
+    ).toJson();
+    expect(receive(sent).delays, {'a:0': there, 'b:0': here});
+    expect(receive(sent).speed, 1.05);
+    expect(receive({...sent, 'delays': const FileDelays().toJson()}).delays, {
+      'b:0': here,
+    });
+    expect(receive(intent.toJson()).delays, local.delays);
+    expect(receive({...sent, 'delays': 'late'}).delays, local.delays);
   });
   test('rejects invalid transferred speed and volume', () {
     for (final fields in [

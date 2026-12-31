@@ -102,6 +102,7 @@ class SubtitleOptionsPage extends StatelessWidget {
       DelayRow(
         label: 'Subtitle delay',
         value: actions.delay.subtitles,
+        remembered: actions.delay.remembers,
         onChanged: actions.delay.setSubtitles,
       ),
     ],

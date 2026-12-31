@@ -1,3 +1,5 @@
+import 'file_delays.dart';
+
 /// Stable track descriptions, scoped to a movie or episode. Native IDs alone
 /// are unsafe: another release may assign the same ID to a different language.
 class TrackPreference {
@@ -84,23 +86,33 @@ class PlaybackPreferences {
     this.volumeBeforeMute = 100,
     this.speed = 1,
     this.items = const {},
+    this.delays = const {},
   });
   final double volume, speed;
 
   /// The level unmuting goes back to; never 0.
   final double volumeBeforeMute;
   final Map<String, ItemPlaybackPreferences> items;
+
+  /// Track delays by file; see `torrentFileKey`.
+  final Map<String, FileDelays> delays;
   PlaybackPreferences copyWith({
     double? volume,
     double? volumeBeforeMute,
     double? speed,
     Map<String, ItemPlaybackPreferences>? items,
+    Map<String, FileDelays>? delays,
   }) => PlaybackPreferences(
     volume: volume ?? this.volume,
     volumeBeforeMute: volumeBeforeMute ?? this.volumeBeforeMute,
     speed: speed ?? this.speed,
     items: items ?? this.items,
+    delays: delays ?? this.delays,
   );
+
+  PlaybackPreferences withDelays(String file, FileDelays value) =>
+      copyWith(delays: value.rememberIn(delays, file));
+
   PlaybackPreferences updateItem(
     String id,
     ItemPlaybackPreferences Function(ItemPlaybackPreferences) change,
@@ -131,6 +143,7 @@ class PlaybackPreferences {
             if (entry.value is Map<String, dynamic>)
               entry.key: ItemPlaybackPreferences.fromJson(entry.value),
       },
+      delays: FileDelays.mapFromJson(value['delays']),
     );
   }
   Map<String, dynamic> toJson() => {
@@ -138,5 +151,6 @@ class PlaybackPreferences {
     'volumeBeforeMute': volumeBeforeMute,
     'speed': speed,
     'items': items.map((key, value) => MapEntry(key, value.toJson())),
+    'delays': delays.map((key, value) => MapEntry(key, value.toJson())),
   };
 }

@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 
 import '../../torrents/resolution_models.dart';
 import '../models.dart';
+import 'torrent_file_key.dart';
 
 /// What the viewer has of an item offline, so playback skips the search.
 sealed class OfflineSource {
@@ -11,8 +12,11 @@ sealed class OfflineSource {
 
 /// The finished file on disk.
 class LocalFile extends OfflineSource {
-  const LocalFile(this.path, {this.transfers});
+  const LocalFile(this.path, {this.transfers, this.fileKey});
   final String path;
+
+  /// The torrent's file it was downloaded from.
+  final String? fileKey;
 
   /// The existing download keeps sharing while the player reads from disk.
   final Stream<TorrentStreamState>? transfers;
@@ -78,6 +82,14 @@ class PeerFile extends OfflineSource {
   /// Transient handoff sidecar, retained with this source for peer retries.
   final String? captionData, captionTitle;
   final bool? captionsEnabled;
+
+  String? get fileKey => switch ((torrent, fileIndex)) {
+    (final torrent?, final index?) => torrentFileKey(
+      torrent.release.infoHash,
+      index,
+    ),
+    _ => null,
+  };
 
   PeerFile withCached(CachedPlayback? cached) => PeerFile(
     url,

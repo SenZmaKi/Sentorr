@@ -19,6 +19,7 @@ import 'package:sentorr/player/session.dart';
 import 'package:sentorr/player/stream/torrent_playback.dart';
 import 'package:sentorr/player/track_delay.dart';
 import 'package:sentorr/player/volume.dart';
+import 'package:sentorr/settings/file_delays.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/app/services.dart';
 import 'package:sentorr/settings/playback_preferences.dart';
@@ -53,7 +54,10 @@ class TvPlayback extends FakePlayback {
   Future<void> setVolume(double volume) async =>
       state = state.copyWith(volume: volume);
   @override
-  Future<void> setRate(double rate) async => state = state.copyWith(rate: rate);
+  Future<void> setRate(double rate) async {
+    state = state.copyWith(rate: rate);
+    rateController.add(rate);
+  }
 
   void _set(bool playing) {
     state = state.copyWith(playing: playing);
@@ -91,6 +95,9 @@ class _Video implements VideoController {
 class TvEngine implements PlaybackEngine {
   final playback = TvPlayback();
 
+  /// The delays kept for each file.
+  var delays = <String, FileDelays>{};
+
   /// Every seek asked of the engine.
   final seeks = <Duration>[];
 
@@ -115,7 +122,12 @@ class TvEngine implements PlaybackEngine {
   @override
   late final volume = PlaybackVolume(player, const PlaybackPreferences(), null);
   @override
-  late final delay = TrackDelay(player, streaming.status);
+  late final delay = TrackDelay(
+    player,
+    streaming.status,
+    saved: (file) => delays[file],
+    remember: (file, value) => delays = value.rememberIn(delays, file),
+  );
   @override
   final buffering = PlaybackBuffering();
   @override

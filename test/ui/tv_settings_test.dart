@@ -21,6 +21,8 @@ import 'package:sentorr/ui/pages/settings/settings_category.dart';
 import 'package:sentorr/ui/pages/settings/settings_page.dart';
 import 'package:sentorr/ui/pages/settings/settings_panes.dart';
 import 'package:sentorr/ui/shared/title_route.dart';
+import 'package:sentorr/updates/controller.dart';
+import 'package:sentorr/updates/models.dart';
 
 import '../support/fake_following.dart';
 import '../support/fake_history.dart';
@@ -36,6 +38,14 @@ class _Source extends FakeTorrentSource {
   final TorrentSourceId id;
 }
 
+class _Updates extends UpdateController {
+  _Updates(this.shown);
+  final UpdateState shown;
+
+  @override
+  UpdateState build() => shown;
+}
+
 /// Saves in memory: real file IO never completes in a widget test.
 class _MemorySettings extends SettingsRepository {
   _MemorySettings() : super(JsonFileStore(File('unused')));
@@ -49,6 +59,7 @@ Future<ProviderContainer> _pump(
   AppSettings settings = const AppSettings(),
   SettingsCategory? open,
   bool shell = false,
+  UpdateState? update,
 }) async {
   await loadTvFonts();
   final network = NetworkClient(http2: false, logging: false);
@@ -65,6 +76,7 @@ Future<ProviderContainer> _pump(
       ...syncOverrides(),
       ...libraryOverrides([]),
       ...watchHistoryOverrides(),
+      if (update != null) updatesProvider.overrideWith(() => _Updates(update)),
       torrentRepositoryProvider.overrideWithValue(
         TorrentRepository([
           for (final id in TorrentSourceId.values) _Source(id),
@@ -154,6 +166,21 @@ void main() {
     await _back(tester);
     expect(container.read(appDestinationProvider), AppDestination.home);
     expect(focusedLabel(), 'On home');
+  });
+
+  testWidgets('the update in the rail goes on to its settings', (tester) async {
+    final container = await _pump(
+      tester,
+      shell: true,
+      update: const UpdateState(phase: UpdatePhase.failed),
+    );
+    await press(tester, Remote.left);
+    await _to(tester, startsWith('Update'));
+    await press(tester, Remote.select);
+    expect(container.read(appDestinationProvider), AppDestination.settings);
+    expect(_inContent(), isTrue);
+    await _back(tester);
+    expect(focusedLabel(), 'Updates & about');
   });
 
   testWidgets('a link to a category lands on its settings each time', (

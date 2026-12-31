@@ -10,6 +10,7 @@ import '../shared/theme/theme.dart';
 import 'adaptive_sheet.dart';
 import 'buttons.dart';
 import 'dialog_actions.dart';
+import 'remote/remote.dart';
 
 final _log = Logger('sentorr.video_test_offer');
 
@@ -128,9 +129,11 @@ class _VideoTestOfferState extends ConsumerState<VideoTestOffer> {
                       label: dismiss,
                       onPressed: () => Navigator.pop(context, false),
                     ),
-                  SButton.primary(
-                    label: action,
-                    onPressed: () => Navigator.pop(context, true),
+                  InitialFocus(
+                    child: SButton.primary(
+                      label: action,
+                      onPressed: () => Navigator.pop(context, true),
+                    ),
                   ),
                 ],
               ),

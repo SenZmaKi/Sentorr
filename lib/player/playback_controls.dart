@@ -9,7 +9,10 @@ import 'session.dart';
 import 'stream/stream_status.dart';
 
 export 'local_controls.dart'
-    show localControlsProvider, playbackControlsProvider;
+    show
+        localControlsProvider,
+        openLocalControlsProvider,
+        playbackControlsProvider;
 export 'playback_tracks.dart';
 
 /// Playback as its viewer controls and sees it, wherever the picture is.

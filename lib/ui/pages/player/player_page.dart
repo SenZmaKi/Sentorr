@@ -86,10 +86,12 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
   /// Kept so the page can finish fading out after the session closes.
   PlayerSession? _session;
 
-  /// Pop-out is for watching while elsewhere, so it plays on.
+  /// Pop-out is for watching while elsewhere, so it plays on, as does what
+  /// the viewer started from the lock screen.
   bool get _pauseOnFocusLoss =>
       ref.read(settingsProvider).streaming.pauseOnFocusLoss &&
-      ref.read(playerViewProvider) != PlayerView.popOut;
+      ref.read(playerViewProvider) != PlayerView.popOut &&
+      controls.local?.engine.intent.outside != true;
 
   /// Whether [lifecycle] means the viewer left. Android is briefly inactive
   /// on its way into picture-in-picture, before the window says it opened,
@@ -228,6 +230,9 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
     });
     ref.listen(AppLifecycleNotifier.provider, (_, lifecycle) {
       settlePip(lifecycle);
+      if (lifecycle == AppLifecycleState.resumed) {
+        local?.engine.intent.outside = false;
+      }
       unawaited(
         _focusPlayback
             ?.change(lifecycle, enabled: _pauseOnFocusLoss && _away(lifecycle))

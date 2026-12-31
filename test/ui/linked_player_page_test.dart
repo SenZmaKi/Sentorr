@@ -11,6 +11,7 @@ import 'package:sentorr/player/linked/linked_player.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/player/queue_builder.dart';
 import 'package:sentorr/player/session.dart';
+import 'package:sentorr/player/stream/stream_status.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/shared/android_tv.dart';
 import 'package:sentorr/shared/errors/error_reports.dart';
@@ -57,6 +58,7 @@ void main() {
     Brightness brightness = Brightness.dark,
     double text = 1,
     PlaybackEngine? engine,
+    AppSettings settings = const AppSettings(),
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -97,7 +99,7 @@ void main() {
           ),
         ),
         playerSessionProvider.overrideWith(TvSession.new),
-        initialSettingsProvider.overrideWithValue(const AppSettings()),
+        initialSettingsProvider.overrideWithValue(settings),
         networkClientProvider.overrideWithValue(network),
         playbackEngineProvider.overrideWith(
           (ref) => engine ?? (throw StateError('an engine was asked for')),
@@ -430,6 +432,63 @@ void main() {
     await rest();
     expect(app().read(playerViewProvider), PlayerView.mini);
     expect(find.text('Living room TV'), findsOneWidget);
+    await close(tester);
+    engine.dispose();
+    await tester.pump(const Duration(minutes: 1));
+  });
+
+  testWidgets('Play on the lock screen outlasts pausing out of sight', (
+    tester,
+  ) async {
+    final engine = TvEngine();
+    await pump(
+      tester,
+      engine: engine,
+      settings: const AppSettings(
+        streaming: StreamingSettings(pauseOnFocusLoss: true),
+      ),
+    );
+    void become(List<AppLifecycleState> states) =>
+        states.forEach(tester.binding.handleAppLifecycleStateChanged);
+    app()
+        .read(playerSessionProvider.notifier)
+        .play(
+          PlayTitle(ImdbTitle(id: 'tt9', title: 'Mine')),
+          queue: PlayQueue(
+            items: TvPlayer.episodes(2),
+            index: 0,
+            kind: QueueKind.recommendations,
+          ),
+        );
+    await rest();
+    engine.streaming.status.value = const StreamStatus(
+      stage: StreamStage.streaming,
+    );
+    engine.playback.emitPlaying(true);
+    await rest();
+    become([AppLifecycleState.inactive, AppLifecycleState.hidden]);
+    await rest();
+    expect(engine.state.playing, isFalse);
+    expect(engine.intent.allowed(), isFalse);
+
+    // As the media controls do.
+    engine.intent.outside = true;
+    await engine.intent.play();
+    become([AppLifecycleState.paused, AppLifecycleState.hidden]);
+    await rest();
+    expect(engine.state.playing, isTrue);
+    // The next episode may start as well.
+    expect(engine.intent.allowed(), isTrue);
+
+    become([AppLifecycleState.inactive, AppLifecycleState.resumed]);
+    await rest();
+    expect(engine.state.playing, isTrue);
+    become([AppLifecycleState.inactive, AppLifecycleState.hidden]);
+    await rest();
+    expect(engine.state.playing, isFalse);
+    become([AppLifecycleState.inactive, AppLifecycleState.resumed]);
+    app().read(playerSessionProvider.notifier).close();
+    await rest();
     await close(tester);
     engine.dispose();
     await tester.pump(const Duration(minutes: 1));

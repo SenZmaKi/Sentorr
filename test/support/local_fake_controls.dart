@@ -39,6 +39,8 @@ class FakeIntent implements PlaybackIntent {
   @override
   bool Function() allowed = () => true;
   @override
+  bool outside = false;
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

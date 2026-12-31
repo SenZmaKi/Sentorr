@@ -98,7 +98,7 @@ class PlayerFailure extends ConsumerWidget {
       recovery: route == null
           ? null
           : NetworkSettingsButton(onOpen: actions.close),
-      onBack: actions.close,
+      onBack: actions.leave,
       onSkip: skip,
       onChoose: route == null ? choose : null,
       chooseLabel: chooseLabel,
@@ -112,6 +112,7 @@ class PlayerFailure extends ConsumerWidget {
           'Check your connection and try again.';
     }
     if (stream?.stage != StreamStage.failed) return null;
+    if (actions.local == null) return '${stream!.problem} Try again.';
     final tried = stream!.failed.length;
     return tried > 1
         ? '${stream.problem} $tried torrents couldn’t start. Choose another '

@@ -28,6 +28,7 @@ class TopBar extends StatelessWidget {
     required this.stream,
     required this.onBack,
     required this.onClose,
+    this.devicePicker,
   });
 
   final PlaybackItem? item;
@@ -39,7 +40,13 @@ class TopBar extends StatelessWidget {
   /// Docks the player (leaving full screen if needed); [onClose] stops
   /// it. Full screen itself belongs only to the bar's trailing control.
   final VoidCallback onBack;
-  final VoidCallback onClose;
+
+  /// Null for playback elsewhere, which its own button ends and whose
+  /// torrent is not known.
+  final VoidCallback? onClose;
+
+  /// Where to choose the device it plays on, before what trails.
+  final Widget? devicePicker;
 
   @override
   Widget build(BuildContext context) {
@@ -59,10 +66,17 @@ class TopBar extends StatelessWidget {
         padding: context.player.floatingBars
             ? const EdgeInsets.all(Space.s8)
             : context.clearOfEdges(Space.s16),
-        child: _row(context, context.playerLayout, eyebrow, heading),
+        // While docking, the player is briefly too narrow for any of it.
+        child: LayoutBuilder(
+          builder: (context, box) => box.maxWidth < _narrowest
+              ? const SizedBox.shrink()
+              : _row(context, context.playerLayout, eyebrow, heading),
+        ),
       ),
     );
   }
+
+  static const _narrowest = 240.0;
 
   Widget _row(
     BuildContext context,
@@ -80,7 +94,9 @@ class TopBar extends StatelessWidget {
         if (!layout.remote) ...[
           _BarButton(
             icon: Icons.keyboard_arrow_down_rounded,
-            tooltip: 'Keep watching while browsing (i)',
+            tooltip: onClose == null
+                ? 'Back to browsing (i)'
+                : 'Keep watching while browsing (i)',
             onPressed: panelOpen ? null : onBack,
           ),
           const SizedBox(width: Space.s16),
@@ -157,22 +173,23 @@ class TopBar extends StatelessWidget {
                     ),
                   ),
                 ),
-              Consumer(
-                builder: (context, ref, _) => ValueListenableBuilder(
-                  valueListenable: ref
-                      .watch(continuityHostProvider)
-                      .destination,
-                  builder: (context, name, _) => name == null
-                      ? const SizedBox.shrink()
-                      : Text(
-                          'Continued on $name',
-                          style: context.type.bodySmall.copyWith(
-                            color: context.player.foregroundSecondary,
+              if (onClose != null)
+                Consumer(
+                  builder: (context, ref, _) => ValueListenableBuilder(
+                    valueListenable: ref
+                        .watch(continuityHostProvider)
+                        .destination,
+                    builder: (context, name, _) => name == null
+                        ? const SizedBox.shrink()
+                        : Text(
+                            'Continued on $name',
+                            style: context.type.bodySmall.copyWith(
+                              color: context.player.foregroundSecondary,
+                            ),
                           ),
-                        ),
+                  ),
                 ),
-              ),
-              if (layout.stackedStats)
+              if (onClose != null && layout.stackedStats)
                 TorrentStats(status: stream, dense: true),
             ],
           ),
@@ -180,28 +197,33 @@ class TopBar extends StatelessWidget {
         const SizedBox(width: Space.s16),
         // Sized by the player, not the window. Too narrow, the title
         // keeps the room.
-        if (!layout.stackedStats)
+        if (onClose != null && !layout.stackedStats)
           SizedBox(
             height: PlayerMetrics.control,
             child: TorrentStats(status: stream, compact: layout.compactStats),
           ),
         const SizedBox(width: Space.s8),
+        if (devicePicker case final picker?) ...[
+          picker,
+          const SizedBox(width: Space.s8),
+        ],
         if (item != null && !panelOpen) ...[
           ValueListenableBuilder(
             valueListenable: stream,
             builder: (context, status, _) => DownloadButton(
               item: item,
-              playing: true,
+              playing: onClose != null,
               playingFrom: status?.peer,
             ),
           ),
           const SizedBox(width: Space.s8),
         ],
-        _BarButton(
-          icon: Icons.close_rounded,
-          tooltip: 'Stop and close (Shift X)',
-          onPressed: panelOpen ? null : onClose,
-        ),
+        if (onClose != null)
+          _BarButton(
+            icon: Icons.close_rounded,
+            tooltip: 'Stop and close (Shift X)',
+            onPressed: panelOpen ? null : onClose,
+          ),
       ],
     );
   }

@@ -33,9 +33,9 @@ class UpNextSlot extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ui = PlayerUiScope.of(context);
     final settings = ref.watch(settingsProvider.select((s) => s.skip));
-    final sleep = ref.watch(sleepTimerProvider);
     final next = session.queue?.next;
     final controls = actions.controls;
+    final sleep = controls.local == null ? null : ref.watch(sleepTimerProvider);
     // Fixed above the bar whether or not it shows: a card that moves with
     // the chrome would drag its hover preview along.
     return Positioned(
@@ -75,11 +75,13 @@ class UpNextSlot extends ConsumerWidget {
                 seekGeneration: controls.local?.engine.seekGeneration ?? 0,
               );
               final countdown =
-                  !advancesOnItsOwn(
-                    autoPlayNext: settings.autoPlayNext,
-                    dismissed: ui.upNextDismissed,
-                    sleep: sleep,
-                  )
+                  // Whether it starts by itself is up to where it plays.
+                  controls.local == null ||
+                      !advancesOnItsOwn(
+                        autoPlayNext: settings.autoPlayNext,
+                        dismissed: ui.upNextDismissed,
+                        sleep: sleep,
+                      )
                   ? null
                   : at != null && inCredits
                   ? (at - position < Duration.zero

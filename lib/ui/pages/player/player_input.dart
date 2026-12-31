@@ -115,9 +115,10 @@ class PlayerShortcuts extends StatelessWidget {
       LogicalKeyboardKey.keyV => run(
         () => a.ui.openSettings(PlayerSettingsPage.subtitles),
       ),
-      LogicalKeyboardKey.keyZ => run(
-        () => a.ui.openSettings(PlayerSettingsPage.sleep),
-      ),
+      LogicalKeyboardKey.keyZ => run(() {
+        if (a.local == null) return;
+        a.ui.openSettings(PlayerSettingsPage.sleep);
+      }),
       LogicalKeyboardKey.keyO => run(a.popOut),
       LogicalKeyboardKey.keyX when shift => run(a.close),
       LogicalKeyboardKey.keyM => run(a.toggleMute),

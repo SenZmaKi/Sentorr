@@ -50,20 +50,22 @@ class SettingsRootPage extends ConsumerWidget {
             onTap: () => nav.go(PlayerSettingsPage.speed),
           ),
         ),
-        PlayerMenuRow(
-          icon: Icons.bedtime_outlined,
-          label: shortcutLabel(context, 'Sleep timer (Z)'),
-          value: switch (ref.watch(sleepTimerProvider)) {
-            null => 'Off',
-            SleepTimer(endOfItem: true) => 'End of video',
-            SleepTimer(:final endsAt?) =>
-              '${endsAt.difference(DateTime.now()).inMinutes + 1} min left',
-            _ => 'On',
-          },
-          chevron: true,
-          initial: nav.starts(PlayerSettingsPage.sleep),
-          onTap: () => nav.go(PlayerSettingsPage.sleep),
-        ),
+        // It would end with this app, long before the other device sleeps.
+        if (actions.local != null)
+          PlayerMenuRow(
+            icon: Icons.bedtime_outlined,
+            label: shortcutLabel(context, 'Sleep timer (Z)'),
+            value: switch (ref.watch(sleepTimerProvider)) {
+              null => 'Off',
+              SleepTimer(endOfItem: true) => 'End of video',
+              SleepTimer(:final endsAt?) =>
+                '${endsAt.difference(DateTime.now()).inMinutes + 1} min left',
+              _ => 'On',
+            },
+            chevron: true,
+            initial: nav.starts(PlayerSettingsPage.sleep),
+            onTap: () => nav.go(PlayerSettingsPage.sleep),
+          ),
         if (MorePage.offers(context, actions))
           PlayerMenuRow(
             icon: Icons.more_horiz_rounded,

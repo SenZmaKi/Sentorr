@@ -63,8 +63,9 @@ final _rows = <List<_Key>>[
 /// their glyphs, the rest faint outlines, all set into a recessed deck.
 /// Hovering or tapping a bound key lights it and its commands in [lit].
 class ShortcutKeyboard extends StatelessWidget {
-  const ShortcutKeyboard({super.key, required this.lit});
+  const ShortcutKeyboard({super.key, required this.map, required this.lit});
 
+  final ShortcutMap map;
   final LitShortcuts lit;
 
   @override
@@ -74,7 +75,7 @@ class ShortcutKeyboard extends StatelessWidget {
       final unit = box.maxWidth / 16.8;
       final gap = unit / 10;
       Widget cap(_Key k, {double? height}) =>
-          _Cap(k: k, lit: lit, height: height ?? unit);
+          _Cap(k: k, mine: map.on(k.id), lit: lit, height: height ?? unit);
       Widget row(List<_Key> keys, {Widget? end}) => Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
@@ -135,22 +136,29 @@ class ShortcutKeyboard extends StatelessWidget {
 }
 
 class _Cap extends StatelessWidget {
-  const _Cap({required this.k, required this.lit, required this.height});
+  const _Cap({
+    required this.k,
+    required this.mine,
+    required this.lit,
+    required this.height,
+  });
 
   final _Key k;
+
+  /// What it does; null for a key that does nothing.
+  final Set<PlayerShortcut>? mine;
   final LitShortcuts lit;
   final double height;
 
   @override
   Widget build(BuildContext context) {
-    final bound = boundKeys.contains(k.id);
-    if (!bound) {
+    final mine = this.mine;
+    if (mine == null) {
       return MouseRegion(
         onEnter: (_) => lit.value = const {},
         child: _face(context, bound: false, on: false),
       );
     }
-    final mine = shortcutsOn(k.id);
     return ValueListenableBuilder(
       valueListenable: lit,
       builder: (context, shown, _) {

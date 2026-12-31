@@ -7,7 +7,8 @@ import '../../shared/picture_in_picture.dart';
 typedef PlayerShortcut = ({String action, List<String> caps, Set<String> keys});
 
 /// What [PlayerShortcuts] handles, grouped for reading; keep the two in step.
-final shortcutGroups = <(String, List<PlayerShortcut>)>[
+/// Those that need the picture are left out where it is on another device.
+List<(String, List<PlayerShortcut>)> _groups({required bool picture}) => [
   (
     'Playback',
     [
@@ -29,9 +30,10 @@ final shortcutGroups = <(String, List<PlayerShortcut>)>[
         keys: {},
       ),
       (action: 'Playback speed', caps: ['R'], keys: {'r'}),
-      (action: 'Sleep timer', caps: ['Z'], keys: {'z'}),
+      if (picture) (action: 'Sleep timer', caps: ['Z'], keys: {'z'}),
       (action: 'Slower or faster', caps: ['<', '>'], keys: {'shift', ',', '.'}),
-      (action: 'Frame by frame (paused)', caps: [',', '.'], keys: {',', '.'}),
+      if (picture)
+        (action: 'Frame by frame (paused)', caps: [',', '.'], keys: {',', '.'}),
       (
         action: 'Next, or restart then previous',
         caps: ['Shift N', 'Shift P'],
@@ -52,20 +54,27 @@ final shortcutGroups = <(String, List<PlayerShortcut>)>[
   (
     'View',
     [
-      (action: 'Full screen', caps: ['F'], keys: {'f'}),
-      (action: 'Fit, fill or stretch', caps: ['W'], keys: {'w'}),
+      if (picture) (action: 'Full screen', caps: ['F'], keys: {'f'}),
+      if (picture) (action: 'Fit, fill or stretch', caps: ['W'], keys: {'w'}),
       (action: 'Mini player', caps: ['I'], keys: {'i'}),
       (action: 'Settings', caps: ['S'], keys: {'s'}),
-      (action: 'Take screenshot', caps: ['Shift S'], keys: {'shift', 's'}),
-      if (PictureInPicture.instance.supported)
+      if (picture)
+        (action: 'Take screenshot', caps: ['Shift S'], keys: {'shift', 's'}),
+      if (picture && PictureInPicture.instance.supported)
         (action: 'Pop out', caps: ['O'], keys: {'o'}),
-      (action: 'Close playback', caps: ['Shift X'], keys: {'shift', 'x'}),
+      (
+        action: picture ? 'Close playback' : 'Stop on the other device',
+        caps: ['Shift X'],
+        keys: {'shift', 'x'},
+      ),
       (action: 'Episodes', caps: ['Q'], keys: {'q'}),
-      (action: 'Stats for nerds', caps: ['D'], keys: {'d'}),
-      (action: 'Torrents', caps: ['T'], keys: {'t'}),
+      if (picture) (action: 'Stats for nerds', caps: ['D'], keys: {'d'}),
+      if (picture) (action: 'Torrents', caps: ['T'], keys: {'t'}),
       (action: 'Keyboard shortcuts', caps: ['?'], keys: {'shift', '/'}),
       (
-        action: 'Close panel, leave full screen, then dock',
+        action: picture
+            ? 'Close panel, leave full screen, then dock'
+            : 'Close panel, then dock',
         caps: ['Esc'],
         keys: {'esc'},
       ),
@@ -73,22 +82,30 @@ final shortcutGroups = <(String, List<PlayerShortcut>)>[
   ),
 ];
 
-final _all = [for (final (_, shortcuts) in shortcutGroups) ...shortcuts];
+/// The shortcuts there are for one kind of playback.
+class ShortcutMap {
+  ShortcutMap._({required bool picture}) : groups = _groups(picture: picture);
 
-/// Every key some shortcut uses.
-final boundKeys = {for (final s in _all) ...s.keys};
+  static final here = ShortcutMap._(picture: true);
+  static final elsewhere = ShortcutMap._(picture: false);
 
-final _byKey = <String, Set<PlayerShortcut>>{
-  for (final key in boundKeys)
-    key: {
-      for (final s in _all)
-        if (s.keys.contains(key)) s,
-    },
-};
+  final List<(String, List<PlayerShortcut>)> groups;
 
-/// The shortcuts that use [key]; the same set each time, so lighting a key
-/// already lit notifies nobody.
-Set<PlayerShortcut> shortcutsOn(String key) => _byKey[key] ?? const {};
+  late final _byKey = () {
+    final all = [for (final (_, shortcuts) in groups) ...shortcuts];
+    return {
+      for (final key in {for (final s in all) ...s.keys})
+        key: {
+          for (final s in all)
+            if (s.keys.contains(key)) s,
+        },
+    };
+  }();
+
+  /// The shortcuts that use [key], null when none do; the same set each time,
+  /// so lighting a key already lit notifies nobody.
+  Set<PlayerShortcut>? on(String key) => _byKey[key];
+}
 
 /// Glyphs printed on bound caps, as media keys carry theirs.
 const keyGlyphs = <String, IconData>{

@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../imdb/models.dart';
 import '../../components/adaptive_sheet.dart';
 import '../../components/buttons.dart';
 import '../../components/cards/card_parts.dart';
+import '../../components/chips.dart';
 import '../../components/dialog_actions.dart';
 import '../../components/fact_table.dart';
 import '../../components/reading_scroll.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
+import 'genre_link.dart';
 import 'key_people.dart';
 
 /// A title's facts, what people compare first; [rating] where no poster
@@ -68,6 +72,15 @@ class _AboutTitle extends StatelessWidget {
     final c = context.colors;
     final t = title;
     final d = details;
+    final remote = context.input == InputMode.remote;
+    final people = [
+      for (final (role, credits) in keyPeople(d))
+        KeyPeople(
+          role: role,
+          credits: credits,
+          onOpen: () => Navigator.of(context).pop(),
+        ),
+    ];
     final facts = [
       if (d.originalTitle case final original? when original != t.title)
         ('Original title', original),
@@ -106,18 +119,23 @@ class _AboutTitle extends StatelessWidget {
                       color: c.foregroundSecondary,
                     ),
                   ),
-                for (final (role, credits) in keyPeople(d))
-                  KeyPeople(
-                    role: role,
-                    credits: credits,
-                    onOpen: () => Navigator.of(context).pop(),
-                  ),
+                if (!remote) ...people,
                 if (facts.isNotEmpty) FactTable(facts),
               ],
             ),
           ),
         ),
-        const SizedBox(height: Space.s24),
+        // Under a remote the text is one stop to read through, so what it
+        // could open stands below it.
+        if (remote) ...[
+          for (final p in people)
+            Padding(
+              padding: const EdgeInsets.only(top: Space.s8),
+              child: p,
+            ),
+          if (t.genres.any(canBrowse)) _Genres(t.genres),
+        ],
+        SizedBox(height: remote ? Space.s16 : Space.s24),
         DialogActions(
           children: [
             SButton(
@@ -129,4 +147,31 @@ class _AboutTitle extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Genres to browse in Search, from a television where the hero has no room
+/// for them.
+class _Genres extends ConsumerWidget {
+  const _Genres(this.genres);
+
+  final List<String> genres;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Padding(
+    padding: const EdgeInsets.only(top: Space.s8),
+    child: Wrap(
+      spacing: Space.s8,
+      children: [
+        for (final g in genres.where(canBrowse))
+          SChip(
+            label: g,
+            semanticLabel: 'Browse $g',
+            onTap: () {
+              Navigator.of(context).pop();
+              browseGenre(ref, g);
+            },
+          ),
+      ],
+    ),
+  );
 }

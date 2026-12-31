@@ -31,6 +31,8 @@ import 'cast_column.dart';
 import 'downloaded_episodes.dart';
 import 'not_listed.dart';
 import 'reviews_shelf.dart';
+import 'route_memory.dart';
+import 'row_focus.dart';
 import 'title_collection.dart';
 import 'title_episodes.dart';
 import 'title_episodes_loading.dart';
@@ -41,7 +43,7 @@ import '../../shared/layout/adaptive.dart';
 /// Everything about one title: a hero carrying its details, cast, episodes
 /// for series, the rest of a movie's collection, related titles and reviews. Opens over the current
 /// destination; Back, from the system or the shell's [BackGesture], and
-/// the hero's Back button return to it.
+/// the hero's Back button return to it, and a remote to what it opened.
 class TitlePage extends ConsumerStatefulWidget {
   const TitlePage({super.key, required this.route});
 
@@ -55,6 +57,7 @@ class _TitlePageState extends ConsumerState<TitlePage> {
   final _episodesKey = GlobalKey();
   final _scroll = ScrollController();
   final _collectionKey = GlobalKey();
+  final _memoryKey = GlobalKey<RouteMemoryState>();
   bool _landed = false;
 
   @override
@@ -73,6 +76,11 @@ class _TitlePageState extends ConsumerState<TitlePage> {
     await _layOut(section);
     final target = section.currentContext;
     if (!mounted || target == null || !target.mounted) return;
+    // A remote goes there, and the page follows.
+    if (context.input == InputMode.remote) {
+      focusSection(target);
+      return;
+    }
     await Scrollable.ensureVisible(
       target,
       duration: reduceMotion(context) ? Duration.zero : Motion.artwork,
@@ -93,7 +101,11 @@ class _TitlePageState extends ConsumerState<TitlePage> {
       TitleSection.collection => _collectionKey,
     };
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(episode ? _layOut(key) : _show(key));
+      if (!mounted) return;
+      // With a remote, not over what the viewer left or has moved to.
+      final memory = _memoryKey.currentState;
+      if (memory != null && (memory.returning || memory.touched)) return;
+      unawaited(episode ? _layOut(key) : _show(key));
     });
   }
 
@@ -112,7 +124,14 @@ class _TitlePageState extends ConsumerState<TitlePage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => RouteMemory(
+    key: _memoryKey,
+    route: widget.route,
+    scroll: _scroll,
+    child: _page(context),
+  );
+
+  Widget _page(BuildContext context) {
     final details = ref.watch(titleDetailsProvider(_title.id));
     final online = ref.watch(onlineProvider);
     final d = details.value;
@@ -183,6 +202,7 @@ class _TitlePageState extends ConsumerState<TitlePage> {
                       seasons: seasons,
                       initialSeason: widget.route.season ?? pick?.season,
                       episodeId: widget.route.episodeId,
+                      nextEpisodeId: pick?.item?.id,
                     );
               final sections = <Widget>[
                 padded(

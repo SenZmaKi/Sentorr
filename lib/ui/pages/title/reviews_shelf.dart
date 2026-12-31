@@ -10,12 +10,17 @@ import '../../components/load_error.dart';
 import '../../components/section_header.dart';
 import '../../components/shelf.dart';
 import '../../components/shelf_more.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import 'review_dialog.dart';
+import 'route_memory.dart';
 import 'title_shelves.dart';
 
 /// Viewer reviews, spoilers hidden unless the viewer asks for them. Absent
 /// when the title has none, or offline; skeletons reserve loading space.
+///
+/// With a TV remote the spoilers toggle stands under the row, the last thing
+/// on the page: one press from any review, and past none of them.
 class ReviewsShelf extends ConsumerWidget {
   const ReviewsShelf({super.key, required this.titleId, required this.layout});
 
@@ -25,15 +30,41 @@ class ReviewsShelf extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final spoilers = ref.watch(showSpoilersProvider(titleId));
-    final provider = titleReviewsProvider((id: titleId, spoilers: spoilers));
-    final async = ref.watch(provider);
-    final reviews = async.value;
     final toggle = SChip(
       label: 'Show spoilers',
       selected: spoilers,
       onTap: () =>
           ref.read(showSpoilersProvider(titleId).notifier).set(!spoilers),
     );
+    if (context.input != InputMode.remote) {
+      return _reviews(context, ref, spoilers, toggle) ??
+          const SizedBox.shrink();
+    }
+    final reviews = _reviews(context, ref, spoilers, null);
+    if (reviews == null) return const SizedBox.shrink();
+    return RouteSection(
+      id: 'reviews',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: Space.s16,
+        children: [
+          reviews,
+          Padding(padding: layout.insets.horizontal, child: toggle),
+        ],
+      ),
+    );
+  }
+
+  /// Null when there is nothing to show.
+  Widget? _reviews(
+    BuildContext context,
+    WidgetRef ref,
+    bool spoilers,
+    Widget? toggle,
+  ) {
+    final provider = titleReviewsProvider((id: titleId, spoilers: spoilers));
+    final async = ref.watch(provider);
+    final reviews = async.value;
     Widget section(Widget child) => Padding(
       padding: layout.insets.horizontal,
       child: Column(
@@ -66,7 +97,7 @@ class ReviewsShelf extends ConsumerWidget {
                 onRetry: () => ref.invalidate(provider),
               ),
             )
-          : const SizedBox.shrink();
+          : null;
     }
     if (reviews != null && reviews.items.isEmpty) {
       if (spoilers) return note('No reviews yet.');
@@ -76,7 +107,7 @@ class ReviewsShelf extends ConsumerWidget {
       );
       return all.value?.items.isNotEmpty == true
           ? note('Every review here gives away the plot.')
-          : const SizedBox.shrink();
+          : null;
     }
     final h = ReviewCard.height(layout.lines);
     return LayoutBuilder(
@@ -94,6 +125,7 @@ class ReviewsShelf extends ConsumerWidget {
             ? (constraints.maxWidth / (layout.reviewWidth + Space.s16)).ceil() +
                   1
             : reviews.items.length + (reviews.hasMore ? 1 : 0),
+        itemId: (i) => reviews?.items.elementAtOrNull(i)?.id,
         reveal: reviews != null,
         itemBuilder: (context, i) {
           if (reviews == null) return const ReviewCardSkeleton();

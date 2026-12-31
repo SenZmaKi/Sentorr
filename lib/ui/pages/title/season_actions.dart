@@ -4,6 +4,7 @@ import '../../../following/models.dart';
 import '../../../imdb/models.dart';
 import '../../components/selection/selection_item.dart';
 import '../../components/skeleton.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import 'season_download_button.dart';
 import 'season_watched_button.dart';
@@ -32,7 +33,7 @@ class SeasonActions extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: Space.s4,
           children: [
-            const SelectButton(),
+            SelectButton(labelled: context.input == InputMode.remote),
             if (aired.isNotEmpty) ...[
               SeasonWatchedButton(series: series, season: season, aired: aired),
               SeasonDownloadButton(series: series, season: season),

@@ -5,18 +5,20 @@ import '../../../imdb/models.dart';
 import '../../../lists/completed_episodes.dart';
 import '../../../titles/airing.dart';
 import '../../../titles/episodes.dart';
-import '../../components/chips.dart';
 import '../../components/section_header.dart';
 import '../../components/selection/selection.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import 'episode_list.dart';
 import 'not_listed.dart';
+import 'route_memory.dart';
 import 'season_actions.dart';
+import 'season_bar.dart';
 import 'season_episode_row.dart';
 import 'title_selection.dart';
 
-/// A series' episodes, one season at a time: season chips, then the
+/// A series' episodes, one season at a time: its [SeasonBar], then the
 /// season's episodes in air order, paged on request.
 class TitleEpisodes extends ConsumerStatefulWidget {
   const TitleEpisodes({
@@ -25,6 +27,7 @@ class TitleEpisodes extends ConsumerStatefulWidget {
     required this.seasons,
     this.initialSeason,
     this.episodeId,
+    this.nextEpisodeId,
   });
 
   final ImdbTitle series;
@@ -40,21 +43,28 @@ class TitleEpisodes extends ConsumerStatefulWidget {
   /// season.
   final String? episodeId;
 
+  /// The next episode to watch, where a remote enters its season.
+  final String? nextEpisodeId;
+
   @override
   ConsumerState<TitleEpisodes> createState() => _TitleEpisodesState();
 }
 
 class _TitleEpisodesState extends ConsumerState<TitleEpisodes>
     with AutomaticKeepAliveClientMixin {
+  static const _kept = 'season';
+
   late int _season = _initial;
   bool _picked = false;
+  bool _remote = false;
 
   // The linked episode turned out to be in another season.
   bool _moved = false;
 
-  // The season stays as the viewer left it while the page scrolls away.
+  // The season stays as the viewer left it while the page scrolls away; a
+  // remote also comes back to the row it was on.
   @override
-  bool get wantKeepAlive => _picked;
+  bool get wantKeepAlive => _picked || _remote;
 
   int get _initial => widget.seasons.contains(widget.initialSeason)
       ? widget.initialSeason!
@@ -63,7 +73,19 @@ class _TitleEpisodesState extends ConsumerState<TitleEpisodes>
   @override
   void initState() {
     super.initState();
+    final kept = RouteMemory.read<int>(context, _kept);
+    if (kept != null && widget.seasons.contains(kept)) {
+      _season = kept;
+      _picked = true;
+    }
     _revalidate();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _remote = context.input == InputMode.remote;
+    updateKeepAlive();
   }
 
   @override
@@ -94,6 +116,7 @@ class _TitleEpisodesState extends ConsumerState<TitleEpisodes>
       _season = season;
       _picked = true;
     });
+    RouteMemory.write(context, _kept, season);
     updateKeepAlive();
     _revalidate();
   }
@@ -190,44 +213,18 @@ class _TitleEpisodesState extends ConsumerState<TitleEpisodes>
             count: total == null ? null : '$total in ${name.toLowerCase()}',
           ),
           const SizedBox(height: Space.s16),
-          // The season's download sits at the end of its chips, beside
-          // the column of episode downloads below.
-          Row(
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  // Room for the chips' outset focus rings.
-                  padding: const EdgeInsets.all(Space.s4),
-                  child: Row(
-                    spacing: Space.s8,
-                    children: [
-                      for (final n in widget.seasons)
-                        SChip(
-                          label: seasonLabel(n),
-                          selected: n == _season,
-                          onTap: () => _pick(n),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              if (episodes.loading ||
-                  aired.isNotEmpty ||
-                  choices.isNotEmpty) ...[
-                const SizedBox(width: Space.s8),
-                // Lines up with the episode rows' download buttons.
-                Padding(
-                  padding: const EdgeInsets.only(right: Space.s12),
-                  child: SeasonActions(
+          SeasonBar(
+            seasons: widget.seasons,
+            season: _season,
+            onPick: _pick,
+            actions: episodes.loading || aired.isNotEmpty || choices.isNotEmpty
+                ? SeasonActions(
                     series: widget.series,
                     season: _season,
                     aired: aired,
                     loading: episodes.loading,
-                  ),
-                ),
-              ],
-            ],
+                  )
+                : null,
           ),
           if (missing) NotListed(_missing),
           if (ungrouped != null) _Note(ungrouped),
@@ -237,6 +234,7 @@ class _TitleEpisodesState extends ConsumerState<TitleEpisodes>
             season: _season,
             state: episodes,
             episodeId: _picked ? null : widget.episodeId,
+            nextEpisodeId: widget.nextEpisodeId,
           ),
         ],
       ),

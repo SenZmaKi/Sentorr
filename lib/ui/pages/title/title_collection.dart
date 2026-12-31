@@ -16,10 +16,12 @@ import '../../components/selection/selection.dart';
 import '../../components/selection/selection_item.dart';
 import '../../components/title_artwork.dart';
 import '../../components/title_link.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/play_route.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import '../../shared/title_route.dart';
+import 'route_memory.dart';
 import 'row_columns.dart';
 import 'title_selection.dart';
 
@@ -37,58 +39,66 @@ class TitleCollection extends StatelessWidget {
   final MovieCollection collection;
 
   @override
-  Widget build(BuildContext context) => SelectionSource(
-    group: collection.id,
-    ids: [for (final t in collection.out) t.id],
-    actions: (ref, ids) => movieSelectionActions(ref, collection, ids),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionHeader(
-          icon: Icons.video_library_outlined,
-          title: 'Collection',
-          subtitle: collection.name,
-          count: '${collection.titles.length} movies',
-        ),
-        const SizedBox(height: Space.s16),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'In release order',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.type.bodySmall.copyWith(
-                  color: context.colors.foregroundMuted,
+  Widget build(BuildContext context) => RouteSection(
+    id: 'collection',
+    child: SelectionSource(
+      group: collection.id,
+      ids: [for (final t in collection.out) t.id],
+      actions: (ref, ids) => movieSelectionActions(ref, collection, ids),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionHeader(
+            icon: Icons.video_library_outlined,
+            title: 'Collection',
+            subtitle: collection.name,
+            count: '${collection.titles.length} movies',
+          ),
+          const SizedBox(height: Space.s16),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'In release order',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.type.bodySmall.copyWith(
+                    color: context.colors.foregroundMuted,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: Space.s8),
-            // Lines up with the rows' download buttons.
-            Padding(
-              padding: const EdgeInsets.only(right: Space.s12),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: Space.s4,
-                children: [const SelectButton(), CollectionActions(collection)],
+              const SizedBox(width: Space.s8),
+              // Lines up with the rows' download buttons.
+              Padding(
+                padding: const EdgeInsets.only(right: Space.s12),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: Space.s4,
+                  children: [
+                    SelectButton(labelled: context.input == InputMode.remote),
+                    CollectionActions(collection),
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: Space.s12),
-        RowColumns(
-          rows: (compact) => [
-            for (final (i, t) in collection.titles.indexed)
-              _MovieRow(
-                t,
-                number: i + 1,
-                here: t.id == titleId,
-                released: collection.released.contains(t.id),
-                compact: compact,
-              ),
-          ],
-        ),
-      ],
+            ],
+          ),
+          const SizedBox(height: Space.s12),
+          RowColumns(
+            ids: [for (final t in collection.titles) t.id],
+            entry: titleId,
+            rows: (compact) => [
+              for (final (i, t) in collection.titles.indexed)
+                _MovieRow(
+                  t,
+                  number: i + 1,
+                  here: t.id == titleId,
+                  released: collection.released.contains(t.id),
+                  compact: compact,
+                ),
+            ],
+          ),
+        ],
+      ),
     ),
   );
 }

@@ -7,8 +7,10 @@ import '../../components/buttons.dart';
 import '../../components/cards/episode_row_skeleton.dart';
 import '../../components/link_destination.dart';
 import '../../components/load_error.dart';
+import '../../components/remote/remote.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
+import 'route_memory.dart';
 import 'row_columns.dart';
 import 'season_episode_row.dart';
 
@@ -19,12 +21,16 @@ class EpisodeList extends ConsumerWidget {
     required this.season,
     required this.state,
     this.episodeId,
+    this.nextEpisodeId,
   });
 
   final ImdbTitle series;
   final int season;
   final SeasonEpisodes state;
   final String? episodeId;
+
+  /// The next one to watch, where a remote starts.
+  final String? nextEpisodeId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -64,12 +70,18 @@ class EpisodeList extends ConsumerWidget {
             );
     }
     return RowColumns(
+      ids: [for (final e in state.items) e.title.id],
+      entry: episodeId ?? nextEpisodeId,
       rows: (compact) => [
         for (final e in state.items)
           if (e.title.id == episodeId)
             LinkDestination(
               key: ValueKey('episode-destination-${e.title.id}'),
-              child: _row(e, compact),
+              child: InitialFocus(
+                // Come back to, the page returns to what was opened.
+                enabled: RouteMemory.maybeOf(context)?.returning != true,
+                child: _row(e, compact),
+              ),
             )
           else
             _row(e, compact),

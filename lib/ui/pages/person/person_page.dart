@@ -13,6 +13,7 @@ import '../../shared/open_link.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_route.dart';
 import '../player/mini_clearance.dart';
+import '../title/hero_stop.dart';
 import '../title/route_memory.dart';
 import '../title/row_focus.dart';
 import '../title/title_shelves.dart';
@@ -97,17 +98,19 @@ class _PersonPageState extends ConsumerState<PersonPage> {
             final remote = context.input == InputMode.remote;
             final sections = <Widget>[
               padded(
-                PersonHero(
-                  person: widget.route.person,
-                  details: d,
-                  loading: loading,
-                  onBack: () => ref.read(openRoutesProvider.notifier).back(),
-                  onFilmography: worked ? _showFilmography : null,
-                  onBiography:
-                      d == null || (d.bio == null && personFacts(d).isEmpty)
-                      ? null
-                      : () => showBiography(context, d),
-                  onImdb: imdb,
+                HeroStop(
+                  child: PersonHero(
+                    person: widget.route.person,
+                    details: d,
+                    loading: loading,
+                    onBack: () => ref.read(openRoutesProvider.notifier).back(),
+                    onFilmography: worked ? _showFilmography : null,
+                    onBiography:
+                        d == null || (d.bio == null && personFacts(d).isEmpty)
+                        ? null
+                        : () => showBiography(context, d),
+                    onImdb: imdb,
+                  ),
                 ),
               ),
               if (details.hasError && d == null)

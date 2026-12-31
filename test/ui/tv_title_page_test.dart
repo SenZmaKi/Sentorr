@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/collections/models.dart';
 import 'package:sentorr/collections/providers.dart';
+import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/lists/mark_watched.dart';
 import 'package:sentorr/ui/components/hero_frame.dart';
 import 'package:sentorr/ui/components/selection/selection_bar.dart';
@@ -40,6 +41,8 @@ void main() {
       expect(find.byTooltip('Back'), findsNothing);
       expect(tester.getRect(find.byType(HeroFrame)).height, lessThan(330));
       expect(tester.getRect(find.text('Cast')).bottom, lessThan(tvSize.height));
+      // The page has not moved from its top to show Play.
+      expect(tester.getRect(find.text('Title 1').first).top, greaterThan(24));
       // Every action on one line.
       final play = tester.getRect(find.text('Play'));
       expect(
@@ -82,6 +85,18 @@ void main() {
       await pressUntil(tester, Remote.up, 'Person 8');
       await press(tester, Remote.select);
       expect(find.byType(PersonPage), findsOneWidget);
+    });
+
+    testWidgets('keeps a long title whole', (tester) async {
+      final long = ImdbTitle(
+        id: 'tt1',
+        title: 'The Remarkably Long Name of a Film That Takes Up Two Lines',
+        plot: plot,
+        rating: 7,
+      );
+      await openTv(tester, TvImdb()..hold = Completer(), TitleRoute(long));
+      expect(tester.getRect(find.text(long.title)).top, greaterThan(24));
+      expect(tester.getRect(find.text('Cast')).bottom, lessThan(tvSize.height));
     });
 
     testWidgets('is on Play while loading and after failing', (tester) async {
@@ -192,6 +207,26 @@ void main() {
         TitleRoute(_show.title, season: 2, episodeId: 'tt922'),
       );
       expect(focusedLabel(), contains('Episode 2-2'));
+      expectFocusVisible();
+    });
+
+    testWidgets('opens on the part a link names', (tester) async {
+      await openTv(
+        tester,
+        TvImdb(),
+        TitleRoute(tvTitle(1), section: TitleSection.collection),
+        overrides: [
+          movieCollectionProvider('tt1').overrideWith(
+            (ref) async => MovieCollection(
+              id: 1,
+              name: 'The Collection',
+              titles: [tvTitle(2), tvTitle(1)],
+              released: {'tt1', 'tt2'},
+            ),
+          ),
+        ],
+      );
+      expect(focusedLabel(), 'Play Title 1');
       expectFocusVisible();
     });
 

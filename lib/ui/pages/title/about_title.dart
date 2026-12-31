@@ -14,6 +14,7 @@ import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import 'genre_link.dart';
 import 'key_people.dart';
+import 'reading_inset.dart';
 
 /// A title's facts, what people compare first; [rating] where no poster
 /// carries it.
@@ -104,24 +105,26 @@ class _AboutTitle extends StatelessWidget {
         Flexible(
           child: ReadingScroll(
             label: 'About ${t.title}',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: Space.s16,
-              children: [
-                Text(
-                  t.title,
-                  style: context.type.title.copyWith(color: c.foreground),
-                ),
-                if (t.plot case final plot? when plot.isNotEmpty)
+            child: ReadingInset(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: Space.s16,
+                children: [
                   Text(
-                    plot,
-                    style: context.type.body.copyWith(
-                      color: c.foregroundSecondary,
-                    ),
+                    t.title,
+                    style: context.type.title.copyWith(color: c.foreground),
                   ),
-                if (!remote) ...people,
-                if (facts.isNotEmpty) FactTable(facts),
-              ],
+                  if (t.plot case final plot? when plot.isNotEmpty)
+                    Text(
+                      plot,
+                      style: context.type.body.copyWith(
+                        color: c.foregroundSecondary,
+                      ),
+                    ),
+                  if (!remote) ...people,
+                  if (facts.isNotEmpty) FactTable(facts),
+                ],
+              ),
             ),
           ),
         ),

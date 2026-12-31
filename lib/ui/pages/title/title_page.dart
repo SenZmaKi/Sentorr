@@ -29,6 +29,7 @@ import '../../shared/play_route.dart';
 import '../player/mini_clearance.dart';
 import 'cast_column.dart';
 import 'downloaded_episodes.dart';
+import 'hero_stop.dart';
 import 'not_listed.dart';
 import 'reviews_shelf.dart';
 import 'route_memory.dart';
@@ -206,43 +207,45 @@ class _TitlePageState extends ConsumerState<TitlePage> {
                     );
               final sections = <Widget>[
                 padded(
-                  TitleHero(
-                    title: title,
-                    details: d,
-                    onBack: _back,
-                    playAction: upcoming
-                        ? UpcomingButton(title, released: d?.releaseDate)
-                        : PickUpButton(
-                            titleId: _title.id,
-                            onCaughtUp: _showEpisodes,
-                            onPressed: () => ref.playOrPickUp(title),
+                  HeroStop(
+                    child: TitleHero(
+                      title: title,
+                      details: d,
+                      onBack: _back,
+                      playAction: upcoming
+                          ? UpcomingButton(title, released: d?.releaseDate)
+                          : PickUpButton(
+                              titleId: _title.id,
+                              onCaughtUp: _showEpisodes,
+                              onPressed: () => ref.playOrPickUp(title),
+                            ),
+                      onEpisodes: seasons.isEmpty && downloaded.isEmpty
+                          ? null
+                          : _showEpisodes,
+                      actions: [
+                        if (upcoming && title.canHaveEpisodes != true)
+                          SButton(
+                            label: searchAnywayLabel,
+                            icon: Icons.search_rounded,
+                            onPressed: () => ref.searchTitleAnyway(
+                              title,
+                              released: d?.releaseDate,
+                            ),
                           ),
-                    onEpisodes: seasons.isEmpty && downloaded.isEmpty
-                        ? null
-                        : _showEpisodes,
-                    actions: [
-                      if (upcoming && title.canHaveEpisodes != true)
-                        SButton(
-                          label: searchAnywayLabel,
-                          icon: Icons.search_rounded,
-                          onPressed: () => ref.searchTitleAnyway(
-                            title,
-                            released: d?.releaseDate,
+                        ListButton(title: title),
+                        // A series downloads by episode, from its episodes.
+                        if (title.canHaveEpisodes != true &&
+                            !upcoming &&
+                            (d != null ||
+                                title.canHaveEpisodes == false ||
+                                ref.watch(offlineStateProvider(title.id))
+                                    is! NotDownloaded))
+                          DownloadButton(
+                            item: PlaybackItem(title: title),
+                            labelled: true,
                           ),
-                        ),
-                      ListButton(title: title),
-                      // A series downloads by episode, from its episodes.
-                      if (title.canHaveEpisodes != true &&
-                          !upcoming &&
-                          (d != null ||
-                              title.canHaveEpisodes == false ||
-                              ref.watch(offlineStateProvider(title.id))
-                                  is! NotDownloaded))
-                        DownloadButton(
-                          item: PlaybackItem(title: title),
-                          labelled: true,
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 // Offline, the hero shows what is known; details return

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../components/interactive.dart';
 import '../../components/remote/focus_item.dart';
+import '../../components/remote/focus_reveal.dart';
 import '../../components/remote/focus_targets.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/title_route.dart';
@@ -61,6 +62,11 @@ class RouteMemoryState extends State<RouteMemory> {
   late final _memory = _left[widget.route] ??= _Left();
   bool _remote = false;
   int _frames = 0;
+
+  /// Frames it has stayed in place since it was found, and how many are
+  /// enough: what is above it may still be loading.
+  int _steady = 0;
+  static const _enough = 20;
 
   /// What to go back to, until it is found or given up on.
   _Place? _sought;
@@ -151,15 +157,22 @@ class RouteMemoryState extends State<RouteMemory> {
     final sought = _sought;
     if (!mounted || sought == null) return;
     final found = _find(sought);
-    if (_frames++ > _patience || (found?.hasPrimaryFocus ?? false)) {
+    if (_frames++ > _patience || _steady >= _enough) {
       _sought = null;
       return;
     }
     if (found == null) {
+      _steady = 0;
       _scrollTowards(sought);
-    } else {
+    } else if (!found.hasPrimaryFocus) {
       // Again if the page's own first focus comes between.
       found.requestFocus();
+    } else if (_inView(found)) {
+      _steady++;
+    } else if (widget.scroll.hasClients &&
+        !widget.scroll.position.isScrollingNotifier.value) {
+      // What is above it went on loading and pushed it away.
+      revealFocused(found.context!);
     }
     _later();
   }
@@ -184,7 +197,8 @@ class RouteMemoryState extends State<RouteMemory> {
 
   void _scrollTowards(_Place sought) {
     final section = _sections[sought.section];
-    if (section == null) {
+    // Not built, or kept while out of the window.
+    if (section == null || layoutRect(section.context).isEmpty) {
       // The page lays its sections out as they near the window.
       if (!widget.scroll.hasClients) return;
       final p = widget.scroll.position;
@@ -204,6 +218,11 @@ class RouteMemoryState extends State<RouteMemory> {
               row.maxScrollExtent,
             ),
     );
+  }
+
+  bool _inView(FocusNode node) {
+    final rect = focusRect(node), page = layoutRect(context);
+    return rect.top >= page.top - 1 && rect.bottom <= page.bottom + 1;
   }
 
   ScrollPosition? _rowIn(BuildContext section) {

@@ -8,6 +8,7 @@ import '../../components/dialog_actions.dart';
 import '../../components/reading_scroll.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
+import 'reading_inset.dart';
 
 /// "ana_k · Mar 4, 2024".
 String? reviewByline(ImdbReview r) {
@@ -71,9 +72,11 @@ class _ReviewDialog extends StatelessWidget {
         Flexible(
           child: ReadingScroll(
             label: 'Review',
-            child: Text(
-              r.content ?? '',
-              style: type.body.copyWith(color: c.foregroundSecondary),
+            child: ReadingInset(
+              child: Text(
+                r.content ?? '',
+                style: type.body.copyWith(color: c.foregroundSecondary),
+              ),
             ),
           ),
         ),

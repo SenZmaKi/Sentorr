@@ -11,7 +11,7 @@ import '../player/models.dart';
 import '../smart_downloads/dismissals.dart';
 import '../tmdb/ids.dart';
 import '../torrents/models.dart';
-import '../watching/title_codec.dart';
+import 'item_codec.dart';
 
 /// What two devices exchange to match: the watch history in the backup
 /// format, the followed series, the watch lists, smart download
@@ -105,7 +105,7 @@ class PeerMedia {
   String get id => item.id;
 
   Map<String, dynamic> toJson() => {
-    ..._itemToJson(item),
+    ...itemToJson(item),
     'size': size,
     'name': name,
     'release': releaseToJson(release),
@@ -117,7 +117,7 @@ class PeerMedia {
 
   static PeerMedia? fromJson(Object? json) {
     if (json is! Map<String, dynamic>) return null;
-    final item = _itemFromJson(json);
+    final item = itemFromJson(json);
     final release = releaseFromJson(json['release']);
     final size = json['size'], name = json['name'], file = json['file'];
     if (item == null ||
@@ -168,7 +168,7 @@ class PeerDownload {
   String get id => item.id;
 
   Map<String, dynamic> toJson() => {
-    ..._itemToJson(item),
+    ...itemToJson(item),
     'transfer': transfer.name,
     'progress': progress,
     'size': size,
@@ -176,7 +176,7 @@ class PeerDownload {
 
   static PeerDownload? fromJson(Object? json) {
     if (json is! Map<String, dynamic>) return null;
-    final item = _itemFromJson(json);
+    final item = itemFromJson(json);
     final transfer = PeerTransfer.values
         .where((t) => t.name == json['transfer'])
         .firstOrNull;
@@ -247,22 +247,4 @@ class PeerLibrary {
           .toList(),
     );
   }
-}
-
-Map<String, dynamic> _itemToJson(PlaybackItem item) => {
-  'title': titleToJson(item.title),
-  if (item.series case final s?) 'series': titleToJson(s),
-  'season': item.season,
-  'episode': item.episode,
-};
-
-PlaybackItem? _itemFromJson(Map<String, dynamic> json) {
-  final title = titleFromJson(json['title']);
-  if (title == null) return null;
-  return PlaybackItem(
-    title: title,
-    series: titleFromJson(json['series']),
-    season: json['season'] is int ? json['season'] as int : null,
-    episode: json['episode'] is int ? json['episode'] as int : null,
-  );
 }

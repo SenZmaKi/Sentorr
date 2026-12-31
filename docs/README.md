@@ -18,7 +18,8 @@ Start with the root [README](../README.md#building-from-source) for builds,
 - [Downloads](downloads/ARCHITECTURE.md), [queue API](downloads/README.md)
   and [integrity and recovery](downloads/integrity.md).
 - [Device sync and backup](sync/ARCHITECTURE.md),
-  [continuity and peer recovery](sync/continuity.md).
+  [continuity and peer recovery](sync/continuity.md) and the
+  [ecosystem design](sync/ECOSYSTEM.md) that will replace much of both.
 
 ## Development and operations
 

@@ -1,0 +1,286 @@
+# Sentorr ecosystem
+
+Status: agreed design, not built. [ARCHITECTURE.md](ARCHITECTURE.md) and
+[continuity.md](continuity.md) describe what ships today. Each slice below
+replaces part of them and updates those documents as it lands.
+
+**You own one Sentorr that happens to have several screens and disks.** The
+app never asks what another device has. It asks what you have, and where it
+should happen.
+
+## The moments
+
+These are the product. A technical choice that breaks one is the wrong choice.
+
+1. **Walk up.** A film plays on the phone. Open Sentorr on the TV and it is
+   the first thing focused, on the current frame. One press moves it.
+2. **Throw.** Pick the TV in the player. The picture lands there and the phone
+   becomes the remote.
+3. **The phone knows.** Its volume buttons and lock screen control what is
+   playing, wherever that is.
+4. **No TV typing.** Focus a text field on the TV and the phone offers its
+   keyboard.
+5. **One library, one queue.** An episode added on the laptop is in the TV's
+   queue at once.
+6. **Nothing dies.** When the device supplying the video leaves, playback goes
+   on from another copy at the same position.
+
+## Rules
+
+- **Pairing is the permission.** Paired devices control each other fully,
+  including deleting. A remote action confirms only if the same local one does.
+- **Never move or start playback without a press.** Preparing is silent.
+  Convenience that surprises someone in another room is not convenience.
+- **External means an icon and a name**, on the same row, card or control used
+  for local things. No separate sections.
+- **Act first, reconcile after.** A control responds on the press, then
+  corrects if the device disagrees.
+- **Asleep is not an error.** What a sleeping device holds stays visible and
+  dimmed. Requests it can carry out later wait for it.
+- **Ask only when the choice costs something:** mobile data, a large drop in
+  quality, or lost files.
+- **Not allowed:** "Connecting…" screens, refresh buttons, countdowns before
+  using your own copy, polling.
+
+Scope: the home network, one person. Drive keeps syncing history elsewhere.
+Sessions and state records carry a `profileId`, always `default` for now, so
+profiles do not need another format.
+
+## Targets
+
+Measured between two physical devices on home Wi-Fi, 95th percentile.
+
+| What | Target |
+| --- | --- |
+| Press on one device to reaction on another | 100 ms |
+| Throw to a prepared device, picture and sound | 500 ms |
+| Throw to an unprepared device; the source plays until it lands | 3 s |
+| App opened to other devices showing | 1 s |
+| Messages while nothing changes | Keepalives only |
+
+## Layers
+
+| Layer | Owns |
+| --- | --- |
+| Household | Who is trusted |
+| Link | One live connection per pair of devices |
+| State, live, commands, bytes | What travels, each with its own rules |
+| Library and session | Copies of titles; playback that can move |
+| UI | One app, with devices as places |
+
+### Household
+
+Pair a device with any member and all members trust it. The roster is a set of
+signed additions and removals, using each device's existing P-256 key, merged
+like other state. A removal applies at once on devices in reach. One that is
+away trusts the removed device until it next hears from a member; this cannot
+be avoided without a server.
+
+Until slice 3, pairing stays per pair.
+
+### Link
+
+A WebSocket at `/v2/link` on the existing HTTPS server, with the same pinned
+certificates on both sides. Compression off; JSON messages.
+
+- Both devices may dial. When two connections exist, the one dialled by the
+  smaller device ID stays.
+- `hello` carries the protocol, capabilities and state digests once per
+  connection. A missing capability turns off one feature, not the device.
+- Redial on an mDNS sighting, network change or app resume, otherwise with
+  backoff. The last known address is tried while mDNS is still looking.
+- A ping every 15 s, and at once when a command goes unanswered for 1 s. Pings
+  also measure the clock offset between the devices.
+- Unpairing closes it. Certificates are checked on connect and again before
+  each command runs.
+
+Video, copies, subtitles and large catch-ups use separate HTTPS requests, so
+bulk data never holds up a pause. The compatibility probe before each of those
+requests goes; the declaration on the response is still checked before use.
+
+`Link` is an interface. A transport that works away from home, such as iroh,
+can be a second implementation later.
+
+**Checked:** Dart 3.13.1 accepts a WebSocket with pinned certificates on both
+sides, and refuses an unpaired client and a wrong server certificate. On
+loopback on one Mac the round trip was 0.24 ms (median) idle, and 0.6 ms with
+1.2 ms at the 99th percentile while a 113 MB/s transfer ran beside it. Wi-Fi,
+Android and a busy UI isolate are not measured yet.
+
+### What travels
+
+| Kind | Examples | Rules |
+| --- | --- | --- |
+| State | History, lists, follows, roster | Existing merges and revisions. Changes only; digests on connect find drift |
+| Live | Session, transfers, free space, focused text field | One owner. Snapshot, then numbered changes. Gone with the link |
+| Commands | Play, seek, move, queue, download, delete | An ID, so a retry runs once. Playback expires; downloads and deletes wait |
+| Bytes | Streams, copies, subtitles | Pulled, versioned, resumable |
+
+| Message | Fields |
+| --- | --- |
+| `hello` | protocol, capabilities, digests |
+| `live` | topic, sequence, snapshot or change |
+| `command` | id, name, arguments, session epoch, expiry |
+| `result` | command id, outcome, reason |
+| `state` | domain, records |
+| `ping`, `pong` | sender's monotonic time |
+
+A gap in a topic's sequence asks for a new snapshot. Unsent changes to one
+topic are merged, so a slow device gets the latest rather than a backlog. A
+drag on a scrubber sends at most ten seeks a second and always the last.
+
+Capabilities are `play`, `control`, `store` and `type`. A Chromecast could
+later be a device with only `play`.
+
+## The session
+
+```text
+Session
+  id, profileId
+  epoch       one higher after every move; lower ones are ignored
+  renderer    the device showing the picture
+  item, queue
+  anchor      position, rate, renderer's time
+  tracks, captions, delays, speed
+  volume      the renderer's own
+  status      preparing | playing | paused | buffering | ended
+  source      where its bytes come from
+```
+
+- Only the renderer changes the session, and only it records watch progress.
+  Others send commands; the last to arrive wins.
+- Viewers calculate the position from the anchor and clock offset. A new
+  anchor is sent on play, pause, seek, stall or speed change, not on a timer.
+- Volume does not move between devices: 30% on a phone means nothing to a TV.
+  This changes today's handoff, which carries it.
+- If the renderer vanishes, other devices keep the session as something to
+  continue from its last position.
+
+### Moving it
+
+"Play on TV", "Continue here" and moving between two other devices are one
+operation, started from anywhere.
+
+1. **Warm.** Opening the device picker, or opening Sentorr on a TV or desktop
+   while something plays, makes the target open the item paused at the live
+   position. Nothing shows and no sound plays. It is dropped after 60 s unused.
+2. **Commit.** Once the target has a frame, the source pauses and answers with
+   its exact position and the next epoch. Until then it plays on.
+3. **Land.** The target seeks, plays and publishes the session. The source
+   shows the remote.
+4. **Detach.** The target looks for its own source: a file it has, another
+   device's finished copy, then the torrent. It switches without a visible
+   break or stays where it is.
+
+Failure rules:
+
+- Warming fails: the source never stops, and the picker says why.
+- The answer to commit is lost: the target repeats the same command ID.
+- The target may start only within 3 s of the commit. If it reports a failure,
+  or 5 s pass with the link up and no session from it, the source resumes.
+- The link drops after commit: the source stays paused and offers Play. A
+  pause is better than sound from two rooms.
+- Two devices claim one session: the higher epoch wins and the other pauses.
+
+A target already playing is not warmed, since that needs a second decoder.
+Throwing there replaces what it plays, after the new item is ready to open.
+
+## The library
+
+An item has copies. A copy has a device, release, quality, size, how complete
+it is and whether it can be reached. `infoHash` and file index identify the
+same file across devices.
+
+`MediaFinder`'s fixed order becomes one ranking: a finished file here, a
+finished file on a device in reach, a partial stream, then a torrent. Playing
+from another device does not ask. `Elsewhere` and its sections go; every row
+gets its devices from the copies.
+
+Partial copies may go through libtorrent, by giving it household devices as
+peers (`TorrentHandle.connectPeer`). That would verify pieces and draw from
+several devices. It must be tested with VPN binding, which may block the local
+network.
+
+## Limits we cannot design away
+
+- Android restricts apps from opening themselves from the background, so a
+  closed TV app may be unable to answer a throw. Until a prototype shows a
+  reliable way, the TV appears only when it can answer.
+- Android suspends background apps. A phone supplying video or acting as a
+  remote needs a foreground service. The `dataSync` type is limited to
+  [six hours a day](https://developer.android.com/develop/background-work/services/fgs/timeout)
+  for apps targeting Android 15; the remote should use a media type.
+- A phone that is only idle in a pocket is asleep.
+
+## Slices
+
+Protocol v1 is removed as it is replaced, with no compatibility layer. All
+devices update together, and pair again once in slice 3.
+
+1. **Phone and TV, perfect.** Link, sessions, moving, remote control, lock
+   screen, walk up and keyboard. Moments 1 to 4 and 6.
+2. **One library, one queue.** Copies, a single Downloads page, downloading to
+   another device, requests that wait. Moment 5.
+3. **Household and efficiency.** Roster, state changes instead of full state,
+   copies from several devices.
+
+### Slice 1 tasks
+
+Tasks 1 and 3 can run side by side. Nothing after 7 starts until a throw
+between two real devices feels right.
+
+**1. Link.** New `lib/sync/link/`; a `/v2/link` route in `lib/sync/server.dart`;
+dialling from `lib/sync/service.dart`.
+Done when paired devices connect within 1 s, reconnect after a drop, settle on
+one connection when both dial, refuse a stranger and close on unpairing.
+
+**2. Live topics.** New `lib/sync/live/`: publish, snapshot, changes, gaps,
+clock offset. Move peer transfer progress onto it.
+Done when the 5 s library poll in `lib/sync/peers.dart` is gone and progress
+still moves.
+
+**3. Split the controls from the engine.** A `PlaybackControls` interface over
+what `PlaybackEngine` and `PlayerSessionNotifier` do for the viewer: play,
+pause, seek, speed, volume, tracks, captions, queue, and their current values.
+The local version wraps the engine. Thirteen files in `lib/ui/pages/player/`
+take `PlaybackEngine` now, and eight of them reach into `engine.player`. The
+picture, screenshots, frame stepping and nerd stats stay local.
+Done when local playback behaves as before with no protocol work involved.
+
+**4. Session and commands.** Publish the session from
+`lib/player/continuity_presence.dart`'s hooks; commands with IDs, epochs and
+expiry.
+Done when a test device can fully drive another and a repeated command runs once.
+
+**5. The remote.** A linked version of `PlaybackControls`; the player page with
+artwork in place of the picture; the mini player for a session elsewhere. Name
+it apart from `player_remote.dart`, which is the TV's D-pad.
+Done when every control on the phone works on the TV, and reacts on the press.
+
+**6. Warm playback.** *Prototype first.* The engine lives only while
+`PlayerPage` is mounted, and `playbackEngineProvider` attaches history, Discord
+and presence. Warming needs an engine from `createPlaybackEngine` with none of
+those, adopted by the page on landing. Check that Android decodes a first frame
+before a view is mounted, including with direct surface output.
+Done when a warmed item starts within target and an unused one leaves no trace.
+
+**7. Move.** The four steps and every failure rule, with the queue. A device
+picker component, used by the player first. Replaces
+`lib/sync/continuity/` and `ContinuityCard`, and works over an open player.
+Done when each failure rule has a test and `tool/continuity_lab` runs the move
+between two processes.
+
+**8. Lock screen and volume.** *Prototype first.* The app has no media session.
+Add one in Kotlin for local playback and for remote playback with its own
+volume handling, held by a foreground service while a session is active.
+Done when a locked phone pauses the TV and its volume buttons change the TV's.
+
+**9. Walk up and keyboard.** The TV's Home starts on the live session. A
+focused TV text field is a live topic, and the phone in use offers to type.
+Done when both work from a cold app start.
+
+### Before slice 2
+
+Use it for a week on a real phone and TV. Run each moment and record times
+against the targets. Then pull the plug on each device in the middle of each
+moment. If it does not make us grin, fix it before going wider.

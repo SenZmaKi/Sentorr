@@ -129,10 +129,12 @@ void expectFocusVisible() {
 /// - somewhere reachable has no way back to the start.
 ///
 /// It presses only directions, never Select, and tries every way from every
-/// control, so give fakes short lists; past [limit] controls it gives up.
+/// control but those [skipping] (which lead to other content, say), so give
+/// fakes short lists; past [limit] controls it gives up.
 Future<void> expectRemoteReachesAll(
   WidgetTester tester, {
   bool Function(String name)? ignoring,
+  bool Function(String name, LogicalKeyboardKey direction)? skipping,
   int limit = 150,
 }) async {
   if (focusedLabel() == null) await press(tester, Remote.down);
@@ -152,6 +154,7 @@ Future<void> expectRemoteReachesAll(
     }
     final (from, fromKey) = found.removeLast();
     for (final direction in Remote.directions) {
+      if (skipping?.call(names[fromKey]!, direction) ?? false) continue;
       if (!isFocusTarget(from)) {
         lost.add(fromKey);
         break;

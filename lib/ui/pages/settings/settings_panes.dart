@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../components/page_switcher.dart';
 import '../../components/remote/remote.dart';
@@ -11,8 +12,8 @@ import 'settings_results.dart';
 /// Settings from medium up: the search and categories in a sidebar, what
 /// they show beside it.
 ///
-/// With a TV remote Left and Right go between the two, choosing a category
-/// goes on to its settings, and Back returns from those to the category,
+/// With a TV remote Left and Right go between the two, moving to a category
+/// shows it, choosing it goes on to its settings, and Back returns from those to the category,
 /// then lets the shell leave.
 class SettingsPanes extends StatefulWidget {
   const SettingsPanes({
@@ -99,6 +100,24 @@ class SettingsPanesState extends State<SettingsPanes> {
     enterContent();
   }
 
+  /// Moving along the categories shows each, but not in place of results.
+  void _preview(SettingsCategory category) {
+    if (!_remote || widget.active == null || widget.active == category) return;
+    _moved = true;
+    widget.onSelect(category);
+  }
+
+  /// Right goes on to the settings even when none are level with a category.
+  KeyEventResult _navKey(FocusNode _, KeyEvent event) {
+    if (!_remote ||
+        event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.arrowRight) {
+      return KeyEventResult.ignored;
+    }
+    enterContent();
+    return KeyEventResult.handled;
+  }
+
   void _back() {
     if (widget.searching) widget.onClearSearch();
     _nav.currentState?.focus();
@@ -152,11 +171,18 @@ class SettingsPanesState extends State<SettingsPanes> {
       Expanded(
         child: FocusSpot(
           key: _nav,
-          child: FocusScroll(
-            child: SettingsNav(
-              active: widget.active,
-              startsHere: !_moved,
-              onSelect: _select,
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            includeSemantics: false,
+            onKeyEvent: _navKey,
+            child: FocusScroll(
+              child: SettingsNav(
+                active: widget.active,
+                startsHere: !_moved,
+                onSelect: _select,
+                onFocused: _preview,
+              ),
             ),
           ),
         ),

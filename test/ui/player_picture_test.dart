@@ -222,6 +222,7 @@ void main() {
     expect(picture.titleId, 'tt1', reason: 'the series, not the episode');
     await player.back();
     expect(focusedLabel(), 'Aspect ratio, 4:3');
+    expect(find.bySemanticsLabel('Video compatibility, Auto'), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.add_rounded));
     await settleTv(tester);

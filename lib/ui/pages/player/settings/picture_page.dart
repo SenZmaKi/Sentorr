@@ -6,6 +6,7 @@ import '../menu_rows.dart';
 import '../player_actions.dart';
 import '../player_ui.dart';
 import '../step_row.dart';
+import 'compatibility_row.dart';
 import 'settings_nav.dart';
 
 /// How the picture is shown and decoded.
@@ -55,10 +56,8 @@ class PicturePage extends StatelessWidget {
                 : null,
           ),
           if (!canDeinterlace) const PlayerMenuNote(deinterlacingUnavailable),
-          PlayerMenuRow(
-            icon: Icons.memory_outlined,
-            label: 'Video compatibility',
-            chevron: true,
+          CompatibilityRow(
+            actions: actions,
             initial: nav.starts(PlayerSettingsPage.compatibility),
             onTap: () => nav.go(PlayerSettingsPage.compatibility),
           ),

@@ -16,7 +16,7 @@ class Toast extends StatelessWidget {
     required this.title,
     this.message,
     this.actions = const [],
-    required this.onDismiss,
+    this.onDismiss,
   });
 
   static const maxWidth = 400.0;
@@ -25,7 +25,9 @@ class Toast extends StatelessWidget {
   final String title;
   final String? message;
   final List<Widget> actions;
-  final VoidCallback onDismiss;
+
+  /// Null for one that only closes by itself.
+  final VoidCallback? onDismiss;
 
   @override
   Widget build(BuildContext context) {
@@ -94,11 +96,12 @@ class Toast extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: Space.s4),
-              SIconButton(
-                icon: Icons.close_rounded,
-                tooltip: 'Dismiss',
-                onPressed: onDismiss,
-              ),
+              if (onDismiss != null)
+                SIconButton(
+                  icon: Icons.close_rounded,
+                  tooltip: 'Dismiss',
+                  onPressed: onDismiss,
+                ),
             ],
           ),
         ),

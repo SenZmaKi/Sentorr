@@ -30,8 +30,19 @@ final localControlsProvider = Provider.autoDispose<PlaybackControls>((ref) {
   );
   ref.listen(playerSessionProvider, (_, _) => controls.sessionChanged());
   ref.onDispose(ref.read(sessionHostProvider).attach(controls));
+  final open = ref.read(openLocalControlsProvider)..value = controls;
+  ref.onDispose(() {
+    if (open.value == controls) open.value = null;
+  });
   return controls;
 });
+
+/// [localControlsProvider] while there is one, for what must not open a player
+/// by asking. Tells of changes while providers are built, so listeners must
+/// wait before reading any.
+final openLocalControlsProvider = Provider<ValueNotifier<PlaybackControls?>>(
+  (_) => ValueNotifier(null),
+);
 
 /// Controls over the engine and session in this app. Every value is read from
 /// them when asked for; nothing is kept here.

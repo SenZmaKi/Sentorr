@@ -29,6 +29,10 @@ class PlaybackIntent extends ChangeNotifier {
   /// background, without changing what the viewer wants.
   bool Function() allowed = () => true;
 
+  /// The viewer pressed Play outside the app, as on the lock screen, so it
+  /// plays on out of sight whatever the settings say, until they are back.
+  bool outside = false;
+
   /// Playback has yet to reach where it starts from, so nothing may play. Only
   /// [settled] ends it.
   bool settling = false;

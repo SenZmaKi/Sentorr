@@ -287,6 +287,13 @@ Add one in Kotlin for local playback and for remote playback with its own
 volume handling, held by a foreground service while a session is active.
 Done when a locked phone pauses the TV and its volume buttons change the TV's.
 
+**Built, not yet run on a phone.** `lib/player/media_session/media_controls.dart`
+puts what plays here, or else what this phone controls elsewhere, in Android's
+controls. It never opens a player, first shows while the app is in sight, and
+waits 1 s before going so that a move does not flicker. A pause of 30 minutes
+out of sight ends it until the app is back. Volume buttons go up to the TV's
+normal level, 100 of 200, or back to a louder one chosen in the app.
+
 **9. Walk up and keyboard.** The TV's Home starts on the live session. A
 focused TV text field is a live topic, and the phone in use offers to type.
 Done when both work from a cold app start.

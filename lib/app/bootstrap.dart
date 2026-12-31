@@ -50,6 +50,7 @@ import '../notifications/notification_service.dart';
 import '../player/lifecycle.dart';
 import '../player/engine.dart';
 import '../player/recovery.dart';
+import '../player/media_session/media_controls.dart';
 import '../player/session.dart';
 import '../player/queue_builder.dart';
 import '../imdb/models.dart';
@@ -369,6 +370,7 @@ class AppRuntime with WidgetsBindingObserver {
       final sync = container.read(syncServiceProvider);
       rollback.add(sync.close);
       await sync.start();
+      if (Platform.isAndroid) container.read(mediaControlsProvider).start();
       // Listens for failed requests from the start, whatever page is open,
       // and checks once rather than waiting for a request to time out.
       final checked = container.read(onlineProvider.notifier).check();

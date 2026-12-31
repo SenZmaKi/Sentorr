@@ -11,6 +11,7 @@ import '../../components/device_icon.dart';
 import '../../components/title_artwork.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
+import 'elsewhere_volume.dart';
 import 'player_actions.dart';
 import 'player_layout.dart';
 
@@ -84,12 +85,15 @@ class ElsewhereStage extends StatelessWidget {
   }
 
   Widget _content(BuildContext context, PlaybackItem item, Size room) {
+    // A pointer has it in the bar, and a television under Settings. While the
+    // player docks there is no width for it.
+    final volume = context.input.isTouch && room.width >= ElsewhereVolume.least;
     final linked = actions.linked;
     final words = linked == null
         ? const SizedBox.shrink()
-        : _Device(linked: linked, onStop: actions.close);
+        : _Device(linked: linked, actions: actions, volume: volume);
     // A phone on its side has no height for both.
-    if (room.height < _roomy) {
+    if (room.height < (volume ? _roomyVolume : _roomy)) {
       return Center(child: SingleChildScrollView(child: words));
     }
     return Column(
@@ -114,13 +118,19 @@ class ElsewhereStage extends StatelessWidget {
   }
 
   static const _roomy = 280.0;
+  static const _roomyVolume = _roomy + PlayerMetrics.control + Space.s16;
 }
 
 class _Device extends StatelessWidget {
-  const _Device({required this.linked, required this.onStop});
+  const _Device({
+    required this.linked,
+    required this.actions,
+    required this.volume,
+  });
 
   final LinkedPlaybackControls linked;
-  final VoidCallback onStop;
+  final PlayerActions actions;
+  final bool volume;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -155,14 +165,35 @@ class _Device extends StatelessWidget {
           ),
         ),
         const SizedBox(height: Space.s16),
-        SButton(
-          label: 'Stop on ${device.name}',
-          icon: Icons.stop_rounded,
-          onPressed: device.inReach ? onStop : null,
-        ),
+        if (volume) ...[
+          ElsewhereVolume(actions: actions, enabled: device.inReach),
+          const SizedBox(height: Space.s16),
+        ],
+        StopElsewhere(actions: actions),
       ],
     ),
   );
+}
+
+/// Ends playback on the other device; nothing for playback here.
+class StopElsewhere extends StatelessWidget {
+  const StopElsewhere({super.key, required this.actions});
+
+  final PlayerActions actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final linked = actions.linked;
+    if (linked == null) return const SizedBox.shrink();
+    return ValueListenableBuilder(
+      valueListenable: linked.device,
+      builder: (context, device, _) => SButton(
+        label: 'Stop on ${device.name}',
+        icon: Icons.stop_rounded,
+        onPressed: device.inReach ? actions.close : null,
+      ),
+    );
+  }
 }
 
 /// Which device the docked player is for.

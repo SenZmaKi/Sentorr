@@ -27,6 +27,10 @@ class AppPaths {
       File(path.join(rootDirectory.path, 'state', 'recent_searches.json'));
   File get previewHintFile =>
       File(path.join(rootDirectory.path, 'state', 'preview_hint.json'));
+
+  /// Whether playback controls asked for notifications on this device yet.
+  File get controlsPromptFile =>
+      File(path.join(rootDirectory.path, 'state', 'controls_prompt.json'));
   File get playbackRecoveryFile =>
       File(path.join(rootDirectory.path, 'state', 'playback.json'));
   File get watchHistoryFile =>

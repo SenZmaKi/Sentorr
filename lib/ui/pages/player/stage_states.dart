@@ -165,6 +165,7 @@ class PlaybackProblem extends StatelessWidget {
     this.onSkip,
     this.onChoose,
     this.chooseLabel = 'Choose another torrent',
+    this.stop,
     required this.onBack,
   });
 
@@ -175,6 +176,9 @@ class PlaybackProblem extends StatelessWidget {
   final Widget? progress;
   final VoidCallback? onRetry, onSkip, onChoose;
   final String chooseLabel;
+
+  /// Ends playback on the device it is on; null when that is this one.
+  final Widget? stop;
   final VoidCallback onBack;
 
   @override
@@ -213,6 +217,7 @@ class PlaybackProblem extends StatelessWidget {
                   alignment: WrapAlignment.center,
                   children: [
                     SButton(label: 'Back', onPressed: onBack),
+                    ?stop,
                     if (recovery case final recovery?)
                       InitialFocus(child: recovery),
                     if (onSkip != null)

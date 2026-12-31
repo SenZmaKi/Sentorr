@@ -25,6 +25,7 @@ class EndScreen extends StatelessWidget {
     this.error,
     this.onRetry,
     this.upcoming,
+    this.stop,
   });
 
   final PlaybackItem? next;
@@ -35,6 +36,9 @@ class EndScreen extends StatelessWidget {
   final Object? error;
   final VoidCallback? onRetry;
   final VoidCallback onPlayNext, onReplay, onBack;
+
+  /// Ends playback on the device it is on; null when that is this one.
+  final Widget? stop;
 
   String? get _airs {
     final episode = upcoming, date = upcoming?.releaseDate?.dateTime;
@@ -186,6 +190,10 @@ class EndScreen extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (stop case final stop?) ...[
+                    const SizedBox(height: Space.s8),
+                    stop,
+                  ],
                 ],
               ),
             ),

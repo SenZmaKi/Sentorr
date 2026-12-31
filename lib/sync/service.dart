@@ -12,6 +12,7 @@ import 'devices.dart';
 import 'discovery.dart';
 import 'file_version.dart';
 import 'identity.dart';
+import 'link/hub.dart';
 import 'media_proxy.dart';
 import 'models.dart';
 import 'pairing.dart';
@@ -52,6 +53,7 @@ class SyncService
         BufferedSyncRoutes,
         SubtitleRoutes,
         UnpairRoutes,
+        LinkRoutes,
         BoundPairingRoutes,
         ContinuityRoutes,
         ContinuityCaptionRoutes {
@@ -69,6 +71,7 @@ class SyncService
     restore: (id, hash) => _ref.read(cachedStreamRestoreProvider)(id, hash),
   );
   LocalDiscovery? _discovery;
+  SocketHub? _hub;
   bool _started = false;
   bool _closing = false;
   Future<void>? _starting, _closed;
@@ -88,6 +91,8 @@ class SyncService
     // disposal may begin while the operating system is still binding ports.
     final serving = server;
     final forwarding = proxy;
+    final hub = _ref.read(socketHubProvider);
+    _hub = hub;
     try {
       await serving.start([
         for (final d in _ref.read(devicesProvider).paired) d.certificatePem,
@@ -99,6 +104,8 @@ class SyncService
       return;
     }
     if (_closing || !_ref.mounted) return;
+    // Before discovery, which can take a while: the last address may do.
+    hub.start(port: server.port);
     final discovery = _discovery = LocalDiscovery(
       identity: _identity,
       port: server.port,
@@ -181,6 +188,10 @@ class SyncService
     _ref.read(peersProvider.notifier).forget(id);
     await removal;
   }
+
+  @override
+  Future<void> link(HttpRequest request, PairedDevice device) =>
+      _ref.read(socketHubProvider).accept(request, device);
 
   @override
   bool acceptsPairing(String step) =>
@@ -302,6 +313,7 @@ class SyncService
     await cleanupAll([
       () async => _starting,
       () async => _discovery?.stop(),
+      () async => _hub?.close(),
       server.close,
       proxy.close,
       _buffered.close,

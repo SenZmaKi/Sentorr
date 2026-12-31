@@ -23,7 +23,8 @@ import '../support/fake_queue.dart';
 import '../support/fake_sync.dart';
 
 /// One Sentorr on loopback holding [library], whose [downloads] are in the
-/// queue, with nothing saved to disk.
+/// queue, with nothing saved to disk. One [restarted] keeps its identity and
+/// pairings.
 Future<ProviderContainer> syncDevice(
   String name, {
   List<LibraryEntry> library = const [],
@@ -31,6 +32,7 @@ Future<ProviderContainer> syncDevice(
   List<Override> overrides = const [],
   DevicesRepository? devicesRepository,
   Future<bool> Function()? internetProbe,
+  DevicesState? restarted,
 }) async {
   final container = ProviderContainer(
     overrides: [
@@ -38,8 +40,8 @@ Future<ProviderContainer> syncDevice(
         devicesRepository ?? MemoryDevices(),
       ),
       initialDevicesProvider.overrideWithValue((
-        identity: DeviceIdentity.generate(name),
-        devices: const [],
+        identity: restarted?.identity ?? DeviceIdentity.generate(name),
+        devices: restarted?.paired ?? const [],
       )),
       initialSettingsProvider.overrideWithValue(const AppSettings()),
       ...watchHistoryOverrides(),

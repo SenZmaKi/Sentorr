@@ -84,7 +84,10 @@ A WebSocket at `/v2/link` on the existing HTTPS server, with the same pinned
 certificates on both sides. Compression off; JSON messages.
 
 - Both devices may dial. When two connections exist, the one dialled by the
-  smaller device ID stays.
+  smaller device ID stays. That device decides alone: it sends its `hello`
+  only on the connection it wants, and the other takes that as the answer. It
+  first pings its own link when the other dials again, since a dead one must
+  not win.
 - `hello` carries the protocol, capabilities and state digests once per
   connection. A missing capability turns off one feature, not the device.
 - Redial on an mDNS sighting, network change or app resume, otherwise with
@@ -118,12 +121,12 @@ Android and a busy UI isolate are not measured yet.
 
 | Message | Fields |
 | --- | --- |
-| `hello` | protocol, capabilities, digests |
+| `hello` | protocol, device, capabilities, run, turn; digests in slice 3 |
 | `live` | topic, sequence, snapshot or change |
 | `command` | id, name, arguments, session epoch, expiry |
 | `result` | command id, outcome, reason |
 | `state` | domain, records |
-| `ping`, `pong` | sender's monotonic time |
+| `ping`, `pong` | sender's monotonic time; the answer adds its own |
 
 A gap in a topic's sequence asks for a new snapshot. Unsent changes to one
 topic are merged, so a slow device gets the latest rather than a backlog. A

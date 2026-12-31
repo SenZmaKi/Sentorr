@@ -76,6 +76,7 @@ import '../shared/persistence/window_state_repository.dart';
 import '../shared/provider_log_observer.dart';
 import '../sync/copies.dart';
 import '../sync/devices.dart';
+import '../sync/link/hub.dart';
 import '../sync/peers.dart';
 import '../sync/repository.dart';
 import '../sync/service.dart';
@@ -431,6 +432,7 @@ class AppRuntime with WidgetsBindingObserver {
     if (_quitting) return;
     if (state == AppLifecycleState.resumed) {
       // Back from the background: catch up with the other devices.
+      container.read(socketHubProvider).wake('the app is back');
       unawaited(container.read(peersProvider.notifier).syncAll());
       return;
     }

@@ -7,6 +7,7 @@ import 'package:logging/logging.dart';
 import 'compatibility.dart';
 import 'file_response.dart';
 import 'identity.dart';
+import 'link/dial.dart' show linkPath;
 import 'server_io.dart';
 import 'server_routes.dart';
 
@@ -87,6 +88,11 @@ class SyncServer {
           'Not paired with this device',
           status: HttpStatus.forbidden,
         );
+      }
+      // Its hello compares versions, so the formats below do not matter.
+      if (request.uri.path == linkPath && routes is LinkRoutes) {
+        routes.seen(device, requestOrigin(request));
+        return await (routes as LinkRoutes).link(request, device);
       }
       if (!compatibility.acceptsHeader(
         request.headers.value(compatibilityHeader),

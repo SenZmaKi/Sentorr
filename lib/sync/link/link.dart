@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'hub.dart';
 import 'messages.dart';
 
 export 'messages.dart';
@@ -54,5 +55,5 @@ abstract interface class LinkHub {
 }
 
 final linkHubProvider = Provider<LinkHub>(
-  (ref) => throw UnimplementedError('The link transport provides this'),
+  (ref) => ref.watch(socketHubProvider),
 );

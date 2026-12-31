@@ -70,6 +70,11 @@ abstract interface class UnpairRoutes {
   Future<void> unpairedBy(PairedDevice device);
 }
 
+/// Takes over [request] as the live connection with a paired device.
+abstract interface class LinkRoutes {
+  Future<void> link(HttpRequest request, PairedDevice device);
+}
+
 abstract interface class ContinuityRoutes {
   Future<Map<String, dynamic>> continuity(PairedDevice device);
   Future<Map<String, dynamic>> takePlayback(

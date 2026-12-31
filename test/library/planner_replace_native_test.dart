@@ -279,7 +279,8 @@ void main() {
     late TorrentRelease dead, alive;
     late DownloadPlanner planner;
     late LibraryEntry before;
-    const probe = Duration(seconds: 8);
+    // After one failed connection libtorrent waits 10 s before the next.
+    const probe = Duration(seconds: 30);
 
     setUp(() async {
       dead = await release('dead', seeded: false);

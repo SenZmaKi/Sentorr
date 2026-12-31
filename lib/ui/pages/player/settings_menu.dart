@@ -17,6 +17,7 @@ import 'settings/root_page.dart';
 import 'settings/settings_nav.dart';
 import 'settings/sleep_page.dart';
 import 'settings/speed_page.dart';
+import 'settings/subtitle_options_page.dart';
 import 'settings/subtitles_page.dart';
 import 'video_compatibility_menu.dart';
 

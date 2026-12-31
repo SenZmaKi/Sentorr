@@ -211,6 +211,9 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
         !(view == PlayerView.popOut &&
             PictureInPicture.instance.systemControls);
     final p = engine.player;
+    final subtitleStyle = ref.watch(
+      settingsProvider.select((s) => s.streaming.subtitleStyle),
+    );
 
     final video = Video(
       controller: engine.video,
@@ -273,6 +276,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                             captions: engine.streaming.subtitles,
                             lifted: full && ui.controlsVisible,
                             compact: !full,
+                            style: subtitleStyle,
                           ),
                         ),
                         ValueListenableBuilder<bool>(

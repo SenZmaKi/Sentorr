@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 
-import '../delay_row.dart';
 import '../menu_rows.dart';
 import '../player_actions.dart';
 import '../player_ui.dart';
@@ -80,30 +79,4 @@ class SubtitlesPage extends StatelessWidget {
       },
     );
   }
-}
-
-/// How subtitles show, whichever track they come from.
-class SubtitleOptionsPage extends StatelessWidget {
-  const SubtitleOptionsPage({
-    super.key,
-    required this.actions,
-    required this.nav,
-  });
-
-  final PlayerActions actions;
-  final SettingsNav nav;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      PlayerMenuHeader(title: 'Subtitle options', onBack: nav.back),
-      DelayRow(
-        label: 'Subtitle delay',
-        value: actions.delay.subtitles,
-        onChanged: actions.delay.setSubtitles,
-      ),
-    ],
-  );
 }

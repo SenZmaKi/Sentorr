@@ -22,6 +22,8 @@ import 'package:sentorr/player/volume.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/app/services.dart';
 import 'package:sentorr/settings/playback_preferences.dart';
+import 'package:sentorr/settings/repository.dart';
+import 'package:sentorr/shared/net/net.dart';
 import 'package:sentorr/skip/detection.dart';
 import 'package:sentorr/skip/models.dart';
 import 'package:sentorr/skip/provider.dart';
@@ -174,6 +176,14 @@ class _Streaming extends TorrentPlayback {
   PlaybackItem? item;
 }
 
+/// Keeps changed settings in the provider alone.
+class _MemorySettings implements SettingsRepository {
+  @override
+  Future<void> save(AppSettings settings) async {}
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _Detection implements SkipDetection {
   @override
   final segments = ValueNotifier(const EpisodeSegments());
@@ -213,6 +223,7 @@ class TvPlayer {
   final WidgetTester tester;
   final engine = TvEngine();
   final _detection = _Detection();
+  final _network = NetworkClient(http2: false, logging: false);
   late final ProviderContainer container;
 
   TvPlayback get playback => engine.playback;
@@ -324,6 +335,8 @@ class TvPlayer {
           ),
         ),
         initialSettingsProvider.overrideWithValue(settings),
+        settingsRepositoryProvider.overrideWithValue(_MemorySettings()),
+        networkClientProvider.overrideWithValue(_network),
         playbackEngineProvider.overrideWithValue(engine),
         skipDetectionProvider.overrideWithValue(_detection),
         playerSessionProvider.overrideWith(_Session.new),
@@ -369,6 +382,7 @@ class TvPlayer {
   Future<void> _dispose() async {
     await tester.pumpWidget(const SizedBox());
     container.dispose();
+    _network.close();
     engine.cacheRanges.dispose();
     engine.intent.dispose();
     engine.delay.dispose();

@@ -20,19 +20,22 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 class MainActivity : FlutterActivity() {
-    private companion object {
+    companion object {
         const val ENGINE_ID = "main"
     }
 
     // Downloads and the torrent engine run in this engine's isolates. While
     // the download service holds the process up, the engine outlives the
     // activity, so dismissing the app keeps downloading and reopening it
-    // reattaches to the running app.
+    // reattaches to the running app. The playback service does the same
+    // until the app is dismissed.
     override fun provideFlutterEngine(context: Context): FlutterEngine? =
         FlutterEngineCache.getInstance().get(ENGINE_ID)
 
     override fun shouldDestroyEngineWithHost(): Boolean =
-        !isChangingConfigurations && !ForegroundService.isRunningServiceState.value
+        !isChangingConfigurations &&
+            !ForegroundService.isRunningServiceState.value &&
+            !MediaSessionHost.holding
 
     private val launchThemeMode by lazy { AppAppearance.savedThemeMode(this) }
 
@@ -73,6 +76,7 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         Log.i("SentorrLifecycle", "onResume pid=${Process.myPid()}")
+        MediaSessionHost.onResume()
     }
 
     override fun onPause() {
@@ -99,9 +103,10 @@ class MainActivity : FlutterActivity() {
         appearance?.dispose()
         appearance = null
         val destroyEngine = shouldDestroyEngineWithHost()
-        Log.i("SentorrLifecycle", "onDestroy pid=${Process.myPid()} finishing=$isFinishing changingConfig=$isChangingConfigurations destroyEngine=$destroyEngine foregroundService=${ForegroundService.isRunningServiceState.value}")
+        Log.i("SentorrLifecycle", "onDestroy pid=${Process.myPid()} finishing=$isFinishing changingConfig=$isChangingConfigurations destroyEngine=$destroyEngine foregroundService=${ForegroundService.isRunningServiceState.value} mediaService=${MediaSessionHost.holding}")
         super.onDestroy()
         if (destroyEngine) FlutterEngineCache.getInstance().remove(ENGINE_ID)
+        MediaSessionHost.detach(this, engineDestroyed = destroyEngine)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -113,6 +118,7 @@ class MainActivity : FlutterActivity() {
         pip = PipController(this, flutterEngine.dartExecutor.binaryMessenger)
         appearance?.dispose()
         appearance = AppAppearance(this, flutterEngine.dartExecutor.binaryMessenger)
+        MediaSessionHost.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "sentorr/update_installer",

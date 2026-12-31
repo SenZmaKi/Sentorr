@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logging/logging.dart';
 import 'package:sentorr/app/services.dart';
 import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/search/models.dart';
 import 'package:sentorr/search/notifier.dart';
+import 'package:sentorr/shared/net/online.dart';
 
 import '../support/fake_imdb.dart';
 
@@ -80,7 +82,7 @@ void main() {
     await Future<void>.delayed(
       SearchNotifier.termDelay + const Duration(milliseconds: 50),
     );
-    expect(imdb.calls.map((c) => c.$1.term), ['', 'dune ']);
+    expect(imdb.calls.map((c) => c.$1.term), ['', 'dune']);
   });
 
   test('filter changes search at once and sort picks its direction', () async {
@@ -176,6 +178,89 @@ void main() {
     r = container.read(searchProvider).results;
     expect(r.error, isNull);
     expect(imdb.calls.last.$2, 'c1');
+  });
+
+  test('typing back to the shown term keeps its pages', () async {
+    final imdb = _RecordingImdb(
+      (_, cursor) async =>
+          cursor == null ? _page([1], next: 'c1') : _page([2], next: 'c2'),
+    );
+    final container = _container(imdb);
+    await _settle();
+    final search = container.read(searchProvider.notifier)..loadMore();
+    await _settle();
+    search
+      ..setTerm('d')
+      ..setTerm('')
+      ..submit();
+    await _settle();
+    expect(imdb.calls, hasLength(2));
+    expect(container.read(searchProvider).results.items, hasLength(2));
+  });
+
+  test('results stay while the next search runs', () async {
+    final slow = Completer<ImdbPage<ImdbTitle>>();
+    final imdb = _RecordingImdb(
+      (f, _) => f.term.isEmpty ? Future.value(_page([1])) : slow.future,
+    );
+    final container = _container(imdb);
+    await _settle();
+    container.read(searchProvider.notifier)
+      ..setTerm('dune')
+      ..submit();
+    await _settle();
+    var r = container.read(searchProvider).results;
+    expect(r.loading, isTrue);
+    expect(r.items.single.id, 'tt1');
+    slow.complete(_page([2]));
+    await _settle();
+    r = container.read(searchProvider).results;
+    expect(r.items.single.id, 'tt2');
+  });
+
+  test('a failed search runs again once back online', () async {
+    var fail = true;
+    final imdb = _RecordingImdb((_, _) async {
+      if (fail) throw const ImdbException('down');
+      return _page([1]);
+    });
+    var online = false;
+    final container = ProviderContainer(
+      overrides: [
+        imdbRepositoryProvider.overrideWithValue(imdb),
+        internetProbeProvider.overrideWithValue(() async => online),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(searchProvider, (_, _) {});
+    await container.read(onlineProvider.notifier).check();
+    await _settle();
+    expect(container.read(searchProvider).results.error, isNotNull);
+    fail = false;
+    online = true;
+    await container.read(onlineProvider.notifier).check();
+    await _settle();
+    expect(container.read(searchProvider).results.items, hasLength(1));
+  });
+
+  test('a failure logs its reason but not what was typed', () async {
+    final lines = <String>[];
+    final sub = Logger.root.onRecord.listen(
+      (r) => lines.add('${r.message} ${r.error}'),
+    );
+    addTearDown(sub.cancel);
+    final imdb = _RecordingImdb((f, _) async {
+      if (f.term.isEmpty) return _page([1]);
+      throw const ImdbException('down');
+    });
+    final container = _container(imdb);
+    await _settle();
+    container.read(searchProvider.notifier)
+      ..setTerm('secret title')
+      ..submit();
+    await _settle();
+    expect(lines.join(), contains('down'));
+    expect(lines.join(), isNot(contains('secret')));
   });
 
   test('filter count covers every filter but not the term', () {

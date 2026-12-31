@@ -25,3 +25,10 @@ query SentorrSearch($first: Int!, $after: String,
 }
 ''' +
     titleSummaryFragment;
+const episodeSeriesQuery =
+    r'''
+query SentorrEpisodeSeries($id: ID!) {
+ title(id: $id) { series { series { ...SentorrTitleSummary } } }
+}
+''' +
+    titleSummaryFragment;

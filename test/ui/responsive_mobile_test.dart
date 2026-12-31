@@ -293,7 +293,7 @@ void main() {
       final container = await _pumpShell(tester, _named('phone portrait'));
       container.read(appDestinationProvider.notifier).go(AppDestination.search);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Filters'));
+      await tester.tap(find.byTooltip('Filters'));
       await tester.pumpAndSettle();
       expect(find.byType(SearchFilterSheet), findsOneWidget);
       expect(find.byType(BottomSheet), findsOneWidget);

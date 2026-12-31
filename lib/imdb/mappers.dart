@@ -163,3 +163,35 @@ ImdbTitleDetails details(Json j) {
     episodeCount: object(episodes?['episodes'])?['total'] as int?,
   );
 }
+
+ImdbSuggestions suggestions(Object? value) {
+  final titles = <ImdbTitle>[];
+  final people = <ImdbPersonMatch>[];
+  var leading = 0;
+  for (final j in array(value).cast<Json>()) {
+    final id = j['id'] as String;
+    final url = object(j['i'])?['imageUrl'] as String?;
+    final image = url == null ? null : ImdbImage(url: url);
+    if (RegExp(r'^nm\d+$').hasMatch(id)) {
+      final person = ImdbPerson(id: id, name: j['l'] as String, image: image);
+      people.add(ImdbPersonMatch(person, knownFor: j['s'] as String?));
+      if (titles.isEmpty) leading++;
+    } else if (RegExp(r'^tt\d+$').hasMatch(id) &&
+        imdbWatchableTypeIds.contains(j['qid'])) {
+      titles.add(
+        ImdbTitle(
+          id: id,
+          title: j['l'] as String,
+          poster: image,
+          releaseYear: j['y'] as int?,
+          typeId: j['qid'] as String?,
+        ),
+      );
+    }
+  }
+  return ImdbSuggestions(
+    titles: titles,
+    people: people,
+    leadingPeople: leading,
+  );
+}

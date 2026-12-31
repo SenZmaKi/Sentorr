@@ -1,3 +1,30 @@
+import 'details.dart';
+import 'title.dart';
+
+/// A person a typed name suggests, with what IMDb knows them for, e.g.
+/// "Producer, Tenet (2020)".
+class ImdbPersonMatch {
+  const ImdbPersonMatch(this.person, {this.knownFor});
+  final ImdbPerson person;
+  final String? knownFor;
+}
+
+/// What IMDb's search box offers for a typed name, best first: titles carry
+/// only a name, poster, year and type.
+class ImdbSuggestions {
+  ImdbSuggestions({
+    List<ImdbTitle> titles = const [],
+    List<ImdbPersonMatch> people = const [],
+    this.leadingPeople = 0,
+  }) : titles = List.unmodifiable(titles),
+       people = List.unmodifiable(people);
+  final List<ImdbTitle> titles;
+  final List<ImdbPersonMatch> people;
+
+  /// How many of [people] IMDb ranked above every title.
+  final int leadingPeople;
+}
+
 class ImdbRange<T extends num> {
   ImdbRange({this.min, this.max}) {
     if ((min != null && !min!.isFinite) ||

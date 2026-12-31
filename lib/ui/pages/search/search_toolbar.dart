@@ -26,15 +26,14 @@ class SearchToolbar extends ConsumerWidget {
         Expanded(
           child: Semantics(
             liveRegion: true,
-            child: r.loading
-                ? Text(
-                    'Searching…',
-                    style: context.type.bodySmall.copyWith(
-                      color: c.foregroundMuted,
-                    ),
-                  )
-                : Text.rich(
-                    TextSpan(
+            child: Text.rich(
+              r.loading
+                  ? const TextSpan(text: 'Searching…')
+                  : r.error != null && r.items.isEmpty
+                  ? const TextSpan(text: 'Search failed')
+                  : r.closest
+                  ? const TextSpan(text: 'Closest matches')
+                  : TextSpan(
                       children: [
                         TextSpan(
                           text: groupedCount(count),
@@ -43,14 +42,20 @@ class SearchToolbar extends ConsumerWidget {
                           ),
                         ),
                         TextSpan(text: count == 1 ? ' title' : ' titles'),
+                        if (q.wellRatedOnly)
+                          TextSpan(
+                            text:
+                                ' with ${groupedCount(SearchQuery.ratedVotes)}'
+                                '+ votes',
+                          ),
                       ],
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.type.bodySmall.copyWith(
-                      color: c.foregroundSecondary,
-                    ),
-                  ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: context.type.bodySmall.copyWith(
+                color: c.foregroundSecondary,
+              ),
+            ),
           ),
         ),
         const SizedBox(width: Space.s12),
@@ -59,7 +64,9 @@ class SearchToolbar extends ConsumerWidget {
           child: SSelect<ImdbSort>(
             options: ImdbSort.values,
             selected: {q.sort},
-            labelOf: (s) => s.label,
+            labelOf: (s) => s == ImdbSort.popularity && q.byRelevance
+                ? 'Best match'
+                : s.label,
             semanticLabel: 'Sort by',
             icon: Icons.sort_rounded,
             onSelected: search.sortBy,
@@ -70,7 +77,9 @@ class SearchToolbar extends ConsumerWidget {
           icon: q.descending
               ? Icons.arrow_downward_rounded
               : Icons.arrow_upward_rounded,
-          tooltip: q.descending ? 'Descending' : 'Ascending',
+          tooltip: q.byRelevance
+              ? 'Best match first'
+              : q.sort.orderLabel(descending: q.descending),
           onPressed: () =>
               search.update((q) => q.copyWith(descending: !q.descending)),
         ),

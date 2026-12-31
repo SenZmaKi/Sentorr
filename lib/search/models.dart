@@ -1,7 +1,8 @@
 import '../imdb/models.dart';
+import 'term.dart';
 
-/// IMDb title types a search can narrow to. With none chosen, search covers
-/// movies and series, the kinds Sentorr can stream.
+/// IMDb title types a search can narrow to. With none chosen, browsing covers
+/// movies and series, while a typed name searches every kind.
 enum TitleKind {
   movie('movie', 'Movie'),
   series('tvSeries', 'Series'),
@@ -56,6 +57,20 @@ extension ImdbSortLabel on ImdbSort {
     ImdbSort.runtime => 'Runtime',
   };
 
+  /// The order in words, since an arrow alone says little about popularity.
+  String orderLabel({required bool descending}) => switch (this) {
+    ImdbSort.popularity =>
+      descending ? 'Least popular first' : 'Most popular first',
+    ImdbSort.rating =>
+      descending ? 'Highest rated first' : 'Lowest rated first',
+    ImdbSort.voteCount =>
+      descending ? 'Most votes first' : 'Fewest votes first',
+    ImdbSort.title => descending ? 'Z to A' : 'A to Z',
+    ImdbSort.year ||
+    ImdbSort.releaseDate => descending ? 'Newest first' : 'Oldest first',
+    ImdbSort.runtime => descending ? 'Longest first' : 'Shortest first',
+  };
+
   /// The direction people usually want: rank 1 and A first, otherwise the
   /// highest, newest or longest first.
   bool get naturallyDescending =>
@@ -98,6 +113,11 @@ class SearchQuery {
     this.descending = false,
   });
 
+  /// Votes a title needs to rank when browsing by rating, as on Home's genre
+  /// rows; otherwise a handful of votes at 10.0 leads.
+  static const ratedVotes = 5000;
+
+  /// As typed; [searched] is what it asks for.
   final String term;
   final Set<String> genres;
   final Set<TitleKind> kinds;
@@ -108,6 +128,35 @@ class SearchQuery {
   final Bounds<int> runtime;
   final ImdbSort sort;
   final bool descending;
+
+  String get searched => searchTermOf(term);
+
+  /// Whether IMDb's best matches for the name come first.
+  bool get byRelevance =>
+      searched.isNotEmpty && sort == ImdbSort.popularity && !descending;
+
+  /// Whether only titles with [ratedVotes] are listed.
+  bool get wellRatedOnly =>
+      searched.isEmpty && sort == ImdbSort.rating && descending;
+
+  List<String> get _typeIds => kinds.isNotEmpty
+      ? [for (final k in kinds) k.id]
+      : searched.isNotEmpty
+      ? [for (final k in TitleKind.values) k.id]
+      : const ['movie', 'tvSeries', 'tvMiniSeries'];
+
+  /// Whether [t], found some other way, passes every filter.
+  bool admits(ImdbTitle t) {
+    bool within(num? value, Bounds<num> b) =>
+        b.isOpen ||
+        value != null && value >= (b.min ?? value) && value <= (b.max ?? value);
+    final seconds = t.runtimeSeconds;
+    return _typeIds.contains(t.typeId) &&
+        t.genres.toSet().containsAll(genres) &&
+        within(t.rating, rating) &&
+        within(t.releaseYear, years) &&
+        within(seconds == null ? null : seconds ~/ 60, runtime);
+  }
 
   /// Filters beyond the term and ordering, for the filter button's badge.
   int get filterCount =>
@@ -143,11 +192,10 @@ class SearchQuery {
     ImdbRange<T>? range<T extends num>(Bounds<T> b) =>
         b.isOpen ? null : ImdbRange(min: b.min, max: b.max);
     return ImdbSearchFilters(
-      term: term,
+      term: searched,
       genres: genres.toList(),
-      typeIds: kinds.isEmpty
-          ? const ['movie', 'tvSeries', 'tvMiniSeries']
-          : [for (final k in kinds) k.id],
+      typeIds: _typeIds,
+      voteCount: wellRatedOnly ? ImdbRange(min: ratedVotes) : null,
       rating: range(rating),
       runtimeMinutes: range(runtime),
       releasedFrom: years.min == null ? null : DateTime(years.min!),
@@ -162,6 +210,8 @@ class SearchQuery {
 class SearchResults {
   const SearchResults({
     this.items = const [],
+    this.people = const [],
+    this.closest = false,
     this.total,
     this.nextCursor,
     this.loading = false,
@@ -170,10 +220,16 @@ class SearchResults {
   });
 
   final List<ImdbTitle> items;
+
+  /// People the typed name is most likely after.
+  final List<ImdbPersonMatch> people;
+
+  /// No title has the typed words; [items] are IMDb's nearest guesses.
+  final bool closest;
   final int? total;
   final String? nextCursor;
 
-  /// The first page is in flight; [items] are empty.
+  /// The first page is in flight; [items] still answer the search before.
   final bool loading;
   final bool loadingMore;
 

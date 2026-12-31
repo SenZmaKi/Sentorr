@@ -25,6 +25,7 @@ class STextField extends StatefulWidget {
     this.trailing,
     this.obscureText = false,
     this.onTapOutside,
+    this.autocorrect = true,
   });
 
   final TextEditingController? controller;
@@ -54,6 +55,9 @@ class STextField extends StatefulWidget {
 
   /// Null keeps the platform's behaviour: a touch elsewhere keeps focus.
   final TapRegionCallback? onTapOutside;
+
+  /// Off for names a keyboard would "correct", e.g. titles.
+  final bool autocorrect;
 
   @override
   State<STextField> createState() => _STextFieldState();
@@ -142,6 +146,7 @@ class _STextFieldState extends State<STextField> {
                       textInputAction: widget.textInputAction,
                       obscureText: widget.obscureText,
                       onTapOutside: widget.onTapOutside,
+                      autocorrect: widget.autocorrect,
                       decoration: InputDecoration.collapsed(
                         hintText: widget.hint,
                         hintStyle: textStyle.copyWith(color: c.foregroundMuted),

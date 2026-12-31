@@ -18,7 +18,8 @@ photo enrichment requests in application operations.
 | `getRecommendations` | Related title page |
 | `getImages` | Image page with dimensions/type |
 | `getPerson` | Profile (bio, birth/death, height, awards, popularity), known-for titles, photos, trivia, quotes and a watchable filmography by role, dated by the person's own episodes for series |
-| `suggestTitles` | Lightweight title autocomplete |
+| `suggest` | IMDb's search box: titles and people for a typed name, forgiving spelling, or for an IMDb id |
+| `getSeriesOf` | The series an episode belongs to |
 
 Models are under `lib/imdb/models/`, selections under `lib/imdb/queries/`, wire
 normalization in `mappers.dart`, transport/error handling in `client.dart`, and

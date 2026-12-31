@@ -685,8 +685,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "packages/media_kit_libs_android_video"
-      ref: "58793a2"
-      resolved-ref: "58793a2304b64f5473a154567163b218da061875"
+      ref: d420260
+      resolved-ref: d420260f8ac60fda2714bbe535f7a578aab7074d
       url: "https://github.com/SenZmaKi/sentorr_media_libs.git"
     source: git
     version: "1.3.8+sentorr.1"
@@ -702,8 +702,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "packages/media_kit_libs_linux"
-      ref: "58793a2"
-      resolved-ref: "58793a2304b64f5473a154567163b218da061875"
+      ref: d420260
+      resolved-ref: d420260f8ac60fda2714bbe535f7a578aab7074d
       url: "https://github.com/SenZmaKi/sentorr_media_libs.git"
     source: git
     version: "1.2.1+sentorr.1"
@@ -711,8 +711,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "packages/media_kit_libs_macos_video"
-      ref: "58793a2"
-      resolved-ref: "58793a2304b64f5473a154567163b218da061875"
+      ref: d420260
+      resolved-ref: d420260f8ac60fda2714bbe535f7a578aab7074d
       url: "https://github.com/SenZmaKi/sentorr_media_libs.git"
     source: git
     version: "1.1.4+sentorr.1"
@@ -720,8 +720,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/media_kit_libs_video"
-      ref: "58793a2"
-      resolved-ref: "58793a2304b64f5473a154567163b218da061875"
+      ref: d420260
+      resolved-ref: d420260f8ac60fda2714bbe535f7a578aab7074d
       url: "https://github.com/SenZmaKi/sentorr_media_libs.git"
     source: git
     version: "1.0.7+sentorr.1"
@@ -729,8 +729,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "packages/media_kit_libs_windows_video"
-      ref: "58793a2"
-      resolved-ref: "58793a2304b64f5473a154567163b218da061875"
+      ref: d420260
+      resolved-ref: d420260f8ac60fda2714bbe535f7a578aab7074d
       url: "https://github.com/SenZmaKi/sentorr_media_libs.git"
     source: git
     version: "1.0.11+sentorr.1"

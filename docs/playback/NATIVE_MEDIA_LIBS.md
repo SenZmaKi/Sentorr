@@ -2,8 +2,8 @@
 
 Sentorr selects its own libmpv and FFmpeg builds through the five
 `media_kit_libs_*` overrides in `pubspec.yaml`. The media_kit Dart packages (`media_kit`, `media_kit_video`)
-stay upstream. The overrides pin `sentorr_media_libs` at `58793a2`, whose
-packages download release `v0.1.0-pre.2`. Audio detection uses the shared FFmpeg
+stay upstream. The overrides pin `sentorr_media_libs` at `d420260`, whose
+packages download release `v0.1.0-pre.3`. Audio detection uses the shared FFmpeg
 bindings in `lib/shared/ffmpeg/`; seek previews still use mpv. The build and
 validation design below records the native-library requirements; it does not
 certify runtime testing on every platform.
@@ -43,8 +43,12 @@ audio decoding possible; credits frames are sampled from the playing mpv video
   `libswscale` and `libavfilter` ship as separate libraries, and libmpv links
   against those exact copies. Dart loads the same files.
 - **Components:** every decoder, parser and demuxer; the lavfi filters; platform
-  hardware decoding; libass and libplacebo. No encoders, muxers, programs or
-  avdevice.
+  hardware decoding; libass and libplacebo. The `spdif` muxer, which surround
+  passthrough needs, is the only muxer. No encoders, programs or avdevice.
+- **Stalled decoders:** on Android, FFmpeg gives up on a MediaCodec decoder that
+  makes no progress for 3 seconds and mpv continues in software. Direct surface
+  cannot show software frames, so `VideoCompatibilityController` moves that video
+  to GPU output.
 - **Targets:** Windows x64 (arm64 best-effort), macOS universal (arm64 and
   x86_64), Android arm64-v8a, armeabi-v7a and x86_64 (no x86), Linux x64 and
   arm64. No iOS.

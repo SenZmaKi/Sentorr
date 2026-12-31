@@ -27,7 +27,7 @@ import 'new_releases_group.dart';
 import '../settings/settings_page.dart';
 
 /// "Season 2 done · Watched Yesterday", "On S2 E5 · Watched Today" or
-/// "Added Today"; before [standing] is known, the furthest episode reached.
+/// "Added Today"; before [standing] is known, the episode watched last.
 /// [last] is any viewing of the series, a rewatch of an old episode included.
 String _reachedLine(
   FollowedSeries s,
@@ -41,8 +41,8 @@ String _reachedLine(
         if (standing != null)
           standingLabel(standing)
         else
-          '${s.seen(s.reached) ? 'Seen' : 'On'} '
-              '${episodeCode(s.reached.season, s.reached.episode)}',
+          '${s.place!.finished ? 'Seen' : 'On'} '
+              '${episodeCode(s.place!.number.season, s.place!.number.episode)}',
         'Watched ${relativeDay(last)}',
       ].join(' · ');
 

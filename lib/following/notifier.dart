@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 import '../app/services.dart';
 import '../imdb/models.dart';
 import '../player/models.dart';
+import '../watching/models.dart';
 import '../watching/notifier.dart';
 import 'latest_episode.dart';
 import 'models.dart';
@@ -53,51 +54,28 @@ class FollowedSeriesNotifier extends Notifier<List<FollowedSeries>> {
     return _series;
   }
 
-  /// Notes that [item] is at [position] of [duration]; anything but a
-  /// series episode is ignored.
+  /// Notes that [item] is at [position] of [duration]; movies are ignored.
   Future<void> record(
     PlaybackItem item, {
     required Duration position,
     required Duration duration,
   }) {
-    final at = FollowedSeries.numberOf(item);
-    if (at == null || duration <= Duration.zero) return Future.value();
-    final fraction = (position.inMilliseconds / duration.inMilliseconds).clamp(
-      0.0,
-      1.0,
+    final series = item.series;
+    if (series == null || duration <= Duration.zero) return Future.value();
+    final known = _find(series.id);
+    final next = played(
+      known,
+      item,
+      position,
+      (position.inMilliseconds / duration.inMilliseconds).clamp(0, 1),
+      DateTime.now(),
+      _clock.next,
+      history: _history,
     );
-    final now = DateTime.now();
-    final known = _series.where((s) => s.id == item.series!.id).firstOrNull;
-    final FollowedSeries next;
-    // Sampling a series does not start it.
-    if ((known == null || known.manual) &&
-        position < WatchHistoryNotifier.minimumWatched) {
-      return Future.value();
+    if (next != null && known == null) {
+      _log.info('Following ${series.title} (${series.id})');
     }
-    if (known != null) {
-      final order = compareEpisodes(at, known.reached);
-      final reset = known.seasonWatches[at.season]?.through;
-      final advancesReset =
-          reset != null &&
-          at.episode > reset &&
-          fraction >= FollowedSeries.caughtUpFraction;
-      if (!advancesReset &&
-          (order < 0 || (order == 0 && fraction <= known.progress))) {
-        return Future.value();
-      }
-      next = known.watched(at, fraction, now, revision: _clock.next());
-      if (identical(next, known)) return Future.value();
-    } else {
-      next = FollowedSeries(
-        series: item.series!,
-        reached: at,
-        progress: fraction,
-        watchedAt: now,
-        revision: _clock.next(),
-      );
-      _log.info('Following ${item.series!.title} (${next.id})');
-    }
-    return _commit([next, ..._without(next.id)]);
+    return _replace(next);
   }
 
   /// Notes that the viewer was told [episodeId] of [seriesId] aired.
@@ -136,8 +114,6 @@ class FollowedSeriesNotifier extends Notifier<List<FollowedSeries>> {
     final now = DateTime.now();
     final record = FollowedSeries(
       series: latest?.series ?? series,
-      reached: FollowedSeries.notStarted,
-      progress: 0,
       watchedAt: now,
       baseline: latest?.number ?? (season: 1, episode: 0),
       baselineAt: now,
@@ -152,48 +128,79 @@ class FollowedSeriesNotifier extends Notifier<List<FollowedSeries>> {
     ]);
   }
 
-  /// Marks [series] seen up to [through], e.g. a season the viewer watched
-  /// elsewhere. Never moves a record back.
-  Future<void> markWatched(ImdbTitle series, EpisodeNumber through) {
-    final next = markedWatched(
-      _find(series.id),
-      series,
-      through,
-      DateTime.now(),
-      _clock.next,
-    );
-    if (next == null) return Future.value();
+  /// Marks [episodes] of [series] watched or not, by hand.
+  Future<void> mark(
+    ImdbTitle series,
+    Iterable<EpisodeRef> episodes, {
+    required bool watched,
+  }) {
     _log.info(
-      'Marked ${series.title} (${series.id}) watched through '
-      'S${through.season}E${through.episode}',
+      'Marking ${episodes.length} episodes of ${series.title} (${series.id}) '
+      '${watched ? 'watched' : 'unwatched'}',
     );
-    return _commit([next, ..._without(series.id)]);
+    return _replace(
+      markedEpisodes(
+        _find(series.id),
+        series,
+        episodes,
+        DateTime.now(),
+        _clock.next,
+        watched: watched,
+      ),
+    );
   }
 
-  /// Marks the whole series seen, cancelling explicit season resets for sync.
-  Future<void> markAllWatched(ImdbTitle series, EpisodeNumber? through) {
-    final next = markedAllWatched(
-      _find(series.id),
-      series,
-      through,
-      DateTime.now(),
-      _clock.next,
+  /// Marks [episodes], all that are out so far, watched. A rewatch ends.
+  Future<void> markAllWatched(
+    ImdbTitle series,
+    Iterable<EpisodeRef> episodes,
+  ) {
+    _log.info('Marking all of ${series.title} (${series.id}) watched');
+    return _replace(
+      markedAll(
+        _find(series.id),
+        series,
+        episodes,
+        DateTime.now(),
+        _clock.next,
+      ),
     );
-    if (next == null) return Future.value();
-    return _commit([next, ..._without(series.id)]);
   }
 
-  /// Clears only [season], retaining the furthest episode and other seasons.
-  Future<void> unmarkSeason(String seriesId, int season) {
-    final next = unmarkedSeason(
-      _find(seriesId),
-      season,
-      DateTime.now(),
-      _clock.next,
+  /// Marks [seasons] of [seriesId] unwatched, every one the viewer got to
+  /// when null; the others stay as they are.
+  Future<void> unmarkSeasons(String seriesId, [Iterable<int>? seasons]) {
+    final known = _find(seriesId);
+    _log.info('Marking seasons of $seriesId unwatched: ${seasons ?? 'all'}');
+    return _replace(
+      unmarkedSeasons(
+        known,
+        seasons ?? [for (var s = 0; s <= (known?.reached.season ?? 0); s++) s],
+        DateTime.now(),
+        _clock.next,
+      ),
     );
-    if (next == null) return Future.value();
-    return _commit([next, ..._without(seriesId)]);
   }
+
+  /// Offers [seriesId] from its first episode again, as the viewer chose to
+  /// rewatch it. One already rewatching carries on unless [restart].
+  Future<void> startRewatch(String seriesId, {required bool restart}) =>
+      _replace(
+        rewatchedFromStart(
+          _find(seriesId),
+          DateTime.now(),
+          _clock.next,
+          restart: restart,
+        ),
+      );
+
+  /// Undoes [startRewatch] while nothing was watched since.
+  Future<void> callOffRewatch(String seriesId) => _replace(
+    rewatchCalledOff(_find(seriesId), DateTime.now(), _clock.next),
+  );
+
+  Future<void> _replace(FollowedSeries? next) =>
+      next == null ? Future.value() : _commit([next, ..._without(next.id)]);
 
   FollowedSeries? _find(String seriesId) =>
       _series.where((s) => s.id == seriesId).firstOrNull;
@@ -241,8 +248,6 @@ class FollowedSeriesNotifier extends Notifier<List<FollowedSeries>> {
     return _commit([
       FollowedSeries(
         series: known.series,
-        reached: FollowedSeries.notStarted,
-        progress: 0,
         watchedAt: now,
         baseline: known.newAfter,
         baselineAt: known.newSince,
@@ -289,16 +294,15 @@ class FollowedSeriesNotifier extends Notifier<List<FollowedSeries>> {
   /// Older devices and backups may hold a series as only followed although
   /// its episodes are in the watch history, which is merged first.
   List<FollowedSeries> _recover(List<FollowedSeries> series) =>
-      recoverWatched(series, ref.read(watchHistoryProvider));
+      recoverWatched(series, _history);
+
+  /// Empty once disposed; see [_commit].
+  List<WatchEntry> get _history =>
+      ref.mounted ? ref.read(watchHistoryProvider) : const [];
 
   void _observe(FollowedSnapshot value) => _clock.observe([
     ...value.removalRevisions.values,
-    for (final s in value.series) ...[
-      s.revision,
-      s.notifyRevision,
-      s.notifiedRevision,
-      ...s.seasonWatches.values.map((watch) => watch.revision),
-    ],
+    for (final s in value.series) ...s.revisions,
   ]);
 
   List<FollowedSeries> _without(String seriesId) => [

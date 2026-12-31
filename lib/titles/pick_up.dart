@@ -8,6 +8,7 @@ import '../imdb/repository.dart';
 import '../lists/series_standing.dart';
 import '../lists/notifier.dart';
 import '../player/models.dart';
+import '../shared/state_clock.dart';
 import '../watching/models.dart';
 import '../watching/next_episode.dart';
 import '../watching/notifier.dart';
@@ -47,28 +48,11 @@ Future<PickUp?> pickUpFor(
 }) async {
   final local = localPickUp(entry, followed);
   if (local?.pending != true) return local;
-  final f = followed!;
-  final reached = f.reached;
-  if (f.seasonWatches.values.any((watch) => watch.through != null)) {
-    final standing = await standingOf(imdb, f);
-    if (standing case UpNext(:final next)) {
-      final from = f.copyWith(
-        reached: (season: next.season, episode: next.episode - 1),
-        progress: 1,
-      );
-      final item = (await dueEpisodes(imdb, from, limit: 1)).firstOrNull;
-      return PickUp(item: item, season: item?.season ?? next.season);
-    }
-  }
-  // Without a saved position, an unseen furthest episode plays again from
-  // its start; a seen one gives way to the episode after it.
-  final from = f.seen(reached)
-      ? f
-      : f.copyWith(
-          reached: (season: reached.season, episode: reached.episode - 1),
-        );
-  final next = (await dueEpisodes(imdb, from, limit: 1)).firstOrNull;
-  return PickUp(item: next, season: next?.season ?? reached.season);
+  final next = (await dueEpisodes(imdb, followed!, limit: 1)).firstOrNull;
+  return PickUp(
+    item: next,
+    season: next?.season ?? followed.place!.number.season,
+  );
 }
 
 /// [pickUpFor] the title [id] from the viewer's history and follows.
@@ -95,11 +79,8 @@ final pickUpProvider = FutureProvider.autoDispose.family<PickUp?, String>((
   );
   final local = localPickUp(entry, followed);
   if (local?.pending != true) return local;
-  final key = nextEpisodeKey(
-    id,
-    followed!.reached.season,
-    followed.reached.episode,
-  );
+  final place = followed!.place!;
+  final key = nextEpisodeKey(id, place.number.season, place.number.episode);
   // History saves rebuild the cache map, including progress for unrelated
   // titles. Only this key's presence/value can change this pickup; presence
   // matters because a stored null means confirmed caught up.
@@ -110,15 +91,14 @@ final pickUpProvider = FutureProvider.autoDispose.family<PickUp?, String>((
   );
   // A saved episode stands; a saved "caught up" stands only for a series
   // that has ended, since a running one airs new episodes after it.
-  if (!followed.seasonWatches.values.any((watch) => watch.through != null) &&
-      followed.seen(followed.reached) &&
+  if (saved.next case final next? when comesNext(followed, next)) {
+    return PickUp(item: next.item, season: next.season);
+  }
+  if (place.finished &&
       saved.known &&
-      (saved.next != null || hasEnded(followed.series))) {
-    final next = saved.next;
-    return PickUp(
-      item: next?.item,
-      season: next?.season ?? followed.reached.season,
-    );
+      saved.next == null &&
+      hasEnded(followed.series)) {
+    return PickUp(season: place.number.season);
   }
   return pickUpFor(
     ref.watch(imdbRepositoryProvider),
@@ -129,18 +109,30 @@ final pickUpProvider = FutureProvider.autoDispose.family<PickUp?, String>((
 
 /// Resume information needs no metadata request.
 PickUp? localPickUp(WatchEntry? entry, FollowedSeries? followed) {
-  PickUp resume(WatchEntry e) =>
-      PickUp(item: e.item, resume: true, season: e.season);
-  if (followed == null || followed.manual) {
-    return entry == null ? null : resume(entry);
+  final place = followed?.place;
+  if (entry != null && _resumes(entry, followed, place)) {
+    return PickUp(item: entry.item, resume: true, season: entry.season);
   }
-  if (entry != null) {
-    final at = FollowedSeries.numberOf(entry.item);
-    if (at == null || compareEpisodes(at, followed.reached) >= 0) {
-      return resume(entry);
-    }
-  }
-  return PickUp(season: followed.reached.season, pending: true);
+  return place == null
+      ? null
+      : PickUp(season: place.number.season, pending: true);
+}
+
+/// Whether [entry], left partway, is what the viewer watched last.
+bool _resumes(WatchEntry entry, FollowedSeries? followed, WatchPlace? place) {
+  if (place == null) return true;
+  final number = FollowedSeries.numberOf(entry.item);
+  // Marked watched since, it needs no finishing.
+  if (number == place.number) return !place.finished;
+  // A special, or an episode from a history restored on its own.
+  return compareRevision(
+            entry.revision,
+            entry.updatedAt,
+            place.revision,
+            place.at,
+          ) >
+          0 &&
+      !followed!.watchedItem(entry.item);
 }
 
 /// Show known viewing intent immediately while metadata resolves.

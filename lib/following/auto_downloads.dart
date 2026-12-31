@@ -125,6 +125,8 @@ class AutoDownloads {
   });
 
   Future<void> _run(FollowedSeries series, {required bool refresh}) async {
+    // Only a special was watched: there is no telling which are new.
+    if (series.newAfter == FollowedSeries.notStarted) return;
     await _ref.read(autoDownloadSkipsProvider).load();
     if (!_eligible(series.id)) return;
     final reviews = _ref.read(autoDownloadReviewsProvider.notifier);
@@ -246,7 +248,7 @@ class AutoDownloads {
     ];
     final watched = [
       for (final e in entries)
-        if (series.seen(_number(e))) e,
+        if (series.watchedItem(e.item)) e,
     ]..sort((a, b) => compareEpisodes(_number(a), _number(b)));
     final excess = entries.length - keep;
     if (excess <= 0) return;

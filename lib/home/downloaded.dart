@@ -92,7 +92,7 @@ LibraryEntry _nextFilm(
 }
 
 /// The episode left partway if it is here, else the first downloaded one
-/// after the furthest seen, else the first downloaded, as a replay.
+/// that comes next, else any not watched, else the first as a replay.
 OfflinePick _nextEpisode(
   ImdbTitle series,
   List<LibraryEntry> entries,
@@ -102,14 +102,21 @@ OfflinePick _nextEpisode(
   final sorted = [...entries]
     ..sort((a, b) => compareEpisodes(_number(a), _number(b)));
   final resume = localPickUp(partway, followed)?.item;
-  final at = resume == null ? null : FollowedSeries.numberOf(resume);
-  final next = sorted
-      .where(
-        (e) => at != null
-            ? compareEpisodes(_number(e), at) >= 0
-            : followed == null || !followed.seen(_number(e)),
-      )
-      .firstOrNull;
+  final place = followed?.place;
+  bool unwatched(LibraryEntry e) =>
+      followed == null || !followed.watchedItem(e.item);
+  bool ahead(LibraryEntry e) {
+    if (place == null) return unwatched(e);
+    final order = compareEpisodes(_number(e), place.number);
+    return order == 0
+        ? !place.finished
+        : order > 0 && (place.again || unwatched(e));
+  }
+
+  final next =
+      sorted.where((e) => e.id == resume?.id).firstOrNull ??
+      sorted.where(ahead).firstOrNull ??
+      sorted.where(unwatched).firstOrNull;
   return (
     show: series,
     next: next ?? sorted.first,

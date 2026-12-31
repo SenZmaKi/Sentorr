@@ -37,8 +37,14 @@ bool mayHaveNews(FollowedSeries series, {DateTime? now}) {
 
 /// Whether the episode the viewer reached is still to be finished.
 bool _partway(FollowedSeries followed) =>
-    followed.newAfter == followed.reached &&
-    followed.progress < FollowedSeries.caughtUpFraction;
+    followed.place?.finished == false &&
+    followed.place!.number == followed.newAfter;
+
+bool _watched(FollowedSeries followed, ReleasedEpisode e) => followed.watched(
+  e.episode.title.id,
+  season: e.number.season,
+  episode: e.number.episode,
+);
 
 /// Everything out after where [followed] stopped, one left partway included.
 /// Null when there is nothing, or when the viewer is so far behind that
@@ -52,7 +58,8 @@ NewRelease? _unseen(FollowedSeries followed, SeriesUpdate update) {
   final episodes = [
     for (final e in released)
       if (compareEpisodes(e.number, after) case final order
-          when order > 0 || (order == 0 && _partway(followed)))
+          when (order > 0 && !_watched(followed, e)) ||
+              (order == 0 && _partway(followed)))
         e,
   ];
   return episodes.isEmpty ? null : NewRelease(update, episodes);

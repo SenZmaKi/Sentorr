@@ -2,7 +2,8 @@ import 'dart:convert';
 
 import '../shared/state_clock.dart';
 
-/// An explicit season reset, or its later cancellation (null [through]).
+/// A season marked unwatched before episodes had marks of their own, or its
+/// later cancellation (null [through]). Only read from old records.
 class SeasonWatch {
   const SeasonWatch(this.through, this.revision, this.updatedAt);
 
@@ -27,6 +28,12 @@ class SeasonWatch {
     return SeasonWatch(through as int?, revision, at);
   }
 }
+
+Map<int, SeasonWatch> seasonWatchesFromJson(Object? json) => {
+  if (json is Map)
+    for (final entry in json.entries)
+      ?int.tryParse(entry.key.toString()): ?SeasonWatch.fromJson(entry.value),
+};
 
 Map<int, SeasonWatch> mergeSeasonWatches(
   Map<int, SeasonWatch> mine,

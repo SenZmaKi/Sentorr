@@ -18,11 +18,13 @@ void validateBackupRecords({
     if (following != null) {
       for (final record in following['series'] as List) {
         _record(record, FollowedSeries.fromJson);
+        if (!FollowedSeries.isValid(record)) _invalid();
         final versions = (record as Map)['versions'];
         if (versions != null) {
           if (versions is! List) _invalid();
           for (final version in versions) {
             _record(version, FollowedSeries.fromJson);
+            if (!FollowedSeries.isValid(version)) _invalid();
           }
         }
       }

@@ -158,7 +158,7 @@ class AppRuntime with WidgetsBindingObserver {
     // Before following was saved, series came from the watch history.
     final saved = await following.load();
     final followed = saved == null
-        ? FollowedSeries.fromHistory(watched)
+        ? followedFromHistory(watched)
         : recoverWatched(saved, watched);
     final lists = WatchListsRepository(JsonFileStore(paths.watchListsFile));
     // Before lists, following and the history said what was being watched.

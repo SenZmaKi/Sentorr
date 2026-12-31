@@ -5,9 +5,14 @@ import '../player/models.dart';
 import 'latest_episode.dart';
 import 'models.dart';
 
-/// Aired episodes of [followed] after the furthest watched, or [after] when
-/// given, oldest first, at most [limit] of those [skip] lets through, so skipped ones
-/// never hide later episodes. [refresh] skips cached responses.
+/// What comes next in [followed], oldest first: the episode watched last
+/// when it was left partway, then the aired ones after it that are not
+/// watched yet. In a rewatch they follow whether watched before or not.
+///
+/// With [after], every aired episode after that one that is not watched.
+/// Specials, and episodes without a number or a date, never come next.
+/// At most [limit] of those [skip] lets through, so skipped ones never hide
+/// later episodes. [refresh] skips cached responses.
 Future<List<PlaybackItem>> dueEpisodes(
   ImdbRepository imdb,
   FollowedSeries followed, {
@@ -18,7 +23,14 @@ Future<List<PlaybackItem>> dueEpisodes(
   bool Function(PlaybackItem item)? skip,
   CancelToken? cancel,
 }) async {
-  final from = after ?? followed.reached;
+  final place = after == null ? followed.place : null;
+  final from = after ?? place?.number ?? FollowedSeries.notStarted;
+  bool wanted(PlaybackItem item, EpisodeNumber number) {
+    final order = compareEpisodes(number, from);
+    if (order == 0) return place?.finished == false;
+    return order > 0 && ((place?.again ?? false) || !followed.watchedItem(item));
+  }
+
   final today = now ?? DateTime.now();
   final details = await imdb.getTitleDetails(
     followed.id,
@@ -26,7 +38,9 @@ Future<List<PlaybackItem>> dueEpisodes(
     refresh: refresh,
     cancelToken: cancel,
   );
-  final seasons = details.seasons.where((s) => s >= from.season).toList()
+  final seasons = details.seasons
+      .where((s) => s > 0 && s >= from.season)
+      .toList()
     ..sort();
   final due = <PlaybackItem>[];
   for (final season in seasons) {
@@ -45,11 +59,11 @@ Future<List<PlaybackItem>> dueEpisodes(
         final n = e.episodeNumber;
         final aired = airDate(e.releaseDate);
         if (n == null || aired == null || aired.isAfter(today)) continue;
-        if (compareEpisodes((season: season, episode: n), from) <= 0) {
+        final item = PlaybackItem.episode(details.title, e, season: season);
+        if (!wanted(item, (season: season, episode: n)) ||
+            (skip?.call(item) ?? false)) {
           continue;
         }
-        final item = PlaybackItem.episode(details.title, e, season: season);
-        if (skip?.call(item) ?? false) continue;
         due.add(item);
         if (due.length >= limit) return due;
       }
@@ -60,4 +74,30 @@ Future<List<PlaybackItem>> dueEpisodes(
     } while (cursor != null);
   }
   return due;
+}
+
+/// Every aired episode of [followed] not watched yet, those skipped on the
+/// way included: their number is how many are left. At most [limit].
+Future<List<PlaybackItem>> unwatchedEpisodes(
+  ImdbRepository imdb,
+  FollowedSeries followed, {
+  int limit = 10000,
+  CancelToken? cancel,
+}) {
+  final before = followed.before;
+  return dueEpisodes(
+    imdb,
+    followed,
+    // Everything up to there was watched, so it need not be listed.
+    after: before != null && before.unbroken && !followed.marks.hasUnwatched
+        ? before.reached.episode > 0
+              ? (
+                  season: before.reached.season,
+                  episode: before.reached.episode - 1,
+                )
+              : before.reached
+        : FollowedSeries.notStarted,
+    limit: limit,
+    cancel: cancel,
+  );
 }

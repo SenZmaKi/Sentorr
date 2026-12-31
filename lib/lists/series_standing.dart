@@ -25,13 +25,15 @@ final class UpNext extends SeriesStanding {
   final EpisodeNumber next;
 }
 
-/// Saw [season]'s finale with more aired after it.
+/// Nothing left in [season] after the episode watched last, but more aired
+/// after it.
 final class SeasonDone extends SeriesStanding {
   const SeasonDone(this.season);
   final int season;
 }
 
-/// Saw everything aired of a series still running.
+/// Nothing more to watch after the episode watched last: the rest has yet to
+/// air, or was skipped in a series that has ended.
 final class CaughtUp extends SeriesStanding {
   const CaughtUp();
 }
@@ -46,48 +48,41 @@ bool hasEnded(ImdbTitle series) => series.endYear != null;
 
 /// [followed]'s standing; null before any of it was watched. The next
 /// episode is always one that is out, so a missing number or an episode
-/// still to air is never named.
+/// still to air is never named. Episodes skipped on the way do not come
+/// next, but keep a series that has ended from being all watched.
 Future<SeriesStanding?> standingOf(
   ImdbRepository imdb,
   FollowedSeries followed, {
   CancelToken? cancel,
 }) async {
-  if (followed.manual) return null;
-  final reached = followed.reached;
-  Future<EpisodeNumber?> nextAfter(EpisodeNumber after) async {
-    final next = (await dueEpisodes(
-      imdb,
-      followed,
-      after: after,
-      limit: 1,
-      cancel: cancel,
-    )).firstOrNull;
-    return next == null ? null : (season: next.season!, episode: next.episode!);
+  final place = followed.place;
+  if (place == null) return null;
+  if (!place.finished) return OnEpisode(place.number);
+  final next = (await dueEpisodes(
+    imdb,
+    followed,
+    limit: 1,
+    cancel: cancel,
+  )).firstOrNull;
+  if (next != null) {
+    // Marked unwatched or watched again, a season has only just begun.
+    return next.season! > place.number.season && place.number.episode > 0
+        ? SeasonDone(place.number.season)
+        : UpNext((season: next.season!, episode: next.episode!));
   }
-
-  for (final season in followed.seasonWatches.keys.toList()..sort()) {
-    final through = followed.seasonWatches[season]!.through;
-    if (through == null || season > reached.season) continue;
-    final next = await nextAfter((season: season, episode: through));
-    if (next != null &&
-        next.season == season &&
-        compareEpisodes(next, reached) <= 0) {
-      return UpNext(next);
-    }
-  }
-  if (!followed.seen(reached)) return OnEpisode(reached);
-  final next = await nextAfter(reached);
-  if (next == null) {
-    final details = await imdb.getTitleDetails(
-      followed.id,
-      previewLimit: 20,
-      cancelToken: cancel,
-    );
-    return hasEnded(details.title) ? const AllWatched() : const CaughtUp();
-  }
-  return next.season > reached.season
-      ? SeasonDone(reached.season)
-      : UpNext(next);
+  final details = await imdb.getTitleDetails(
+    followed.id,
+    previewLimit: 20,
+    cancelToken: cancel,
+  );
+  if (!hasEnded(details.title)) return const CaughtUp();
+  final left = await unwatchedEpisodes(
+    imdb,
+    followed,
+    limit: 1,
+    cancel: cancel,
+  );
+  return left.isEmpty ? const AllWatched() : const CaughtUp();
 }
 
 /// [seriesId]'s standing, from cached IMDb answers where it can; null
@@ -99,10 +94,12 @@ final seriesStandingProvider = FutureProvider.autoDispose
       ref.watch(
         followedProvider(seriesId).select(
           (s) => (
-            s?.reached,
-            s == null ? null : s.progress >= FollowedSeries.caughtUpFraction,
-            s?.manual,
-            s?.seasonWatches,
+            s?.place?.number,
+            s?.place?.finished,
+            s?.place?.again,
+            s?.marks.episodes,
+            s?.marks.resets,
+            s?.before?.toString(),
           ),
         ),
       );

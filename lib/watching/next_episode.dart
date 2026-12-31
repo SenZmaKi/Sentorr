@@ -11,6 +11,15 @@ import 'notifier.dart';
 String nextEpisodeKey(String seriesId, int season, int episode) =>
     '$seriesId/$season/$episode';
 
+/// Whether [saved], the episode after the one [followed] is at, is what the
+/// viewer watches next: not when they are partway or watched it already.
+bool comesNext(FollowedSeries followed, WatchEntry saved) {
+  final place = followed.place;
+  return place != null &&
+      place.finished &&
+      (place.again || !followed.watchedItem(saved.item));
+}
+
 /// Confirmed next episodes, stored separately from actual watch history.
 /// A null value records that no next aired episode was found.
 final savedNextEpisodesProvider =
@@ -43,12 +52,8 @@ class SavedNextEpisodes extends Notifier<Map<String, WatchEntry?>> {
     try {
       final next = (await dueEpisodes(
         imdb,
-        FollowedSeries(
-          series: item.series!,
-          reached: number,
-          progress: 1,
-          watchedAt: DateTime.now(),
-        ),
+        FollowedSeries(series: item.series!, watchedAt: DateTime.now()),
+        after: number,
         limit: 1,
         refresh: true,
       )).firstOrNull;

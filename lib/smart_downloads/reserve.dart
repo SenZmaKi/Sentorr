@@ -92,19 +92,18 @@ Reserve reserveOf({
   );
 }
 
-/// Whether the viewer finished [item], by its own record or, for an
-/// episode, by how far into its series they got.
+/// Whether the viewer watched [item], which lets automatic downloads of it
+/// be deleted. Its series' record decides for an episode, so one marked
+/// unwatched stays; the history does for movies and series without one.
 bool isWatched(
   PlaybackItem item,
   Map<String, WatchEntry> history,
   Map<String, FollowedSeries> followed,
 ) {
-  if (history[item.id]?.finished ?? false) return true;
   final series = followed[item.series?.id];
-  if (series == null || item.season == null || item.episode == null) {
-    return false;
-  }
-  return series.seen((season: item.season!, episode: item.episode!));
+  return series == null || series.manual
+      ? history[item.id]?.finished ?? false
+      : series.watchedItem(item);
 }
 
 /// What is left of [item] to watch, from where [watch] stopped.

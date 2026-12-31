@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'models.dart';
-import 'season_watch.dart';
 import '../shared/state_clock.dart';
 
 /// The followed series and which were unfollowed when, as one device holds
@@ -24,9 +23,9 @@ class FollowedSnapshot {
   /// bring the series back.
   static const removalMemory = Duration(days: 90);
 
-  /// This device's records with [other]'s folded in. Each series keeps the
-  /// furthest episode either watched, the furthest baseline either follows
-  /// from, and the latest notification choices;
+  /// This device's records with [other]'s folded in. Each episode keeps its
+  /// latest change, watched or not, and each series the furthest baseline
+  /// either follows from and the latest notification choices;
   /// whether it downloads on its own stays this device's. A series stays
   /// unfollowed unless watched or followed again since.
   FollowedSnapshot merge(FollowedSnapshot other) {
@@ -52,36 +51,40 @@ class FollowedSnapshot {
         }
       }
     }
-    bool alive(FollowedSeries s) {
-      final at = removed[s.id];
-      return at == null ||
-          compareRevision(s.revision, s.watchedAt, revisions[s.id] ?? 0, at) >
-              0;
-    }
+    bool since(String id, int revision, DateTime at) =>
+        !removed.containsKey(id) ||
+        compareRevision(revision, at, revisions[id] ?? 0, removed[id]) > 0;
 
     final local = {for (final s in series) s.id: s};
     final contributions = <String, List<FollowedSeries>>{};
+    final marks = <String, WatchMarks>{};
     for (final record in [...series, ...other.series]) {
+      marks[record.id] =
+          marks[record.id]?.merge(record.marks) ?? record.marks;
       for (final value
           in record.versions.isEmpty ? [record] : record.versions) {
-        if (alive(value)) {
-          (contributions[value.id] ??= []).add(value);
-        }
+        if (!since(value.id, value.revision, value.watchedAt)) continue;
+        // What was watched before the removal goes with it.
+        final before = value.before;
+        (contributions[value.id] ??= []).add(
+          value.bare(
+            keepBefore:
+                before != null &&
+                since(value.id, before.revision, before.at),
+          ),
+        );
       }
     }
-    final merged = {
-      for (final entry in contributions.entries)
-        entry.key: mergeFollowedMany(entry.value).copyWith(
-          autoDownload: local[entry.key]?.autoDownload,
-          resetAutoDownload: local[entry.key]?.autoDownload == null,
+    final kept = [
+      for (final MapEntry(key: id, value: values) in contributions.entries)
+        mergeFollowedMany(values).copyWith(
+          marks: removed.containsKey(id)
+              ? marks[id]!.after(revisions[id] ?? 0, removed[id]!)
+              : marks[id],
+          autoDownload: local[id]?.autoDownload,
+          resetAutoDownload: local[id]?.autoDownload == null,
         ),
-    };
-    final kept = merged.values.where((s) {
-      final at = removed[s.id];
-      return at == null ||
-          compareRevision(s.revision, s.watchedAt, revisions[s.id] ?? 0, at) >
-              0;
-    }).toList()..sort((a, b) => compareFollowed(b, a));
+    ]..sort((a, b) => compareFollowed(b, a));
     return FollowedSnapshot(kept, removed, revisions);
   }
 
@@ -152,8 +155,11 @@ FollowedSeries mergeFollowed(FollowedSeries mine, FollowedSeries theirs) =>
 
 FollowedSeries mergeFollowedMany(Iterable<FollowedSeries> values) {
   final records = <String, FollowedSeries>{};
+  var marks = WatchMarks.none;
   for (final record in values) {
-    for (final v in record.versions.isEmpty ? [record] : record.versions) {
+    marks = marks.merge(record.marks);
+    for (final value in record.versions.isEmpty ? [record] : record.versions) {
+      final v = value.bare();
       records[jsonEncode(v.toJson()..remove('autoDownload'))] = v;
     }
   }
@@ -163,14 +169,13 @@ FollowedSeries mergeFollowedMany(Iterable<FollowedSeries> values) {
   ];
   return versions
       .reduce(_mergeFields)
-      .copyWith(versions: versions.length == 1 ? const [] : versions);
+      .copyWith(
+        marks: marks,
+        versions: versions.length == 1 ? const [] : versions,
+      );
 }
 
 FollowedSeries _mergeFields(FollowedSeries mine, FollowedSeries theirs) {
-  final order = compareEpisodes(mine.reached, theirs.reached);
-  final ahead = order > 0 || (order == 0 && mine.progress >= theirs.progress)
-      ? mine
-      : theirs;
   // The furthest baseline, so a device that followed earlier does not hear
   // about episodes the other already knew of.
   final following = compareBaselines(mine, theirs) >= 0 ? mine : theirs;
@@ -206,8 +211,7 @@ FollowedSeries _mergeFields(FollowedSeries mine, FollowedSeries theirs) {
   final fresher = compareFollowed(theirs, mine) > 0 ? theirs : mine;
   return FollowedSeries(
     series: fresher.series,
-    reached: ahead.reached,
-    progress: ahead.progress,
+    before: WatchedBefore.merge(mine.before, theirs.before),
     watchedAt: fresher.watchedAt,
     notified: notified.notified,
     notifiedAt: notified.notifiedAt,
@@ -216,8 +220,6 @@ FollowedSeries _mergeFields(FollowedSeries mine, FollowedSeries theirs) {
     autoDownload: mine.autoDownload,
     baseline: following.baseline,
     baselineAt: following.baselineAt,
-    seasonWatches: mergeSeasonWatches(mine.seasonWatches, theirs.seasonWatches),
-
     revision: fresher.revision,
     notifyRevision: notify.notifyRevision,
     notifiedRevision: notified.notifiedRevision,

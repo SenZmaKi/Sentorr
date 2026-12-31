@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../following/models.dart';
 import '../shared/state_clock.dart';
 import 'payload.dart';
 
@@ -37,6 +38,9 @@ class SyncExchange {
     ])) {
       throw const FormatException('The device sent an out-of-range revision');
     }
+    if (!(following['series'] as List).every(FollowedSeries.isValid)) {
+      throw const FormatException('The device sent unreadable watched marks');
+    }
     final state = SyncPayload.fromJson(json);
     if (!revisionsInRange(state)) {
       throw const FormatException('The device sent an out-of-range revision');
@@ -49,12 +53,7 @@ bool revisionsInRange(SyncPayload state) => [
   ...state.watch.entries.map((e) => e.revision),
   ...state.watch.removalRevisions.values,
   ...state.following.removalRevisions.values,
-  for (final s in state.following.series) ...[
-    s.revision,
-    s.notifyRevision,
-    s.notifiedRevision,
-    ...s.seasonWatches.values.map((watch) => watch.revision),
-  ],
+  for (final s in state.following.series) ...s.revisions,
   ...state.lists.entries.map((e) => e.revision),
 ].every(isValidRevision);
 

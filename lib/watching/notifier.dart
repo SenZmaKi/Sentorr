@@ -176,35 +176,19 @@ class WatchHistoryNotifier extends Notifier<List<WatchEntry>> {
   }
 }
 
-/// Movies still in progress and the furthest episode reached per series.
-/// Choose before filtering completion so older episodes cannot resurface.
+/// Movies still in progress and the episode watched last per series. Choose
+/// before filtering completion so older episodes cannot resurface.
 final inProgressProvider = Provider<List<WatchEntry>>(
   (ref) => inProgressEntries(ref.watch(watchHistoryProvider)),
 );
 
-/// Shared selection for shelves and per-title resume subscriptions.
+/// Shared selection for shelves and per-title resume subscriptions;
+/// [entries] are newest first.
 List<WatchEntry> inProgressEntries(List<WatchEntry> entries) {
-  final selected = <String, WatchEntry>{};
-  for (final entry in entries) {
-    final previous = selected[entry.key];
-    if (previous == null) {
-      selected[entry.key] = entry;
-    } else if (entry.isEpisode &&
-        entry.season != null &&
-        entry.episode != null &&
-        previous.season != null &&
-        previous.episode != null &&
-        compareEpisodes(
-              (season: entry.season!, episode: entry.episode!),
-              (season: previous.season!, episode: previous.episode!),
-            ) >
-            0) {
-      selected[entry.key] = entry;
-    }
-  }
+  final seen = <String>{};
   return [
     for (final e in entries)
-      if (identical(selected[e.key], e) &&
+      if (seen.add(e.key) &&
           !e.finished &&
           (!e.isEpisode || e.progress < FollowedSeries.caughtUpFraction))
         e,

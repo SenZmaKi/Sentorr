@@ -8,6 +8,7 @@ import 'player_colors.dart';
 import 'typography.dart';
 import 'tokens.dart';
 
+export 'captions.dart';
 export 'colors.dart';
 export 'brand.dart';
 export 'density.dart';

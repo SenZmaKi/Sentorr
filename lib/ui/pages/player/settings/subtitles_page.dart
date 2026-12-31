@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 
-import '../delay_row.dart';
+import '../../../shared/layout/adaptive.dart';
+import '../load_subtitle_row.dart';
 import '../menu_rows.dart';
 import '../player_actions.dart';
 import '../player_ui.dart';
@@ -9,8 +10,8 @@ import '../track_labels.dart';
 import 'settings_nav.dart';
 import 'track_state.dart';
 
-/// Subtitle tracks, beneath the way into their options, which a long list
-/// would otherwise push out of sight.
+/// Subtitle tracks, beneath the ways to add one and into their options,
+/// which a long list would otherwise push out of sight.
 class SubtitlesPage extends StatelessWidget {
   const SubtitlesPage({
     super.key,
@@ -54,6 +55,9 @@ class SubtitlesPage extends StatelessWidget {
               initial: nav.starts(PlayerSettingsPage.subtitleOptions),
               onTap: () => nav.go(PlayerSettingsPage.subtitleOptions),
             ),
+            // A television seldom has an app to choose files with.
+            if (context.input != InputMode.remote)
+              LoadSubtitleRow(actions: actions),
             const PlayerMenuHeading('Track'),
             choice('Off', selected: !captions.enabled, onTap: captions.off),
             for (final t in captions.embedded)
@@ -80,31 +84,4 @@ class SubtitlesPage extends StatelessWidget {
       },
     );
   }
-}
-
-/// How subtitles show, whichever track they come from.
-class SubtitleOptionsPage extends StatelessWidget {
-  const SubtitleOptionsPage({
-    super.key,
-    required this.actions,
-    required this.nav,
-  });
-
-  final PlayerActions actions;
-  final SettingsNav nav;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      PlayerMenuHeader(title: 'Subtitle options', onBack: nav.back),
-      DelayRow(
-        label: 'Subtitle delay',
-        value: actions.delay.subtitles,
-        remembered: actions.delay.remembers,
-        onChanged: actions.delay.setSubtitles,
-      ),
-    ],
-  );
 }

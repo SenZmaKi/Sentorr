@@ -11,6 +11,8 @@ import '../../library/subtitle_names.dart';
 import '../track_labels.dart';
 import '../../settings/playback_preferences.dart';
 
+part 'loaded_subtitles.dart';
+
 final _log = Logger('sentorr.player.subtitles');
 
 class SubtitleDownload {
@@ -25,6 +27,9 @@ class SubtitleDownload {
   final int bytes;
   final String? path;
   final bool transferFailed, attachmentFailed;
+
+  /// Opened by the viewer rather than found with the video.
+  bool get loaded => file.index < 0;
   bool get failed => transferFailed || attachmentFailed;
   bool get ready => path != null && !failed;
   double get progress => (bytes / file.length).clamp(0, 1);
@@ -39,7 +44,7 @@ class SubtitleDownload {
 /// Captions intent outlives an item's download. Native commands are serialized
 /// so a late attachment cannot override Off or a newer selection. Off hides
 /// the Flutter overlay without deselecting and flushing mpv's packet cache.
-class PlaybackSubtitles extends ChangeNotifier {
+class PlaybackSubtitles extends ChangeNotifier with _LoadedSubtitles {
   PlaybackSubtitles(
     this.player, {
     bool? defaultEnabled,
@@ -47,6 +52,7 @@ class PlaybackSubtitles extends ChangeNotifier {
     this.preferredLanguage,
     this.saved,
     this.onChoose,
+    this.itemId,
   }) : _defaultEnabled = defaultEnabled,
        enabled = defaultEnabled ?? false {
     _tracks = player.stream.tracks.listen((_) {
@@ -59,8 +65,11 @@ class PlaybackSubtitles extends ChangeNotifier {
   final ItemPlaybackPreferences? Function()? saved;
   final void Function({TrackPreference? subtitle, bool? enabled})? onChoose;
   final String Function()? preferredLanguage;
+  @override
+  final String? Function()? itemId;
   late final StreamSubscription<Tracks> _tracks;
   final Player player;
+  @override
   List<SubtitleDownload> files = const [];
   bool enabled;
   bool _explicit = false, _opened = false;
@@ -163,7 +172,10 @@ class PlaybackSubtitles extends ChangeNotifier {
 
   void watch(TorrentStreamSession session, List<TorrentStreamFile> sidecars) {
     final generation = _generation;
-    files = [for (final f in sidecars) SubtitleDownload(f)];
+    files = [
+      for (final f in sidecars) SubtitleDownload(f),
+      ...files.where((f) => f.loaded),
+    ];
     notifyListeners();
     if (sidecars.isEmpty) return;
     void observe(List<TorrentSnapshot> torrents) {
@@ -172,7 +184,7 @@ class PlaybackSubtitles extends ChangeNotifier {
           .where((t) => t.infoHash == session.infoHash)
           .firstOrNull;
       if (torrent == null) return;
-      files = [for (final f in files) _download(f, torrent)];
+      files = [for (final f in files) f.loaded ? f : _download(f, torrent)];
       notifyListeners();
       _apply();
     }
@@ -222,13 +234,16 @@ class PlaybackSubtitles extends ChangeNotifier {
   void _failDownloads() {
     files = [
       for (final f in files)
-        SubtitleDownload(
-          f.file,
-          bytes: f.bytes,
-          path: f.path,
-          failed: !f.ready,
-          attachmentFailed: f.attachmentFailed,
-        ),
+        if (f.loaded)
+          f
+        else
+          SubtitleDownload(
+            f.file,
+            bytes: f.bytes,
+            path: f.path,
+            failed: !f.ready,
+            attachmentFailed: f.attachmentFailed,
+          ),
     ];
     notifyListeners();
   }
@@ -236,6 +251,7 @@ class PlaybackSubtitles extends ChangeNotifier {
   void opened() {
     _language = trackLanguage(preferredLanguage?.call() ?? '', null);
     _preference = saved?.call();
+    _restoreLoaded(_preference?.subtitle?.path);
     _opened = true;
     final track = player.state.track.subtitle;
     if (track.id != 'no' && track.id != 'auto') {
@@ -282,12 +298,24 @@ class PlaybackSubtitles extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Lists the subtitle file the viewer opened at [path], and shows it.
+  void load(String path) {
+    final index = _listLoaded(path);
+    if (index != null) chooseFile(index);
+  }
+
   void chooseFile(int index) {
     selectedFile = index;
     final file = selected;
     if (file != null) {
       onChoose?.call(
-        subtitle: TrackPreference('$index', file.label, null, file: true),
+        subtitle: TrackPreference(
+          '$index',
+          file.label,
+          null,
+          file: true,
+          path: file.loaded ? file.path : null,
+        ),
         enabled: true,
       );
     }
@@ -314,7 +342,13 @@ class PlaybackSubtitles extends ChangeNotifier {
     if (stored != null) {
       if (stored.file) {
         final match = files
-            .where((f) => !f.failed && f.label == stored.title)
+            .where(
+              (f) =>
+                  !f.failed &&
+                  (stored.path == null
+                      ? f.label == stored.title
+                      : f.path == stored.path),
+            )
             .firstOrNull;
         if (match != null) {
           selectedFile = match.file.index;
@@ -391,6 +425,10 @@ class PlaybackSubtitles extends ChangeNotifier {
         // than sub-add, which would create a duplicate track on every return.
         await player.setSubtitleTrack(_imports[track.id] ?? track);
         if (generation != _generation) return;
+        if (sidecar?.loaded == true && !_imports.containsKey(track.id)) {
+          await _checkLoaded(player, track.id);
+          if (generation != _generation) return;
+        }
         _selectedKey = key;
         if (track.uri && !_imports.containsKey(track.id)) {
           final native = player.platform;
@@ -420,6 +458,14 @@ class PlaybackSubtitles extends ChangeNotifier {
                     )
                   : f,
           ];
+          if (sidecar.loaded) {
+            _forgetLoaded(track.id);
+            // Remembered from before rather than just chosen.
+            if (!_explicit) {
+              selectedFile = null;
+              _apply();
+            }
+          }
         }
         notifyListeners();
       }

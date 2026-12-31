@@ -89,6 +89,7 @@ class TorrentPlayback {
     );
     subtitles = PlaybackSubtitles(
       player,
+      itemId: () => _item?.id,
       saved: () => bufferSettings?.call().playback.items[_item?.id],
       onChoose: ({subtitle, enabled}) => saveSelection?.call(
         (s) => s.copyWith(subtitle: subtitle, captionsEnabled: enabled),

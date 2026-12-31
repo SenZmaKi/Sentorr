@@ -10,10 +10,18 @@ class TrackPreference {
     this.title,
     this.language, {
     this.file = false,
+    this.path,
   });
   final String id;
   final String? title, language;
   final bool file;
+
+  /// Where a [file] the viewer loaded is kept on this device.
+  final String? path;
+
+  /// The same choice without what only this device can open.
+  TrackPreference get portable =>
+      TrackPreference(id, title, language, file: file);
 
   bool matches(
     String candidateId,
@@ -36,6 +44,7 @@ class TrackPreference {
       text(json['title']),
       text(json['language']),
       file: json['file'] == true,
+      path: text(json['path']),
     );
   }
 
@@ -44,6 +53,7 @@ class TrackPreference {
     'title': title,
     'language': language,
     'file': file,
+    if (path != null) 'path': path,
   };
 }
 

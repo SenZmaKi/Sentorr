@@ -3,9 +3,11 @@ import 'dart:math';
 
 import 'json.dart';
 import 'playback_preferences.dart';
+import 'subtitle_style.dart';
 import 'video_compatibility.dart';
 import 'video_formats.dart';
 
+export 'subtitle_style.dart';
 export 'video_compatibility.dart';
 export 'video_formats.dart';
 
@@ -23,6 +25,7 @@ class StreamingSettings {
     this.resumeRewindSeconds = 5,
     this.captionsEnabled = false,
     this.subtitleLanguage = '',
+    this.subtitleStyle = const SubtitleStyle(),
     this.audioLanguage = '',
     this.showRemainingTime = false,
     this.downloadAheadMinutes = 10,
@@ -75,6 +78,9 @@ class StreamingSettings {
   /// Preferred caption language; empty accepts any language.
   final String subtitleLanguage;
 
+  /// How captions look on this screen; never handed to another device.
+  final SubtitleStyle subtitleStyle;
+
   /// Preferred audio language; empty keeps the file default.
   final String audioLanguage;
 
@@ -116,6 +122,7 @@ class StreamingSettings {
     int? resumeRewindSeconds,
     bool? captionsEnabled,
     String? subtitleLanguage,
+    SubtitleStyle? subtitleStyle,
     String? audioLanguage,
     bool? showRemainingTime,
     int? downloadAheadMinutes,
@@ -137,6 +144,7 @@ class StreamingSettings {
     resumeRewindSeconds: resumeRewindSeconds ?? this.resumeRewindSeconds,
     captionsEnabled: captionsEnabled ?? this.captionsEnabled,
     subtitleLanguage: subtitleLanguage ?? this.subtitleLanguage,
+    subtitleStyle: subtitleStyle ?? this.subtitleStyle,
     audioLanguage: audioLanguage ?? this.audioLanguage,
     showRemainingTime: showRemainingTime ?? this.showRemainingTime,
     downloadAheadMinutes: downloadAheadMinutes ?? this.downloadAheadMinutes,
@@ -174,6 +182,7 @@ class StreamingSettings {
       subtitleLanguage: json['subtitleLanguage'] is String
           ? (json['subtitleLanguage'] as String).trim()
           : '',
+      subtitleStyle: SubtitleStyle.fromJson(json['subtitleStyle']),
       audioLanguage: json['audioLanguage'] is String
           ? (json['audioLanguage'] as String).trim()
           : '',
@@ -233,6 +242,7 @@ class StreamingSettings {
     'resumeRewindSeconds': resumeRewindSeconds,
     'captionsEnabled': captionsEnabled,
     'subtitleLanguage': subtitleLanguage,
+    'subtitleStyle': subtitleStyle.toJson(),
     'audioLanguage': audioLanguage,
     'showRemainingTime': showRemainingTime,
     'downloadAheadMinutes': downloadAheadMinutes,

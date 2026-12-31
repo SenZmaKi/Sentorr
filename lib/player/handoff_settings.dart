@@ -73,12 +73,14 @@ class HandoffSettings {
       throw const FormatException('Invalid playback settings');
     }
     try {
+      final item = ItemPlaybackPreferences.fromJson(
+        value['item'] as Map<String, dynamic>,
+      );
       return HandoffSettings(
         volume: volume.toDouble(),
         speed: speed.toDouble(),
-        item: ItemPlaybackPreferences.fromJson(
-          value['item'] as Map<String, dynamic>,
-        ),
+        // Never open a file here because another device named it.
+        item: item.copyWith(subtitle: item.subtitle?.portable),
         delays: value['delays'] is Map<String, dynamic>
             ? FileDelays.fromJson(value['delays'])
             : null,

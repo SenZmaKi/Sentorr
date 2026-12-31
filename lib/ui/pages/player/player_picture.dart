@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../player/engine.dart';
+import '../../../player/models.dart';
 import '../../../player/queue_builder.dart';
 import '../../../player/session.dart';
 import '../../../player/stream/torrent_playback.dart';
 import '../../../settings/notifier.dart';
 import 'captions_view.dart';
+import 'elsewhere_stage.dart';
 import 'picture_view.dart';
 import 'player_actions.dart';
 import 'route_problem.dart';
@@ -14,13 +16,20 @@ import 'player_value.dart';
 import 'stage_gestures.dart';
 import 'torrent_stats.dart';
 
-/// The picture and the captions drawn on it. In the full player, presses on
+/// The picture and the captions drawn on it, or what stands for them when it
+/// is on another device. In the full player, presses on
 /// it are commands.
 class PlayerPicture extends ConsumerWidget {
-  const PlayerPicture({super.key, required this.actions, required this.full});
+  const PlayerPicture({
+    super.key,
+    required this.actions,
+    required this.full,
+    required this.item,
+  });
 
   final PlayerActions actions;
   final bool full;
+  final PlaybackItem? item;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -29,7 +38,7 @@ class PlayerPicture extends ConsumerWidget {
       settingsProvider.select((s) => s.streaming.subtitleStyle),
     );
     final video = engine == null
-        ? const SizedBox.expand()
+        ? ElsewhereStage(actions: actions, item: item, full: full)
         : PictureView(
             controller: engine.video,
             picture: engine.picture,

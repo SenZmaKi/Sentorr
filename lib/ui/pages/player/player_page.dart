@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../player/playback_controls.dart';
 import '../../../player/focus_playback.dart';
+import '../../../player/linked/linked_player.dart';
 import '../../../settings/notifier.dart';
 import '../../../player/session.dart';
 import '../../../player/sleep_timer.dart';
@@ -78,6 +79,9 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
   /// The session last told of; null once it closes.
   PlayerSession? _latest;
 
+  /// Kept once it closes, so the page fades out as it was whatever opens next.
+  PlayerView _view = PlayerView.full;
+
   /// Kept so the page can finish fading out after the session closes.
   PlayerSession? _session;
 
@@ -103,18 +107,27 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
     _session = _latest = controls.session.value;
     controls.running.addListener(_runningChanged);
     controls.completed.addListener(onCompleted);
-    controls.position.addListener(onCreditsPosition);
     controls.session.addListener(_sessionChanged);
     controls.status.addListener(_syncCovered);
     if (controls.local case final local?) {
+      controls.position.addListener(onCreditsPosition);
       local.engine.intent.allowed = _canAutoplay;
       _subscriptions.addAll(listenToPip());
     } else {
       // Already under way when this page opens.
-      ui.playing = controls.running.value;
+      ui
+        ..playing = controls.running.value
+        ..pinned = true;
+      if (controls.completed.value) onCompleted();
+      if (actions.linked case final linked?) {
+        _subscriptions.add(linked.problems.listen(_showProblem));
+      }
     }
     ui.wake();
   }
+
+  void _showProblem(String problem) =>
+      ui.flash(PlayerFeedback(Icons.info_outline_rounded, label: problem));
 
   void _runningChanged() {
     ui.playing = controls.running.value;
@@ -144,7 +157,9 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
       actions: actions,
       picture: _focus,
       isFull: () => mounted && ref.read(playerViewProvider) == PlayerView.full,
-      isPlayable: () => controls.status.value?.stage == StreamStage.streaming,
+      isPlayable: () =>
+          controls.local != null &&
+          controls.status.value?.stage == StreamStage.streaming,
     )..scrub.addListener(_syncCovered);
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncCovered());
   }
@@ -187,12 +202,17 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
 
   @override
   Widget build(BuildContext context) {
-    // Keep the engine and skip detection alive while the page is mounted.
-    ref.watch(playbackControlsProvider);
     final local = actions.local;
-    if (local != null) ref.watch(skipDetectionProvider);
-    // Settings may close while a timer stays armed.
-    ref.watch(sleepTimerProvider);
+    // Kept alive while the page is mounted: what it controls, which may no
+    // longer be what a new page would, and skip detection.
+    if (local != null) {
+      ref.watch(localControlsProvider);
+      ref.watch(skipDetectionProvider);
+      // Settings may close while a timer stays armed.
+      ref.watch(sleepTimerProvider);
+    } else {
+      ref.watch(linkedControlsProvider);
+    }
     ref.listen(playerViewProvider, (_, view) {
       _remote?.scrub.cancel();
       // Keys belong to the player again once it fills the app.
@@ -214,7 +234,8 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
       );
     });
     final remote = _remote;
-    final view = ref.watch(playerViewProvider);
+    final current = ref.watch(playerViewProvider);
+    final view = _latest == null ? _view : _view = current;
     final full = view == PlayerView.full;
     final session = _session;
     if (session == null) return const ColoredBox(color: Colors.black);
@@ -263,7 +284,11 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        PlayerPicture(actions: actions, full: full),
+                        PlayerPicture(
+                          actions: actions,
+                          full: full,
+                          item: session.current,
+                        ),
                         ValueListenableBuilder<bool>(
                           valueListenable: controls.buffering,
                           builder: (context, buffering, _) => BufferingIndicator(
@@ -290,7 +315,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                             resolvingNext: session.resolving && next == null,
                             poppedOut: view == PlayerView.popOut,
                           ),
-                        if (ownMini && next != null && !ended)
+                        if (local != null && ownMini && next != null && !ended)
                           Align(
                             alignment: Alignment.bottomCenter,
                             child: Padding(
@@ -311,7 +336,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                             onRetry: controls.retryNext,
                             onPlayNext: actions.next,
                             onReplay: replay,
-                            onBack: actions.close,
+                            onBack: actions.leave,
                           ),
                         // Above the end screen, as on YouTube: scrub back or leave.
                         if (full)

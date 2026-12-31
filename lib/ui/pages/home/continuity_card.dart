@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../player/linked/linked_player.dart';
 import '../../../player/session.dart';
 import '../../../sync/continuity/notifier.dart';
 import '../../components/buttons.dart';
@@ -14,7 +15,12 @@ class ContinuityCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final offers = ref.watch(continuityOffersProvider);
+    // The player already shows what that device plays.
+    final shown = ref.watch(linkedPlaybackProvider.select((l) => l?.deviceId));
+    final offers = [
+      for (final offer in ref.watch(continuityOffersProvider))
+        if (offer.deviceId != shown) offer,
+    ];
     final transfer = ref.watch(continuityTransferProvider);
     if (ref.watch(playerSessionProvider) != null ||
         (offers.isEmpty && !transfer.hasError)) {

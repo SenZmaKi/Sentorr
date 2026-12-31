@@ -177,6 +177,17 @@ class TvEngine implements PlaybackEngine {
   }
 
   @override
+  Future<void> dispose() async {
+    cacheRanges.dispose();
+    intent.dispose();
+    delay.dispose();
+    picture.dispose();
+    sound.dispose();
+    streaming.dispose();
+    previews.dispose();
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -204,7 +215,7 @@ class _MemorySettings implements SettingsRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _Detection implements SkipDetection {
+class TvDetection implements SkipDetection {
   @override
   final segments = ValueNotifier(const EpisodeSegments());
   @override
@@ -215,7 +226,7 @@ class _Detection implements SkipDetection {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-class _Session extends PlayerSessionNotifier {
+class TvSession extends PlayerSessionNotifier {
   @override
   void close() => state = null;
 
@@ -242,7 +253,7 @@ class TvPlayer {
 
   final WidgetTester tester;
   final engine = TvEngine();
-  final _detection = _Detection();
+  final _detection = TvDetection();
   final _network = NetworkClient(http2: false, logging: false);
   late final ProviderContainer container;
 
@@ -274,7 +285,7 @@ class TvPlayer {
   );
 
   Future<void> failQueue() async {
-    (container.read(playerSessionProvider.notifier) as _Session).fail();
+    (container.read(playerSessionProvider.notifier) as TvSession).fail();
     await settleTv(tester);
   }
 
@@ -359,7 +370,7 @@ class TvPlayer {
         networkClientProvider.overrideWithValue(_network),
         playbackEngineProvider.overrideWithValue(engine),
         skipDetectionProvider.overrideWithValue(_detection),
-        playerSessionProvider.overrideWith(_Session.new),
+        playerSessionProvider.overrideWith(TvSession.new),
       ],
     );
     if (duration > Duration.zero) playback.lasts(duration);
@@ -403,13 +414,7 @@ class TvPlayer {
     await tester.pumpWidget(const SizedBox());
     container.dispose();
     _network.close();
-    engine.cacheRanges.dispose();
-    engine.intent.dispose();
-    engine.delay.dispose();
-    engine.picture.dispose();
-    engine.sound.dispose();
-    engine.streaming.dispose();
-    engine.previews.dispose();
+    engine.dispose();
     await tester.pump(const Duration(minutes: 1));
   }
 }

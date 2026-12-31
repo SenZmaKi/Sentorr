@@ -37,7 +37,6 @@ as of 13 December 2026 and pending release.
 
 5. **Trakt, Simkl and Letterboxd:** import watch history and watchlists, and
    scrobble what you watch.
-6. **Person pages:** cast cards can't be tapped, so there's no filmography.
 7. **Upcoming episodes calendar** from the data in `lib/following/`.
 8. **Watch history page** with entries you can remove.
 9. **Audio controls:** audio delay, loudness normalisation or night mode, and

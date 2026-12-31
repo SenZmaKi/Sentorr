@@ -1,12 +1,16 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/net/online.dart';
 import '../../components/cards/card_skeleton.dart';
 import '../../components/load_error.dart';
+import '../../components/remote/remote.dart';
 import '../../components/shelf.dart';
 import '../../shared/theme/theme.dart';
 import 'home_layout.dart';
+import 'tv/billboard_info.dart';
 
 /// A home row driven by an async list: skeletons while loading, an inline
 /// retry on failure, and nothing at all when there is nothing to show.
@@ -21,6 +25,8 @@ class AsyncShelf<T> extends ConsumerWidget {
     required this.spec,
     required this.cardBuilder,
     required this.onRetry,
+    required this.idOf,
+    this.infoOf,
     this.subtitle,
     this.subtitleLink,
     this.emptyMessage,
@@ -47,6 +53,12 @@ class AsyncShelf<T> extends ConsumerWidget {
   final Widget Function(BuildContext context, T item, int index) cardBuilder;
   final VoidCallback onRetry;
 
+  /// What tells an item apart, so tiles keep focus as others come and go.
+  final Object Function(T item) idOf;
+
+  /// What a television's billboard says of the item while it is focused.
+  final BillboardInfo Function(T item, int index)? infoOf;
+
   /// Trailing control in the row's header, e.g. "See all".
   final Widget? action;
 
@@ -55,6 +67,19 @@ class AsyncShelf<T> extends ConsumerWidget {
 
   /// Space above the row.
   final double top;
+
+  /// [idOf] each item; a list may name one twice, and ids must be unique.
+  List<Object> _ids(List<T> list) {
+    final seen = <Object, int>{};
+    return [
+      for (final item in list)
+        if (idOf(item) case final id)
+          switch (seen[id] = (seen[id] ?? 0) + 1) {
+            1 => id,
+            final n => (id, n),
+          },
+    ];
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -69,6 +94,7 @@ class AsyncShelf<T> extends ConsumerWidget {
     Shelf shelf({
       int length = 0,
       IndexedWidgetBuilder? builder,
+      List<Object>? ids,
       Widget? message,
     }) => Shelf(
       // Tiles climb in as they arrive, and as the row scrolls to them.
@@ -83,6 +109,7 @@ class AsyncShelf<T> extends ConsumerWidget {
       tileHeight: spec.height,
       artworkHeight: spec.artworkHeight,
       itemCount: length,
+      itemId: ids == null ? null : (i) => ids[i],
       itemBuilder: builder ?? (_, _) => const SizedBox.shrink(),
       message: message,
       action: action,
@@ -100,15 +127,27 @@ class AsyncShelf<T> extends ConsumerWidget {
                   )
           : shelf(
               length: list.length,
-              builder: (context, i) => cardBuilder(context, list[i], i),
+              ids: _ids(list),
+              builder: (context, i) {
+                final card = cardBuilder(context, list[i], i);
+                final info = layout.tv ? infoOf?.call(list[i], i) : null;
+                return info == null
+                    ? card
+                    : BrowsedTile(info: info, child: card);
+              },
             ),
       error: (_, _) => shelf(
-        message: Align(
-          alignment: Alignment.centerLeft,
-          child: LoadError(
-            message:
-                "Couldn't load ${title.toLowerCase()}. Check your connection.",
-            onRetry: onRetry,
+        // An item of the row, so a remote sees all of it, and once the retry
+        // works goes on to the tile that takes its place.
+        message: FocusItem(
+          index: 0,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: LoadError(
+              message:
+                  "Couldn't load ${title.toLowerCase()}. Check your connection.",
+              onRetry: onRetry,
+            ),
           ),
         ),
       ),
@@ -137,7 +176,7 @@ class AsyncShelf<T> extends ConsumerWidget {
     );
     if (content == null) return const SizedBox.shrink();
     return Padding(
-      padding: EdgeInsets.only(top: top),
+      padding: EdgeInsets.only(top: layout.tv ? math.min(top, Space.s24) : top),
       child: content,
     );
   }

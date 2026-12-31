@@ -177,6 +177,7 @@ void main() {
                             cardBuilder: (_, _, _) =>
                                 const Text('Ready episode'),
                             onRetry: () {},
+                            idOf: (item) => item,
                           ),
                         ),
                         const SizedBox(key: ValueKey('following'), height: 40),

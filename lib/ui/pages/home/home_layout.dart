@@ -28,12 +28,17 @@ class HomeLayout extends InheritedWidget {
     super.key,
     required this.layout,
     required TextScaler textScaler,
+    this.tv = false,
     required super.child,
   }) : lines = CardLines(textScaler);
 
   /// The size class of the home page's own box.
   final LayoutSize layout;
   final CardLines lines;
+
+  /// Under a television's billboard: smaller tiles, so a whole row shows with
+  /// the next one's heading.
+  final bool tv;
 
   bool get compact => layout.compact;
 
@@ -47,10 +52,12 @@ class HomeLayout extends InheritedWidget {
   ContentInsets get insets => ContentInsets(layout.size.width);
 
   // Large monitors grow tiles toward DESIGN's 220 nominal poster.
-  double get posterWidth =>
-      layout.pick(compact: 144, medium: 160, expanded: 176, large: 200);
-  double get _landscapeWidth =>
-      layout.pick(compact: 280, medium: 300, expanded: 340, large: 380);
+  double get posterWidth => tv
+      ? (layout.size.height * 0.214).clamp(104, 220)
+      : layout.pick(compact: 144, medium: 160, expanded: 176, large: 200);
+  double get _landscapeWidth => tv
+      ? posterWidth * 2.1
+      : layout.pick(compact: 280, medium: 300, expanded: 340, large: 380);
 
   CardSpec _poster(double width) => CardSpec(
     width: width,
@@ -69,9 +76,9 @@ class HomeLayout extends InheritedWidget {
   CardSpec get poster => _poster(posterWidth);
   CardSpec get ranked => _poster(RankedPosterCard.width(posterWidth));
   CardSpec get resume => _landscape(ResumeCard.textHeight(lines));
-  CardSpec get episode => _landscape(EpisodeCard.textHeight(lines));
+  CardSpec get episode => _landscape(EpisodeCard.textHeight(lines, plot: !tv));
 
   @override
   bool updateShouldNotify(HomeLayout old) =>
-      old.layout != layout || old.lines.scaler != lines.scaler;
+      old.layout != layout || old.tv != tv || old.lines.scaler != lines.scaler;
 }

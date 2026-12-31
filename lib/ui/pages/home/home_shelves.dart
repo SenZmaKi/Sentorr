@@ -19,6 +19,7 @@ import '../../shared/title_route.dart';
 import '../../shared/play_route.dart';
 import 'async_shelf.dart';
 import 'home_layout.dart';
+import 'tv/billboard_info.dart';
 
 IconData _rowIcon(CatalogRow row) => switch (row) {
   CatalogRow.trending => Icons.trending_up_rounded,
@@ -59,10 +60,17 @@ class CatalogShelf extends ConsumerWidget {
     return AsyncShelf<ImdbTitle>(
       icon: _rowIcon(row),
       title: row.title,
-      subtitle: row.subtitle,
+      subtitle: layout.tv ? null : row.subtitle,
       items: ref.watch(catalogRowProvider(row)),
       spec: ranked ? layout.ranked : layout.poster,
       onRetry: () => ref.invalidate(catalogRowProvider(row)),
+      idOf: (t) => t.id,
+      infoOf: (t, i) => BillboardInfo.title(
+        t,
+        lead: ranked
+            ? MetaItem('#${i + 1} this week', icon: Icons.trending_up_rounded)
+            : null,
+      ),
       action: switch (row.search) {
         final query? => SButton.ghost(
           label: 'See all',
@@ -136,6 +144,8 @@ class MoreLikeShelf extends ConsumerWidget {
       items: ref.watch(moreLikeProvider),
       spec: HomeLayout.of(context).poster,
       onRetry: () => ref.invalidate(moreLikeProvider),
+      idOf: (t) => t.id,
+      infoOf: (t, _) => BillboardInfo.title(t),
       cardBuilder: (context, t, _) => _poster(ref, t),
     );
   }

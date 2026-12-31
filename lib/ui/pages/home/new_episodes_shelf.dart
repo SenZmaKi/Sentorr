@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../following/tracked.dart';
 import '../../../home/series_updates.dart';
 import '../../../imdb/models.dart';
+import '../../../player/models.dart';
 import '../../components/buttons.dart';
 import '../../components/cards/card_parts.dart';
 import '../../components/cards/episode_card.dart';
@@ -16,6 +17,7 @@ import '../../shared/title_format.dart';
 import '../../shared/title_route.dart';
 import 'async_shelf.dart';
 import 'home_layout.dart';
+import 'tv/billboard_info.dart';
 
 /// What came out in the viewer's series, each card playing the first
 /// episode they have not seen.
@@ -26,17 +28,40 @@ class NewEpisodesShelf extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (ref.watch(newsSeriesProvider).isEmpty) return const SizedBox.shrink();
     final failed = ref.watch(releaseCheckProvider.select((c) => c.failed));
+    final tv = HomeLayout.of(context).tv;
     return AsyncShelf<NewRelease>(
       icon: Icons.new_releases_outlined,
       title: 'New in your series',
-      loadingCardBuilder: (_) => const EpisodeCardSkeleton(),
+      loadingCardBuilder: tv ? null : (_) => const EpisodeCardSkeleton(),
       subtitle: failed.isEmpty
-          ? 'New episodes and returning seasons'
+          ? (tv ? null : 'New episodes and returning seasons')
           : 'Couldn’t check ${failedSeriesLabel(failed)}',
       count: (n) => '$n new',
       items: ref.watch(newReleasesProvider),
       spec: HomeLayout.of(context).episode,
       onRetry: ref.retryReleases,
+      idOf: (r) => r.update.series.id,
+      infoOf: (r, _) => r.newSeason
+          ? BillboardInfo.title(
+              r.update.series,
+              lead: MetaItem(
+                'Season ${r.update.season} is here',
+                icon: Icons.new_releases_outlined,
+              ),
+            )
+          : BillboardInfo.item(
+              PlaybackItem.episode(
+                r.update.series,
+                r.next.episode,
+                season: r.next.number.season,
+              ),
+              facts: [
+                MetaItem(
+                  'Aired ${relativeDay(r.next.aired)}',
+                  icon: Icons.event_outlined,
+                ),
+              ],
+            ),
       action: failed.isEmpty
           ? null
           : SButton.ghost(label: 'Retry', onPressed: ref.retryReleases),
@@ -56,6 +81,7 @@ class _SeasonCard extends ConsumerWidget {
     void play() =>
         ref.playEpisode(u.series, release.next.episode, season: u.season);
     return EpisodeCard(
+      showPlot: !HomeLayout.of(context).tv,
       series: u.series.title,
       seriesLink: TitleLink(
         title: u.series,
@@ -106,6 +132,7 @@ class _EpisodeCard extends ConsumerWidget {
         : TitleBackdrop(title: series);
     void play() => ref.playEpisode(series, episode, season: number.season);
     return EpisodeCard(
+      showPlot: !HomeLayout.of(context).tv,
       series: series.title,
       seriesLink: TitleLink(
         title: series,

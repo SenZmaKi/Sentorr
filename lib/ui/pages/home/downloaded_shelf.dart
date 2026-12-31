@@ -14,6 +14,8 @@ import '../../shared/play_route.dart';
 import '../../shared/title_format.dart';
 import 'async_shelf.dart';
 import 'home_layout.dart';
+import 'tv/billboard_info.dart';
+import 'tv/item_preview.dart';
 
 /// Finished downloads, shown while offline: everything here plays.
 class DownloadedShelf extends ConsumerWidget {
@@ -24,13 +26,21 @@ class DownloadedShelf extends ConsumerWidget {
     return AsyncShelf<LibraryEntry>(
       icon: Icons.download_done_rounded,
       title: 'Downloaded',
-      subtitle: 'Plays without a connection',
+      subtitle: HomeLayout.of(context).tv ? null : 'Plays without a connection',
       count: (n) => '$n ready',
       items: AsyncData(ref.watch(finishedDownloadsProvider)),
       spec: HomeLayout.of(context).episode,
       onRetry: () {},
+      idOf: (e) => e.id,
+      infoOf: (e, _) => BillboardInfo.item(
+        e.item,
+        facts: const [
+          MetaItem('Downloaded', icon: Icons.download_done_rounded),
+        ],
+      ),
       cardBuilder: (context, entry, _) {
         return _card(
+          context,
           entry.item,
           MetaItem(
             sizeLabel(entry.release.sizeBytes),
@@ -53,12 +63,20 @@ class NearbyShelf extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => AsyncShelf<Elsewhere>(
     icon: Icons.devices_rounded,
     title: 'On your other devices',
-    subtitle: 'Plays over your local network',
+    subtitle: HomeLayout.of(context).tv
+        ? null
+        : 'Plays over your local network',
     count: (n) => '$n ready',
     items: AsyncData(ref.watch(nearbyDownloadsProvider)),
     spec: HomeLayout.of(context).episode,
     onRetry: () {},
+    idOf: (e) => e.item.id,
+    infoOf: (e, _) => BillboardInfo.item(
+      e.item,
+      facts: [MetaItem('On ${e.device}', icon: Icons.devices_rounded)],
+    ),
     cardBuilder: (context, e, _) => _card(
+      context,
       e.item,
       MetaItem(e.device, icon: Icons.devices_rounded),
       onTap: () => ref.playItem(e.item),
@@ -67,12 +85,23 @@ class NearbyShelf extends ConsumerWidget {
 }
 
 EpisodeCard _card(
+  BuildContext context,
   PlaybackItem item,
   MetaItem fact, {
   required VoidCallback onTap,
 }) {
   final series = item.series;
+  final tv = HomeLayout.of(context).tv;
   return EpisodeCard(
+    showPlot: !tv,
+    preview: tv
+        ? (_) => ItemPreview(
+            item: item,
+            facts: [fact],
+            playLabel: 'Play',
+            onPlay: onTap,
+          )
+        : null,
     series: series?.title ?? kindLabel(item.title),
     code: series == null
         ? yearLabel(item.title)

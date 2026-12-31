@@ -43,6 +43,11 @@ Paths below are relative to `../senpwai/`. Read the relevant branch on demand ra
 - `website/` is the Astro marketing site, deployed to GitHub Pages beside the update feeds. Read `website/AGENTS.md` before changing it; it follows `DESIGN.md`'s tokens and Senpwai's `website/` layout.
 - At the first official stable release, change `defaultChannel` in `website/src/pages/download.astro` to `'stable'` so `/download` opens the Stable tab and updates to `/download?channel=stable` without reloading. Keep explicit Nightly links working.
 
+## Multi-agent work
+
+- Agents working in parallel never run the full test suite. Each runs only the test files covering what it changed, plus `flutter analyze`. Put this in every agent's brief.
+- The orchestrating session merges one branch at a time and does one full `flutter test` run after each merge. Never run two full suites at once, including across worktrees.
+
 ## Misc
 - Google Drive backup needs build-time OAuth credentials. Local runs and builds: `flutter run --dart-define-from-file=dart_defines.local.json` (gitignored; keys `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET`). Release workflows read the same names from repo secrets. The Drive option is hidden without them.
 - Discord status reads the Discord application ID from the `DISCORD_CLIENT_ID` define (same local file and repo secret); the setting is hidden without it.

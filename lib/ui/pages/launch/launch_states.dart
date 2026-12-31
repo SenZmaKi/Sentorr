@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../torrents/resolution_models.dart';
 import '../../components/buttons.dart';
 import '../../components/inputs.dart';
+import '../../components/remote/remote.dart';
 import '../../shared/theme/theme.dart';
 
 /// While the sources are searched: what is being looked for.
@@ -104,12 +105,14 @@ class LaunchMiss extends StatelessWidget {
           style: type.label.copyWith(color: c.foreground),
         ),
         const SizedBox(height: Space.s8),
-        STextField(
-          controller: controller,
-          semanticLabel: 'Title to search for',
-          prefixIcon: Icons.search,
-          textInputAction: TextInputAction.search,
-          onSubmitted: (_) => onSearch(),
+        InitialFocus(
+          child: STextField(
+            controller: controller,
+            semanticLabel: 'Title to search for',
+            prefixIcon: Icons.search,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => onSearch(),
+          ),
         ),
       ],
     );
@@ -192,27 +195,50 @@ class LaunchNote extends StatelessWidget {
   }
 }
 
-/// Cancel and the step forward, the forward one dominant.
+/// Cancel and the step forward, the forward one dominant. A TV remote starts
+/// on the forward one while there is any, unless [startsHere] is off as the
+/// content has something better.
 class LaunchActions extends StatelessWidget {
   const LaunchActions({
     super.key,
     required this.onCancel,
     this.secondary,
     this.primary,
+    this.primaryKey,
+    this.startsHere = true,
   });
 
+  final bool startsHere;
   final VoidCallback onCancel;
   final SButton? secondary, primary;
 
+  /// To send a remote's focus to [primary].
+  final GlobalKey<FocusSpotState>? primaryKey;
+
   @override
-  Widget build(BuildContext context) => Wrap(
-    alignment: WrapAlignment.end,
-    spacing: Space.s8,
-    runSpacing: Space.s8,
-    children: [
-      SButton.ghost(label: 'Cancel', onPressed: onCancel),
-      ?secondary,
-      ?primary,
-    ],
-  );
+  Widget build(BuildContext context) {
+    final forward = primary?.onPressed != null;
+    return Wrap(
+      alignment: WrapAlignment.end,
+      spacing: Space.s8,
+      runSpacing: Space.s8,
+      children: [
+        InitialFocus(
+          key: const ValueKey('cancel'),
+          enabled: startsHere && !forward,
+          child: SButton.ghost(label: 'Cancel', onPressed: onCancel),
+        ),
+        // Keyed by what they do: focus must not pass from one to another
+        // that takes its place.
+        if (secondary case final secondary?)
+          KeyedSubtree(key: ValueKey(secondary.label), child: secondary),
+        if (primary case final primary?)
+          InitialFocus(
+            key: ValueKey(('primary', primary.icon)),
+            enabled: startsHere && forward,
+            child: FocusSpot(key: primaryKey, child: primary),
+          ),
+      ],
+    );
+  }
 }

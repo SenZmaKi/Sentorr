@@ -10,6 +10,8 @@ import '../../../torrents/resolution_models.dart';
 import '../../components/buttons.dart';
 import '../../components/progress_track.dart';
 import '../../components/adaptive_sheet.dart';
+import '../../components/remote/remote.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import 'launch_states.dart';
@@ -38,6 +40,7 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
   /// Off, every result waits for the viewer.
   late final bool _countsDown;
   final _title = TextEditingController();
+  final _actions = GlobalKey<FocusSpotState>();
 
   /// The paired device or the result last applied.
   Object? _shown;
@@ -152,7 +155,8 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
       onPointerDown: (_) => _interrupt(),
       onPointerSignal: (_) => _interrupt(),
       child: Focus(
-        autofocus: true,
+        // A TV remote starts on a control instead.
+        autofocus: context.input != InputMode.remote,
         // The host shows it as an adaptive sheet; the frame widens when
         // every torrent is listed.
         child: SheetFrame(
@@ -187,6 +191,7 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
               AnimatedBuilder(
                 animation: _countdown,
                 builder: (context, _) => LaunchActions(
+                  startsHere: !_contentLeads(launch),
                   onCancel: _launch.cancel,
                   secondary: launch.peer != null
                       ? SButton(
@@ -203,6 +208,7 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
                         )
                       : null,
                   primary: _primary(launch),
+                  primaryKey: _actions,
                 ),
               ),
             ],
@@ -217,6 +223,22 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
       launch.peer == null &&
       !ref.watch(onlineProvider) &&
       (launch.error != null || (!launch.searching && launch.match == null));
+
+  /// The content has the first thing to do: a torrent to choose, or a title
+  /// to search under.
+  bool _contentLeads(PlaybackLaunch launch) =>
+      launch.error == null &&
+      !_offline(launch) &&
+      launch.peer == null &&
+      !launch.searching &&
+      (launch.match == null || _showAll);
+
+  /// With a remote, choosing goes on to Play rather than back through the
+  /// whole list to it.
+  void _choose(TorrentCandidate torrent) {
+    setState(() => _selected = torrent);
+    _actions.currentState?.focus();
+  }
 
   Widget _body(PlaybackLaunch launch) {
     if (launch.error != null || _offline(launch)) {
@@ -238,7 +260,7 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
     }
     final match = launch.match;
     if (match == null) {
-      return SingleChildScrollView(
+      return FocusScroll(
         child: LaunchMiss(
           resolution: resolution,
           controller: _title,
@@ -272,7 +294,7 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
             child: TorrentPicker(
               candidates: all,
               selected: _selected,
-              onSelected: (c) => setState(() => _selected = c),
+              onSelected: _choose,
               title: _title,
               onSearch: (_) => _search(),
             ),
@@ -282,7 +304,8 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
             candidate: _selected!,
             best: identical(_selected, all.first),
             selected: true,
-            onTap: () {},
+            // Nothing to press; a remote goes on to what does something.
+            onTap: context.input == InputMode.remote ? null : () {},
           ),
           if (all.length > 1) ...[
             const SizedBox(height: Space.s8),
@@ -300,7 +323,7 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
     );
     // Large text in a squat window outgrows the dialog; the picker scrolls
     // itself, the single choice scrolls here.
-    return _showAll ? body : SingleChildScrollView(child: body);
+    return _showAll ? body : FocusScroll(child: body);
   }
 
   SButton? _primary(PlaybackLaunch launch) {

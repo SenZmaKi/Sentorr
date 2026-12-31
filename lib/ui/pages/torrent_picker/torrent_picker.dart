@@ -5,6 +5,7 @@ import '../../../torrents/providers.dart';
 import '../../../torrents/resolution_models.dart';
 import '../../components/buttons.dart';
 import '../../components/inputs.dart';
+import '../../components/remote/remote.dart';
 import '../../shared/theme/theme.dart';
 import 'picker_filters.dart';
 import 'picker_toolbar.dart';
@@ -48,6 +49,17 @@ class TorrentPicker extends ConsumerStatefulWidget {
 
 class _TorrentPickerState extends ConsumerState<TorrentPicker> {
   bool _filtersOpen = false;
+
+  /// The torrent a TV remote starts on, settled once so that no later list
+  /// or filter moves it.
+  late final _start = _hashOf(widget.selected ?? _choosable);
+
+  TorrentCandidate? get _choosable => widget.candidates
+      .where((c) => _mark(c) != OptionMark.current)
+      .firstOrNull;
+
+  static String? _hashOf(TorrentCandidate? candidate) =>
+      candidate?.release.infoHash;
 
   @override
   Widget build(BuildContext context) {
@@ -101,25 +113,35 @@ class _TorrentPickerState extends ConsumerState<TorrentPicker> {
       else
         for (final (i, candidate) in shown.indexed) ...[
           if (i > 0) Divider(height: 1, color: c.borderSubtle),
-          TorrentOption(
-            candidate: candidate,
-            best: identical(candidate, best),
-            selected: identical(candidate, widget.selected),
-            mark: _mark(candidate),
-            onTap: _mark(candidate) == OptionMark.current
-                ? null
-                : () => widget.onSelected(candidate),
+          FocusItem(
+            key: ValueKey(_hashOf(candidate)),
+            index: i,
+            id: _hashOf(candidate),
+            child: InitialFocus(
+              enabled: _hashOf(candidate) == _start,
+              child: TorrentOption(
+                candidate: candidate,
+                best: identical(candidate, best),
+                selected: identical(candidate, widget.selected),
+                mark: _mark(candidate),
+                onTap: _mark(candidate) == OptionMark.current
+                    ? null
+                    : () => widget.onSelected(candidate),
+              ),
+            ),
           ),
         ],
     ];
     // With room, the search and toolbar stay put above the list; in a short
     // host (a phone on its side) they scroll away with it so the list
     // gets the height.
-    return LayoutBuilder(
+    final style = context.focusStyle;
+    final padding = EdgeInsets.all(style.lifts ? style.reach : 0);
+    final picker = LayoutBuilder(
       builder: (context, box) => box.maxHeight < _pinnedHeaderMin
           ? ListView(
               shrinkWrap: true,
-              padding: EdgeInsets.zero,
+              padding: padding,
               children: [...header, ...list],
             )
           : Column(
@@ -130,13 +152,14 @@ class _TorrentPickerState extends ConsumerState<TorrentPicker> {
                 Flexible(
                   child: ListView(
                     shrinkWrap: true,
-                    padding: EdgeInsets.zero,
+                    padding: padding,
                     children: list,
                   ),
                 ),
               ],
             ),
     );
+    return FocusGroup.column(itemCount: shown.length, child: picker);
   }
 
   /// Below this height a pinned header would leave the list a sliver.

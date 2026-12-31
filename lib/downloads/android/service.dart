@@ -8,6 +8,7 @@ import 'package:logging/logging.dart';
 
 import '../../updates/controller.dart';
 import '../../notifications/notification_service.dart';
+import '../../player/media_session/media_session.dart';
 import '../../settings/notifier.dart';
 import '../../updates/models.dart';
 import '../background_protection.dart';
@@ -188,7 +189,9 @@ class DownloadForegroundService {
       _log.info('Downloads finished; stopping the foreground service');
       await _stop();
       final exit = _exit;
+      // A phone controlling another device still has a use for the app.
       if (exit != null &&
+          !MediaSession.instance.active &&
           WidgetsBinding.instance.lifecycleState ==
               AppLifecycleState.detached) {
         _log.info('No window left; exiting');

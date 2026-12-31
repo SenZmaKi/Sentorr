@@ -198,6 +198,7 @@ extension _TorrentPlaybackPeerRecovery on TorrentPlayback {
           Uri.file(local.path),
           resume,
           transfers: local.transfers,
+          fileKey: local.fileKey,
         );
         _restorePeerCaptions(peer);
       } else {

@@ -71,7 +71,7 @@ extension _TorrentPlaybackSources on TorrentPlayback {
     Duration? start,
   ) async {
     switch (saved) {
-      case LocalFile(:final path, :final transfers):
+      case LocalFile(:final path, :final transfers, :final fileKey):
         if (!File(path).existsSync()) return _failMissing(generation, path);
         try {
           await _playLocal(
@@ -80,6 +80,7 @@ extension _TorrentPlaybackSources on TorrentPlayback {
             Uri.file(path),
             start,
             transfers: transfers,
+            fileKey: fileKey,
           );
         } catch (error, stack) {
           if (_stale(generation) || _cancelled(error)) return;

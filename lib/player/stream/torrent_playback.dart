@@ -31,6 +31,7 @@ import 'stream_status.dart';
 import 'subtitles.dart';
 import 'audio_tracks.dart';
 import 'subtitle_files.dart';
+import 'torrent_file_key.dart';
 
 export 'stream_status.dart';
 

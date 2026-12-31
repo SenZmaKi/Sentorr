@@ -11,6 +11,7 @@ import 'engine.dart';
 import 'session.dart';
 import 'stream/offline_source.dart';
 import 'stream/stream_status.dart';
+import 'stream/torrent_file_key.dart';
 import 'queue_builder.dart';
 
 /// Opens the requested source paused, and waits for the native demuxer to
@@ -90,7 +91,14 @@ class ContinuityPlayback {
           .update(
             (s) => s.copyWith(
               streaming: s.streaming.copyWith(
-                playback: settings.applyTo(s.streaming.playback, item.id),
+                playback: settings.applyTo(
+                  s.streaming.playback,
+                  item.id,
+                  file: torrentFileKey(
+                    session.media.release.infoHash,
+                    session.media.fileIndex,
+                  ),
+                ),
               ),
             ),
           );

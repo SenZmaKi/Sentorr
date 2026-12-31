@@ -98,6 +98,7 @@ void registerContinuityPlayer(Ref ref, PlaybackEngine engine) {
       settings: HandoffSettings(
         volume: engine.state.volume,
         speed: engine.state.rate,
+        delays: engine.delay.current,
         item: ItemPlaybackPreferences(
           audio: TrackPreference(audio.id, audio.title, audio.language),
           captionsEnabled: engine.streaming.subtitles.enabled,

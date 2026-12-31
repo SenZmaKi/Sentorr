@@ -28,7 +28,7 @@ void main() {
         tester,
       ) async {
         useViewport(tester, viewport);
-        final open = await _pump(tester, viewport, scale: scale);
+        final open = await _pump(tester, viewport, scale: scale, moved: true);
         for (final page in PlayerSettingsPage.values) {
           open.ui.openSettings(page);
           await tester.pumpAndSettle();
@@ -88,8 +88,15 @@ Future<_Open> _pump(
   WidgetTester tester,
   TestViewport viewport, {
   double scale = 1,
+  bool moved = false,
 }) async {
   final engine = TvEngine();
+  // Settings away from their defaults, which show the most.
+  if (moved) {
+    engine.playback.state = engine.playback.state.copyWith(rate: 1.05);
+    await engine.delay.setAudio(const Duration(seconds: -60));
+    await engine.delay.setSubtitles(const Duration(seconds: 60));
+  }
   final ui = PlayerUi()..toggle(PlayerPanel.settings);
   await tester.pumpWidget(
     ProviderScope(

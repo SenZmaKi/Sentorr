@@ -1,3 +1,4 @@
+import '../settings/file_delays.dart';
 import '../settings/playback_preferences.dart';
 
 /// Playback intent for this viewing session, independent of device paths,
@@ -7,18 +8,34 @@ class HandoffSettings {
     required this.volume,
     required this.speed,
     required this.item,
+    this.delays,
   });
   final double volume, speed;
   final ItemPlaybackPreferences item;
 
-  PlaybackPreferences applyTo(PlaybackPreferences local, String itemId) => local
-      .copyWith(volume: volume, speed: speed)
-      .updateItem(itemId, (_) => item);
+  /// The playing file's; null from a device that does not send them, which
+  /// leaves this one's own.
+  final FileDelays? delays;
+
+  PlaybackPreferences applyTo(
+    PlaybackPreferences local,
+    String itemId, {
+    String? file,
+  }) {
+    final next = local
+        .copyWith(volume: volume, speed: speed)
+        .updateItem(itemId, (_) => item);
+    final delays = this.delays;
+    return file == null || delays == null
+        ? next
+        : next.withDelays(file, delays);
+  }
 
   Map<String, dynamic> toJson() => {
     'volume': volume,
     'speed': speed,
     'item': item.toJson(),
+    if (delays case final delays?) 'delays': delays.toJson(),
   };
 
   static HandoffSettings? decode(Object? value) {
@@ -45,6 +62,9 @@ class HandoffSettings {
         item: ItemPlaybackPreferences.fromJson(
           value['item'] as Map<String, dynamic>,
         ),
+        delays: value['delays'] is Map<String, dynamic>
+            ? FileDelays.fromJson(value['delays'])
+            : null,
       );
     } catch (_) {
       throw const FormatException('Invalid playback track settings');

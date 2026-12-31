@@ -9,6 +9,7 @@ extension _TorrentPlaybackLoading on TorrentPlayback {
     Uri uri,
     Duration? start, {
     String? peer,
+    String? fileKey,
     bool buffered = false,
     Stream<TorrentStreamState>? transfers,
   }) async {
@@ -19,6 +20,7 @@ extension _TorrentPlaybackLoading on TorrentPlayback {
           ? null
           : (peer == null ? uri.toFilePath() : uri.toString()),
       peer: peer,
+      fileKey: peer == null ? fileKey : _peerFile?.fileKey,
     );
     _transfer = transfers?.listen(
       (transfer) => _update(generation, (s) => s.copyWith(transfer: transfer)),
@@ -243,6 +245,16 @@ extension _TorrentPlaybackLoading on TorrentPlayback {
     Duration? start,
   ) async {
     final session = _session!;
+    // Named before it opens, so its remembered delays are in place first.
+    _update(
+      generation,
+      (s) => s.copyWith(
+        fileKey: torrentFileKey(
+          _candidate!.release.infoHash,
+          stream.file.index,
+        ),
+      ),
+    );
     share?.call(SharedStream(_item!, _candidate!, session, stream));
     final files = await engine.metadata(session.infoHash!);
     if (_stale(generation)) return;

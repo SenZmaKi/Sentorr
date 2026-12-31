@@ -99,7 +99,13 @@ class PlaybackEngine {
     final preferences =
         bufferSettings?.call().playback ?? const PlaybackPreferences();
     volume = PlaybackVolume(player, preferences, savePreferences);
-    delay = TrackDelay(player, streaming.status);
+    delay = TrackDelay(
+      player,
+      streaming.status,
+      saved: (file) => bufferSettings?.call().playback.delays[file],
+      remember: (file, delays) =>
+          savePreferences?.call((p) => p.withDelays(file, delays)),
+    );
     _preferencesReady = Future.wait([
       volume.initialize(preferences.volume),
       player.setRate(preferences.speed),

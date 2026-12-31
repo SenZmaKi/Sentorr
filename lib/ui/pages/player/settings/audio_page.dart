@@ -90,6 +90,7 @@ class AudioOptionsPage extends StatelessWidget {
       DelayRow(
         label: 'Audio delay',
         value: actions.delay.audio,
+        remembered: actions.delay.remembers,
         onChanged: actions.delay.setAudio,
       ),
     ],

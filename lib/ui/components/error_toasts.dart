@@ -14,10 +14,15 @@ import 'toast.dart';
 /// Shows each [ErrorReports] failure as a toast in the top-right corner,
 /// newest on top, with Copy details for reporting it. Toasts close on
 /// their own after [lifetime] unless pointed at.
+///
+/// With a TV remote they are only to be read: they would steal focus, or
+/// need reaching before they close, and there is nothing to paste details
+/// into; those are in the log either way. They stay for [remoteLifetime].
 class ErrorToasts extends StatefulWidget {
   const ErrorToasts({super.key, required this.child});
 
   static const lifetime = Duration(seconds: 8);
+  static const remoteLifetime = Duration(seconds: 12);
   static const maxVisible = 3;
 
   final Widget child;
@@ -110,11 +115,15 @@ class _ErrorToast extends StatefulWidget {
 
 class _ErrorToastState extends State<_ErrorToast> {
   Timer? _close;
+  bool _remote = false;
   bool _copied = false;
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final remote = context.input == InputMode.remote;
+    if (_close != null && remote == _remote) return;
+    _remote = remote;
     _schedule();
   }
 
@@ -126,7 +135,10 @@ class _ErrorToastState extends State<_ErrorToast> {
 
   void _schedule() {
     _close?.cancel();
-    _close = Timer(ErrorToasts.lifetime, widget.onDismiss);
+    _close = Timer(
+      _remote ? ErrorToasts.remoteLifetime : ErrorToasts.lifetime,
+      widget.onDismiss,
+    );
   }
 
   Future<void> _copy() async {
@@ -155,13 +167,14 @@ class _ErrorToastState extends State<_ErrorToast> {
             tone: ToastTone.error,
             title: report.title,
             message: report.message,
-            onDismiss: widget.onDismiss,
+            onDismiss: _remote ? null : widget.onDismiss,
             actions: [
-              SButton.ghost(
-                label: _copied ? 'Copied' : 'Copy details',
-                icon: _copied ? Icons.check_rounded : Icons.copy_rounded,
-                onPressed: _copy,
-              ),
+              if (!_remote)
+                SButton.ghost(
+                  label: _copied ? 'Copied' : 'Copy details',
+                  icon: _copied ? Icons.check_rounded : Icons.copy_rounded,
+                  onPressed: _copy,
+                ),
             ],
           ),
         ),

@@ -58,6 +58,7 @@ import '../player/stream/parked_stream.dart';
 import '../settings/models.dart';
 import '../settings/notifier.dart';
 import '../settings/repository.dart';
+import '../shared/android_tv.dart';
 import '../shared/errors/error_reports.dart';
 import '../shared/graphics_cache.dart';
 import '../shared/log.dart';
@@ -376,7 +377,9 @@ class AppRuntime with WidgetsBindingObserver {
       container.read(integrityAuditProvider).start();
       container.read(librarySubtitlesProvider).start();
       final recovery = await container.read(playbackRecoveryProvider).load();
-      if (recovery != null) {
+      // A television has no corner player: it would cover the page, and Continue
+      // watching offers the same video.
+      if (recovery != null && !await detectAndroidTv()) {
         // Offline, a stream would only open to an empty player: restore it
         // once the check finds a connection, and otherwise leave it saved
         // for a later launch. What plays without one restores at once.

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../../imdb/models.dart';
 import '../../player/launch.dart';
@@ -7,9 +8,15 @@ import '../../player/queue_builder.dart';
 import '../../player/session.dart';
 import '../../titles/pick_up.dart';
 import '../../watching/models.dart';
+import '../components/app_shell.dart';
 import 'player_view.dart';
 import 'title_format.dart';
 import 'title_route.dart';
+
+final _log = Logger('sentorr.play');
+
+/// Counts [PlayMedia.playOrPickUp] calls, so only the latest one plays.
+var _pickUps = 0;
 
 /// What is open in the player, wherever it is docked.
 final nowPlayingProvider = Provider<PlaybackItem?>(
@@ -24,7 +31,11 @@ extension PlayMedia on WidgetRef {
       ? returnToPlayer()
       : read(playbackLaunchProvider.notifier).start(request);
 
-  void returnToPlayer() => read(playerViewProvider.notifier).expand();
+  void returnToPlayer() {
+    // Overrides a lookup still under way for something else.
+    _pickUps++;
+    read(playerViewProvider.notifier).expand();
+  }
 
   /// A movie, or a series from its first episode.
   void playTitle(ImdbTitle title, {int? season}) =>
@@ -38,10 +49,20 @@ extension PlayMedia on WidgetRef {
 
   /// [title] where the viewer left off, using the same saved metadata as
   /// its Continue label. Missing metadata uses the provider lookup.
-  /// The card asking may be gone by the time the lookup returns.
+  /// The card asking may be gone by the time the lookup returns, and the
+  /// viewer may have chosen something else, which then stands.
   Future<void> playOrPickUp(ImdbTitle title) async {
     final id = title.id;
     if (isPlaying(read(nowPlayingProvider), id)) return returnToPlayer();
+    final container = ProviderScope.containerOf(context, listen: false);
+    final request = ++_pickUps;
+    Object choices() => (
+      container.read(playbackLaunchProvider),
+      container.read(playerSessionProvider)?.request,
+      container.read(openRoutesProvider),
+      container.read(appDestinationProvider),
+    );
+    final before = choices();
     final launch = read(playbackLaunchProvider.notifier);
     final routes = read(openRoutesProvider.notifier);
     PickUp? pick;
@@ -53,8 +74,13 @@ extension PlayMedia on WidgetRef {
       pick = saved.hasValue && !saved.isLoading
           ? saved.value
           : await read(pickUpProvider(id).future);
-    } on Object {
+    } on Object catch (error) {
       // Keep the failed lookup retryable instead of restarting the series.
+      _log.info('Could not find where to continue $id: $error');
+      return;
+    }
+    if (request != _pickUps || choices() != before) {
+      _log.info('Not playing $id: something else was chosen meanwhile');
       return;
     }
     if (pick?.caughtUp == true) {

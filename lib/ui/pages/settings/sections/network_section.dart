@@ -4,9 +4,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../settings/models.dart';
 import '../../../../settings/notifier.dart';
 import '../../../components/toggle.dart';
+import '../limit_field.dart';
 import '../settings_controls.dart';
 import '../settings_group.dart';
 import 'traffic_route_group.dart';
+
+const _kilobyte = 1024;
+
+/// [about], after a limit in the megabits internet plans are sold in.
+String _speed(int bytesPerSecond, String about) => bytesPerSecond == 0
+    ? about
+    : 'About ${(bytesPerSecond * 8 / 1e6).toStringAsFixed(1)} Mbps. $about';
 
 /// The one torrent session's limits and discovery: streams and downloads
 /// share them, and changes apply at once.
@@ -19,7 +27,6 @@ class NetworkSection extends ConsumerWidget {
     final notifier = ref.read(settingsProvider.notifier);
     void edit(NetworkSettings Function(NetworkSettings) change) =>
         notifier.update((a) => a.copyWith(network: change(a.network)));
-    int mb(int bytes) => (bytes / megabyte).round();
     Widget toggle(
       String label,
       bool value,
@@ -38,34 +45,40 @@ class NetworkSection extends ConsumerWidget {
             SettingsTile(
               icon: Icons.arrow_downward_rounded,
               title: 'Download limit',
-              subtitle: 'Peers on your own network are not limited',
+              subtitle: _speed(
+                n.downloadLimitBytesPerSecond,
+                'Peers on your own network are not limited',
+              ),
               keywords: 'speed bandwidth throttle',
               trailing: LimitField(
-                value: mb(n.downloadLimitBytesPerSecond),
+                value: (n.downloadLimitBytesPerSecond / _kilobyte).ceil(),
                 presets: const {0: 'Unlimited'},
-                customDefault: 10,
-                min: 1,
-                unit: 'MB/s',
+                example: 5000,
+                min: 10,
+                unit: 'KB/s',
                 semanticLabel: 'Download limit',
                 onChanged: (v) => edit(
-                  (n) => n.copyWith(downloadLimitBytesPerSecond: v * megabyte),
+                  (n) => n.copyWith(downloadLimitBytesPerSecond: v * _kilobyte),
                 ),
               ),
             ),
             SettingsTile(
               icon: Icons.arrow_upward_rounded,
               title: 'Upload limit',
-              subtitle: 'What you share back while torrents run',
+              subtitle: _speed(
+                n.uploadLimitBytesPerSecond,
+                'What you share back while torrents run',
+              ),
               keywords: 'speed bandwidth seeding share',
               trailing: LimitField(
-                value: mb(n.uploadLimitBytesPerSecond),
+                value: (n.uploadLimitBytesPerSecond / _kilobyte).ceil(),
                 presets: const {0: 'Unlimited'},
-                customDefault: 2,
-                min: 1,
-                unit: 'MB/s',
+                example: 200,
+                min: 10,
+                unit: 'KB/s',
                 semanticLabel: 'Upload limit',
                 onChanged: (v) => edit(
-                  (n) => n.copyWith(uploadLimitBytesPerSecond: v * megabyte),
+                  (n) => n.copyWith(uploadLimitBytesPerSecond: v * _kilobyte),
                 ),
               ),
             ),

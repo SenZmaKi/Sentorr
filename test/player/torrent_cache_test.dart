@@ -132,6 +132,8 @@ void main() {
       await cache.use(root.path, _hash(n));
       await download(_hash(n));
     }
+    expect(await cache.freedBy(100), 100);
+    expect(exists(_hash(1)), isTrue, reason: 'asking deletes nothing');
     budget = 100;
     await cache.trim();
     expect(exists(_hash(1)), isFalse);

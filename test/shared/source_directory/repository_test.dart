@@ -68,7 +68,7 @@ void main() {
       expect(requests.first.headers.containsKey('If-None-Match'), isFalse);
       expect(await paths.sourceDirectoryFile.exists(), isTrue);
       version = 1;
-      await controller.refresh();
+      expect((await controller.refresh()).problem, isNotNull);
       expect(container.read(sourceDirectoryProvider).version, 2);
       expect(requests.last.headers['If-None-Match'], 'v2');
       expect(
@@ -84,7 +84,7 @@ void main() {
       );
       expect(container.read(sourceDirectoryProvider).version, 2);
       status = 304;
-      await controller.refresh();
+      expect(await controller.refresh(), (changed: false, problem: null));
       expect(container.read(sourceDirectoryProvider).version, 2);
     },
   );

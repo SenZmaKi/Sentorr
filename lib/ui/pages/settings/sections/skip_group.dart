@@ -42,6 +42,9 @@ class SkipGroup extends ConsumerWidget {
           icon: Icons.timer_outlined,
           title: 'Skip countdown',
           subtitle: 'How long the Skip intro button counts down',
+          disabledBecause: s.autoSkipIntro
+              ? null
+              : 'Intros are not skipped automatically',
           keywords: 'auto skip delay seconds countdown',
           trailing: NumberField(
             value: s.autoSkipDelaySeconds,
@@ -135,8 +138,8 @@ bool _available(SkipSource source) =>
     source != SkipSource.theIntroDb || tmdbReadToken.isNotEmpty;
 
 /// The sources, most trusted first: drag a row by its handle to reorder,
-/// as with tracked anime in Senpwai. Moving up or down is also offered as
-/// an accessibility action, so the order never needs a pointer.
+/// as with tracked anime in Senpwai. The buttons move a row with a keyboard
+/// or a remote, and are offered as accessibility actions too.
 class _SourceOrder extends StatefulWidget implements SettingsSearchable {
   const _SourceOrder({required this.settings, required this.edit});
 
@@ -253,10 +256,28 @@ class _SourceOrderState extends State<_SourceOrder> {
               title: '${i + 1}. ${_title(source)}',
               subtitle: _subtitle(source),
               keywords: _SourceOrder._keywords,
-              trailing: SToggle(
-                value: widget.settings.enabled(source),
-                semanticLabel: 'Use ${_title(source)}',
-                onChanged: (v) => widget.edit((s) => s.toggled(source, v)),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SIconButton(
+                    icon: Icons.keyboard_arrow_up_rounded,
+                    tooltip: 'Move ${_title(source)} up',
+                    onPressed: i == 0 ? null : () => _move(i, i - 1),
+                  ),
+                  SIconButton(
+                    icon: Icons.keyboard_arrow_down_rounded,
+                    tooltip: 'Move ${_title(source)} down',
+                    onPressed: i == order.length - 1
+                        ? null
+                        : () => _move(i, i + 1),
+                  ),
+                  const SizedBox(width: Space.s8),
+                  SToggle(
+                    value: widget.settings.enabled(source),
+                    semanticLabel: 'Use ${_title(source)}',
+                    onChanged: (v) => widget.edit((s) => s.toggled(source, v)),
+                  ),
+                ],
               ),
             ),
           ),

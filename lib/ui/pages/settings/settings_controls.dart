@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../../shared/errors/error_reports.dart';
 import '../../components/inputs.dart';
 import '../../components/select.dart';
 import '../../shared/theme/theme.dart';
 
-/// A whole number with its unit, saved when submitted or left. Values
-/// outside [min]–[max] are rejected with a field-specific error toast.
+/// A whole number with its unit, saved when submitted or left. One outside
+/// [min]–[max] stays to be corrected, with the reason beneath; clearing the
+/// field restores the saved number.
 class NumberField extends StatefulWidget {
   const NumberField({
     super.key,
@@ -16,22 +16,32 @@ class NumberField extends StatefulWidget {
     required this.semanticLabel,
     this.min = 0,
     this.max,
+    this.hint,
   });
 
-  final int value;
+  /// Null leaves the field empty until a number is entered.
+  final int? value;
   final String unit;
   final int min;
   final int? max;
   final ValueChanged<int> onSubmitted;
   final String semanticLabel;
+  final String? hint;
 
   @override
   State<NumberField> createState() => _NumberFieldState();
 }
 
 class _NumberFieldState extends State<NumberField> {
-  late final _controller = TextEditingController(text: '${widget.value}');
+  late final _controller = TextEditingController(text: _saved);
   final _focus = FocusNode();
+  String? _error;
+
+  /// Handed over and maybe still saving: leaving the field after pressing
+  /// Done must not hand it over again.
+  int? _sent;
+
+  String get _saved => '${widget.value ?? ''}';
 
   @override
   void initState() {
@@ -45,7 +55,8 @@ class _NumberFieldState extends State<NumberField> {
   void didUpdateWidget(NumberField old) {
     super.didUpdateWidget(old);
     if (!_focus.hasFocus && widget.value != old.value) {
-      _controller.text = '${widget.value}';
+      _controller.text = _saved;
+      _error = null;
     }
   }
 
@@ -56,29 +67,25 @@ class _NumberFieldState extends State<NumberField> {
     super.dispose();
   }
 
+  String? _problem(int? number) {
+    if (number == null) return 'Enter a whole number.';
+    final max = widget.max;
+    if (number >= widget.min && (max == null || number <= max)) return null;
+    return max == null
+        ? 'Enter at least ${widget.min} ${widget.unit}.'
+        : 'Enter ${widget.min} to $max ${widget.unit}.';
+  }
+
   void _commit() {
     final text = _controller.text.trim();
-    if (text == '${widget.value}') return;
-    final parsed = int.tryParse(text);
-    final String? error;
-    if (parsed == null) {
-      error = 'Enter a whole number.';
-    } else if (parsed < widget.min ||
-        (widget.max != null && parsed > widget.max!)) {
-      error = widget.max == null
-          ? 'Enter a value of at least ${widget.min} ${widget.unit}.'
-          : 'Enter a value between ${widget.min} and ${widget.max} ${widget.unit}.';
-    } else {
-      error = null;
-    }
-    if (error != null) {
-      _controller.text = '${widget.value}';
-      ErrorReports.report('Invalid ${widget.semanticLabel}', error);
-      return;
-    }
-    final value = parsed!;
-    _controller.text = '$value';
-    if (value != widget.value) widget.onSubmitted(value);
+    final number = int.tryParse(text);
+    final blank = text.isEmpty;
+    final error = blank ? null : _problem(number);
+    if (error != _error) setState(() => _error = error);
+    if (error != null) return;
+    _controller.text = blank ? _saved : '$number';
+    if (blank || number == widget.value || number == _sent) return;
+    widget.onSubmitted(_sent = number!);
   }
 
   @override
@@ -89,8 +96,15 @@ class _NumberFieldState extends State<NumberField> {
       width: 160,
       technical: true,
       textAlign: TextAlign.end,
+      hint: widget.hint,
+      errorText: _error,
       semanticLabel: widget.semanticLabel,
       keyboardType: TextInputType.number,
+      onChanged: (_) {
+        _sent = null;
+        if (_error != null) setState(() => _error = null);
+      },
+      onTapOutside: (_) => _focus.unfocus(),
       onSubmitted: (_) => _commit(),
       trailing: Padding(
         padding: const EdgeInsets.only(left: Space.s8),
@@ -112,6 +126,7 @@ class ChoiceField<T> extends StatelessWidget {
     required this.value,
     required this.options,
     required this.labelOf,
+    this.optionLabelOf,
     required this.onChanged,
     required this.semanticLabel,
   });
@@ -119,6 +134,9 @@ class ChoiceField<T> extends StatelessWidget {
   final T value;
   final List<T> options;
   final String Function(T) labelOf;
+
+  /// The menu's wording when it says more than the field has room for.
+  final String Function(T)? optionLabelOf;
   final ValueChanged<T> onChanged;
   final String semanticLabel;
 
@@ -130,6 +148,7 @@ class ChoiceField<T> extends StatelessWidget {
         options: options,
         selected: {value},
         labelOf: labelOf,
+        optionLabelOf: optionLabelOf,
         onSelected: onChanged,
         semanticLabel: semanticLabel,
       ),
@@ -139,107 +158,3 @@ class ChoiceField<T> extends StatelessWidget {
 
 const megabyte = 1024 * 1024;
 const gigabyte = 1024 * megabyte;
-
-/// A number with named non-numeric values, e.g. Unlimited or Off: a
-/// dropdown of [presets] plus Custom, and a number field while Custom is
-/// chosen. Values are in the field's own unit.
-class LimitField extends StatefulWidget {
-  const LimitField({
-    super.key,
-    required this.value,
-    required this.presets,
-    required this.customDefault,
-    required this.unit,
-    required this.onChanged,
-    required this.semanticLabel,
-    this.min = 0,
-    this.max,
-  });
-
-  final int value;
-
-  /// Values with names instead of a number, e.g. {0: 'Unlimited'}.
-  final Map<int, String> presets;
-
-  /// What Custom starts at when no custom value was entered yet.
-  final int customDefault;
-  final String unit;
-  final int min;
-  final int? max;
-  final ValueChanged<int> onChanged;
-  final String semanticLabel;
-
-  @override
-  State<LimitField> createState() => _LimitFieldState();
-}
-
-class _LimitFieldState extends State<LimitField> {
-  static const _custom = -1;
-
-  /// Custom stays chosen while its value happens to equal a preset's.
-  late bool _customChosen;
-  late int _lastCustom;
-
-  @override
-  void initState() {
-    super.initState();
-    _customChosen = !widget.presets.containsKey(widget.value);
-    _lastCustom = _customChosen ? widget.value : widget.customDefault;
-  }
-
-  @override
-  void didUpdateWidget(LimitField old) {
-    super.didUpdateWidget(old);
-    if (widget.value == old.value) return;
-    // Follow changes made elsewhere, e.g. a reset to defaults.
-    if (!widget.presets.containsKey(widget.value)) {
-      _customChosen = true;
-      _lastCustom = widget.value;
-    } else if (widget.value != _lastCustom) {
-      _customChosen = false;
-    }
-  }
-
-  void _choose(int option) {
-    if (option == _custom) {
-      setState(() => _customChosen = true);
-      widget.onChanged(_lastCustom);
-    } else {
-      setState(() => _customChosen = false);
-      widget.onChanged(option);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final options = [...widget.presets.keys, _custom];
-    final mode = _customChosen ? _custom : widget.value;
-    return Wrap(
-      alignment: WrapAlignment.end,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: Space.s8,
-      runSpacing: Space.s8,
-      children: [
-        ChoiceField<int>(
-          value: mode,
-          options: options,
-          labelOf: (o) => o == _custom ? 'Custom' : widget.presets[o]!,
-          onChanged: _choose,
-          semanticLabel: widget.semanticLabel,
-        ),
-        if (_customChosen)
-          NumberField(
-            value: _lastCustom,
-            unit: widget.unit,
-            min: widget.min,
-            max: widget.max,
-            semanticLabel: '${widget.semanticLabel}, custom value',
-            onSubmitted: (n) {
-              _lastCustom = n;
-              widget.onChanged(n);
-            },
-          ),
-      ],
-    );
-  }
-}

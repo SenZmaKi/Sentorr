@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -11,10 +12,14 @@ import 'restore.dart';
 import '../app/services.dart';
 import '../downloads/android/service.dart';
 import '../settings/notifier.dart';
+import '../shared/app_lifecycle.dart';
+import '../shared/net/mobile_data.dart';
 import 'manifest_repository.dart';
 import 'macos_update_bridge.dart';
 import 'models.dart';
 import 'platform_installer.dart';
+import 'schedule.dart';
+import 'problem.dart';
 import 'transfer.dart';
 import 'update_repository.dart';
 
@@ -41,6 +46,11 @@ class UpdateController extends Notifier<UpdateState> {
   bool _busy = false;
   bool _disposed = false;
 
+  /// Whether the running download started on its own.
+  bool _automatic = false;
+  DateTime? _lastCheck;
+  Timer? _recheck;
+
   @override
   UpdateState build() {
     _installer = UpdatePlatformInstaller.current();
@@ -49,13 +59,23 @@ class UpdateController extends Notifier<UpdateState> {
       (_, enabled) {
         if (Platform.isMacOS) {
           unawaited(_mac.setAutomaticallyDownload(enabled));
-        } else if (enabled && state.phase == UpdatePhase.available) {
-          unawaited(download());
+        } else if (enabled) {
+          unawaited(_downloadAutomatically());
         }
       },
     );
+    ref.listen(updateDownloadHeldProvider, (_, held) {
+      if (Platform.isMacOS) return;
+      if (!held) {
+        unawaited(_downloadAutomatically());
+      } else if (_automatic && state.phase == UpdatePhase.downloading) {
+        _log.info('Pausing the update download until Wi-Fi returns');
+        _cancel?.cancel();
+      }
+    });
     ref.onDispose(() {
       _disposed = true;
+      _recheck?.cancel();
       _cancel?.cancel();
     });
     return const UpdateState();
@@ -100,21 +120,42 @@ class UpdateController extends Notifier<UpdateState> {
         return;
       }
       await _repository.clearPrepared();
+      _keepChecking();
       await check(userInitiated: false);
     } catch (error, stack) {
       _log.warning('Update setup failed', error, stack);
       if (!_disposed) {
         state = state.copyWith(
           phase: UpdatePhase.failed,
-          error: error.toString(),
+          error: updateProblem(error),
         );
       }
     }
   }
 
+  /// Looks again daily, asking hourly as a sleeping computer stops timers,
+  /// and on returning to the app. Sparkle keeps its own schedule on macOS.
+  void _keepChecking() {
+    void checkIfDue() {
+      final waiting =
+          state.phase == UpdatePhase.idle ||
+          state.phase == UpdatePhase.available;
+      if (waiting && updateCheckDue(_lastCheck, DateTime.now())) {
+        unawaited(check(userInitiated: false));
+      }
+    }
+
+    _recheck = Timer.periodic(const Duration(hours: 1), (_) => checkIfDue());
+    ref.listen(AppLifecycleNotifier.provider, (_, now) {
+      if (now == AppLifecycleState.resumed) checkIfDue();
+    });
+  }
+
   Future<void> check({bool userInitiated = true}) async {
     if (_busy || state.phase == UpdatePhase.ready) return;
     _busy = true;
+    _lastCheck = DateTime.now();
+    final before = state.phase;
     state = state.copyWith(phase: UpdatePhase.checking, clearError: true);
     try {
       if (Platform.isMacOS) {
@@ -154,10 +195,11 @@ class UpdateController extends Notifier<UpdateState> {
         artifact: candidate?.artifact,
         clearRelease: candidate == null,
         clearError: true,
+        upToDateAt: candidate == null ? DateTime.now() : null,
       );
       if (candidate != null &&
           ref.read(settingsProvider).updates.automaticallyDownload) {
-        Future.microtask(download);
+        Future.microtask(_downloadAutomatically);
       }
     } catch (error, stack) {
       _log.warning(
@@ -165,10 +207,16 @@ class UpdateController extends Notifier<UpdateState> {
         error,
         stack,
       );
+      // Offline now, say: try again within the hour.
+      _lastCheck = null;
       if (!_disposed) {
         state = state.copyWith(
-          phase: userInitiated ? UpdatePhase.failed : UpdatePhase.idle,
-          error: userInitiated ? error.toString() : null,
+          phase: userInitiated
+              ? UpdatePhase.failed
+              : before == UpdatePhase.available
+              ? before
+              : UpdatePhase.idle,
+          error: userInitiated ? updateProblem(error) : null,
           clearError: !userInitiated,
         );
       }
@@ -177,8 +225,31 @@ class UpdateController extends Notifier<UpdateState> {
     }
   }
 
-  Future<void> download() async {
+  /// Downloads a found update if the viewer wants that, on Wi-Fi unless
+  /// automatic downloads may use mobile data; it starts once Wi-Fi returns.
+  Future<void> _downloadAutomatically() async {
+    if (!ref.read(settingsProvider).updates.automaticallyDownload) return;
     if (_busy || state.phase != UpdatePhase.available) return;
+    try {
+      // Just launched, the connection may not be known yet.
+      await ref.read(connectionKindsProvider.future);
+    } on Object catch (error) {
+      _log.info('Connection unknown, not holding the update: $error');
+    }
+    if (_disposed) return;
+    if (ref.read(updateDownloadHeldProvider)) {
+      _log.info(
+        'Update waits for Wi-Fi: automatic downloads are off on '
+        'mobile data',
+      );
+      return;
+    }
+    await download(automatic: true);
+  }
+
+  Future<void> download({bool automatic = false}) async {
+    if (_busy || state.phase != UpdatePhase.available) return;
+    _automatic = automatic;
     if (Platform.isMacOS) {
       await _mac.download();
       return;
@@ -240,7 +311,7 @@ class UpdateController extends Notifier<UpdateState> {
               : UpdatePhase.failed,
           error: (error is DioException && CancelToken.isCancel(error))
               ? null
-              : error.toString(),
+              : updateProblem(error),
           clearError: (error is DioException && CancelToken.isCancel(error)),
         );
       }
@@ -282,7 +353,7 @@ class UpdateController extends Notifier<UpdateState> {
       _log.warning('Update install failed', error, stack);
       state = state.copyWith(
         phase: UpdatePhase.failed,
-        error: error.toString(),
+        error: updateProblem(error),
       );
       return null;
     } finally {

@@ -80,11 +80,19 @@ class SettingsNotifier extends Notifier<AppSettings> {
   }
 
   /// Restores the defaults, keeping the theme, which is easy to see and
-  /// cosmetic, and the download budget, which a smaller default would meet
-  /// by deleting downloads.
+  /// cosmetic; the VPN interface and proxy, so torrents never move to the
+  /// normal connection unasked; and both space budgets, which a smaller
+  /// default would meet by deleting files.
   Future<void> reset() => update(
     (current) => AppSettings(
       themeMode: current.themeMode,
+      network: NetworkSettings(
+        proxy: current.network.proxy,
+        networkInterface: current.network.networkInterface,
+      ),
+      streaming: StreamingSettings(
+        torrentBudgetBytes: current.streaming.torrentBudgetBytes,
+      ),
       downloads: DownloadPreferences(
         budgetBytes: current.downloads.budgetBytes,
       ),

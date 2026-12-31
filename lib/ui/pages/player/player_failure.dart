@@ -7,9 +7,12 @@ import '../../../library/notifier.dart';
 import '../../../player/engine.dart';
 import '../../../player/session.dart';
 import '../../../player/stream/torrent_playback.dart';
+import '../../../torrents/route_status.dart';
+import '../../components/network_settings_button.dart';
 import 'player_actions.dart';
 import 'player_ui.dart';
 import 'recover_download.dart';
+import 'route_problem.dart';
 import 'stage_states.dart';
 import 'switching_prompt.dart';
 
@@ -76,11 +79,18 @@ class PlayerFailure extends ConsumerWidget {
         );
       }
     }
+    // Another torrent would wait on the same VPN or proxy.
+    final route = stream?.usesRoute ?? false
+        ? ref.watch(torrentRouteProblemProvider)
+        : null;
     return PlaybackProblem(
-      message: message,
+      message: route ?? message,
+      recovery: route == null
+          ? null
+          : NetworkSettingsButton(onOpen: actions.close),
       onBack: actions.close,
       onSkip: skip,
-      onChoose: choose,
+      onChoose: route == null ? choose : null,
       chooseLabel: chooseLabel,
       onRetry: queue == null
           ? actions.session.retry

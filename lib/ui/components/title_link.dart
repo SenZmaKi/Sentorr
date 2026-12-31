@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../imdb/models.dart';
+import '../../player/models.dart';
 import '../shared/play_route.dart';
-import '../shared/theme/theme.dart';
 import '../shared/title_route.dart';
 import 'cards/title_poster.dart';
 import 'cards/title_preview.dart';
 import 'title_artwork.dart';
 import 'hover_preview.dart';
-import 'interactive.dart';
+import 'inline_link.dart';
 
 /// A title reference with its own navigation target, even inside a play tile.
 /// Uses the same preview as posters; touch can long-press for details.
@@ -22,7 +22,26 @@ class TitleLink extends ConsumerWidget {
     this.beforeOpen,
     this.preview = true,
     this.episode,
+    this.section,
   });
+
+  /// Names [item]: the movie, or the episode within its series.
+  TitleLink.item(
+    PlaybackItem item, {
+    super.key,
+    required this.child,
+    this.beforeOpen,
+    this.preview = true,
+  }) : title = item.series ?? item.title,
+       season = item.season,
+       section = null,
+       episode = item.isEpisode
+           ? ImdbEpisode(
+               title: item.title,
+               seasonNumber: item.season,
+               episodeNumber: item.episode,
+             )
+           : null;
 
   final ImdbTitle title;
   final Widget child;
@@ -30,6 +49,10 @@ class TitleLink extends ConsumerWidget {
 
   /// Episode references preview and reveal the episode within its series.
   final ImdbEpisode? episode;
+
+  /// The part of the page the link names, e.g. a season's episodes; null
+  /// opens its top.
+  final TitleSection? section;
 
   /// Player headings use a plain link without a floating preview.
   final bool preview;
@@ -45,25 +68,19 @@ class TitleLink extends ConsumerWidget {
         title,
         season: episode?.seasonNumber ?? season,
         episodeId: episode?.title.id,
+        section: section,
       );
     }
 
-    final link = Semantics(
-      link: true,
-      child: Interactive(
-        button: false,
-        borderRadius: Radii.chip,
-        semanticLabel: 'More info about ${episode?.title.title ?? title.title}',
-        onTap: open,
-        builder: (context, state) => DefaultTextStyle.merge(
-          style: TextStyle(
-            decoration: state.hovered || state.focused
-                ? TextDecoration.underline
-                : TextDecoration.none,
-          ),
-          child: child,
-        ),
-      ),
+    void openSeries() {
+      beforeOpen?.call();
+      ref.openTitle(title, season: episode?.seasonNumber ?? season);
+    }
+
+    final link = InlineLink(
+      onTap: open,
+      semanticLabel: 'More info about ${episode?.title.title ?? title.title}',
+      child: child,
     );
     if (!preview) return link;
     return HoverPreview(
@@ -77,6 +94,7 @@ class TitleLink extends ConsumerWidget {
                   ? TitleArtwork(image: episode!.title.poster)
                   : TitleBackdrop(title: title),
               onOpen: open,
+              onOpenSeries: openSeries,
               onPlay: () => ref.playEpisode(title, episode!, season: season),
             )
           : PickUpPreview(

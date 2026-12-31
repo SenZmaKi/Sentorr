@@ -5,10 +5,10 @@ import '../../../imdb/models.dart';
 import '../../../titles/episodes.dart';
 import '../../components/buttons.dart';
 import '../../components/cards/episode_row_skeleton.dart';
+import '../../components/link_destination.dart';
 import '../../components/load_error.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
-import 'episode_destination.dart';
 import 'row_columns.dart';
 import 'season_episode_row.dart';
 
@@ -67,7 +67,7 @@ class EpisodeList extends ConsumerWidget {
       rows: (compact) => [
         for (final e in state.items)
           if (e.title.id == episodeId)
-            EpisodeDestination(
+            LinkDestination(
               key: ValueKey('episode-destination-${e.title.id}'),
               child: _row(e, compact),
             )

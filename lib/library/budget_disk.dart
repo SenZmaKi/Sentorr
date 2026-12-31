@@ -30,7 +30,7 @@ extension _DiskRoom on DownloadBudget {
       for (final (entry, size) in sizes)
         if (entry == null || p.isWithin(root, entry.path)) (entry, size),
     ];
-    final left = free - _spareBytes - _toArrive(here) + _failedBytes(item);
+    final left = free - _spareBytes - _toArrive(here) + _replacedBytes(item);
     if (bytes <= left) return;
     _log.info(
       '$item needs $bytes bytes at $root, which has $free free and '
@@ -67,9 +67,9 @@ extension _DiskRoom on DownloadBudget {
     return bytes;
   }
 
-  /// What [item]'s failed download left, which its new one goes on from or
-  /// replaces.
-  int _failedBytes(PlaybackItem item) {
+  /// What [item]'s failed or unfinished download fetched, which its new one
+  /// goes on from or replaces.
+  int _replacedBytes(PlaybackItem item) {
     final entry = _ref.read(libraryProvider.notifier).entry(item.id);
     return _ref
             .read(downloadQueueProvider)
@@ -77,7 +77,8 @@ extension _DiskRoom on DownloadBudget {
             .where(
               (d) =>
                   d.id == entry?.downloadId &&
-                  d.status == DownloadStatus.failed,
+                  (d.status == DownloadStatus.failed ||
+                      (!d.hasFinishedDownloading && !d.status.isTerminal)),
             )
             .firstOrNull
             ?.downloadedBytes ??

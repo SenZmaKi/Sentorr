@@ -8,6 +8,7 @@ import 'devices.dart';
 import 'identity.dart';
 import 'models.dart';
 import 'pairing_code.dart';
+import 'peer_problem.dart';
 import 'server.dart';
 import 'service.dart';
 import 'pairing_state.dart';
@@ -75,7 +76,7 @@ class PairingNotifier extends Notifier<PairingState> with _PairingHost {
   void close() {
     final host = _host;
     final compare = state;
-    if (host != null && compare is PairingCompare && !compare.waiting) {
+    if (host != null && compare is PairingCompare) {
       // Tell the host now rather than leaving it to time out.
       unawaited(_tell(host, false));
     }
@@ -188,9 +189,9 @@ class PairingNotifier extends Notifier<PairingState> with _PairingHost {
           'Pair a device open and is on the same network.',
     SyncRefusal(message: 'Not open for pairing') ||
     PeerException(message: 'Not open for pairing') =>
-      '$device isn’t ready. Open Settings → Devices → Pair a device on it, '
-          'then try again.',
-    _ => '$error',
+      '$device isn’t ready. Open Settings → Sync & backup → Pair a device '
+          'on it, then try again.',
+    _ => peerProblem(error),
   };
 
   /// The viewer's answer to whether both devices show the same code.
@@ -219,7 +220,16 @@ class PairingNotifier extends Notifier<PairingState> with _PairingHost {
         {'accepted': true},
         timeout: window + const Duration(seconds: 10),
       );
-      if (session != _session) return;
+      if (session != _session) {
+        // Closed here as the host paired: it must not list this device.
+        if (answer.body['accepted'] == true) {
+          await ref.read(syncServiceProvider).endPairing((
+            address: host.address,
+            fingerprint: answer.fingerprint,
+          ));
+        }
+        return;
+      }
       if (answer.body['accepted'] != true) {
         return _fail("${host.name} didn't confirm the code");
       }
@@ -248,7 +258,8 @@ class PairingNotifier extends Notifier<PairingState> with _PairingHost {
           .read(syncServiceProvider)
           .addPaired(device, valid: () => ref.mounted && session == _session);
     } catch (error) {
-      if (session == _session) _fail("Couldn't save the pairing: $error");
+      _log.warning('Could not save pairing with ${device.name}: $error');
+      if (session == _session) _fail("Couldn't save the pairing. Try again.");
       rethrow;
     }
     if (!added || session != _session) {

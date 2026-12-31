@@ -4,6 +4,7 @@ import '../../../following/models.dart';
 import '../../../sync/elsewhere.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
+import 'download_destination.dart';
 import 'elsewhere_row.dart';
 
 /// What paired devices hold that this one does not, under each device's
@@ -33,10 +34,10 @@ class ElsewhereSection extends StatelessWidget {
         _DeviceHeader(d),
         for (final (i, e) in _ordered(d.items).indexed) ...[
           if (i > 0) const Divider(),
-          ElsewhereRow(
-            e,
+          DownloadDestination(
             key: ValueKey('${d.id}:${e.item.id}'),
-            compact: compact,
+            isAt: (place) => place.covers(e.item),
+            child: ElsewhereRow(e, compact: compact),
           ),
         ],
       ],

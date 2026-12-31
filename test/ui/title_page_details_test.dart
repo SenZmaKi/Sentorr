@@ -2,6 +2,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sentorr/ui/shared/layout/adaptive.dart';
+import 'package:sentorr/ui/components/cards/preview_card.dart';
 import 'package:sentorr/app/services.dart';
 import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/player/launch.dart';
@@ -135,6 +137,7 @@ void main() {
     Size size = const Size(1200, 900),
     List<WatchEntry> history = const [],
     bool offline = false,
+    InputMode input = InputMode.pointer,
   }) async {
     tester.view
       ..physicalSize = size
@@ -156,9 +159,12 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
-          theme: buildSentorrTheme(Brightness.dark),
-          home: Scaffold(body: TitlePage(route: route)),
+        child: AdaptiveScope(
+          input: input,
+          child: MaterialApp(
+            theme: buildSentorrTheme(Brightness.dark),
+            home: Scaffold(body: TitlePage(route: route)),
+          ),
         ),
       ),
     );
@@ -259,7 +265,7 @@ void main() {
       200,
       scrollable: page,
     );
-    expect(find.textContaining("Couldn't find the episode"), findsOne);
+    expect(find.text('That episode isn’t listed in season 1.'), findsOne);
     // The lookup is still being tried again.
     await tester.pumpWidget(const SizedBox());
     container.dispose();
@@ -435,5 +441,37 @@ void main() {
     await tester.tap(find.text('Show spoilers'));
     await tester.pumpAndSettle();
     expect(find.text('The twist is everything.'), findsOneWidget);
+  });
+
+  testWidgets('on touch a held episode is selected, and its preview is one '
+      'of the actions', (tester) async {
+    await pump(
+      tester,
+      _Imdb(
+        seasons: {
+          'tt2': [1],
+        },
+        episodes: {
+          'tt2/1': [_episode(1, 1), _episode(1, 2)],
+        },
+      ),
+      TitleRoute(series),
+      input: InputMode.touch,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Episode 1-2'),
+      200,
+      scrollable: page,
+    );
+    await tester.longPress(find.text('Episode 1-1'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+    expect(find.byType(PreviewCard), findsNothing);
+    final details = find.text('Details').evaluate().isEmpty
+        ? find.byTooltip('Details')
+        : find.text('Details');
+    await tester.tap(details);
+    await tester.pumpAndSettle();
+    expect(find.byType(PreviewCard), findsOneWidget);
   });
 }

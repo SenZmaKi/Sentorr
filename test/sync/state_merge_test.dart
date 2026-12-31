@@ -30,11 +30,12 @@ void main() {
   test('follow ties resolve shared preferences and manual consistently', () {
     final at = DateTime.now(), title = fakeTitle(1, series: true);
     final a = FollowedSnapshot([
-      following(
-        title,
-        episode: 1,
-        watchedAt: at,
-      ).copyWith(notify: true, notifyAt: at, manual: true),
+      following(title, episode: 1, watchedAt: at).copyWith(
+        notify: true,
+        notifyAt: at,
+        baseline: (season: 1, episode: 1),
+        baselineAt: at,
+      ),
     ], {});
     final b = FollowedSnapshot([
       following(

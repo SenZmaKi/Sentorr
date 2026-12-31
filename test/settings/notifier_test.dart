@@ -7,6 +7,7 @@ import 'package:sentorr/app/services.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/settings/notifier.dart';
 import 'package:sentorr/settings/repository.dart';
+import 'package:torrent_stream/torrent_stream.dart';
 import 'package:sentorr/shared/net/cache_tiers.dart';
 import 'package:sentorr/shared/net/net.dart';
 import 'package:sentorr/shared/persistence/json_file_store.dart';
@@ -85,4 +86,32 @@ void main() {
     expect(state.themeMode, ThemeMode.dark);
     expect(state.smart.enabled, isFalse);
   });
+
+  test(
+    'reset never moves torrents off a VPN or proxy, or evicts any',
+    () async {
+      const proxy = ProxySettings(
+        kind: TorrentProxyKind.socks5,
+        host: '10.0.0.5',
+        port: 1080,
+      );
+      final notifier = container.read(settingsProvider.notifier);
+      await notifier.save(
+        const AppSettings(
+          network: NetworkSettings(
+            networkInterface: 'utun4',
+            proxy: proxy,
+            dht: false,
+          ),
+          streaming: StreamingSettings(torrentBudgetBytes: 50 << 30),
+        ),
+      );
+      await notifier.reset();
+      final state = container.read(settingsProvider);
+      expect(state.network.networkInterface, 'utun4');
+      expect(state.network.proxy.toJson(), proxy.toJson());
+      expect(state.network.dht, isTrue);
+      expect(state.streaming.torrentBudgetBytes, 50 << 30);
+    },
+  );
 }

@@ -79,6 +79,18 @@ void main() {
     expect(find.text('1. IntroDB'), findsOneWidget);
   });
 
+  testWidgets('buttons move a source, except past the ends', (tester) async {
+    final container = await pump(tester);
+    await tester.tap(find.byTooltip('Move File chapters down'));
+    await tester.pumpAndSettle();
+    await container.read(settingsProvider.notifier).flushed;
+    expect(
+      container.read(settingsProvider).skip.order.first,
+      isNot(SkipSource.chapters),
+    );
+    expect(find.text('2. File chapters'), findsOneWidget);
+  });
+
   testWidgets('the order can be changed without dragging', (tester) async {
     final container = await pump(tester);
     final semantics = tester.ensureSemantics();

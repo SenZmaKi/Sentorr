@@ -170,6 +170,7 @@ void main() {
         overrides: [
           ...watchListsOverrides(),
           ...followedSeriesOverrides(),
+          ...watchHistoryOverrides(),
           ...libraryOverrides(),
           ...watchHistoryOverrides(),
           ...syncOverrides(),

@@ -6,97 +6,98 @@ import '../app/services.dart';
 import '../following/latest_episode.dart';
 import '../following/releases.dart';
 import '../following/tracked.dart';
+import '../imdb/models.dart';
 
 export '../following/latest_episode.dart' show SeriesUpdate, airDate;
+export '../following/releases.dart' show NewRelease;
 
-/// The latest aired episode of every watched series still airing.
-final seriesUpdatesProvider = FutureProvider<List<SeriesUpdate>>((ref) async {
-  final imdb = ref.watch(imdbRepositoryProvider);
-  final cancel = CancelToken();
-  ref.onDispose(cancel.cancel);
+/// The latest aired episode of one series. Each is looked up on its own, so
+/// a slow or failing one holds nothing else back.
+final seriesUpdateProvider = FutureProvider.autoDispose
+    .family<SeriesUpdate?, String>((ref, id) async {
+      final cancel = CancelToken();
+      ref.onDispose(cancel.cancel);
+      try {
+        return await latestEpisode(
+          ref.watch(imdbRepositoryProvider),
+          id,
+          cancel: cancel,
+        );
+      } catch (error, stack) {
+        if (!cancel.isCancelled) {
+          Logger('sentorr.following')
+              .warning('Could not check $id for new episodes', error, stack);
+        }
+        rethrow;
+      }
+    });
+
+/// How far the check of every followed series for new episodes is.
+class ReleaseCheck {
+  const ReleaseCheck({
+    this.updates = const {},
+    this.failed = const {},
+    this.checking = 0,
+    this.error,
+  });
+
+  /// What was found so far, by series id.
+  final Map<String, SeriesUpdate> updates;
+
+  /// Series that could not be checked, by id, and hold nothing older.
+  final Map<String, ImdbTitle> failed;
+
+  /// Series still being looked up for the first time.
+  final int checking;
+
+  /// The first failure.
+  final Object? error;
+}
+
+final releaseCheckProvider = Provider<ReleaseCheck>((ref) {
   // Progress changes every few seconds while watching; only a change in
   // which series are watched needs new lookups.
   ref.watch(
-    trackedSeriesProvider.select((l) => [for (final s in l) s.id].join(',')),
+    newsSeriesProvider.select((l) => [for (final s in l) s.id].join(',')),
   );
-  final year = DateTime.now().year;
-  final followed = [
-    for (final s in ref.read(trackedSeriesProvider))
-      if (s.series.endYear == null || s.series.endYear! >= year) s,
-  ];
-  Object? failure;
-  final updates = await Future.wait([
-    for (final s in followed)
-      latestEpisode(imdb, s.id, cancel: cancel).catchError((
-        Object error,
-        StackTrace stack,
-      ) {
-        if (!(error is DioException && CancelToken.isCancel(error))) {
-          Logger(
-            'sentorr.following',
-          ).warning('Skipped ${s.id} on the new episodes shelf', error, stack);
-        }
-        failure ??= error;
-        return null;
-      }),
-  ]);
-  final found = updates.nonNulls.toList();
-  // One broken series is skipped; all failing means IMDb is unreachable.
-  if (found.isEmpty && failure != null) throw failure!;
-  return found;
+  final updates = <String, SeriesUpdate>{}, failed = <String, ImdbTitle>{};
+  var checking = 0;
+  Object? error;
+  for (final s in ref.read(newsSeriesProvider)) {
+    final update = ref.watch(seriesUpdateProvider(s.id));
+    if (update.hasValue) {
+      if (update.value case final found?) updates[s.id] = found;
+    } else if (update.hasError) {
+      failed[s.id] = s.series;
+      error ??= update.error;
+    } else {
+      checking++;
+    }
+  }
+  return ReleaseCheck(
+    updates: updates,
+    failed: failed,
+    checking: checking,
+    error: error,
+  );
 });
 
-bool _within(DateTime? date, int days) =>
-    date != null && DateTime.now().difference(date).inDays <= days;
-
-/// Recent episodes that are next for the viewer: they saw the one before.
-final newEpisodesProvider = Provider<AsyncValue<List<SeriesUpdate>>>((ref) {
-  final followed = {for (final s in ref.watch(trackedSeriesProvider)) s.id: s};
-  return ref
-      .watch(seriesUpdatesProvider)
-      .whenData(
-        (updates) => [
-          for (final u in updates)
-            if (followed[u.series.id] case final f?
-                when _within(u.aired, 45) && isNextFor(f, u))
-              u,
-        ]..sort((a, b) => b.aired.compareTo(a.aired)),
-      );
-});
-
-/// A returning season is relevant only before the viewer starts it and
-/// after they have seen the preceding season's finale.
-final newSeasonsProvider = Provider<AsyncValue<List<SeriesUpdate>>>((ref) {
-  final followed = {for (final s in ref.watch(trackedSeriesProvider)) s.id: s};
-  return ref
-      .watch(seriesUpdatesProvider)
-      .whenData(
-        (updates) => [
-          for (final u in updates)
-            if (followed[u.series.id] case final f?
-                when u.season > 1 &&
-                    _within(u.premiered, 120) &&
-                    u.premiere != null &&
-                    u.previousSeasonFinale != null &&
-                    f.reached.season < u.season &&
-                    f.seen(u.previousSeasonFinale!))
-              u,
-        ]..sort((a, b) => b.premiered!.compareTo(a.premiered!)),
-      );
-});
-
-/// One card per series, combining recent episodes and season returns.
-final newSeriesReleasesProvider = Provider<AsyncValue<List<SeriesUpdate>>>((
-  ref,
-) {
-  final episodes = ref.watch(newEpisodesProvider);
-  final seasons = ref.watch(newSeasonsProvider);
-  if (!episodes.hasValue) return episodes;
-  if (!seasons.hasValue) return seasons;
+/// What came out lately for the viewer, one entry per series, newest first:
+/// the episodes they have yet to see, for series they were caught up with.
+/// Entries appear as each series is checked. An error only when none could
+/// be; [releaseCheckProvider] tells a partial answer from a full one.
+final newReleasesProvider = Provider<AsyncValue<List<NewRelease>>>((ref) {
+  final check = ref.watch(releaseCheckProvider);
+  if (check.updates.isEmpty) {
+    if (check.checking > 0) return const AsyncLoading();
+    if (check.error case final error?) {
+      return AsyncError(error, StackTrace.empty);
+    }
+  }
   return AsyncData(
-    {
-      for (final u in [...episodes.requireValue, ...seasons.requireValue])
-        u.series.id: u,
-    }.values.toList()..sort((a, b) => b.aired.compareTo(a.aired)),
+    [
+      for (final s in ref.watch(newsSeriesProvider))
+        if (check.updates[s.id] case final update?) ?newReleaseFor(s, update),
+    ]..sort((a, b) => b.update.aired.compareTo(a.update.aired)),
   );
 });

@@ -63,6 +63,13 @@ class PlayerViewNotifier extends Notifier<PlayerView> {
     state = PlayerView.mini;
   }
 
+  /// Docks a player that covers the app, so what a link opens is seen.
+  void uncover() {
+    if (state == PlayerView.full && ref.read(playerSessionProvider) != null) {
+      minimize();
+    }
+  }
+
   /// False when the platform has no pop-out or refused to open it.
   Future<bool> popOut() async {
     final pip = PictureInPicture.instance;

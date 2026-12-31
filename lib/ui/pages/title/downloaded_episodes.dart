@@ -7,6 +7,7 @@ import '../../../player/models.dart';
 import '../../components/cards/card_parts.dart';
 import '../../components/cards/episode_row.dart';
 import '../../components/download_button.dart';
+import '../../components/link_destination.dart';
 import '../../components/section_header.dart';
 import '../../components/title_artwork.dart';
 import '../../shared/play_route.dart';
@@ -34,9 +35,12 @@ final downloadedEpisodesProvider = Provider.autoDispose
 /// What can still be watched of a series while IMDb's listing of it cannot
 /// be reached.
 class DownloadedEpisodes extends ConsumerWidget {
-  const DownloadedEpisodes({super.key, required this.episodes});
+  const DownloadedEpisodes({super.key, required this.episodes, this.episodeId});
 
   final List<PlaybackItem> episodes;
+
+  /// The one a link leads to.
+  final String? episodeId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Column(
@@ -52,26 +56,29 @@ class DownloadedEpisodes extends ConsumerWidget {
       RowColumns(
         rows: (compact) => [
           for (final item in episodes)
-            EpisodeRow(
+            LinkDestination(
               key: ValueKey(item.id),
-              code: episodeCode(item.season, item.episode),
-              name: item.title.title,
-              compact: compact,
-              selected: ref.watch(
-                nowPlayingProvider.select((now) => now?.id == item.id),
+              request: item.id == episodeId ? episodeId : null,
+              child: EpisodeRow(
+                code: episodeCode(item.season, item.episode),
+                name: item.title.title,
+                compact: compact,
+                selected: ref.watch(
+                  nowPlayingProvider.select((now) => now?.id == item.id),
+                ),
+                meta: const [
+                  MetaItem('Downloaded', icon: Icons.download_done_rounded),
+                ],
+                plot: item.title.plot,
+                artwork: item.title.poster != null
+                    ? TitleArtwork(image: item.title.poster)
+                    : TitleBackdrop(title: item.series!),
+                semanticLabel:
+                    'Play ${episodeCode(item.season, item.episode)}, '
+                    '${item.title.title}',
+                onTap: () => ref.playItem(item),
+                trailing: DownloadButton(item: item),
               ),
-              meta: const [
-                MetaItem('Downloaded', icon: Icons.download_done_rounded),
-              ],
-              plot: item.title.plot,
-              artwork: item.title.poster != null
-                  ? TitleArtwork(image: item.title.poster)
-                  : TitleBackdrop(title: item.series!),
-              semanticLabel:
-                  'Play ${episodeCode(item.season, item.episode)}, '
-                  '${item.title.title}',
-              onTap: () => ref.playItem(item),
-              trailing: DownloadButton(item: item),
             ),
         ],
       ),

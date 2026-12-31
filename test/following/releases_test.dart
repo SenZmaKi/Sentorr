@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/following/latest_episode.dart';
+import 'package:sentorr/following/models.dart';
 import 'package:sentorr/following/releases.dart';
 import 'package:sentorr/imdb/models.dart';
 
@@ -8,140 +9,137 @@ import '../support/fake_imdb.dart';
 
 final _series = fakeTitle(1, series: true);
 
-SeriesUpdate _update(
-  int season,
-  int episode, {
-  required DateTime aired,
-  ({int season, int episode})? previous,
-}) => SeriesUpdate(
-  series: _series,
-  season: season,
-  episode: ImdbEpisode(
-    title: ImdbTitle(id: 'tt9$season$episode', title: 'Episode $episode'),
-    seasonNumber: season,
-    episodeNumber: episode,
-  ),
-  aired: aired,
-  seasonEpisodes: 10,
-  previous: previous ?? (season: season, episode: episode - 1),
-);
-
 void main() {
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
-  final yesterday = today.subtract(const Duration(days: 1));
-  final lastWeek = today.subtract(const Duration(days: 7));
+  DateTime ago(int days) => DateTime(now.year, now.month, now.day - days);
 
-  test('the next episode counts once most of the one before is watched', () {
-    final e5 = _update(1, 5, aired: today);
-    expect(isNextFor(following(_series, episode: 4, progress: .9), e5), true);
-    expect(isNextFor(following(_series, episode: 4, progress: .5), e5), false);
-    expect(isNextFor(following(_series, episode: 2), e5), false);
-    // Already started or past it.
-    expect(isNextFor(following(_series, episode: 5, progress: .1), e5), false);
-  });
+  /// [days] says how long ago each `(season, episode)` aired, in order.
+  SeriesUpdate update(Map<(int, int), int> days) {
+    final released = [
+      for (final MapEntry(key: (season, n), :value) in days.entries)
+        ReleasedEpisode(
+          (season: season, episode: n),
+          ImdbEpisode(
+            title: ImdbTitle(id: 'tt9$season$n', title: 'Episode $n'),
+            seasonNumber: season,
+            episodeNumber: n,
+          ),
+          ago(value),
+        ),
+    ];
+    final last = released.last;
+    final season = last.number.season;
+    return SeriesUpdate(
+      series: _series,
+      season: season,
+      episode: last.episode,
+      aired: last.aired,
+      premiered: released
+          .where((e) => e.number == (season: season, episode: 1))
+          .firstOrNull
+          ?.aired,
+      seasonEpisodes: 10,
+      released: released,
+    );
+  }
 
-  test('a season premiere follows the last episode of the season before', () {
-    final premiere = _update(
-      3,
-      1,
-      aired: today,
-      previous: (season: 2, episode: 8),
-    );
-    expect(
-      isNextFor(following(_series, season: 2, episode: 8), premiere),
-      true,
-    );
-    expect(
-      isNextFor(following(_series, season: 2, episode: 6), premiere),
-      false,
-    );
-  });
+  List<int>? news(FollowedSeries followed, SeriesUpdate u) =>
+      newsFor(followed, u)?.episodes.map((e) => e.number.episode).toList();
+  List<int>? fresh(FollowedSeries followed, SeriesUpdate u) => newReleaseFor(
+    followed,
+    u,
+  )?.episodes.map((e) => e.number.episode).toList();
 
   test('notifies only for news: aired since last watched, not told yet', () {
-    final e5 = _update(1, 5, aired: today);
-    final caughtUp = following(_series, episode: 4, watchedAt: lastWeek);
-    expect(shouldNotify(caughtUp, e5), true);
+    final e5 = update({(1, 4): 7, (1, 5): 0});
+    expect(news(following(_series, episode: 4, watchedAt: ago(6)), e5), [5]);
     expect(
-      shouldNotify(
-        following(_series, episode: 4, watchedAt: lastWeek, notified: 'tt915'),
+      news(
+        following(_series, episode: 4, watchedAt: ago(6), notified: 'tt915'),
         e5,
       ),
-      false,
+      isNull,
     );
     // Caught up after it aired: it was already out when they finished.
     final late = following(_series, episode: 4, watchedAt: now);
-    expect(shouldNotify(late, _update(1, 5, aired: yesterday)), false);
-    expect(shouldNotify(late, _update(1, 5, aired: today)), true);
-    // Behind: no reason to hear about the newest one.
+    expect(news(late, update({(1, 4): 7, (1, 5): 1})), isNull);
+    expect(news(late, e5), [5]);
+    // Behind, or already watching it: no reason to hear about it.
+    expect(news(following(_series, episode: 4, progress: .3), e5), isNull);
+    expect(news(following(_series, episode: 2, watchedAt: now), e5), isNull);
+    expect(news(following(_series, episode: 5, progress: .1), e5), isNull);
+  });
+
+  test('missing several weekly episodes keeps them all as news', () {
+    final u = update({(2, 3): 16, (2, 4): 9, (2, 5): 2});
+    final away = following(_series, season: 2, episode: 3, watchedAt: ago(14));
+    expect(news(away, u), [4, 5]);
+    expect(fresh(away, u), [4, 5]);
+    // Away far longer than an episode counts as recent.
+    final long = update({(2, 3): 90, (2, 4): 80, (2, 5): 2});
+    final since = following(_series, season: 2, episode: 3, watchedAt: ago(88));
+    expect(fresh(since, long), [4, 5]);
+    // Someone slowly working through it was never caught up.
     expect(
-      shouldNotify(following(_series, episode: 4, progress: .3), e5),
-      false,
+      fresh(following(_series, season: 2, episode: 3, watchedAt: now), long),
+      isNull,
     );
   });
 
-  SeriesUpdate drop(
-    int season,
-    int latest, {
-    required DateTime aired,
-    DateTime? premiered,
-    ({int season, int episode})? finale,
-  }) => SeriesUpdate(
-    series: _series,
-    season: season,
-    episode: ImdbEpisode(
-      title: ImdbTitle(id: 'tt9$season$latest', title: 'Episode $latest'),
-      seasonNumber: season,
-      episodeNumber: latest,
-    ),
-    aired: aired,
-    seasonEpisodes: latest,
-    premiered: premiered ?? aired,
-    premiere: ImdbEpisode(
-      title: ImdbTitle(id: 'tt9${season}1', title: 'Episode 1'),
-      seasonNumber: season,
-      episodeNumber: 1,
-    ),
-    previousSeasonFinale: finale,
-    previous: (season: season, episode: latest - 1),
-  );
+  test('a missed finale and the new season after it both count', () {
+    final u = update({(1, 9): 30, (1, 10): 23, (2, 1): 3});
+    final r = newReleaseFor(
+      following(_series, episode: 9, watchedAt: ago(28)),
+      u,
+    )!;
+    expect(r.next.number, (season: 1, episode: 10));
+    expect(r.newSeason, isFalse);
+  });
 
   test('a whole season out at once notifies who saw the season before', () {
-    // Only the newest episode was checked, so a drop never looked next.
-    final s2 = drop(2, 8, aired: today, finale: (season: 1, episode: 10));
-    final done = following(_series, episode: 10, watchedAt: lastWeek);
-    expect(shouldNotify(done, s2), true);
-    expect(
-      shouldNotify(following(_series, episode: 8, watchedAt: lastWeek), s2),
-      false,
-    );
-    // Weekly episodes past the premiere are not a drop.
-    expect(
-      shouldNotify(
-        done,
-        drop(
-          2,
-          3,
-          aired: today,
-          premiered: lastWeek,
-          finale: (season: 1, episode: 10),
-        ),
-      ),
-      false,
-    );
+    final s2 = update({(1, 10): 300, for (var n = 1; n <= 8; n++) (2, n): 0});
+    final r = newsFor(following(_series, episode: 10, watchedAt: ago(7)), s2)!;
+    expect(r.seasonDrop, isTrue);
+    expect(r.newSeason, isTrue);
+    expect(r.episodes, hasLength(8));
+    expect(news(following(_series, episode: 8, watchedAt: ago(7)), s2), isNull);
   });
 
-  test('a premiere notifies a series followed before it aired', () {
-    final before = following(_series, episode: 0, watchedAt: lastWeek);
-    expect(shouldNotify(before, drop(1, 1, aired: today)), true);
-    expect(shouldNotify(before, drop(1, 6, aired: today)), true);
-    expect(
-      shouldNotify(
-        following(_series, episode: 1, progress: .2, watchedAt: lastWeek),
-        drop(1, 6, aired: today),
-      ),
-      false,
+  test('a series followed before it began counts its premiere and on', () {
+    final before = followedOnly(_series, episode: 0, at: ago(20));
+    final premiere = update({(1, 1): 7});
+    expect(news(before, premiere), [1]);
+    expect(fresh(before, premiere), [1]);
+    final second = update({(1, 1): 7, (1, 2): 0});
+    expect(news(before, second), [1, 2]);
+    expect(fresh(before, second), [1, 2]);
+  });
+
+  test('a baseline still marks what is new once older episodes play', () {
+    final u = update({(2, 9): 8, (2, 10): 1});
+    final s = followedOnly(_series, season: 2, episode: 9, at: ago(5));
+    expect(news(s, u), [10]);
+    final started = s.watched((season: 1, episode: 1), 1, now);
+    expect(started.seen((season: 1, episode: 1)), isTrue);
+    expect(started.seen((season: 2, episode: 9)), isFalse);
+    expect(news(started, u), [10]);
+  });
+
+  test('a release stays while it is only partly watched', () {
+    final u = update({(1, 4): 9, (1, 5): 2});
+    expect(fresh(following(_series, episode: 5, progress: .4), u), [5]);
+    expect(fresh(following(_series, episode: 5), u), isNull);
+  });
+
+  test('a series that ended last month still has news in January', () {
+    final ended = following(
+      ImdbTitle(id: 'tt1', title: 'Ended', endYear: 2025),
+      episode: 1,
     );
+    expect(mayHaveNews(ended, now: DateTime(2026, 1, 5)), isTrue);
+    expect(mayHaveNews(ended, now: DateTime(2026, 6, 5)), isFalse);
+    expect(mayHaveNews(following(_series, episode: 1), now: today), isTrue);
   });
 
   test('an air date counts once its day ends in US Pacific time', () {

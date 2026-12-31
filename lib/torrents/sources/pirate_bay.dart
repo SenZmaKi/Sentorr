@@ -111,6 +111,7 @@ class PirateBaySource implements DiagnosticTorrentSource {
           uploadedAt: unixDate(row['added']),
           isSeasonPack: query.isSeasonPack,
           isSeriesPack: query.searchSeriesPacks,
+          languageUnknown: releaseAudio(query, name) == AudioMatch.unknown,
         ),
       );
     }

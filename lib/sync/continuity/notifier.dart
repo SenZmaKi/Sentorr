@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../../player/continuity_receive.dart';
 import '../../player/session.dart';
@@ -11,6 +12,17 @@ import '../peers.dart';
 import '../service.dart';
 import 'receiver.dart';
 import 'session.dart';
+
+final _log = Logger('sentorr.sync.continuity');
+
+/// The offering device went out of reach before the handoff began.
+class ContinuityUnavailable implements Exception {
+  const ContinuityUnavailable(this.device);
+  final String device;
+
+  @override
+  String toString() => '$device is no longer in reach.';
+}
 
 class ContinuityOffer {
   const ContinuityOffer(this.deviceId, this.deviceName, this.session);
@@ -115,12 +127,25 @@ class ContinuityTransfer extends Notifier<AsyncValue<void>> {
   @override
   AsyncValue<void> build() => const AsyncData(null);
 
+  /// Puts away the error of a failed transfer.
+  void dismissError() {
+    if (state.hasError) state = const AsyncData(null);
+  }
+
   Future<void> take(ContinuityOffer offer) async {
     if (state.isLoading || ref.read(playerSessionProvider) != null) return;
     final devices = ref.read(devicesProvider);
     final fingerprint = devices.byId(offer.deviceId)?.fingerprint;
     final route = ref.read(peersProvider.notifier).route(offer.deviceId);
-    if (route == null || fingerprint == null) return;
+    if (route == null || fingerprint == null) {
+      _log.info('Could not continue from ${offer.deviceId}: out of reach');
+      state = AsyncError(
+        ContinuityUnavailable(offer.deviceName),
+        StackTrace.current,
+      );
+      await ref.read(continuityOffersProvider.notifier).refresh();
+      return;
+    }
     final playback = ContinuityPlayback(ref);
     var preparing = false;
     var sourcePaused = false;

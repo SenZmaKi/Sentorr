@@ -21,11 +21,14 @@ final sourceDirectoryProvider =
       SourceDirectoryController.new,
     );
 
+/// Whether a refresh brought a new list, or why it could not look for one.
+typedef DirectoryRefresh = ({bool changed, String? problem});
+
 class SourceDirectoryController extends Notifier<SourceDirectory> {
   SourceDirectoryController({Future<SourceDirectory> Function(String)? decode})
     : _decode = decode ?? decodeDirectory;
   final Future<SourceDirectory> Function(String) _decode;
-  Future<void>? _refresh;
+  Future<DirectoryRefresh>? _refresh;
   final _cancel = CancelToken();
   bool _disposed = false;
   @override
@@ -51,12 +54,12 @@ class SourceDirectoryController extends Notifier<SourceDirectory> {
     unawaited(refresh());
   }
 
-  Future<void> refresh() =>
+  Future<DirectoryRefresh> refresh() =>
       _refresh ??= _fetch().whenComplete(() => _refresh = null);
   Future<void> waitForRefresh() async => await _refresh;
   String endpointFor(TorrentSourceId id) => state.endpoints[id]!;
 
-  Future<void> _fetch() async {
+  Future<DirectoryRefresh> _fetch() async {
     final paths = ref.read(appPathsProvider);
     try {
       final fetchState = JsonFileStore(paths.sourceDirectoryFetchStateFile);
@@ -80,9 +83,9 @@ class SourceDirectoryController extends Notifier<SourceDirectory> {
               validateStatus: (status) => status == 200 || status == 304,
             ),
           );
-      if (response.statusCode == 304) return;
+      if (response.statusCode == 304) return (changed: false, problem: null);
       final directory = await _decode(response.data!);
-      if (_disposed) return;
+      if (_disposed) return (changed: false, problem: null);
       // An expired cache loads as defaults, so the newest version seen is
       // also kept beside the ETag; an older signed copy stays rejected.
       final seen = previous?['version'];
@@ -96,10 +99,21 @@ class SourceDirectoryController extends Notifier<SourceDirectory> {
         'eTag': response.headers.value('etag'),
         'version': directory.version,
       });
+      final changed = directory.version != state.version;
       state = directory;
+      return (changed: changed, problem: null);
     } catch (error) {
       Logger('sentorr.source_directory')
           .warning('Source refresh failed; retaining valid endpoints', error);
+      return (
+        changed: false,
+        problem: switch (error) {
+          DioException(response: final r?) =>
+            'The list could not be fetched (${r.statusCode}).',
+          DioException() => 'Could not reach the list. Check your connection.',
+          _ => 'The list was not accepted. The last good one stays in use.',
+        },
+      );
     }
   }
 }

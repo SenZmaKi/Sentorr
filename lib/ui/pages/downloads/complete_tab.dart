@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../sync/elsewhere.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
+import 'complete_headings.dart';
 import 'download_groups.dart';
 import 'elsewhere_section.dart';
 
@@ -53,16 +54,14 @@ class CompleteTab extends StatelessWidget {
         for (final (name, group) in seriesGroups(views, collections)) ...[
           const SizedBox(height: Space.s24),
           if (name != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.s12),
-              child: Text(
-                name,
-                style: context.type.subtitle.copyWith(color: c.foreground),
-              ),
+            CompleteHeading(
+              name,
+              group,
+              collection: collections[group.first.entry.id],
             ),
           for (final season in seasonGroups(group, collections)) ...[
             if (season.first.entry.item.isEpisode)
-              _SeasonLabel(season)
+              CompleteSeasonHeading(season)
             else
               const SizedBox(height: Space.s8),
             DownloadRows(
@@ -74,44 +73,6 @@ class CompleteTab extends StatelessWidget {
         ],
         ElsewhereSection(elsewhere, compact: compact),
       ],
-    );
-  }
-}
-
-/// A finished season's name and how much of it is here; its controls live
-/// in Ongoing.
-class _SeasonLabel extends StatelessWidget {
-  const _SeasonLabel(this.views);
-
-  final List<DownloadView> views;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final n = views.length;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        Space.s12,
-        Space.s16,
-        Space.s12,
-        Space.s8,
-      ),
-      child: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: 'Season ${views.first.entry.item.season}',
-              style: context.type.label.copyWith(color: c.foreground),
-            ),
-            TextSpan(
-              text:
-                  '   $n episode${n == 1 ? '' : 's'} · '
-                  '${sizeLabel(totalBytes(views))}',
-              style: context.type.caption.copyWith(color: c.foregroundMuted),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

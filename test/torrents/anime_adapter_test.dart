@@ -1,8 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:test/test.dart';
 import 'package:sentorr/imdb/models.dart';
+import 'package:sentorr/torrents/languages.dart';
 import 'package:sentorr/torrents/anime/adapter.dart';
-import 'package:sentorr/torrents/diagnostics.dart';
 
 import '../support/anime_imdb.dart';
 import '../support/anime_query.dart';
@@ -107,8 +107,8 @@ void main() {
       );
       for (final tags in ['[English Sub]', '[1080p]', '[Japanese]']) {
         expect(
-          mapped.rejection('[Group] One Piece - 1122 $tags'),
-          TorrentRejection.languageUnconfirmed,
+          mapped.check('[Group] One Piece - 1122 $tags').audio,
+          AudioMatch.unknown,
         );
       }
     },

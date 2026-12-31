@@ -12,9 +12,15 @@ final _vpnName = RegExp(
 
 /// The machine's devices with an address, likely VPNs first. Re-read each
 /// time it is watched afresh, since VPNs come and go.
-final networkDevicesProvider = FutureProvider.autoDispose<List<NetworkDevice>>((
-  ref,
-) async {
+final networkDevicesProvider = FutureProvider.autoDispose<List<NetworkDevice>>(
+  (ref) => ref.watch(networkDeviceListProvider)(),
+);
+
+/// Reads the devices as they are now.
+final networkDeviceListProvider =
+    Provider<Future<List<NetworkDevice>> Function()>((_) => _listDevices);
+
+Future<List<NetworkDevice>> _listDevices() async {
   final interfaces = await NetworkInterface.list(includeLoopback: false);
   final devices = [
     for (final i in interfaces)
@@ -33,4 +39,4 @@ final networkDevicesProvider = FutureProvider.autoDispose<List<NetworkDevice>>((
     return a.name.compareTo(b.name);
   });
   return devices;
-});
+}

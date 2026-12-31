@@ -49,8 +49,14 @@ class SeasonMarker {
     );
     final last = lastAiredOf(page.items, all: allAired(series));
     if (last == 0) return;
+    await markThrough(series, (season: season, episode: last));
+  }
+
+  /// Marks [series] seen up to and including [episode], which is all that
+  /// is kept of it: everything before counts as seen too.
+  Future<void> markThrough(ImdbTitle series, EpisodeNumber episode) async {
     final following = _ref.read(followedSeriesProvider.notifier);
-    await following.markWatched(series, (season: season, episode: last));
+    await following.markWatched(series, episode);
     final followed = _ref.read(followedProvider(series.id));
     final lists = _ref.read(watchListsProvider.notifier);
     final status = lists.statusOf(series.id);

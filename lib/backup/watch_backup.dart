@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart' show mapEquals;
 
 import '../watching/models.dart';
 import '../shared/state_clock.dart';
@@ -19,6 +22,7 @@ class WatchSnapshot {
     this.entries,
     this.removals, [
     this.removalRevisions = const {},
+    this.hidden = const {},
   ]);
 
   /// Newest first.
@@ -27,6 +31,11 @@ class WatchSnapshot {
   /// When each movie or series (by [WatchEntry.key]) was last removed.
   final Map<String, DateTime> removals;
   final Map<String, int> removalRevisions;
+
+  /// The revision at which each movie or series was taken off Continue
+  /// watching, its progress kept. Watching it again moves past this.
+  /// Optional, so versions from before it ignore it.
+  final Map<String, int> hidden;
 
   /// How long a removal is remembered; backups older than this may revive
   /// what it removed.
@@ -69,13 +78,17 @@ class WatchSnapshot {
           compareRevision(e.revision, e.updatedAt, revisions[e.key] ?? 0, at) >
               0;
     }).toList()..sort((a, b) => compareWatch(b, a));
-    return WatchSnapshot(kept, removed, revisions);
+    return WatchSnapshot(kept, removed, revisions, {
+      for (final key in {...hidden.keys, ...other.hidden.keys})
+        key: max(hidden[key] ?? 0, other.hidden[key] ?? 0),
+    });
   }
 
   /// Whether [other] holds the same records and removals.
   bool matches(WatchSnapshot other) {
     if (entries.length != other.entries.length ||
-        removals.length != other.removals.length) {
+        removals.length != other.removals.length ||
+        !mapEquals(hidden, other.hidden)) {
       return false;
     }
     final held = {for (final e in other.entries) e.id: jsonEncode(e.toJson())};
@@ -103,6 +116,7 @@ abstract final class WatchBackup {
   static Map<String, dynamic> json(WatchSnapshot snapshot) => {
     'entries': [for (final e in snapshot.entries) e.toJson()],
     'removed': removalsToJson(snapshot.removals, snapshot.removalRevisions),
+    if (snapshot.hidden.isNotEmpty) 'hidden': snapshot.hidden,
   };
 
   /// Throws [BackupException] when [source] is not a Sentorr backup; a bad
@@ -136,9 +150,17 @@ abstract final class WatchBackup {
       [...entries.map(WatchEntry.fromJson).nonNulls],
       removalsFromJson((parsed as Map<String, dynamic>)['removed']),
       removalRevisionsFromJson(parsed['removed']),
+      hiddenFromJson(parsed['hidden']),
     );
   }
 }
+
+/// Skips what is not a hidden title.
+Map<String, int> hiddenFromJson(Object? json) => {
+  if (json is Map<String, dynamic>)
+    for (final MapEntry(:key, :value) in json.entries)
+      if (value is int && isValidRevision(value)) key: value,
+};
 
 List<Map<String, Object>> removalsToJson(
   Map<String, DateTime> removals, [

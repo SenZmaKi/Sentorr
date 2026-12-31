@@ -4,6 +4,7 @@ import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import '../artwork_frame.dart';
 import '../buttons.dart';
+import '../inline_link.dart';
 import '../interactive.dart';
 import '../surface.dart';
 import 'card_parts.dart';
@@ -19,6 +20,7 @@ class PreviewCard extends StatelessWidget {
     required this.facts,
     required this.onOpen,
     this.eyebrow,
+    this.onEyebrow,
     this.badge,
     this.stamp,
     this.rating,
@@ -40,6 +42,9 @@ class PreviewCard extends StatelessWidget {
 
   /// Names a parent, e.g. an episode's series.
   final String? eyebrow;
+
+  /// Opens what [eyebrow] names; without it the name is plain text.
+  final VoidCallback? onEyebrow;
 
   /// Top-left stamp on the artwork, e.g. an episode code.
   final String? badge;
@@ -125,7 +130,14 @@ class PreviewCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (eyebrow != null) ...[
-                    CardEyebrow(eyebrow!),
+                    if (onEyebrow case final open?)
+                      InlineLink(
+                        onTap: open,
+                        semanticLabel: 'More info about $eyebrow',
+                        child: CardEyebrow(eyebrow!),
+                      )
+                    else
+                      CardEyebrow(eyebrow!),
                     const SizedBox(height: Space.s2),
                   ],
                   Text(

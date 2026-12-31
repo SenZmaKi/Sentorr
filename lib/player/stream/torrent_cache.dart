@@ -98,6 +98,12 @@ class TorrentCache {
     if (await _trim(entries)) await _write(entries);
   });
 
+  /// The bytes lowering the budget to [limit] would delete.
+  Future<int> freedBy(int limit) => _serial(() async {
+    final evicted = await _overBudget(await _read(), limit);
+    return evicted.values.fold<int>(0, (sum, bytes) => sum + bytes);
+  });
+
   Future<void> remember(
     String itemId,
     String directory,

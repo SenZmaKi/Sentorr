@@ -6,12 +6,14 @@ import '../../../titles/airing.dart';
 import '../../../titles/episodes.dart';
 import '../../components/chips.dart';
 import '../../components/section_header.dart';
-import '../../components/skeleton.dart';
+import '../../components/selection/selection.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import 'episode_list.dart';
-import 'season_download_button.dart';
-import 'season_watched_button.dart';
+import 'not_listed.dart';
+import 'season_actions.dart';
+import 'season_episode_row.dart';
+import 'title_selection.dart';
 
 /// A series' episodes, one season at a time: season chips, then the
 /// season's episodes in air order, paged on request.
@@ -147,73 +149,96 @@ class _TitleEpisodesState extends ConsumerState<TitleEpisodes>
     final name = seasonLabel(_season);
     final numbered = widget.seasons.where((n) => n > 0).length;
     final ungrouped = _ungrouped(episodes, lastAired);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionHeader(
-          icon: Icons.video_library_outlined,
-          title: 'Episodes',
-          subtitle: widget.seasons.length == 1
-              ? name
-              : [
-                  numbered == 1 ? '1 season' : '$numbered seasons',
-                  if (numbered < widget.seasons.length) 'specials',
-                ].join(' and '),
-          count: total == null ? null : '$total in ${name.toLowerCase()}',
-        ),
-        const SizedBox(height: Space.s16),
-        // The season's download sits at the end of its chips, beside
-        // the column of episode downloads below.
-        Row(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                // Room for the chips' outset focus rings.
-                padding: const EdgeInsets.all(Space.s4),
-                child: Row(
-                  spacing: Space.s8,
-                  children: [
-                    for (final n in widget.seasons)
-                      SChip(
-                        label: seasonLabel(n),
-                        selected: n == _season,
-                        onTap: () => _pick(n),
-                      ),
-                  ],
-                ),
+    final choices = episodeChoices(widget.series, _season, episodes.items);
+    return SelectionSource(
+      group: key,
+      ids: [for (final item in choices) item.id],
+      actions: (ref, ids) => episodeSelectionActions(
+        ref,
+        widget.series,
+        choices,
+        ids,
+        preview: (id) =>
+            switch (episodes.items.where((e) => e.title.id == id).firstOrNull) {
+              final e? => (_) => SeasonEpisodeCard(
+                series: widget.series,
+                season: _season,
+                episode: e,
               ),
-            ),
-            if (episodes.loading || lastAired > 0) ...[
-              const SizedBox(width: Space.s8),
-              // Lines up with the episode rows' download buttons.
-              Padding(
-                padding: const EdgeInsets.only(right: Space.s12),
-                child: _SeasonActions(
-                  series: widget.series,
-                  season: _season,
-                  lastAired: lastAired,
-                ),
-              ),
-            ],
-          ],
-        ),
-        if (missing)
-          const _Note(
-            "Couldn't find the episode you opened in this series. "
-            'Choose a season to look for it.',
+              null => null,
+            },
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionHeader(
+            icon: Icons.video_library_outlined,
+            title: 'Episodes',
+            subtitle: widget.seasons.length == 1
+                ? name
+                : [
+                    numbered == 1 ? '1 season' : '$numbered seasons',
+                    if (numbered < widget.seasons.length) 'specials',
+                  ].join(' and '),
+            count: total == null ? null : '$total in ${name.toLowerCase()}',
           ),
-        if (ungrouped != null) _Note(ungrouped),
-        const SizedBox(height: Space.s12),
-        EpisodeList(
-          series: widget.series,
-          season: _season,
-          state: episodes,
-          episodeId: _picked ? null : widget.episodeId,
-        ),
-      ],
+          const SizedBox(height: Space.s16),
+          // The season's download sits at the end of its chips, beside
+          // the column of episode downloads below.
+          Row(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  // Room for the chips' outset focus rings.
+                  padding: const EdgeInsets.all(Space.s4),
+                  child: Row(
+                    spacing: Space.s8,
+                    children: [
+                      for (final n in widget.seasons)
+                        SChip(
+                          label: seasonLabel(n),
+                          selected: n == _season,
+                          onTap: () => _pick(n),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              if (episodes.loading || lastAired > 0 || choices.isNotEmpty) ...[
+                const SizedBox(width: Space.s8),
+                // Lines up with the episode rows' download buttons.
+                Padding(
+                  padding: const EdgeInsets.only(right: Space.s12),
+                  child: SeasonActions(
+                    series: widget.series,
+                    season: _season,
+                    lastAired: lastAired,
+                    loading: episodes.loading,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (missing) NotListed(_missing),
+          if (ungrouped != null) _Note(ungrouped),
+          const SizedBox(height: Space.s12),
+          EpisodeList(
+            series: widget.series,
+            season: _season,
+            state: episodes,
+            episodeId: _picked ? null : widget.episodeId,
+          ),
+        ],
+      ),
     );
   }
+
+  String get _missing => switch (widget.initialSeason) {
+    final linked? when !widget.seasons.contains(linked) =>
+      'Season $linked isn’t listed yet, so its episode can’t be shown.',
+    _ => 'That episode isn’t listed in season $_season.',
+  };
 
   /// Why the season as a whole cannot be marked or downloaded, unless it
   /// simply has not aired, as its rows say.
@@ -227,46 +252,9 @@ class _TitleEpisodesState extends ConsumerState<TitleEpisodes>
     }
     return episodes.items.any(isUpcoming)
         ? null
-        : "IMDb doesn't date these episodes, so they can't be marked or "
-              'downloaded together. Use each one on its own.';
+        : "IMDb doesn't date these episodes, so it isn't known which are "
+              'out. Select the ones to mark or download together.';
   }
-}
-
-/// Marks or downloads the whole season; a skeleton before any of its
-/// episodes are known.
-class _SeasonActions extends StatelessWidget {
-  const _SeasonActions({
-    required this.series,
-    required this.season,
-    required this.lastAired,
-  });
-
-  final ImdbTitle series;
-  final int season;
-  final int lastAired;
-
-  @override
-  Widget build(BuildContext context) => lastAired > 0
-      ? Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: Space.s4,
-          children: [
-            SeasonWatchedButton(
-              series: series,
-              season: season,
-              lastAired: lastAired,
-            ),
-            SeasonDownloadButton(series: series, season: season),
-          ],
-        )
-      : SizedBox(
-          width: context.density.iconButton * 2 + Space.s4,
-          height: context.density.iconButton,
-          child: const Padding(
-            padding: EdgeInsets.all(Space.s8),
-            child: Skeleton(radius: Radii.control),
-          ),
-        );
 }
 
 class _Note extends StatelessWidget {

@@ -83,6 +83,7 @@ class EpisodePreview extends ConsumerWidget {
     required this.artwork,
     required this.onOpen,
     this.season,
+    this.onOpenSeries,
     this.onPlay,
   });
 
@@ -93,6 +94,9 @@ class EpisodePreview extends ConsumerWidget {
   final int? season;
   final Widget artwork;
   final VoidCallback? onOpen;
+
+  /// Opens the series the episode is named under; null on its own page.
+  final VoidCallback? onOpenSeries;
   final VoidCallback? onPlay;
 
   @override
@@ -107,6 +111,7 @@ class EpisodePreview extends ConsumerWidget {
     final started = ref.watch(partlyWatchedProvider(e.id));
     return PreviewCard(
       eyebrow: series.title,
+      onEyebrow: onOpenSeries,
       title: e.title,
       badge: episodeCode(item.season, item.episode),
       rating: e.rating?.toStringAsFixed(1),

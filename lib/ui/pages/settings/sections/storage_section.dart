@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/services.dart';
+import '../../../../settings/models.dart';
 import '../../../../settings/notifier.dart';
 import '../../../../shared/persistence/directory_size.dart';
 import '../../../components/buttons.dart';
 import '../../../components/confirm_dialog.dart';
 import '../../../shared/title_format.dart';
+import '../limit_field.dart';
 import '../settings_controls.dart';
 import '../settings_group.dart';
 import 'cache_freshness_group.dart';
@@ -51,6 +53,14 @@ class _StorageSectionState extends ConsumerState<StorageSection> {
     if (mounted) setState(() => _usage = _measure());
   }
 
+  /// Applies a changed limit, then measures what trimming to it left.
+  Future<void> _limit(AppSettings Function(AppSettings) change) async {
+    final network = ref.read(networkClientProvider);
+    await ref.read(settingsProvider.notifier).update(change);
+    await network.trimCache();
+    if (mounted) setState(() => _usage = _measure());
+  }
+
   @override
   Widget build(BuildContext context) {
     final limit = ref.watch(
@@ -84,15 +94,13 @@ class _StorageSectionState extends ConsumerState<StorageSection> {
                   trailing: LimitField(
                     value: (limit / megabyte).round(),
                     presets: const {0: 'Unlimited'},
-                    customDefault: 100,
+                    example: 100,
                     min: 10,
                     unit: 'MB',
                     semanticLabel: 'Image cache limit',
-                    onChanged: (n) => ref
-                        .read(settingsProvider.notifier)
-                        .update(
-                          (s) => s.copyWith(imageCacheMaxBytes: n * megabyte),
-                        ),
+                    onChanged: (n) => _limit(
+                      (s) => s.copyWith(imageCacheMaxBytes: n * megabyte),
+                    ),
                   ),
                 ),
                 SettingsTile(
@@ -121,17 +129,14 @@ class _StorageSectionState extends ConsumerState<StorageSection> {
                   trailing: LimitField(
                     value: (networkLimit / megabyte).round(),
                     presets: const {0: 'Unlimited'},
-                    customDefault: 50,
+                    example: 50,
                     min: 5,
                     unit: 'MB',
                     semanticLabel: 'Network cache limit',
-                    onChanged: (n) => ref
-                        .read(settingsProvider.notifier)
-                        .update(
-                          (s) => s.copyWith(
-                            cache: s.cache.withMaxBytes(n * megabyte),
-                          ),
-                        ),
+                    onChanged: (n) => _limit(
+                      (s) =>
+                          s.copyWith(cache: s.cache.withMaxBytes(n * megabyte)),
+                    ),
                   ),
                 ),
                 SettingsTile(
@@ -162,8 +167,8 @@ class _StorageSectionState extends ConsumerState<StorageSection> {
                   icon: Icons.restart_alt_rounded,
                   title: 'Reset settings',
                   subtitle:
-                      'Every setting except the theme and download space. '
-                      'Progress, lists and downloads stay',
+                      'All but the theme, VPN and proxy, and the space for '
+                      'files. Progress, lists and downloads stay',
                   keywords: 'defaults factory restore',
                   trailing: SButton.destructive(
                     label: 'Reset',

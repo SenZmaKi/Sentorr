@@ -22,6 +22,7 @@ class Shelf extends StatefulWidget {
     required this.artworkHeight,
     required this.gutter,
     this.subtitle,
+    this.subtitleLink,
     this.count,
     this.message,
     this.reveal = false,
@@ -31,6 +32,9 @@ class Shelf extends StatefulWidget {
   final IconData icon;
   final String title;
   final String? subtitle;
+
+  /// Replaces [subtitle] when it names a title to open.
+  final Widget? subtitleLink;
   final String? count;
 
   /// Replaces the tiles (e.g. an error) while keeping the row's height.
@@ -153,6 +157,7 @@ class _ShelfState extends State<Shelf> {
             icon: widget.icon,
             title: widget.title,
             subtitle: widget.subtitle,
+            subtitleLink: widget.subtitleLink,
             count: widget.count,
             action: widget.action,
           ),
@@ -173,21 +178,26 @@ class _ShelfState extends State<Shelf> {
                   onExit: (_) => setState(() => _hovered = false),
                   child: Stack(
                     children: [
-                      ListView.separated(
-                        controller: _scroll,
-                        // Build tiles as they enter so their entrance is seen.
-
-                        scrollDirection: Axis.horizontal,
-                        padding: EdgeInsets.symmetric(
-                          horizontal: widget.gutter,
-                          vertical: _bleed,
+                      NotificationListener<ScrollMetricsNotification>(
+                        // Tiles arriving under a still pointer too.
+                        onNotification: (_) {
+                          _updateEdges();
+                          return false;
+                        },
+                        child: ListView.separated(
+                          controller: _scroll,
+                          scrollDirection: Axis.horizontal,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: widget.gutter,
+                            vertical: _bleed,
+                          ),
+                          // Build tiles as they enter so their entrance is seen.
+                          scrollCacheExtent: const ScrollCacheExtent.pixels(0),
+                          itemCount: widget.itemCount,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(width: Space.s16),
+                          itemBuilder: _tile,
                         ),
-                        // Build tiles as they enter so their entrance is seen.
-                        scrollCacheExtent: const ScrollCacheExtent.pixels(0),
-                        itemCount: widget.itemCount,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(width: Space.s16),
-                        itemBuilder: _tile,
                       ),
                       Positioned(
                         left: Space.s8,

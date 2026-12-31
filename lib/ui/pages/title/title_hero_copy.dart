@@ -11,6 +11,7 @@ import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import '../../shared/title_icons.dart';
 import 'about_title.dart';
+import 'genre_link.dart';
 import 'key_people.dart';
 import 'title_hero.dart';
 
@@ -88,7 +89,7 @@ class TitleHeroCopy extends StatelessWidget {
           child: Wrap(
             spacing: Space.s8,
             runSpacing: Space.s8,
-            children: [for (final g in t.genres) OverlayGenreChip(g)],
+            children: [for (final g in t.genres) GenreLink(g)],
           ),
         ),
       if (plot.isNotEmpty)

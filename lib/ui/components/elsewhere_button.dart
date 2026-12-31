@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../library/download_place.dart';
 import '../../library/models.dart';
 import '../../library/notifier.dart';
 import '../../sync/elsewhere.dart';
 import '../../sync/payload.dart';
+import '../pages/downloads/downloads_tabs.dart';
 import '../shared/download_actions.dart';
 import '../shared/theme/theme.dart';
-import 'app_shell.dart';
 import 'cards/card_parts.dart';
 import 'download_button.dart';
 import 'menu.dart';
@@ -21,7 +22,6 @@ class ElsewhereButton extends ConsumerWidget {
     super.key,
     required this.elsewhere,
     this.labelled = false,
-    this.menu = true,
     this.playing = false,
     this.playingFrom,
   });
@@ -34,10 +34,6 @@ class ElsewhereButton extends ConsumerWidget {
   /// device's copy plays.
   final bool playing;
   final String? playingFrom;
-
-  /// False inside a hover preview: a finished item plays from its device,
-  /// one on its way opens the Downloads page.
-  final bool menu;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -80,11 +76,7 @@ class ElsewhereButton extends ConsumerWidget {
       labelled: labelled,
       onTap: onTap,
     );
-    void showDownloads() =>
-        ref.read(appDestinationProvider.notifier).go(AppDestination.downloads);
-    if (!menu) {
-      return trigger(e.finished ? () => ref.playElsewhere(e) : showDownloads);
-    }
+    void showDownloads() => ref.showDownloads(DownloadedItem(e.item.id));
     return ActionMenu(
       actions: [
         if (e.finished) ...[

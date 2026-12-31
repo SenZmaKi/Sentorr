@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:sentorr/lists/notifier.dart';
 import 'package:sentorr/watching/repository.dart';
 import 'package:sentorr/watching/notifier.dart';
 import 'package:sentorr/shared/persistence/json_file_store.dart';
@@ -54,14 +55,12 @@ WatchEntry _watching(int n, {double progress = .5}) => WatchEntry.of(
   duration: const Duration(hours: 1),
 );
 
-FollowedSeries _followed(int n, double progress, {bool manual = false}) =>
-    FollowedSeries(
-      series: _series,
-      reached: (season: 2, episode: n),
-      progress: progress,
-      watchedAt: DateTime.now(),
-      manual: manual,
-    );
+FollowedSeries _followed(int n, double progress) => FollowedSeries(
+  series: _series,
+  reached: (season: 2, episode: n),
+  progress: progress,
+  watchedAt: DateTime.now(),
+);
 
 void main() {
   ProviderContainer container(
@@ -294,7 +293,10 @@ void main() {
   test('nothing to pick up for a title not started', () async {
     expect(await pickUpFor(_imdb), isNull);
     expect(
-      await pickUpFor(_imdb, followed: _followed(3, 1, manual: true)),
+      await pickUpFor(
+        _imdb,
+        followed: followedOnly(_series, season: 2, episode: 3),
+      ),
       isNull,
     );
   });
@@ -480,5 +482,25 @@ void main() {
         'Continue S2 E2',
       );
     });
+  });
+
+  test('an episode of a series taken off the lists starts over', () async {
+    final c = ProviderContainer(
+      overrides: [
+        ...watchListsOverrides(),
+        ...watchHistoryOverrides([_watching(1)]),
+        ...followedSeriesOverrides(),
+      ],
+    );
+    addTearDown(c.dispose);
+    final id = _watching(1).id;
+    final sub = c.listen(partlyWatchedProvider(id), (_, _) {});
+    addTearDown(sub.close);
+    expect(c.read(partlyWatchedProvider(id)), isNotNull);
+    final lists = c.read(watchListsProvider.notifier);
+    await lists.set(_series, WatchStatus.watching);
+    await lists.set(_series, null);
+    await c.pump();
+    expect(c.read(partlyWatchedProvider(id)), isNull);
   });
 }

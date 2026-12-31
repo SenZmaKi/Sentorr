@@ -46,6 +46,10 @@ final backupRemoteProvider = Provider<BackupRemote>(
   ),
 );
 
+/// Whether a file was saved or merged, and why not; neither when the viewer
+/// cancelled.
+typedef FileBackupResult = ({bool done, String? error});
+
 class BackupState {
   const BackupState({
     this.connected = false,
@@ -59,7 +63,7 @@ class BackupState {
   /// When Drive last matched this device.
   final DateTime? lastBackup;
 
-  /// Why the last attempt failed, for the viewer.
+  /// Why the last sync with Drive failed, for the viewer.
   final String? error;
 
   BackupState copyWith({
@@ -186,29 +190,30 @@ class BackupNotifier extends Notifier<BackupState> {
   /// Merges Drive's copy into this device and backs the result up.
   Future<void> syncNow() => _run(_sync);
 
-  /// Saves the history to a file. False when the viewer cancelled.
-  Future<bool> exportFile() async {
-    state = state.copyWith(error: () => null);
-    try {
-      return await FileBackup.export(ref.read(backupDataProvider).current());
-    } catch (error, stack) {
-      _fail(error, stack);
-      return false;
-    }
-  }
+  /// Saves the history to a file.
+  Future<FileBackupResult> exportFile() =>
+      _file(() => FileBackup.export(ref.read(backupDataProvider).current()));
 
-  /// Merges a backup file into the app. False when the viewer cancelled or
-  /// the file was no good.
-  Future<bool> importFile() async {
-    state = state.copyWith(error: () => null);
+  /// Merges a backup file into the app.
+  Future<FileBackupResult> importFile() => _file(() async {
+    final backup = await FileBackup.import();
+    if (backup == null) return false;
+    await ref.read(backupDataProvider).apply(backup);
+    return true;
+  });
+
+  /// Kept apart from [state], which is about Drive alone.
+  Future<FileBackupResult> _file(Future<bool> Function() action) async {
     try {
-      final backup = await FileBackup.import();
-      if (backup == null) return false;
-      await ref.read(backupDataProvider).apply(backup);
-      return true;
+      return (done: await action(), error: null);
     } catch (error, stack) {
-      _fail(error, stack);
-      return false;
+      _log.warning('File backup failed', error, stack);
+      final message = switch (error) {
+        BackupException() => error.message,
+        FileSystemException() => 'That file could not be used.',
+        _ => 'The backup did not work.',
+      };
+      return (done: false, error: message);
     }
   }
 

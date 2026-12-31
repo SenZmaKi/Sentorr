@@ -4,18 +4,25 @@ import 'package:torrent_stream/torrent_stream.dart';
 
 import '../../../../settings/models.dart';
 import '../../../../settings/notifier.dart';
-import '../../../../torrents/network_interfaces.dart';
+import '../../../../torrents/route_status.dart';
 import '../../../components/buttons.dart';
 import '../../../shared/theme/theme.dart';
 import '../settings_controls.dart';
 import '../settings_group.dart';
 import '../settings_validation.dart';
 import '../text_setting_field.dart';
+import 'device_picker.dart';
 
 /// The proxy and VPN interface all torrent traffic goes through.
-class TrafficRouteGroup extends ConsumerWidget {
+/// Proxy details apply together, as torrents stop behind a half-filled one.
+class TrafficRouteGroup extends ConsumerStatefulWidget {
   const TrafficRouteGroup({super.key});
 
+  @override
+  ConsumerState<TrafficRouteGroup> createState() => _TrafficRouteGroupState();
+}
+
+class _TrafficRouteGroupState extends ConsumerState<TrafficRouteGroup> {
   static const _kindLabels = {
     TorrentProxyKind.none: 'None',
     TorrentProxyKind.socks5: 'SOCKS5',
@@ -23,15 +30,65 @@ class TrafficRouteGroup extends ConsumerWidget {
     TorrentProxyKind.http: 'HTTP',
   };
 
+  /// Edits not applied yet; null while the saved proxy shows.
+  _ProxyDraft? _draft;
+
+  /// What the last test found, until something changes.
+  String? _tested;
+  bool _testing = false;
+
+  void _edit(void Function(_ProxyDraft) change) => setState(() {
+    final draft = _draft ??= _ProxyDraft(
+      ref.read(settingsProvider).network.proxy,
+    );
+    change(draft);
+    _tested = null;
+  });
+
+  Future<void> _save(ProxySettings proxy) async {
+    await ref
+        .read(settingsProvider.notifier)
+        .update((a) => a.copyWith(network: a.network.copyWith(proxy: proxy)));
+    if (!mounted) return;
+    setState(() {
+      _draft = null;
+      _tested = null;
+    });
+  }
+
+  void _chooseKind(TorrentProxyKind kind) {
+    if (kind != TorrentProxyKind.none) return _edit((d) => d.kind = kind);
+    // Going direct is chosen outright; the details stay for next time.
+    final saved = ref.read(settingsProvider).network.proxy;
+    _save(saved.copyWith(kind: kind));
+  }
+
+  void _apply(_ProxyDraft draft) => _save(draft.settings);
+
+  Future<void> _test(_ProxyDraft draft) async {
+    final proxy = draft.settings;
+    setState(() => _testing = true);
+    final found = await ref.read(proxyCheckProvider)(proxy.host, proxy.port);
+    if (!mounted) return;
+    setState(() {
+      _testing = false;
+      final now = _draft;
+      if (now != null && (now.host != proxy.host || now.port != draft.port)) {
+        return;
+      }
+      final at = '${proxy.host}:${proxy.port}';
+      _tested = found ? '$at answers' : 'Nothing answers at $at';
+    });
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final n = ref.watch(settingsProvider.select((s) => s.network));
     final proxy = n.proxy;
     final notifier = ref.read(settingsProvider.notifier);
     void edit(NetworkSettings Function(NetworkSettings) change) =>
         notifier.update((a) => a.copyWith(network: change(a.network)));
-    void editProxy(ProxySettings Function(ProxySettings) change) =>
-        edit((n) => n.copyWith(proxy: change(n.proxy)));
+    final draft = _draft ?? _ProxyDraft(proxy);
     return SettingsGroup(
       title: 'Proxy and VPN',
       description: 'Route torrent traffic; catalog and search are unaffected',
@@ -46,7 +103,7 @@ class TrafficRouteGroup extends ConsumerWidget {
               ? 'Torrents use any connection'
               : 'Torrents stop while ${n.networkInterface} is down',
           keywords: 'vpn interface bind kill switch leak network adapter',
-          trailing: _DevicePicker(
+          trailing: DevicePicker(
             selected: n.networkInterface,
             onChanged: (name) => edit(
               (n) => name == null
@@ -63,41 +120,41 @@ class TrafficRouteGroup extends ConsumerWidget {
                     'until you choose one'
               : proxy.enabled
               ? 'Torrents stop while the proxy is unreachable'
+              : _draft != null
+              ? 'Connecting directly until you apply the details below'
               : 'Connect to peers directly',
           keywords: 'proxy socks socks5 socks4 http vpn',
           trailing: ChoiceField<TorrentProxyKind>(
-            value: proxy.kind,
+            value: draft.kind,
             options: TorrentProxyKind.values,
             labelOf: (k) => _kindLabels[k]!,
             semanticLabel: 'Proxy type',
-            onChanged: (k) => editProxy((p) => p.copyWith(kind: k)),
+            onChanged: _chooseKind,
           ),
         ),
-        if (proxy.enabled) ...[
+        if (draft.kind != TorrentProxyKind.none) ...[
           SettingsTile(
             icon: Icons.dns_outlined,
             title: 'Proxy host',
             subtitle: 'Hostname or IP address',
             keywords: 'proxy server address',
             trailing: TextSettingField(
-              value: proxy.host,
-              hint: '127.0.0.1',
+              value: draft.host,
+              hint: 'e.g. 127.0.0.1',
               semanticLabel: 'Proxy host',
               validator: validateProxyHost,
-              onSubmitted: (v) => editProxy((p) => p.copyWith(host: v)),
+              onEdited: (v) => _edit((d) => d.host = v),
             ),
           ),
           SettingsTile(
             icon: Icons.numbers_rounded,
             title: 'Proxy port',
             keywords: 'proxy port',
-            trailing: NumberField(
-              value: proxy.port,
-              min: 1,
-              max: 65535,
-              unit: 'port',
+            trailing: TextSettingField(
+              value: draft.port,
               semanticLabel: 'Proxy port',
-              onSubmitted: (v) => editProxy((p) => p.copyWith(port: v)),
+              validator: validatePort,
+              onEdited: (v) => _edit((d) => d.port = v),
             ),
           ),
           SettingsTile(
@@ -106,71 +163,88 @@ class TrafficRouteGroup extends ConsumerWidget {
             subtitle: 'Leave blank if the proxy needs no login',
             keywords: 'proxy login authentication user',
             trailing: TextSettingField(
-              value: proxy.username,
+              value: draft.username,
               semanticLabel: 'Proxy username',
-              onSubmitted: (v) => editProxy((p) => p.copyWith(username: v)),
+              onEdited: (v) => _edit((d) => d.username = v),
             ),
           ),
-          if (proxy.kind != TorrentProxyKind.socks4)
+          if (draft.kind != TorrentProxyKind.socks4)
             SettingsTile(
               icon: Icons.key_outlined,
               title: 'Proxy password',
               subtitle: 'Kept in the system keychain',
               keywords: 'proxy login authentication password',
               trailing: TextSettingField(
-                value: proxy.password,
+                value: draft.password,
                 obscureText: true,
                 semanticLabel: 'Proxy password',
-                onSubmitted: (v) => editProxy((p) => p.copyWith(password: v)),
+                onEdited: (v) => _edit((d) => d.password = v),
               ),
             ),
+          SettingsTile(
+            icon: Icons.check_circle_outline_rounded,
+            title: _draft == null ? 'Proxy in use' : 'Use this proxy',
+            subtitle:
+                draft.problem ??
+                _tested ??
+                (_draft == null
+                    ? 'Test checks that something answers at its address'
+                    : 'Nothing changes until you apply'),
+            keywords: 'proxy apply test check',
+            trailing: Wrap(
+              spacing: Space.s8,
+              runSpacing: Space.s8,
+              children: [
+                SButton(
+                  label: 'Test',
+                  loading: _testing,
+                  onPressed: _testing || draft.problem != null
+                      ? null
+                      : () => _test(draft),
+                ),
+                if (_draft != null) ...[
+                  SButton.ghost(
+                    label: 'Discard',
+                    onPressed: () => setState(() {
+                      _draft = null;
+                      _tested = null;
+                    }),
+                  ),
+                  SButton.primary(
+                    label: 'Apply',
+                    onPressed: draft.problem != null
+                        ? null
+                        : () => _apply(draft),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ],
       ],
     );
   }
 }
 
-/// Any interface, or one of the machine's; a saved one that is down stays
-/// listed so it can be seen and changed.
-class _DevicePicker extends ConsumerWidget {
-  const _DevicePicker({required this.selected, required this.onChanged});
+/// Proxy details as typed, before they are applied together.
+class _ProxyDraft {
+  _ProxyDraft(ProxySettings p)
+    : kind = p.kind,
+      host = p.host,
+      port = '${p.port}',
+      username = p.username,
+      password = p.password;
 
-  final String? selected;
-  final ValueChanged<String?> onChanged;
+  TorrentProxyKind kind;
+  String host, port, username, password;
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final devices = ref.watch(networkDevicesProvider).value ?? const [];
-    final byName = {for (final d in devices) d.name: d};
-    final options = <String?>[
-      null,
-      ...byName.keys,
-      if (selected != null && !byName.containsKey(selected)) selected,
-    ];
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SIconButton(
-          icon: Icons.refresh_rounded,
-          tooltip: 'Find interfaces again',
-          onPressed: () => ref.invalidate(networkDevicesProvider),
-        ),
-        const SizedBox(width: Space.s8),
-        ChoiceField<String?>(
-          value: selected,
-          options: options,
-          labelOf: (name) {
-            if (name == null) return 'Any';
-            if (name == NetworkSettings.unreadableInterface) {
-              return 'Unreadable';
-            }
-            final device = byName[name];
-            return device == null ? '$name (down)' : name;
-          },
-          semanticLabel: 'VPN interface',
-          onChanged: onChanged,
-        ),
-      ],
-    );
-  }
+  String? get problem => validateProxyHost(host) ?? validatePort(port);
+
+  ProxySettings get settings => ProxySettings(
+    kind: kind,
+    host: host,
+    port: int.parse(port),
+    username: username,
+    password: password,
+  );
 }

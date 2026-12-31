@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../settings/models.dart';
 import '../../../../settings/notifier.dart';
+import '../../../../following/auto_downloads.dart';
+import '../limit_field.dart';
 import '../settings_controls.dart';
 import '../settings_group.dart';
 
@@ -14,10 +16,9 @@ class AutoDownloadGroup extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final f = ref.watch(settingsProvider.select((s) => s.following));
+    final settings = ref.read(settingsProvider.notifier);
     Future<void> edit(FollowingSettings Function(FollowingSettings) change) =>
-        ref
-            .read(settingsProvider.notifier)
-            .update((a) => a.copyWith(following: change(a.following)));
+        settings.update((a) => a.copyWith(following: change(a.following)));
     return SettingsGroup(
       title: 'Auto-download',
       description:
@@ -57,15 +58,24 @@ class AutoDownloadGroup extends ConsumerWidget {
               ? 'Every downloaded episode stays until you delete it'
               : 'Older automatic downloads are deleted',
           keywords: 'keep retention delete old episodes space',
-          enabled: f.autoDownload != AutoDownload.off,
+          disabledBecause: f.autoDownload == AutoDownload.off
+              ? 'New episodes don\'t download on their own'
+              : null,
           trailing: LimitField(
             value: f.keepEpisodes,
             presets: const {0: 'All'},
-            customDefault: 5,
+            example: 5,
             min: 1,
             max: FollowingSettings.maxKeptEpisodes,
             unit: 'episodes',
             semanticLabel: 'Episodes kept per series',
+            allow: (n) => confirmLowerLimit(context, () async {
+              final count = ref.read(autoDownloadsProvider).deletedBy(n);
+              if (count == 0) return null;
+              return '$count watched ${count == 1 ? 'episode' : 'episodes'} '
+                  'that downloaded on ${count == 1 ? 'its' : 'their'} own will '
+                  'be deleted. Your own downloads stay.';
+            }),
             onChanged: (n) => edit((f) => f.copyWith(keepEpisodes: n)),
           ),
         ),

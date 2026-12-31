@@ -10,6 +10,7 @@ import '../../components/section_header.dart';
 import '../../shared/theme/theme.dart';
 import 'settings_category.dart';
 import 'settings_nav.dart';
+import 'settings_results.dart';
 import 'settings_search.dart';
 import '../../shared/layout/adaptive.dart';
 
@@ -21,6 +22,14 @@ class SettingsRequest extends Notifier<SettingsCategory?> {
   SettingsCategory? build() => null;
   void open(SettingsCategory category) => state = category;
   void clear() => state = null;
+}
+
+extension OpenSettings on WidgetRef {
+  /// Opens Settings at [category].
+  void openSettings(SettingsCategory category) {
+    read(settingsRequestProvider.notifier).open(category);
+    read(appDestinationProvider.notifier).go(AppDestination.settings);
+  }
 }
 
 /// Settings in categories: a sidebar beside the open category from medium
@@ -35,13 +44,6 @@ class SettingsPage extends ConsumerStatefulWidget {
 }
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
-  /// Settings rows hold a label column and a control; past this the pair
-  /// drifts apart, so the open category caps here.
-  static const _content = 760.0;
-
-  /// Room between the content and a pointer's scrollbar.
-  static const _scrollbarGap = Space.s32;
-
   final _search = TextEditingController();
 
   /// Keeps the field's state, and so its focus, wherever layouts place it.
@@ -51,6 +53,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   /// The category opened on a narrow layout; null shows the list.
   SettingsCategory? _opened;
   String _query = '';
+
+  /// Whether [_opened] shows over the search results it was found in.
+  bool _overResults = false;
 
   /// Whether the search is retried forgiving typos, after finding nothing.
   bool _fuzzy = false;
@@ -87,6 +92,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     if (query == _query) return;
     setState(() {
       _query = query;
+      _overResults = false;
       _fuzzy = false;
       _nothing = false;
       _renewHits();
@@ -112,13 +118,37 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     }
   }
 
-  void _openFromResults(SettingsCategory category) {
-    _clearQuery();
+  bool get _atList => _opened == null && _query.isEmpty;
+  bool get _showsResults => _query.isNotEmpty && !_overResults;
+
+  /// Opens [category] in both layouts, so resizing the window keeps it. From
+  /// search results it opens over them where they fill the page, and Back
+  /// returns to them.
+  void _open(SettingsCategory category, {bool keepSearch = false}) {
+    _saveFields();
+    if (!keepSearch) _clearQuery();
     setState(() {
       _category = category;
       _opened = category;
+      _overResults = keepSearch;
     });
   }
+
+  /// Back on a narrow layout: the category, the results, then the list.
+  void _back() {
+    _saveFields();
+    if (_opened == null || _showsResults) {
+      _clearQuery();
+    } else {
+      setState(() {
+        _opened = null;
+        _overResults = false;
+      });
+    }
+  }
+
+  /// Leaving a field saves it, which a touch elsewhere may not do.
+  void _saveFields() => FocusManager.instance.primaryFocus?.unfocus();
 
   void _clearQuery() {
     _search.clear();
@@ -131,6 +161,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     if (requested != null) {
       _category = requested;
       _opened = requested;
+      _overResults = false;
       _query = '';
       _search.clear();
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -141,7 +172,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       builder: (context, box) {
         final layout = LayoutSize(box.biggest);
         final gutter = gutterFor(layout);
-        _claimBack(layout.compact && _opened != null);
+        _claimBack(layout.compact && !_atList);
         return Padding(
           padding: EdgeInsets.fromLTRB(gutter, gutter, gutter, 0),
           child: layout.compact ? _narrowLayout() : _wideLayout(layout),
@@ -160,7 +191,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: sidebar + gap + _content + _scrollbarGap,
+          maxWidth: sidebar + gap + SettingsScroll.maxWidth,
         ),
         child: _sidebarLayout(sidebar, gap),
       ),
@@ -180,11 +211,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             Expanded(
               child: SingleChildScrollView(
                 child: SettingsNav(
-                  active: _query.isEmpty ? _category : null,
-                  onSelect: (c) {
-                    _clearQuery();
-                    setState(() => _category = c);
-                  },
+                  active: _showsResults ? null : _category,
+                  onSelect: _open,
                 ),
               ),
             ),
@@ -192,30 +220,30 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ),
       ),
       SizedBox(width: gap),
-      Expanded(child: _query.isNotEmpty ? _results() : _categories(_category)),
+      Expanded(child: _showsResults ? _results(_open) : _categories(_category)),
     ],
   );
 
   Widget _narrowLayout() {
-    final opened = _opened;
+    final opened = _showsResults ? null : _opened;
     return PopScope(
-      canPop: opened == null,
+      canPop: _atList,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _opened = null);
+        if (!didPop) _back();
       },
       // The search field keeps one place in one structure whether the
       // list or the results show, so typing never rebuilds it and drops
       // focus (and the keyboard) after the first character.
       child: PageSwitcher(
-        child: opened != null && _query.isEmpty
+        child: opened != null
             ? Column(
                 key: ValueKey(opened),
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SButton.ghost(
-                    label: 'All settings',
+                    label: _overResults ? 'Search results' : 'All settings',
                     icon: Icons.arrow_back_rounded,
-                    onPressed: () => setState(() => _opened = null),
+                    onPressed: _back,
                   ),
                   const SizedBox(height: Space.s8),
                   Expanded(child: _page(opened)),
@@ -229,14 +257,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   const SizedBox(height: Space.s16),
                   Expanded(
                     child: _query.isNotEmpty
-                        ? _results()
+                        ? _results((c) => _open(c, keepSearch: true))
                         : ListView(
                             padding: const EdgeInsets.only(bottom: Space.s24),
                             children: [
-                              SettingsNav(
-                                sidebar: false,
-                                onSelect: (c) => setState(() => _opened = c),
-                              ),
+                              SettingsNav(sidebar: false, onSelect: _open),
                             ],
                           ),
                   ),
@@ -266,7 +291,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     child: KeyedSubtree(key: ValueKey(active), child: _page(active)),
   );
 
-  Widget _page(SettingsCategory category) => _scroll([
+  Widget _results(ValueChanged<SettingsCategory> onOpen) => SettingsResults(
+    query: _query,
+    fuzzy: _fuzzy,
+    nothing: _nothing,
+    hits: _hits,
+    onOpen: onOpen,
+  );
+
+  Widget _page(SettingsCategory category) => SettingsScroll([
     SectionHeader(
       icon: category.icon,
       title: category.title,
@@ -275,48 +308,4 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     const SizedBox(height: Space.s24),
     category.content,
   ]);
-
-  Widget _results() {
-    final search = SettingsSearch(_query, fuzzy: _fuzzy);
-    return _scroll([
-      if (_nothing)
-        Padding(
-          padding: const EdgeInsets.only(top: Space.s24),
-          child: Text(
-            'No settings match “$_query”.',
-            style: context.type.body.copyWith(
-              color: context.colors.foregroundSecondary,
-            ),
-          ),
-        ),
-      for (final category in SettingsCategory.available)
-        SettingsQuery(
-          // A category found by its own name shows everything in it.
-          search: search.matches([category.title]) ? null : search,
-          hits: _hits,
-          category: category.title,
-          onOpenCategory: () => _openFromResults(category),
-          child: category.content,
-        ),
-    ]);
-  }
-
-  // Keeps the content clear of a pointer's scrollbar, which stays over the
-  // view's edge; touch scrollbars only show while scrolling.
-  Widget _scroll(List<Widget> children) => SingleChildScrollView(
-    padding: EdgeInsets.only(
-      right: context.input.canHover ? _scrollbarGap : 0,
-      bottom: Space.s24,
-    ),
-    child: Align(
-      alignment: Alignment.topLeft,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _content),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children,
-        ),
-      ),
-    ),
-  );
 }

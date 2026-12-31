@@ -2,7 +2,12 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sentorr/app/services.dart';
 import 'package:sentorr/home/continue_rows.dart';
+import 'package:sentorr/home/watch_activity.dart';
+import 'package:sentorr/following/models.dart';
+import 'package:sentorr/following/season_watch.dart';
+import 'package:sentorr/watching/next_episode.dart';
 import 'package:sentorr/lists/models.dart';
 import 'package:sentorr/lists/notifier.dart';
 import 'package:sentorr/player/models.dart';
@@ -136,5 +141,79 @@ void main() {
     await c.read(pickUpProvider(series.id).future);
     await c.pump();
     expect(c.read(continueRowsProvider).single.title.id, series.id);
+  });
+
+  test('a season marked unwatched comes before the saved next episode', () {
+    final show = fakeTitle(2, series: true);
+    final repository = MemoryWatchHistory();
+    repository.nextEpisodes[nextEpisodeKey(show.id, 2, 3)] = WatchEntry.of(
+      PlaybackItem(title: fakeTitle(24), series: show, season: 2, episode: 4),
+      position: Duration.zero,
+      duration: const Duration(hours: 1),
+    );
+    List<String> shown(FollowedSeries s) {
+      final c = ProviderContainer(
+        overrides: [
+          ...watchListsOverrides(),
+          ...watchHistoryOverrides(const [], repository),
+          ...followedSeriesOverrides([s]),
+        ],
+      );
+      addTearDown(c.dispose);
+      return [for (final e in c.read(continueWatchingProvider).value!) e.id];
+    }
+
+    final at = following(show, season: 2, episode: 3);
+    expect(shown(at), ['tt24']);
+    expect(
+      shown(at.copyWith(seasonWatches: {1: SeasonWatch(5, 1, DateTime(2026))})),
+      isEmpty,
+    );
+  });
+
+  test('a rewatch shows its own place, not the furthest episode', () async {
+    final show = fakeTitle(2, series: true);
+    final repository = MemoryWatchHistory();
+    WatchEntry at(int n, Duration position) => WatchEntry.of(
+      PlaybackItem(
+        title: fakeTitle(20 + n),
+        series: show,
+        season: 1,
+        episode: n,
+      ),
+      position: position,
+      duration: const Duration(hours: 1),
+      at: DateTime(2026, 6, 2),
+    );
+    repository.nextEpisodes[nextEpisodeKey(show.id, 1, 8)] = at(
+      9,
+      Duration.zero,
+    );
+    final c = ProviderContainer(
+      overrides: [
+        ...watchListsOverrides([
+          ListEntry(
+            title: show,
+            status: WatchStatus.rewatching,
+            updatedAt: DateTime(2026, 6),
+          ),
+        ]),
+        ...watchHistoryOverrides([
+          at(2, const Duration(minutes: 20)),
+        ], repository),
+        ...followedSeriesOverrides([
+          following(show, episode: 8, watchedAt: DateTime(2026, 5)),
+        ]),
+        imdbRepositoryProvider.overrideWithValue(FakeImdbRepository()),
+      ],
+    );
+    addTearDown(c.dispose);
+    final sub = c.listen(continueRowsProvider, (_, _) {});
+    addTearDown(sub.close);
+    await c.read(pickUpProvider(show.id).future);
+    await c.pump();
+    final row = c.read(continueRowsProvider).single;
+    expect(row.entry!.item.episode, 2);
+    expect(row.at, DateTime(2026, 6, 2));
   });
 }

@@ -43,17 +43,11 @@ class SeasonEpisodeRow extends ConsumerWidget {
     final playing = ref.watch(
       nowPlayingProvider.select((now) => now?.id == e.id),
     );
-    // Torrents are searched for by number: without one, only a copy already
-    // here can play.
-    final unnumbered =
-        episode.episodeNumber == null &&
-        ref.watch(offlineStateProvider(e.id)) is NotDownloaded;
+    final unnumbered = _unsearchable(ref, episode);
     final unavailable = upcoming || unnumbered;
     final VoidCallback? play = playing
         ? ref.returnToPlayer
-        : unavailable
-        ? null
-        : () => ref.playEpisode(series, episode, season: season);
+        : _play(ref, series, season, episode);
     final seen =
         episode.episodeNumber != null &&
         ref.watch(
@@ -66,12 +60,10 @@ class SeasonEpisodeRow extends ConsumerWidget {
           )),
         );
     final started = ref.watch(partlyWatchedProvider(e.id));
-    final still = e.poster != null
-        ? TitleArtwork(image: e.poster)
-        : TitleBackdrop(title: series);
     return EpisodeRow(
       code: code,
       name: e.title,
+      selectionId: e.id,
       compact: compact,
       selected: playing,
       // A narrow row cuts the end off, so what changes comes first.
@@ -109,20 +101,63 @@ class SeasonEpisodeRow extends ConsumerWidget {
       duration: e.runtimeSeconds == null
           ? null
           : stampLabel(Duration(seconds: e.runtimeSeconds!)),
-      artwork: still,
+      artwork: _still(series, episode),
       semanticLabel: playing
           ? 'Back to player, $code, ${e.title}'
           : '${unavailable ? '' : 'Play '}$code, ${e.title}',
       onTap: play,
       trailing: unavailable ? null : DownloadButton(item: item),
-      preview: (_) => EpisodePreview(
-        series: series,
-        episode: episode,
-        season: season,
-        artwork: still,
-        onPlay: play,
-        onOpen: play,
-      ),
+      preview: (_) =>
+          SeasonEpisodeCard(series: series, season: season, episode: episode),
     );
   }
 }
+
+/// An episode's card on its series' page, over its row or in a sheet.
+class SeasonEpisodeCard extends ConsumerWidget {
+  const SeasonEpisodeCard({
+    super.key,
+    required this.series,
+    required this.season,
+    required this.episode,
+  });
+
+  final ImdbTitle series;
+  final int season;
+  final ImdbEpisode episode;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final play = _play(ref, series, season, episode);
+    return EpisodePreview(
+      series: series,
+      episode: episode,
+      season: season,
+      artwork: _still(series, episode),
+      onPlay: play,
+      onOpen: play,
+    );
+  }
+}
+
+Widget _still(ImdbTitle series, ImdbEpisode episode) =>
+    episode.title.poster != null
+    ? TitleArtwork(image: episode.title.poster)
+    : TitleBackdrop(title: series);
+
+/// Torrents are searched for by number: without one, only a copy already
+/// here can play.
+bool _unsearchable(WidgetRef ref, ImdbEpisode episode) =>
+    episode.episodeNumber == null &&
+    ref.watch(offlineStateProvider(episode.title.id)) is NotDownloaded;
+
+/// Plays [episode], or returns to it in the player; null while there is
+/// nothing to play.
+VoidCallback? _play(
+  WidgetRef ref,
+  ImdbTitle series,
+  int season,
+  ImdbEpisode episode,
+) => isUpcoming(episode) || _unsearchable(ref, episode)
+    ? null
+    : () => ref.playEpisode(series, episode, season: season);

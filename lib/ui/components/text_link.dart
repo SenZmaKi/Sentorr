@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../shared/layout/adaptive.dart';
 import '../shared/theme/theme.dart';
-import 'interactive.dart';
+import 'inline_link.dart';
 
-/// Words in running text that lead somewhere, underlined under the pointer
-/// or focus; a finger gets a taller target.
+/// An [InlineLink] of plain words; a finger gets a taller target.
 class TextLink extends StatelessWidget {
   const TextLink(
     this.text, {
@@ -21,27 +20,18 @@ class TextLink extends StatelessWidget {
   final String? semanticLabel;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    link: true,
-    child: Interactive(
-      button: false,
-      borderRadius: Radii.chip,
-      semanticLabel: semanticLabel ?? text,
-      onTap: onTap,
-      builder: (context, state) => Padding(
-        padding: EdgeInsets.symmetric(
-          vertical: context.input.isTouch ? Space.s8 : 0,
-        ),
-        child: Text(
-          text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: style.copyWith(
-            decoration: state.hovered || state.focused
-                ? TextDecoration.underline
-                : TextDecoration.none,
-          ),
-        ),
+  Widget build(BuildContext context) => InlineLink(
+    semanticLabel: semanticLabel ?? text,
+    onTap: onTap,
+    child: Padding(
+      padding: EdgeInsets.symmetric(
+        vertical: context.input.isTouch ? Space.s8 : 0,
+      ),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: style,
       ),
     ),
   );

@@ -53,7 +53,8 @@ class TorrentQuery {
   final TorrentSearchStyle searchStyle;
   final bool seriesEnded, searchSeriesPacks;
 
-  /// Empty means unrestricted. Unknown languages never satisfy an explicit filter.
+  /// Empty means unrestricted. Releases naming only others are left out, and
+  /// ones naming none rank last.
   final Set<String> languages;
   final Set<String> genres;
   bool hasGenre(String genre) => genres.any(
@@ -109,6 +110,7 @@ class TorrentRelease {
     this.isSeriesPack = false,
     this.episodeMapping,
     this.seederCount = SeederCount.exact,
+    this.languageUnknown = false,
   }) : torrentUrls = List.unmodifiable(torrentUrls);
   final TorrentSourceId source;
   final String name, infoHash;
@@ -131,6 +133,9 @@ class TorrentRelease {
   final DateTime? uploadedAt;
   final bool isSeasonPack;
   final bool isSeriesPack;
+
+  /// Languages were asked for, and it names none.
+  final bool languageUnknown;
   final AnimeEpisodeMapping? episodeMapping;
   bool get isPack => isSeasonPack || isSeriesPack;
 
@@ -148,6 +153,7 @@ class TorrentRelease {
     isSeasonPack: isSeasonPack,
     isSeriesPack: isSeriesPack,
     episodeMapping: episodeMapping,
+    languageUnknown: languageUnknown,
   );
 
   /// Keep the strongest swarm's description and all metadata locations.
@@ -178,6 +184,7 @@ class TorrentRelease {
       isSeriesPack: best.isSeriesPack,
       episodeMapping:
           best.episodeMapping ?? episodeMapping ?? other.episodeMapping,
+      languageUnknown: languageUnknown && other.languageUnknown,
     );
   }
 }

@@ -97,6 +97,14 @@ class SyncServer {
       if (request.method == 'GET' && request.uri.path == '/v1/hello') {
         return await sendJson(request, compatibility.toJson());
       }
+      if (request.method == 'POST' && request.uri.path == '/v1/unpair') {
+        final handler = routes;
+        if (handler is! UnpairRoutes) {
+          throw const SyncRefusal('Unknown', status: HttpStatus.notFound);
+        }
+        await (handler as UnpairRoutes).unpairedBy(device);
+        return await sendJson(request, const {});
+      }
       routes.seen(device, requestOrigin(request));
       switch ((request.method, path)) {
         case ('GET', ['v1', 'continuity']):

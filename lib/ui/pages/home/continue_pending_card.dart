@@ -6,6 +6,7 @@ import '../../components/buttons.dart';
 import '../../components/cards/card_parts.dart';
 import '../../components/skeleton.dart';
 import '../../components/title_artwork.dart';
+import '../../components/title_link.dart';
 import '../../shared/theme/theme.dart';
 
 /// Same artwork and text geometry as ResumeCard, with no guessed episode.
@@ -42,7 +43,7 @@ class ContinuePendingCard extends StatelessWidget {
         ),
       ),
       const SizedBox(height: Space.s12),
-      CardTitle(title.title, large: true),
+      TitleLink(title: title, child: CardTitle(title.title, large: true)),
       const SizedBox(height: Space.s2),
       if (onRetry == null)
         Skeleton.text(

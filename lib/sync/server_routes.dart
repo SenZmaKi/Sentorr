@@ -65,6 +65,11 @@ abstract interface class SubtitleRoutes {
   Future<Map<String, dynamic>?> subtitles(PairedDevice device, String itemId);
 }
 
+/// Hears that a paired device ended the pairing, so both sides forget it.
+abstract interface class UnpairRoutes {
+  Future<void> unpairedBy(PairedDevice device);
+}
+
 abstract interface class ContinuityRoutes {
   Future<Map<String, dynamic>> continuity(PairedDevice device);
   Future<Map<String, dynamic>> takePlayback(

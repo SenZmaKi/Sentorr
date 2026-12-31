@@ -25,7 +25,8 @@ class FollowedSnapshot {
   static const removalMemory = Duration(days: 90);
 
   /// This device's records with [other]'s folded in. Each series keeps the
-  /// furthest episode either reached and the latest notification choices;
+  /// furthest episode either watched, the furthest baseline either follows
+  /// from, and the latest notification choices;
   /// whether it downloads on its own stays this device's. A series stays
   /// unfollowed unless watched or followed again since.
   FollowedSnapshot merge(FollowedSnapshot other) {
@@ -113,8 +114,18 @@ class FollowedSnapshot {
     final map = json is Map<String, dynamic> ? json : const {};
     final series = map['series'], removed = map['removed'];
     return FollowedSnapshot(
-      [if (series is List) ...series.map(FollowedSeries.fromJson).nonNulls]
-        ..sort((a, b) => compareFollowed(b, a)),
+      [
+        if (series is List)
+          for (final s in series.map(FollowedSeries.fromJson).nonNulls)
+            // Merged again from what each device held: before watching and
+            // following were kept apart, a baseline could hide real progress.
+            s.versions.isEmpty
+                ? s
+                : mergeFollowedMany([s]).copyWith(
+                    autoDownload: s.autoDownload,
+                    resetAutoDownload: s.autoDownload == null,
+                  ),
+      ]..sort((a, b) => compareFollowed(b, a)),
       {
         if (removed is List)
           for (final r in removed)
@@ -157,13 +168,12 @@ FollowedSeries mergeFollowedMany(Iterable<FollowedSeries> values) {
 
 FollowedSeries _mergeFields(FollowedSeries mine, FollowedSeries theirs) {
   final order = compareEpisodes(mine.reached, theirs.reached);
-  final ahead =
-      order > 0 ||
-          (order == 0 &&
-              (mine.progress > theirs.progress ||
-                  (mine.progress == theirs.progress && !mine.manual)))
+  final ahead = order > 0 || (order == 0 && mine.progress >= theirs.progress)
       ? mine
       : theirs;
+  // The furthest baseline, so a device that followed earlier does not hear
+  // about episodes the other already knew of.
+  final following = compareBaselines(mine, theirs) >= 0 ? mine : theirs;
   final notifyOrder = compareRevision(
     mine.notifyRevision,
     mine.notifyAt,
@@ -204,13 +214,25 @@ FollowedSeries _mergeFields(FollowedSeries mine, FollowedSeries theirs) {
     notify: notify.notify,
     notifyAt: notify.notifyAt,
     autoDownload: mine.autoDownload,
-    manual: ahead.manual,
+    baseline: following.baseline,
+    baselineAt: following.baselineAt,
     seasonWatches: mergeSeasonWatches(mine.seasonWatches, theirs.seasonWatches),
 
     revision: fresher.revision,
     notifyRevision: notify.notifyRevision,
     notifiedRevision: notified.notifiedRevision,
   );
+}
+
+int compareBaselines(FollowedSeries a, FollowedSeries b) {
+  final (mine, theirs) = (a.baseline, b.baseline);
+  if (mine == null || theirs == null) {
+    return (mine == null ? 0 : 1) - (theirs == null ? 0 : 1);
+  }
+  final order = compareEpisodes(mine, theirs);
+  return order != 0
+      ? order
+      : (a.baselineAt ?? a.watchedAt).compareTo(b.baselineAt ?? b.watchedAt);
 }
 
 int compareFollowed(FollowedSeries a, FollowedSeries b) {

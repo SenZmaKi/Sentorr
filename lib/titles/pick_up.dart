@@ -185,7 +185,8 @@ bool _doneWith(WatchEntry entry, FollowedSeries followed) {
 }
 
 /// Where the viewer left item [id] partway; null when they never started
-/// it, finished it, or marked it watched since.
+/// it, finished it, marked it watched since, or took its title off their
+/// lists, after which it plays from the start.
 final partlyWatchedProvider = Provider.autoDispose.family<WatchEntry?, String>((
   ref,
   id,
@@ -197,7 +198,15 @@ final partlyWatchedProvider = Provider.autoDispose.family<WatchEntry?, String>((
   );
   if (entry == null ||
       entry.position <= Duration.zero ||
-      entry.progress >= FollowedSeries.caughtUpFraction) {
+      (entry.series == null
+          ? entry.finished
+          : entry.progress >= FollowedSeries.caughtUpFraction)) {
+    return null;
+  }
+  final lists = ref.read(watchListsProvider.notifier);
+  if (ref.watch(
+    watchListsProvider.select((_) => _listed(lists, entry.key).removed),
+  )) {
     return null;
   }
   final followed = ref.watch(

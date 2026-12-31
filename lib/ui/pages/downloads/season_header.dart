@@ -6,6 +6,7 @@ import '../../../library/season_offline.dart';
 import '../../components/title_link.dart';
 import '../../shared/download_actions.dart';
 import '../../shared/theme/theme.dart';
+import '../../shared/title_route.dart';
 import 'group_header.dart';
 
 /// Heads a season's episodes on the Downloads page.
@@ -31,6 +32,7 @@ class SeasonHeader extends ConsumerWidget {
       title: TitleLink(
         title: series,
         season: season,
+        section: TitleSection.episodes,
         child: Text(
           showSeries ? '${series.title} · Season $season' : 'Season $season',
           maxLines: 1,

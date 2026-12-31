@@ -13,9 +13,10 @@ import '../../shared/title_route.dart';
 /// is: how far into a series, or how often a completed title was
 /// rewatched. Otherwise the usual facts.
 class ListPoster extends ConsumerWidget {
-  const ListPoster({super.key, required this.entry});
+  const ListPoster({super.key, required this.entry, this.titleLines = 1});
 
   final ListEntry entry;
+  final int titleLines;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -27,6 +28,7 @@ class ListPoster extends ConsumerWidget {
     final loading = status?.isLoading == true && !status!.hasValue;
     return titlePoster(
       t,
+      titleLines: titleLines,
       meta: [
         if (loading)
           const MetaItem(

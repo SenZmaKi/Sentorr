@@ -80,6 +80,21 @@ String relativeDay(DateTime date) {
       : '$month ${date.day}, ${date.year}';
 }
 
+/// When something last happened, mid-sentence: "just now", "5 minutes ago",
+/// "3 hours ago", then "yesterday", "on Monday" or "on Sep 17".
+String agoLabel(DateTime date) {
+  final now = DateTime.now();
+  final since = now.difference(date);
+  if (since.inMinutes < 1) return 'just now';
+  String count(int n, String unit) => '$n $unit${n == 1 ? '' : 's'} ago';
+  if (since.inHours < 1) return count(since.inMinutes, 'minute');
+  if (since.inHours < 12 || date.day == now.day && since.inDays == 0) {
+    return count(since.inHours, 'hour');
+  }
+  final day = relativeDay(date);
+  return day == 'Yesterday' ? 'yesterday' : 'on $day';
+}
+
 /// "2.7M", "78K", "940".
 String compactCount(int n) {
   String trim(double v) => v >= 10

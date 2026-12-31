@@ -7,12 +7,16 @@ import 'package:sentorr/backup/watch_backup.dart';
 import 'package:sentorr/following/snapshot.dart';
 import 'package:sentorr/app/services.dart';
 import 'package:sentorr/imdb/models.dart';
+import 'package:sentorr/lists/finished_series.dart';
 import 'package:sentorr/lists/models.dart';
 import 'package:sentorr/lists/notifier.dart';
 import 'package:sentorr/lists/snapshot.dart';
+import 'package:sentorr/lists/title_refresh.dart';
+import 'package:sentorr/following/notifier.dart';
 import 'package:sentorr/player/models.dart';
 
 import '../support/fake_following.dart';
+import '../support/fake_history.dart';
 import '../support/fake_imdb.dart';
 import '../support/fake_lists.dart';
 
@@ -64,6 +68,7 @@ void main() {
     container = ProviderContainer(
       overrides: [
         ...watchListsOverrides(const [], repository),
+        ...watchHistoryOverrides(),
         ...followedSeriesOverrides([following(_series, episode: 4)]),
         imdbRepositoryProvider.overrideWithValue(
           FakeImdbRepository(
@@ -110,9 +115,10 @@ void main() {
   test('a planned movie watched through is completed', () async {
     final movie = PlaybackItem(title: _movie);
     await lists().set(_movie, WatchStatus.planned);
-    await play(movie, .85);
+    // Continue watching still holds it here, so it is not finished yet.
+    await play(movie, .92);
     expect(status(_movie.id), WatchStatus.watching);
-    await lists().record(movie, position: _hour * .9, duration: _hour);
+    await lists().record(movie, position: _hour * .94, duration: _hour);
     expect(status(_movie.id), WatchStatus.completed);
   });
 
@@ -203,5 +209,119 @@ void main() {
     older.remove('formats');
     older.remove('lists');
     expect(BackupBundle.decode(jsonEncode(older)).lists.entries, isEmpty);
+  });
+
+  test('a list chosen by hand while playing stands', () async {
+    lists().started(PlaybackItem(title: _movie));
+    await lists().set(_movie, WatchStatus.dropped);
+    await lists().record(
+      PlaybackItem(title: _movie),
+      position: _hour * .4,
+      duration: _hour,
+    );
+    expect(status(_movie.id), WatchStatus.dropped);
+  });
+
+  test('a list chosen on another device while playing stands', () async {
+    await lists().set(_movie, WatchStatus.planned);
+    lists().started(PlaybackItem(title: _movie));
+    await lists().merge(
+      ListsSnapshot([
+        ListEntry(
+          title: _movie,
+          status: WatchStatus.dropped,
+          updatedAt: DateTime.now().add(const Duration(seconds: 1)),
+          revision: 99,
+        ),
+      ]),
+    );
+    await lists().record(
+      PlaybackItem(title: _movie),
+      position: _hour * .4,
+      duration: _hour,
+    );
+    expect(status(_movie.id), WatchStatus.dropped);
+  });
+
+  test('a finale seen offline completes the series at a later check', () async {
+    final following = container.read(followedSeriesProvider.notifier);
+    await lists().set(ended, WatchStatus.watching);
+    // As when IMDb could not say it was the last one.
+    await following.record(endedEpisode(2), position: _hour, duration: _hour);
+    expect(status(ended.id), WatchStatus.watching);
+    await container.read(finishedSeriesProvider).check();
+    expect(status(ended.id), WatchStatus.completed);
+    // Moved back by hand since: that stands.
+    await lists().set(ended, WatchStatus.watching);
+    await container.read(finishedSeriesProvider).check();
+    expect(status(ended.id), WatchStatus.watching);
+  });
+
+  test('rewatches on devices apart add up', () {
+    ListEntry seen(int revision, Set<DateTime> times) => ListEntry(
+      title: _movie,
+      status: WatchStatus.completed,
+      updatedAt: DateTime(2026),
+      revision: revision,
+      rewatches: 1,
+      rewatchedAt: times,
+    );
+    final a = ListsSnapshot([
+      seen(4, {DateTime.utc(2026, 3)}),
+    ]);
+    final b = ListsSnapshot([
+      seen(5, {DateTime.utc(2026, 4)}),
+    ]);
+    final merged = a.merge(b);
+    expect(merged.entries.single.rewatches, 3);
+    expect(b.merge(a).matches(merged), isTrue);
+    expect(merged.merge(a).matches(merged), isTrue);
+    expect(ListsSnapshot.fromJson(merged.toJson()).entries.single.rewatches, 3);
+  });
+
+  test('a removal outlasts a device away for months', () {
+    final removed = ListEntry(
+      title: _movie,
+      status: null,
+      updatedAt: DateTime.now().subtract(const Duration(days: 200)),
+      revision: 8,
+    );
+    final stale = ListEntry(
+      title: _movie,
+      status: WatchStatus.watching,
+      updatedAt: DateTime.now().subtract(const Duration(days: 300)),
+      revision: 3,
+    );
+    expect(
+      ListsSnapshot([stale])
+          .merge(ListsSnapshot([removed]))
+          .entries
+          .single
+          .removed,
+      isTrue,
+    );
+  });
+
+  test('choosing the same list again retries a failed save', () async {
+    repository.failing = true;
+    await expectLater(
+      lists().set(_movie, WatchStatus.planned),
+      throwsStateError,
+    );
+    expect(repository.saved, isEmpty);
+    repository.failing = false;
+    await lists().set(_movie, WatchStatus.planned);
+    expect(repository.saved.single.id, _movie.id);
+  });
+
+  test('saved titles are refreshed without counting as a change', () async {
+    final old = ImdbTitle(id: _movie.id, title: 'Untitled project');
+    await lists().set(old, WatchStatus.planned);
+    final before = container.read(watchListsProvider).single;
+    await container.read(listedTitleRefreshProvider).run();
+    final after = container.read(watchListsProvider).single;
+    expect(after.title.title, _movie.title);
+    expect(after.revision, before.revision);
+    expect(after.updatedAt, before.updatedAt);
   });
 }

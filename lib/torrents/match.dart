@@ -9,6 +9,9 @@ enum MatchConcern {
   /// The release does not state its quality.
   unknownResolution,
 
+  /// The release does not name the languages asked for.
+  unknownLanguage,
+
   /// A season pack; the episode is chosen from its files at playback.
   seasonPack,
   seriesPack;
@@ -16,6 +19,7 @@ enum MatchConcern {
   String describe(TorrentPreferences preferences) => switch (this) {
     otherResolution => 'Not available in ${preferences.preferredResolution}p.',
     unknownResolution => 'The release does not state its quality.',
+    unknownLanguage => 'The release does not name its audio language.',
     seasonPack =>
       'This is a whole season; the episode is picked from its files.',
     seriesPack => 'This is a series batch; the season and episode are checked in its files.',
@@ -48,6 +52,7 @@ class TorrentMatch {
         MatchConcern.unknownResolution
       else if (quality != preferences.preferredResolution)
         MatchConcern.otherResolution,
+      if (best.release.languageUnknown) MatchConcern.unknownLanguage,
       if (best.requiresFileSelection)
         best.release.isSeriesPack
             ? MatchConcern.seriesPack
@@ -59,7 +64,8 @@ class TorrentMatch {
   final List<MatchConcern> concerns;
 
   /// Packs still match the preferences: their notice explains file selection
-  /// without requiring confirmation. Quality compromises still ask first.
+  /// without requiring confirmation. Quality and language compromises still ask
+  /// first.
   bool get exact => concerns.every(
     (c) => c == MatchConcern.seasonPack || c == MatchConcern.seriesPack,
   );

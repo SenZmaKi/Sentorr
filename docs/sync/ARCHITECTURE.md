@@ -21,7 +21,7 @@ nobody else holds anyone's history.
 | Other devices' downloads in the UI | `elsewhere_button.dart` in `lib/ui/components/`; `elsewhere_section.dart`, `elsewhere_row.dart` in `lib/ui/pages/downloads/` |
 | Streaming a peer's file | `lib/sync/media_proxy.dart`, `PeerFile` in `lib/player/stream/offline_source.dart` |
 | Wiring | `lib/sync/service.dart`; started from `lib/app/bootstrap.dart` |
-| UI | Settings → Devices (`devices_section.dart`, `pairing_sheet.dart`) |
+| UI | Settings → Sync & backup (`devices_section.dart`, `pairing_sheet.dart`) |
 
 ## What syncs
 
@@ -31,21 +31,37 @@ records use Lamport revisions (`lib/shared/state_clock.dart`) rather than device
 wall clocks to order changes. Every local change advances past all observed
 revisions; concurrent ties have deterministic content winners, with a removal
 winning over a record at the same revision. The logical high-water mark is persisted even when records are pruned. Wall timestamps remain for display
-and the 90-day removal retention policy. Legacy records without revisions retain
+and the 90-day removal retention policy of the history and followed series. Legacy records without revisions retain
 their timestamp ordering until updated.
 
 - **Watch history.** This reuses the backup's `WatchSnapshot.merge`: each item
   keeps its latest revision, and removals are remembered for
-  90 days so a device that was away can't bring them back.
+  90 days so a device that was away can't bring them back. Titles taken off
+  Continue watching travel in the optional `hidden` list (key and revision, the
+  later one winning): one stays off the shelf until its progress has a newer
+  revision. Older versions ignore the field, so the format version is unchanged.
 - **Followed series.** `FollowedSnapshot.merge` (`lib/following/snapshot.dart`)
-  keeps the furthest episode reached and the latest `notify` / `notified`
-  choice (separate `notifyRevision` / `notifiedRevision` counters). An unfollow is remembered
+  keeps the furthest episode reached, separately the furthest `baseline`, and
+  the latest `notify` / `notified` choice (separate `notifyRevision` / `notifiedRevision` counters). An unfollow is remembered
   for 90 days, or until the series is watched or followed again. Merged records
   retain flattened, deduplicated original contributions so a removal received
   later can discard obsolete progress regardless of three-device merge order.
   A local playback update acknowledges the merged progress as a new event.
-- **Media lists.** List status, rewatch counts and removals travel through the
-  same merge path for LAN and Drive. Watch history includes both resume position
+  The baseline is the latest episode aired when a series was followed. It only
+  decides what counts as new for alerts and automatic downloads; it is never
+  progress. A series only followed is written with the baseline in `season` and
+  `episode` and `manual: true`, as format 1 did; once watched, those hold the
+  progress and `baseline` stands beside them. Format 1 kept one number for both,
+  so a `manual` record is read as a baseline with nothing watched. Progress it
+  hid is recovered from the original contributions it retained, else from the
+  watch history (`lib/following/recovery.dart`), which holds only real playback.
+  Recovery keeps the record's revision, so devices agree on the result, and
+  never touches a record that already has progress.
+- **Media lists.** List status, rewatches and removals travel through the
+  same merge path for LAN and Drive. The latest change to a title wins. Rewatches
+  are kept as times (`rewatchedAt`) and joined, so devices apart add theirs up;
+  the plain `rewatches` count from format 1 stays beside them. Removals are kept
+  for good, unlike those of the history and followed series. Watch history includes both resume position
   and media duration. Drive pulls at launch, on every resume and at the configured
   interval; backgrounding pushes dirty state. Immutable Drive snapshots preserve
   concurrent writers before compacting the snapshots each writer observed.
@@ -90,7 +106,8 @@ shows its address and the joiner can type it in.
 
 Pairing callers are not authenticated yet, so the host binds the reveal and
 confirmation to the address that started, accepts one confirmation per
-attempt, refuses a certificate TLS cannot load, and reads at most 64 KiB per
+attempt (a joiner that closes while waiting sends one refusal after it, which
+ends the attempt), refuses a certificate TLS cannot load, and reads at most 64 KiB per
 step within 20 s, four steps at a time, refusing a start before reading its
 body while pairing is closed. A pairing that ends while its save is in
 progress is undone rather than trusted.
@@ -107,6 +124,11 @@ progress is undone rather than trusted.
   immediately cuts it off. The removal takes effect in memory before it is saved, and
   an edit saving meanwhile cannot bring the device back. Paired records whose
   certificate no longer loads are skipped on startup.
+- Unpairing also sends `POST /v1/unpair`, so the other device drops the
+  pairing too. It is best effort: a build without the route answers 404, and a
+  device that was away is refused with 403 on its next sync and shows that it
+  is no longer paired. No format version changes. A joiner that closed pairing
+  just as the host accepted sends the same request.
 - Requests that time out are aborted, so a late write never reaches the
   peer, and JSON replies are capped (32 MiB; 64 KiB for hello and pairing).
   Exchanges with a revision outside 0..2^53 are refused before merging.
@@ -123,7 +145,7 @@ the channel, and nightly names are labelled. Pairing remains explicit.
 Before every sync, library poll, or media GET/HEAD, `PeerClient` sends a
 metadata-only `GET /v1/hello` over the existing pinned, mutually authenticated
 TLS connection. Both sides declare `application: sentorr`, validation format 1,
-protocol 1, channel and the versions of watch (2), following (1), lists (1),
+protocol 1, channel and the versions of watch (2), following (2), lists (2),
 library (2) and media (2). Channel is informational; all required format
 versions must match. App release numbers are not used to infer compatibility.
 
@@ -298,7 +320,10 @@ Background/resume sync pushes dirty state even after a recent successful sync,
 and requests/changes during an upload queue a follow-up pass.
 
 Backup bundles emit envelope version 3, declaring the shared watch (2), following
-(1) and lists (1) formats from `lib/shared/state_formats.dart`. Supported version
+(2) and lists (2) formats from `lib/shared/state_formats.dart`. Bundles declaring
+following (1) or lists (1) are still read, and newer ones refused; paired devices
+must match exactly, since an older one would write back a format 1 record.
+Supported version
 1/2 bundles and history-only exports remain readable. Watch-history exports still
 emit version 2. Format or merge-rule changes must bump their declared versions;
 adding a new required domain must also bump the backup envelope version.

@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import 'app/startup.dart';
 
-void main() {
+void main(List<String> arguments) {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const AppStartup());
+  runApp(AppStartup(arguments: arguments));
 }

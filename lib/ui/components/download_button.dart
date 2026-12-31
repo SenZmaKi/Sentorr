@@ -4,11 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../library/models.dart';
 import '../../library/notifier.dart';
 import '../../library/pending_downloads.dart';
+import '../../library/torrent_changes.dart';
 import '../../player/models.dart';
 import '../../sync/elsewhere.dart';
 import '../shared/download_actions.dart';
 import '../shared/theme/theme.dart';
-import 'app_shell.dart';
 import 'buttons.dart';
 import 'download_menu.dart';
 import 'elsewhere_button.dart';
@@ -23,7 +23,6 @@ class DownloadButton extends ConsumerWidget {
     super.key,
     required this.item,
     this.labelled = false,
-    this.menu = true,
     this.playing = false,
     this.playingFrom,
   });
@@ -39,11 +38,6 @@ class DownloadButton extends ConsumerWidget {
   /// icon button for rows and cards.
   final bool labelled;
 
-  /// False where an anchored menu cannot live, e.g. a hover preview that
-  /// closes on any tap: a started download then opens the Downloads page,
-  /// a finished one plays.
-  final bool menu;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(offlineStateProvider(item.id));
@@ -52,7 +46,6 @@ class DownloadButton extends ConsumerWidget {
         return ElsewhereButton(
           elsewhere: elsewhere,
           labelled: labelled,
-          menu: menu,
           playing: playing,
           playingFrom: playingFrom,
         );
@@ -71,6 +64,7 @@ class DownloadButton extends ConsumerWidget {
       state,
       removal: removal,
       pending: asked,
+      change: ref.watch(torrentChangesProvider.select((all) => all[item.id])),
     );
     Widget trigger(VoidCallback? onTap) => DownloadFace(
       glyph: look.glyph,
@@ -81,18 +75,8 @@ class DownloadButton extends ConsumerWidget {
     );
     return switch (state) {
       NotDownloaded() => trigger(() => ref.download(context, item)),
-      Planning() when asked == null || !menu => trigger(null),
-      Downloaded(:final entry) when !menu => trigger(
-        () => ref.playDownload(entry),
-      ),
-      DownloadFailed(:final entry) when !menu => trigger(
-        () => ref.retryDownload(context, entry),
-      ),
-      _ when !menu => trigger(
-        () => ref
-            .read(appDestinationProvider.notifier)
-            .go(AppDestination.downloads),
-      ),
+      Planning() when asked == null => trigger(null),
+      _ when actions.isEmpty => trigger(null),
       _ => ActionMenu(
         actions: actions,
         builder: (context, menu) =>

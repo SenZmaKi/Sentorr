@@ -51,6 +51,7 @@ class SyncService
         SyncRoutes,
         BufferedSyncRoutes,
         SubtitleRoutes,
+        UnpairRoutes,
         BoundPairingRoutes,
         ContinuityRoutes,
         ContinuityCaptionRoutes {
@@ -140,9 +141,39 @@ class SyncService
     return true;
   }
 
-  /// Stops syncing with [id]; its certificate is refused from now on,
-  /// including while the change is saved.
+  /// Stops syncing with [id], and tells it to do the same.
   Future<void> unpair(String id) async {
+    final route = _ref.read(peersProvider.notifier).route(id);
+    final removal = _drop(id);
+    if (route != null) unawaited(endPairing(route));
+    await removal;
+  }
+
+  /// Tells the device at [route] it is no longer paired. Best effort: one
+  /// that is away learns when it is next refused.
+  Future<void> endPairing(PeerRoute route) async {
+    try {
+      await client.call(
+        route.address,
+        route.fingerprint,
+        '/v1/unpair',
+        body: const {},
+        timeout: const Duration(seconds: 5),
+      );
+    } catch (error) {
+      _log.info('Could not tell ${route.address.host} it was unpaired: $error');
+    }
+  }
+
+  @override
+  Future<void> unpairedBy(PairedDevice device) {
+    _log.info('${device.name} (${device.id}) unpaired this device');
+    return _drop(device.id);
+  }
+
+  /// Refuses [id]'s certificate from now on, including while the change is
+  /// saved.
+  Future<void> _drop(String id) async {
     final device = _ref.read(devicesProvider).byId(id);
     if (device == null) return;
     final removal = _ref.read(devicesProvider.notifier).remove(id);

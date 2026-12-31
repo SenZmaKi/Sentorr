@@ -33,13 +33,10 @@ final _watchedProvider = Provider<List<ImdbTitle>>((ref) {
 });
 
 /// The recent title the "More like" row recommends from; null with no
-/// watch history.
+/// watch history. It stays while the viewer browses, whatever is watched
+/// meanwhile, until the page is refreshed.
 final moreLikeSeedProvider = Provider<ImdbTitle?>((ref) {
-  // Progress saves every few seconds; only a change in the recent titles
-  // needs a new pick.
-  ref.watch(
-    _watchedProvider.select((l) => l.take(_recent).map((t) => t.id).join(',')),
-  );
+  ref.watch(_watchedProvider.select((l) => l.isEmpty));
   final recent = ref.read(_watchedProvider).take(_recent).toList();
   return recent.isEmpty ? null : recent[_draw % recent.length];
 });

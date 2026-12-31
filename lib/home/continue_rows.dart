@@ -6,6 +6,7 @@ import '../imdb/models.dart';
 import '../player/models.dart';
 import '../titles/pick_up.dart';
 import '../watching/models.dart';
+import '../watching/notifier.dart';
 import 'watch_activity.dart';
 
 /// Keeps known resume cards visible while individual series resolve.
@@ -24,6 +25,24 @@ class ContinueRow {
 
   /// Set for a movie not started yet: the collection it is next in.
   final String? collection;
+}
+
+/// [item] as its card shows it: from where it was left, as playing it
+/// resumes there, else from the start.
+WatchEntry _entryFor(Ref ref, PlaybackItem item, DateTime at) {
+  final saved = ref.watch(
+    watchHistoryProvider.select(
+      (all) => all.where((e) => e.id == item.id).firstOrNull,
+    ),
+  );
+  return saved != null && !saved.finished
+      ? saved
+      : WatchEntry.of(
+          item,
+          position: Duration.zero,
+          duration: item.runtime ?? Duration.zero,
+          at: at,
+        );
 }
 
 final continueRowsProvider = Provider<List<ContinueRow>>((ref) {
@@ -55,29 +74,22 @@ final continueRowsProvider = Provider<List<ContinueRow>>((ref) {
         at: followed.watchedAt,
         error: pick.error,
       );
-    } else if (pick.value?.entry case final entry?) {
+    } else if (pick.value case PickUp(:final item?, :final entry)) {
       rows[followed.id] = ContinueRow(
         followed.series,
-        at: entry.updatedAt,
-        entry: entry,
-      );
-    } else if (pick.value?.item case final item?) {
-      rows[followed.id] = ContinueRow(
-        followed.series,
-        at: followed.watchedAt,
-        entry: WatchEntry.of(
-          item,
-          position: Duration.zero,
-          duration: item.runtime ?? Duration.zero,
-          at: followed.watchedAt,
-        ),
+        // A rewatch is more recent than the furthest episode ever seen.
+        at: entry?.updatedAt ?? followed.watchedAt,
+        entry: _entryFor(ref, item, followed.watchedAt),
       );
     }
   }
   // Films decide for themselves what is set aside: planning one is no
   // reason to stop offering it.
+  final takenOff = ref.watch(takenOffShelfProvider);
   for (final film in ref.watch(nextInCollectionsProvider).value ?? const []) {
-    if (rows.containsKey(film.title.id)) continue;
+    if (rows.containsKey(film.title.id) || takenOff.contains(film.title.id)) {
+      continue;
+    }
     rows[film.title.id] = ContinueRow(
       film.title,
       at: film.at,

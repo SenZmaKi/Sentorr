@@ -24,7 +24,7 @@ class FollowedSeriesRepository {
   }
 
   Future<void> save(List<FollowedSeries> series) => store.write({
-    'version': 2,
+    'version': 3,
     'clock': clock,
     ...FollowedSnapshot(series, removals, removalRevisions).toJson(),
   });

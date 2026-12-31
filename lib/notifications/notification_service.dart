@@ -2,10 +2,15 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as path;
+
+import '../library/download_place.dart';
+import '../shared/app_lifecycle.dart';
 
 final _log = Logger('sentorr.notifications');
 
@@ -13,6 +18,22 @@ final notificationServiceProvider = Provider<NotificationService>((ref) {
   final service = NotificationService();
   ref.onDispose(service.dispose);
   return service;
+});
+
+/// Whether the system lets notifications show; null when it can't be told.
+/// Read again on returning to the app, as it changes in system settings.
+final notificationsPermittedProvider = FutureProvider.autoDispose<bool?>((
+  ref,
+) async {
+  ref.watch(
+    AppLifecycleNotifier.provider.select((s) => s == AppLifecycleState.resumed),
+  );
+  try {
+    return await ref.watch(notificationServiceProvider).systemPermission();
+  } on PlatformException catch (error) {
+    _log.warning('Could not read the notification permission: $error');
+    return null;
+  }
 });
 
 /// What a tapped notification points at.
@@ -24,22 +45,65 @@ sealed class NotificationTarget {
   static NotificationTarget? parse(String? payload) {
     final at = payload?.indexOf(':') ?? -1;
     if (at <= 0) return null;
-    final id = payload!.substring(at + 1);
+    final (id, details) = _split(payload!.substring(at + 1));
     return switch (payload.substring(0, at)) {
-      'series' when id.isNotEmpty => SeriesTarget(id),
+      'series' when id.isNotEmpty => SeriesTarget(
+        id,
+        title: details['title'],
+        season: int.tryParse(details['season'] ?? ''),
+        episodeId: details['episode'],
+      ),
       'updates' => const UpdatesTarget(),
-      'downloads' => const DownloadsTarget(),
+      'downloads' => DownloadsTarget(switch (details) {
+        {'item': final item} => DownloadedItem(item),
+        {'season': final season} when id.isNotEmpty => switch (int.tryParse(
+          season,
+        )) {
+          final n? => DownloadedSeason(id, n),
+          null => null,
+        },
+        _ => null,
+      }),
       _ => null,
     };
   }
+
+  /// `id?key=value&…`; notifications from before details carry only an id.
+  static (String, Map<String, String>) _split(String text) {
+    final at = text.indexOf('?');
+    if (at < 0) return (text, const {});
+    try {
+      return (
+        text.substring(0, at),
+        Uri.splitQueryString(text.substring(at + 1)),
+      );
+    } on Object catch (error) {
+      _log.info('Opening a notification without its details: $error');
+      return (text.substring(0, at), const {});
+    }
+  }
+
+  static String _join(String id, Map<String, String?> details) {
+    final known = {
+      for (final MapEntry(:key, :value) in details.entries) key: ?value,
+    };
+    return known.isEmpty ? id : '$id?${Uri(queryParameters: known).query}';
+  }
 }
 
+/// A series' page, at [season] or its episode [episodeId] when named.
 class SeriesTarget extends NotificationTarget {
-  const SeriesTarget(this.seriesId);
+  const SeriesTarget(this.seriesId, {this.title, this.season, this.episodeId});
   final String seriesId;
 
+  /// Names the page when the series is no longer followed.
+  final String? title;
+  final int? season;
+  final String? episodeId;
+
   @override
-  String get payload => 'series:$seriesId';
+  String get payload =>
+      'series:${NotificationTarget._join(seriesId, {'title': title, 'season': season?.toString(), 'episode': episodeId})}';
 }
 
 class UpdatesTarget extends NotificationTarget {
@@ -48,11 +112,20 @@ class UpdatesTarget extends NotificationTarget {
   String get payload => 'updates:';
 }
 
+/// The Downloads page, at [place] when the notification is about one.
 class DownloadsTarget extends NotificationTarget {
-  const DownloadsTarget();
+  const DownloadsTarget([this.place]);
+  final DownloadPlace? place;
 
   @override
-  String get payload => 'downloads:';
+  String get payload => switch (place) {
+    DownloadedItem(:final id) =>
+      'downloads:${NotificationTarget._join('', {'item': id})}',
+    DownloadedSeason(:final seriesId, :final season) =>
+      'downloads:${NotificationTarget._join(seriesId, {'season': '$season'})}',
+    // Told about movie by movie.
+    DownloadedCollection() || null => 'downloads:',
+  };
 }
 
 /// System notifications. Adapted from Senpwai's service; Android download
@@ -129,6 +202,37 @@ class NotificationService {
     }
   }
 
+  /// Whether the system lets notifications show, without asking for it.
+  /// Null when it can't be told, e.g. where no permission exists.
+  Future<bool?> systemPermission() async {
+    if (!await initialize()) return null;
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      final options = await _plugin
+          .resolvePlatformSpecificImplementation<
+            MacOSFlutterLocalNotificationsPlugin
+          >()
+          ?.checkPermissions();
+      return options?.isEnabled;
+    }
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
+          ?.areNotificationsEnabled();
+    }
+    return null;
+  }
+
+  /// Opens the system's own notification settings for Sentorr.
+  Future<void> openSystemSettings() async {
+    try {
+      await _plugin.openAppNotificationSettings();
+    } on PlatformException catch (error) {
+      _log.warning('Could not open notification settings: $error');
+    }
+  }
+
   /// Asks the system to allow notifications where it must be asked.
   Future<bool> requestPermission() async {
     if (!await initialize()) return false;
@@ -157,10 +261,11 @@ class NotificationService {
   /// Whether the notification was shown; false when not permitted, so the
   /// caller can tell the viewer again later.
   Future<bool> showNewEpisode({
-    required String seriesId,
+    required SeriesTarget target,
     required String title,
     required String body,
   }) async {
+    final seriesId = target.seriesId;
     if (!await requestPermission()) {
       _log.info('Skipped notification for $seriesId: not permitted');
       return false;
@@ -183,7 +288,7 @@ class NotificationService {
         ),
         windows: WindowsNotificationDetails(),
       ),
-      payload: SeriesTarget(seriesId).payload,
+      payload: target.payload,
     );
     return true;
   }
@@ -194,6 +299,7 @@ class NotificationService {
     required String key,
     required String title,
     required String body,
+    DownloadPlace? place,
   }) async {
     if (!await requestPermission()) {
       _log.info('Skipped download notification for $key: not permitted');
@@ -216,7 +322,7 @@ class NotificationService {
         ),
         windows: WindowsNotificationDetails(),
       ),
-      payload: const DownloadsTarget().payload,
+      payload: DownloadsTarget(place).payload,
     );
   }
 

@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../collections/models.dart';
 import '../../../downloads/models.dart';
 import '../../../following/models.dart';
+import '../../../library/download_place.dart';
 import '../../../library/models.dart';
 import '../../shared/theme/theme.dart';
+import 'download_destination.dart';
 import 'download_row.dart';
 import 'transfer_facts.dart';
 
@@ -94,7 +96,7 @@ List<(String?, List<DownloadView>)> seriesGroups(
   final series = <String, List<DownloadView>>{};
   for (final v in views) {
     final s = v.entry.item.series;
-    if (s != null) series.putIfAbsent(s.title, () => []).add(v);
+    if (s != null) series.putIfAbsent(s.id, () => []).add(v);
   }
   int season(DownloadView v) => v.entry.item.season ?? 0;
   int episode(DownloadView v) => v.entry.item.episode ?? 0;
@@ -102,9 +104,9 @@ List<(String?, List<DownloadView>)> seriesGroups(
     if (movies.isNotEmpty) (null, movies),
     for (final group in seasonGroups(together, collections))
       (collections[group.first.entry.id]!.name, group),
-    for (final MapEntry(:key, :value) in series.entries)
+    for (final value in series.values)
       (
-        key,
+        value.first.entry.item.series!.title,
         value..sort(
           (a, b) => compareEpisodes(
             (season: season(a), episode: episode(a)),
@@ -114,6 +116,23 @@ List<(String?, List<DownloadView>)> seriesGroups(
       ),
   ];
 }
+
+/// The ids of [views] as a tab lists them: grouped by series first where
+/// [bySeries], as Complete is.
+List<String> shownOrder(
+  List<DownloadView> views,
+  DownloadCollections collections, {
+  bool bySeries = false,
+}) => [
+  for (final group
+      in bySeries
+          ? [
+              for (final (_, all) in seriesGroups(views, collections))
+                ...seasonGroups(all, collections),
+            ]
+          : seasonGroups(views, collections))
+    for (final v in group) v.entry.id,
+];
 
 int totalBytes(List<DownloadView> views) =>
     views.fold(0, (sum, v) => sum + sizeOf(v.entry, v.download, v.state));
@@ -126,21 +145,30 @@ class DownloadRows extends StatelessWidget {
   final bool compact;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (final (i, v) in views.indexed) ...[
-        if (i > 0) Divider(key: ValueKey('divider-${v.entry.id}')),
-        // Keyed, so focus stays on its item as others come and go.
-        DownloadRow(
-          key: ValueKey(v.entry.id),
-          entry: v.entry,
-          state: v.state,
-          download: v.download,
-          compact: compact,
-        ),
+  Widget build(BuildContext context) => DownloadDestination(
+    isAt: (place) =>
+        place is! DownloadedItem &&
+        views.any((v) => place.covers(v.entry.item)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, v) in views.indexed) ...[
+          if (i > 0) Divider(key: ValueKey('divider-${v.entry.id}')),
+          // Keyed, so focus stays on its item as others come and go.
+          DownloadDestination(
+            key: ValueKey(v.entry.id),
+            isAt: (place) =>
+                place is DownloadedItem && place.covers(v.entry.item),
+            child: DownloadRow(
+              entry: v.entry,
+              state: v.state,
+              download: v.download,
+              compact: compact,
+            ),
+          ),
+        ],
       ],
-    ],
+    ),
   );
 }
 

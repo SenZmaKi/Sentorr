@@ -4,6 +4,7 @@ import '../../shared/theme/tokens.dart';
 import '../interactive.dart';
 import '../motion.dart';
 import 'focus_group.dart';
+import 'focus_nesting.dart';
 import 'focus_rail.dart';
 import 'focus_reveal.dart';
 import 'focus_targets.dart';
@@ -140,7 +141,10 @@ class RemoteController {
     FocusScopeNode route,
     FocusRailState? rail,
   ) {
-    final from = focusRect(node), page = _pageAround(node);
+    final nested = nextNested(node, direction);
+    if (nested != null) return _land(node, nested);
+    final outer = outermostOf(node);
+    final from = focusRect(outer), page = _pageAround(outer);
     final vertical =
         direction == TraversalDirection.up ||
         direction == TraversalDirection.down;
@@ -149,13 +153,16 @@ class RemoteController {
       scope != null;
       scope = scope == route ? null : scope.enclosingScope
     ) {
-      var nodes = [
+      var nodes = outermost([
         for (final n in scope.traversalDescendants)
-          if (n != node && isFocusTarget(n) && !(rail?.holds(n) ?? false)) n,
-      ];
+          if (isFocusTarget(n) && !(rail?.holds(n) ?? false)) n,
+      ]).where((n) => n != outer).toList();
+      if (vertical) {
+        nodes = nodes.where((n) => !_passedOver(n, outer)).toList();
+      }
       var levelOnly = false;
-      for (final group in groupsAround(node)) {
-        if (!group.indexed || group.itemOf(node) == null) {
+      for (final group in groupsAround(outer)) {
+        if (!group.indexed || group.itemOf(outer) == null) {
           final next = nextInDirection(
             from,
             nodes.where(group.holds),
@@ -165,7 +172,7 @@ class RemoteController {
           nodes = nodes.where((n) => !group.holds(n)).toList();
           continue;
         }
-        switch (group.move(node, direction, nodes)) {
+        switch (group.move(outer, direction, nodes)) {
           case GroupMove.moved:
             return true;
           case GroupMove.stopped:
@@ -202,6 +209,12 @@ class RemoteController {
     return false;
   }
 
+  /// Whether [node] ends a row that has tiles to land on instead, for a
+  /// press from [outer] in another.
+  bool _passedOver(FocusNode node, FocusNode outer) =>
+      groupsAround(node)
+          .any((g) => !g.holds(outer) && g.isTrailing(node) && g.hasTiles);
+
   /// Whether [node] is beside [from]: level with it, or in another pane.
   /// What is merely off to one side further down its own page is not.
   bool _besides(FocusNode node, Rect from, ScrollableState? page) {
@@ -227,7 +240,9 @@ class RemoteController {
     }
     if (went == direction) return false;
     _trail.removeLast();
-    return nodes.contains(from) && _request(from);
+    final outer = outermostOf(from);
+    // Rows are climbed tile by tile, not by what is on them.
+    return nodes.contains(outer) && _request(isTile(from) ? outer : from);
   }
 
   /// Lands on [next], or where its group was left when coming from outside.

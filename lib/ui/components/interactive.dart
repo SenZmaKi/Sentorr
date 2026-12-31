@@ -103,6 +103,25 @@ class _InteractiveState extends State<Interactive> {
   };
 
   @override
+  void initState() {
+    super.initState();
+    _node.addListener(_focusMoved);
+  }
+
+  /// With a remote only one control at a time shows focus: not the card
+  /// around a focused link, and the card again when focus returns to it.
+  void _focusMoved() {
+    if (!mounted || context.input != InputMode.remote) return;
+    final focused = _node.hasPrimaryFocus;
+    if (focused == _focused) return;
+    setState(() => _focused = focused);
+    if (!focused) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) revealFocused(context);
+    });
+  }
+
+  @override
   void dispose() {
     _node.dispose();
     super.dispose();
@@ -164,18 +183,10 @@ class _InteractiveState extends State<Interactive> {
             ? SystemMouseCursors.click
             : SystemMouseCursors.basic,
         onShowHoverHighlight: (v) => setState(() => _hovered = v),
-        onShowFocusHighlight: (v) => setState(() => _focused = v),
-        onFocusChange: (focused) {
-          _down = null;
-          if (context.input == InputMode.remote) {
-            setState(() => _focused = focused);
-          }
-          if (focused && context.input == InputMode.remote) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) revealFocused(this.context);
-            });
-          }
+        onShowFocusHighlight: (v) {
+          if (context.input != InputMode.remote) setState(() => _focused = v);
         },
+        onFocusChange: (_) => _down = null,
         shortcuts: const {
           SingleActivator(LogicalKeyboardKey.enter, includeRepeats: false):
               ActivateIntent(),

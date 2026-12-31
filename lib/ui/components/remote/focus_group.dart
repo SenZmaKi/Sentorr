@@ -36,12 +36,14 @@ class FocusGroup extends StatefulWidget {
     : _kind = _Kind.region,
       itemCount = 0,
       columns = 1,
+      trailing = false,
       entry = null;
 
   /// [Shelf] already is one.
   const FocusGroup.row({
     super.key,
     required this.itemCount,
+    this.trailing = false,
     this.entry,
     required this.child,
   }) : _kind = _Kind.row,
@@ -53,6 +55,7 @@ class FocusGroup extends StatefulWidget {
     this.entry,
     required this.child,
   }) : _kind = _Kind.column,
+       trailing = false,
        columns = 1;
 
   const FocusGroup.grid({
@@ -61,7 +64,8 @@ class FocusGroup extends StatefulWidget {
     required this.columns,
     this.entry,
     required this.child,
-  }) : _kind = _Kind.grid;
+  }) : _kind = _Kind.grid,
+       trailing = false;
 
   final _Kind _kind;
 
@@ -70,6 +74,11 @@ class FocusGroup extends StatefulWidget {
 
   /// Items in each row of a grid.
   final int columns;
+
+  /// Whether the last item is a control after a row's tiles rather than one
+  /// of them, e.g. "See all". Right reaches it, once the tiles before it
+  /// have loaded; Up and Down go to a tile instead.
+  final bool trailing;
 
   /// The item to enter at whichever was last focused, e.g. the selected tab.
   final int? entry;
@@ -97,6 +106,19 @@ class FocusGroupState extends State<FocusGroup> {
   BuildContext? get shelf => widget._kind == _Kind.row ? context : null;
 
   int get count => widget.itemCount;
+
+  /// Whether Left and Right from its items go to others of them.
+  bool get keepsSideways =>
+      widget._kind == _Kind.row || widget._kind == _Kind.grid;
+
+  int get _tiles => widget.trailing ? count - 1 : count;
+  bool isTrailing(FocusNode node) =>
+      widget.trailing && itemOf(node)?.widget.index == _tiles;
+
+  /// Whether any tile built so far takes focus.
+  bool get hasTiles => _items.values.any(
+    (i) => i.widget.index < _tiles && i.laidOut && i.target != null,
+  );
 
   /// Items per step along [axis].
   int get columns => widget.columns;
@@ -176,6 +198,13 @@ class FocusGroupState extends State<FocusGroup> {
         if (sideways != (axis == Axis.horizontal)) return GroupMove.left;
         final by = forward ? 1 : -1;
         for (var i = at + by; i >= 0 && i < count; i += by) {
+          if (forward && widget.trailing && i == _tiles) {
+            // More tiles may be on their way.
+            final before = _items[i - 1];
+            if (before == null || !before.laidOut || before.target == null) {
+              return GroupMove.stopped;
+            }
+          }
           // Past anything that takes no focus, e.g. a placeholder.
           if (_go(i)) return GroupMove.moved;
         }
@@ -255,7 +284,7 @@ class FocusGroupState extends State<FocusGroup> {
     final last = _last;
     if (last == null) return false;
     final moved = _lastId == null ? null : _withId(_lastId!);
-    final at = moved ?? last.clamp(0, count - 1);
+    final at = moved ?? last.clamp(0, _tiles == 0 ? 0 : _tiles - 1);
     for (var i = at; i >= 0; i--) {
       if (_go(i)) return true;
     }

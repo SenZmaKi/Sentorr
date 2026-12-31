@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/ui/components/interactive.dart';
 import 'package:sentorr/ui/components/remote/remote.dart';
+import 'package:sentorr/ui/components/section_header.dart';
 import 'package:sentorr/ui/components/shelf.dart';
+import 'package:sentorr/ui/shared/layout/adaptive.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
 
 import '../support/tv.dart';
@@ -18,6 +20,8 @@ Widget _shelf(
   int count = 20,
   List<String>? items,
   Widget? action,
+  Widget? link,
+  Widget? message,
 }) => Shelf(
   icon: Icons.movie_outlined,
   title: name,
@@ -28,6 +32,8 @@ Widget _shelf(
   itemCount: items?.length ?? count,
   itemId: items == null ? null : (i) => items[i],
   action: action,
+  subtitleLink: link,
+  message: message,
   itemBuilder: (_, i) => Interactive(
     onTap: () {},
     semanticLabel: items?[i] ?? '$name $i',
@@ -106,21 +112,124 @@ void main() {
     expect(tester.getRect(find.text('c')).top, lessThan(tvSize.height));
   });
 
-  testWidgets('a header action is reached from its own tiles', (tester) async {
+  testWidgets('a header action ends its row, and is passed over', (
+    tester,
+  ) async {
     await pumpTv(
       tester,
       _page([
-        InitialFocus(child: _shelf('a')),
+        InitialFocus(child: _shelf('a', count: 5)),
         _shelf('b', count: 2, action: _button('See all')),
+        _shelf('c', count: 5),
       ]),
     );
+    expect(find.text('See all'), findsOneWidget);
+    await press(tester, Remote.right, times: 2);
+    // Right above it, and still a tile is what Down goes to.
     await press(tester, Remote.down);
     expect(focusedLabel(), startsWith('b '));
-    await press(tester, Remote.up);
+    await press(tester, Remote.down);
+    expect(focusedLabel(), startsWith('c '));
+    await press(tester, Remote.up, times: 2);
+    expect(focusedLabel(), 'a 2');
+    await press(tester, Remote.down);
+    await press(tester, Remote.right, times: 3);
     expect(focusedLabel(), 'See all');
-    await press(tester, Remote.up);
-    expect(focusedLabel(), 'a 0');
+    expectFocusVisible();
+    await press(tester, Remote.left);
+    expect(focusedLabel(), 'b 1');
     await expectRemoteReachesAll(tester);
+  });
+
+  testWidgets('a header link ends its row too', (tester) async {
+    await pumpTv(
+      tester,
+      _page([
+        _button('top'),
+        InitialFocus(child: _shelf('a', count: 2, link: _button('Because'))),
+      ]),
+    );
+    await press(tester, Remote.up);
+    expect(focusedLabel(), 'top');
+    await expectRemoteReachesAll(tester);
+  });
+
+  testWidgets('with no tiles the header keeps its action', (tester) async {
+    await pumpTv(
+      tester,
+      _page([
+        InitialFocus(child: _shelf('a', count: 5)),
+        _shelf('b', message: _button('Retry'), action: _button('See all')),
+        _shelf('c', count: 5),
+      ]),
+    );
+    await expectRemoteReachesAll(tester);
+  });
+
+  testWidgets('the action waits for tiles still loading', (tester) async {
+    late StateSetter set;
+    var loaded = false;
+    await pumpTv(
+      tester,
+      StatefulBuilder(
+        builder: (_, setState) {
+          set = setState;
+          return _page([
+            InitialFocus(
+              child: Shelf(
+                icon: Icons.movie_outlined,
+                title: 'a',
+                tileWidth: 160,
+                tileHeight: 240,
+                artworkHeight: 240,
+                gutter: 24,
+                itemCount: loaded ? 4 : 3,
+                action: _button('See all'),
+                itemBuilder: (_, i) =>
+                    i < 2 || loaded ? _button('$i') : const SizedBox(),
+              ),
+            ),
+          ]);
+        },
+      ),
+    );
+    await press(tester, Remote.right, times: 5);
+    expect(focusedLabel(), '1');
+    set(() => loaded = true);
+    await settleTv(tester);
+    await press(tester, Remote.right);
+    expect(focusedLabel(), '2');
+    await press(tester, Remote.right, times: 2);
+    expect(focusedLabel(), 'See all');
+    // More tiles, and it is still the one focused.
+    set(() => loaded = false);
+    await settleTv(tester);
+    expect(focusedLabel(), 'See all');
+  });
+
+  testWidgets('other inputs keep the action in the header', (tester) async {
+    for (final input in [InputMode.touch, InputMode.pointer]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildSentorrTheme(Brightness.dark, input: input),
+          home: AdaptiveScope(
+            input: input,
+            child: Scaffold(
+              body: _shelf('b', count: 2, action: _button('See all')),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(SectionHeader),
+          matching: find.text('See all'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('See all'), findsOneWidget);
+    }
   });
 
   testWidgets('focus follows its tile as others come, go and move', (

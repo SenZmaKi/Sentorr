@@ -28,8 +28,11 @@ A page with no `InitialFocus` leaves focus alone until a key is pressed.
 ## Focus groups
 
 `Shelf` is already a row. Pass `itemId`, unique within the row, so focus stays
-with a tile as others come and go. Its header action is reached with Up from its
-own tiles; Down from the row above goes straight to the tiles.
+with a tile as others come and go. Its `action` and `subtitleLink` follow the
+last tile instead of standing in the header, so Up and Down take one press a row.
+Right reaches them once the tiles before have loaded, so nothing the viewer needs
+early should be there in a row that keeps fetching more. A row showing a
+`message` keeps them in its header.
 
 A lazy grid needs its shape, and may be a sliver. `GridCascade.tile` marks the
 items; without it, put a `FocusItem(index: i, id: id)` at the top of each.
@@ -50,6 +53,20 @@ Elsewhere, Up and Down go to the next line of controls, and Left and Right to
 what is level or in another pane. Left with nothing there goes to the rail.
 `FocusNode.focusInDirection` follows the same rules.
 
+## Controls on controls
+
+A focusable control around others, such as a hero around Play or a card around
+its links, is found first and leads to them:
+
+- Down enters a tile of a shelf or grid, or anything 192 or taller, at the first
+  control in its lower half. Up goes through any above, then back to it.
+- Right enters anything but such a tile. In a short line of a list, Left from the
+  first control goes back to it.
+
+Coming back up to a row lands on the tile, not on its links. Every link on a
+shelf's card is still one more press on the way down, so leave out those its
+held preview already offers.
+
 ## Sizing
 
 - Text scales by 1.15 through `MediaQuery`, so measure rows with
@@ -68,6 +85,8 @@ what is level or in another pane. Left with nothing there goes to the rail.
 - Use `Interactive` or components built on it. Focus is drawn and scrolled to
   centrally, and a control that turns off while focused keeps focus.
 - `STextField` raises the keyboard on Select, not on focus.
+- A held preview starts on its first enabled action; Up from there reaches the
+  card, which opens the details.
 - `AdaptiveMenu`, `ActionMenu` and `SSelect` open as a dialog on the current
   choice.
 
@@ -87,5 +106,6 @@ testWidgets('the title page works with a remote', (tester) async {
 
 `expectRemoteReachesAll` tries every direction from every control, so give fakes
 short lists. It fails on lost or hidden focus, controls out of reach and traps.
-Pass `page: false` to pump a whole `AppShell`. In a text field, press Select
+Pass `page: false` to pump a whole `AppShell`. Call `loadTvFonts` first in a test
+of what text fits. In a text field, press Select
 before entering text.

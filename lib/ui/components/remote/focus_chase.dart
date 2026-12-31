@@ -47,12 +47,12 @@ class FocusChase {
     if (item != null && item.laidOut) {
       _pending = null;
       _running = false;
-      final node = item.target;
-      if (node?.hasPrimaryFocus ?? false) {
+      final focused = FocusManager.instance.primaryFocus?.context;
+      if (item.focused && focused != null) {
         // It moved with its focus.
-        revealFocused(node!.context!);
+        revealFocused(focused);
       } else {
-        node?.requestFocus();
+        item.target?.requestFocus();
       }
       return;
     }

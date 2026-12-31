@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../shared/layout/adaptive.dart';
 import 'focus_group.dart';
+import 'focus_nesting.dart';
 import 'focus_targets.dart';
 
 /// One item of the enclosing [FocusGroup] row, column or grid. Give it an
@@ -45,15 +46,15 @@ class FocusItemState extends State<FocusItem>
 
   void note(FocusNode node) => _lastNode = node;
 
-  /// Where focus lands in the item: where it last was, else its first
-  /// control, a tile before what is on it.
+  /// Where focus lands in the item: the control it was last in, else the
+  /// first; a tile rather than what is on it.
   FocusNode? get target {
-    final nodes = _node.traversalDescendants.where(isFocusTarget).toList();
-    if (nodes.contains(_lastNode)) return _lastNode;
-    return firstInReading([
-      for (final n in nodes)
-        if (!nodes.any(n.ancestors.contains)) n,
-    ]);
+    final nodes = outermost(_node.traversalDescendants.where(isFocusTarget));
+    final last = _lastNode;
+    return nodes
+            .where((n) => n == last || (last?.ancestors.contains(n) ?? false))
+            .firstOrNull ??
+        firstInReading(nodes);
   }
 
   @override

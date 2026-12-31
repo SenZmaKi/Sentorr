@@ -9,11 +9,13 @@ import 'motion.dart';
 import 'remote/remote.dart';
 import 'section_header.dart';
 import 'shelf_arrow.dart';
+import 'shelf_end.dart';
 
 /// A titled, horizontally scrolling row of tiles. Tiles share one width so
 /// the row height can be derived from the tile's aspect ratio and text.
 /// Paging arrows float over the row's edges while it is hovered. With a TV
-/// remote it is a [FocusGroup.row].
+/// remote it is a [FocusGroup.row], and what its header offers follows the
+/// last tile, so going up and down the page takes one press a row.
 class Shelf extends StatefulWidget {
   const Shelf({
     super.key,
@@ -65,7 +67,8 @@ class Shelf extends StatefulWidget {
   /// Stagger the first screenful of tiles in as content arrives.
   final bool reveal;
 
-  /// Trailing control in the row's header.
+  /// Trailing control in the row's header; with a TV remote, after the last
+  /// tile, unless there are none.
   final Widget? action;
 
   @override
@@ -132,7 +135,29 @@ class _ShelfState extends State<Shelf> {
     );
   }
 
+  /// The header's controls stand at the end of the row instead.
+  bool get _ends =>
+      context.input == InputMode.remote &&
+      widget.message == null &&
+      widget.itemCount > 0 &&
+      (widget.action != null || widget.subtitleLink != null);
+
+  static const _endKey = ValueKey('Shelf end');
+
   Widget _item(BuildContext context, int i) {
+    if (i == widget.itemCount) {
+      return FocusItem(
+        key: _endKey,
+        index: i,
+        id: _endKey,
+        child: ShelfEnd(
+          height: widget.artworkHeight,
+          maxWidth: widget.tileWidth,
+          link: widget.subtitleLink,
+          action: widget.action,
+        ),
+      );
+    }
     final id = widget.itemId?.call(i);
     return FocusItem(
       key: id == null ? null : ValueKey(id),
@@ -143,6 +168,7 @@ class _ShelfState extends State<Shelf> {
   }
 
   int? _indexOf(Key key) {
+    if (key == _endKey) return _ends ? widget.itemCount : null;
     final id = widget.itemId;
     if (id == null || key is! ValueKey) return null;
     for (var i = 0; i < widget.itemCount; i++) {
@@ -178,6 +204,9 @@ class _ShelfState extends State<Shelf> {
 
   @override
   Widget build(BuildContext context) {
+    final ends = _ends;
+    final count = widget.itemCount + (ends ? 1 : 0);
+    final link = widget.subtitleLink;
     final arrowTop =
         _bleed + widget.artworkHeight / 2 - ControlHeights.touch / 2;
     final row = Column(
@@ -189,9 +218,11 @@ class _ShelfState extends State<Shelf> {
             icon: widget.icon,
             title: widget.title,
             subtitle: widget.subtitle,
-            subtitleLink: widget.subtitleLink,
+            subtitleLink: ends && link != null
+                ? ExcludeFocus(child: link)
+                : link,
             count: widget.count,
-            action: widget.action,
+            action: ends ? null : widget.action,
           ),
         ),
         SizedBox(height: Space.s16 - _bleed),
@@ -230,7 +261,7 @@ class _ShelfState extends State<Shelf> {
                                 ? widget.tileWidth + Space.s16
                                 : 0,
                           ),
-                          itemCount: widget.itemCount,
+                          itemCount: count,
                           separatorBuilder: (_, _) =>
                               const SizedBox(width: Space.s16),
                           findItemIndexCallback: _indexOf,
@@ -264,7 +295,8 @@ class _ShelfState extends State<Shelf> {
       ],
     );
     return FocusGroup.row(
-      itemCount: widget.message == null ? widget.itemCount : 0,
+      itemCount: widget.message == null ? count : 0,
+      trailing: ends,
       child: row,
     );
   }

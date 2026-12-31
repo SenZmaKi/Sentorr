@@ -6,12 +6,14 @@ import '../artwork_frame.dart';
 import '../buttons.dart';
 import '../inline_link.dart';
 import '../interactive.dart';
+import '../remote/remote.dart';
 import '../surface.dart';
 import 'card_parts.dart';
 
 /// The floating card a [HoverPreview] shows: landscape artwork fading into
 /// the card, then title, facts, actions and synopsis. Tapping anywhere
-/// outside the actions opens [onOpen].
+/// outside the actions opens [onOpen]. With a TV remote it starts on the
+/// first action, and Up from there reaches the card itself.
 class PreviewCard extends StatelessWidget {
   const PreviewCard({
     super.key,
@@ -155,18 +157,20 @@ class PreviewCard extends StatelessWidget {
                     behavior: HitTestBehavior.opaque,
                     onTap: () {},
                     excludeFromSemantics: true,
-                    child: Wrap(
-                      spacing: Space.s8,
-                      runSpacing: Space.s8,
-                      children: [
-                        primaryAction ??
-                            SButton.primary(
-                              label: primaryLabel,
-                              icon: primaryIcon,
-                              onPressed: onPrimary,
-                            ),
-                        ...extraActions,
-                      ],
+                    child: InitialFocus(
+                      child: Wrap(
+                        spacing: Space.s8,
+                        runSpacing: Space.s8,
+                        children: [
+                          primaryAction ??
+                              SButton.primary(
+                                label: primaryLabel,
+                                icon: primaryIcon,
+                                onPressed: onPrimary,
+                              ),
+                          ...extraActions,
+                        ],
+                      ),
                     ),
                   ),
                   if (genres.isNotEmpty) ...[

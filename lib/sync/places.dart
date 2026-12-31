@@ -1,13 +1,12 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../shared/android_tv.dart';
 import 'devices.dart';
 import 'link/link.dart';
 import 'open_links.dart';
 import 'session/device_info.dart';
 import 'session/session_topic.dart';
 import 'session/shared_session.dart';
+import 'session/this_device.dart';
 
 /// Somewhere playback can be: this device or a paired one.
 class PlaybackPlace {
@@ -51,7 +50,7 @@ final playbackPlacesProvider = Provider.autoDispose<List<PlaybackPlace>>((ref) {
     PlaybackPlace(
       id: devices.identity.id,
       name: devices.identity.name,
-      kind: thisDeviceKind(),
+      kind: ref.watch(deviceKindProvider)(),
       isHere: true,
       inReach: true,
       canPlay: true,
@@ -86,21 +85,5 @@ class HeardDevices extends Notifier<Map<String, DeviceInfo>> {
       if (info != null) _heard[device.id] = info;
     }
     return {..._heard};
-  }
-}
-
-/// What this device is. Not cached: TV detection can answer late.
-DeviceKind thisDeviceKind() {
-  if (isAndroidTv) return DeviceKind.tv;
-  switch (defaultTargetPlatform) {
-    case TargetPlatform.android || TargetPlatform.iOS:
-      final display = PlatformDispatcher.instance.displays.firstOrNull;
-      if (display == null) return DeviceKind.phone;
-      // The screen, not the window, which may be split.
-      return display.size.shortestSide / display.devicePixelRatio < 600
-          ? DeviceKind.phone
-          : DeviceKind.tablet;
-    default:
-      return DeviceKind.computer;
   }
 }

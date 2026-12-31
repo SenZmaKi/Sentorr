@@ -10,7 +10,7 @@ import 'package:sentorr/sync/session/shared_session.dart';
 import 'package:sentorr/sync/session/this_device.dart';
 
 import '../../support/fake_controls.dart';
-import '../../support/shared_player.dart';
+import '../../support/open_player.dart';
 import '../harness.dart';
 import '../link/link_harness.dart';
 

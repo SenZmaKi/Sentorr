@@ -10,6 +10,7 @@ import '../../support/fake_controls.dart';
 import '../../support/linked_devices.dart';
 import '../../support/local_fake_controls.dart';
 import '../../support/memory_links.dart';
+import '../../support/open_player.dart';
 import '../../support/shared_player.dart';
 
 void main() {

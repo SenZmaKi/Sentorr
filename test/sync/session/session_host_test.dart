@@ -9,6 +9,7 @@ import 'package:sentorr/sync/session/shared_session.dart';
 import '../../support/fake_controls.dart';
 import '../../support/linked_devices.dart';
 import '../../support/local_fake_controls.dart';
+import '../../support/open_player.dart';
 import '../../support/shared_player.dart';
 
 const _opening = StreamStatus(stage: StreamStage.preparing);

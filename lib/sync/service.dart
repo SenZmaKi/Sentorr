@@ -19,6 +19,7 @@ import 'models.dart';
 import 'pairing.dart';
 import 'peer_subtitles.dart';
 import 'peers.dart';
+import 'places.dart';
 import 'server.dart';
 import 'session/session_host.dart';
 import 'session/this_device.dart';
@@ -107,10 +108,13 @@ class SyncService
       return;
     }
     if (_closing || !_ref.mounted) return;
-    // Before discovery, which can take a while: the last address may do.
+    // Ready before a link opens, which asks for them at once.
     _ref.read(sessionHostProvider);
     _ref.read(thisDeviceProvider);
     _ref.read(linkLayerProvider);
+    // Kept from the start, so one that leaves early keeps its icon.
+    _ref.listen(heardDevicesProvider, (_, _) {});
+    // Before discovery, which can take a while: the last address may do.
     hub.start(port: server.port);
     final discovery = _discovery = LocalDiscovery(
       identity: _identity,

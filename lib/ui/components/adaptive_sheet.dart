@@ -5,6 +5,7 @@ import '../shared/theme/theme.dart';
 import 'surface.dart';
 import 'dialog_scroll.dart';
 import 'preview_host.dart';
+import 'remote/remote.dart';
 
 /// How an adaptive sheet presents in a window of a given size.
 enum SheetStyle {
@@ -33,6 +34,9 @@ enum SheetStyle {
 /// `Flexible` scroll view. It can read the presentation from
 /// [SheetScope.of], e.g. to make primary actions full width on [bottom].
 ///
+/// With a TV remote it opens with focus on its [InitialFocus], or its first
+/// control, keeps focus until Back closes it, and gives it back.
+///
 /// Content whose width changes while open (a list that expands) passes
 /// `framed: false` and wraps itself in a [SheetFrame] with its own width.
 Future<T?> showAdaptiveSheet<T>(
@@ -50,9 +54,12 @@ Future<T?> showAdaptiveSheet<T>(
     style: style,
     child: ScrollConfiguration(
       behavior: const DialogScrollBehavior(),
-      child: framed
-          ? SheetFrame(maxWidth: maxWidth, child: builder(context))
-          : builder(context),
+      child: PageFocus(
+        autofocus: true,
+        child: framed
+            ? SheetFrame(maxWidth: maxWidth, child: builder(context))
+            : builder(context),
+      ),
     ),
   );
   if (style == SheetStyle.bottom) {
@@ -76,9 +83,9 @@ Future<T?> showAdaptiveSheet<T>(
     builder: (context) => Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
-      insetPadding: style == SheetStyle.fullHeight
-          ? const EdgeInsets.all(Space.s8)
-          : const EdgeInsets.all(Space.s24),
+      insetPadding: context.clearOfEdges(
+        style == SheetStyle.fullHeight ? Space.s8 : Space.s24,
+      ),
       child: content(context),
     ),
   ).whenComplete(release);

@@ -80,7 +80,7 @@ class _ReadingScrollState extends State<ReadingScroll> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(Radii.control),
           border: Border.all(
-            width: Borders.focus,
+            width: context.focusStyle.ring,
             color: _focused && (_keyed || context.input == InputMode.remote)
                 ? context.colors.focus
                 : context.colors.focus.clear,

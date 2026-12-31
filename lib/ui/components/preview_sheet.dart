@@ -5,6 +5,7 @@ import '../shared/theme/theme.dart';
 import 'adaptive_sheet.dart';
 import 'dialog_scroll.dart';
 import 'preview_host.dart';
+import 'remote/remote.dart';
 
 /// The path to a [HoverPreview] without a mouse: the same preview card,
 /// opened by holding the tile, presented the way [showAdaptiveSheet] presents for the
@@ -28,7 +29,7 @@ Future<void> showPreviewSheet(
       child: _PreviewFrame(
         bottom: style == SheetStyle.bottom,
         maxWidth: maxWidth,
-        child: Builder(builder: preview),
+        child: PageFocus(autofocus: true, child: Builder(builder: preview)),
       ),
     );
   }
@@ -50,7 +51,7 @@ Future<void> showPreviewSheet(
     builder: (context) => Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
-      insetPadding: const EdgeInsets.all(Space.s16),
+      insetPadding: context.clearOfEdges(Space.s16),
       child: content(context),
     ),
   );
@@ -75,7 +76,7 @@ class _PreviewFrame extends StatelessWidget {
       constraints: BoxConstraints(maxWidth: maxWidth),
       child: ScrollConfiguration(
         behavior: const DialogScrollBehavior(),
-        child: SingleChildScrollView(child: child),
+        child: FocusScroll(child: child),
       ),
     );
     if (!bottom) return SafeArea(child: card);

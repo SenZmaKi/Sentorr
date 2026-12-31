@@ -25,10 +25,10 @@ class PicturePage extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PlayerMenuHeader(title: 'Picture', onBack: nav.back),
           PlayerMenuHeading(shortcutLabel(context, 'Size (W)')),
           for (final size in PictureSize.values)
             PlayerMenuRow(
+              icon: pictureSizeIcon(size),
               label: size.label,
               selected: size == picture.size,
               initial: size == picture.size && !nav.returned,
@@ -36,7 +36,7 @@ class PicturePage extends StatelessWidget {
             ),
           const PlayerMenuHeading('Shape and quality'),
           PlayerMenuRow(
-            icon: Icons.aspect_ratio_rounded,
+            icon: Icons.crop_16_9_rounded,
             label: 'Aspect ratio',
             value: picture.title.aspect.label,
             chevron: true,

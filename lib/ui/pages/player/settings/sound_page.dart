@@ -5,6 +5,7 @@ import '../../../../settings/sound_settings.dart';
 import '../menu_rows.dart';
 import '../player_actions.dart';
 import '../player_ui.dart';
+import '../toggle_row.dart';
 import 'settings_nav.dart';
 
 /// Night mode and the ways into channels and the output device.
@@ -56,10 +57,9 @@ class SoundRows extends StatelessWidget {
 }
 
 class ChannelsPage extends StatelessWidget {
-  const ChannelsPage({super.key, required this.actions, required this.nav});
+  const ChannelsPage({super.key, required this.actions});
 
   final PlayerActions actions;
-  final SettingsNav nav;
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +68,6 @@ class ChannelsPage extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PlayerMenuHeader(title: 'Channels', onBack: nav.back),
         for (final channels in SoundChannels.values)
           if (channels != SoundChannels.passthrough || sound.canPassThrough)
             PlayerMenuRow(
@@ -88,10 +87,9 @@ class ChannelsPage extends StatelessWidget {
 }
 
 class OutputDevicePage extends StatelessWidget {
-  const OutputDevicePage({super.key, required this.actions, required this.nav});
+  const OutputDevicePage({super.key, required this.actions});
 
   final PlayerActions actions;
-  final SettingsNav nav;
 
   @override
   Widget build(BuildContext context) {
@@ -101,7 +99,6 @@ class OutputDevicePage extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PlayerMenuHeader(title: 'Output device', onBack: nav.back),
         PlayerMenuRow(
           label: 'Automatic',
           selected: chosen == null,

@@ -67,13 +67,9 @@ void main() {
               child: ListenableBuilder(
                 listenable: sound,
                 builder: (context, _) => switch (page) {
-                  PlayerSettingsPage.channels => ChannelsPage(
-                    actions: actions,
-                    nav: nav,
-                  ),
+                  PlayerSettingsPage.channels => ChannelsPage(actions: actions),
                   PlayerSettingsPage.outputDevice => OutputDevicePage(
                     actions: actions,
-                    nav: nav,
                   ),
                   _ => SoundRows(actions: actions, nav: nav),
                 },

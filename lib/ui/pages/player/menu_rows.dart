@@ -4,7 +4,6 @@ import '../../components/interactive.dart';
 import '../../components/remote/remote.dart';
 import '../../components/scrolling_text.dart';
 import '../../components/surface.dart';
-import '../../components/toggle.dart';
 import '../../shared/theme/theme.dart';
 
 /// The app's floating surface (as menus and preview cards use), so panels
@@ -33,7 +32,8 @@ class PlayerMenuSurface extends StatelessWidget {
 }
 
 /// One menu row: optional leading glyph, a label, then a value and chevron
-/// (navigates) or a check (selected choice).
+/// (navigates) or a check (selected choice), which leads the row unless a
+/// glyph does.
 class PlayerMenuRow extends StatelessWidget {
   const PlayerMenuRow({
     super.key,
@@ -88,7 +88,7 @@ class PlayerMenuRow extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, box) => Row(
             children: [
-              if (selected != null)
+              if (selected != null && icon == null)
                 SizedBox(
                   width: IconSizes.control + Space.s12,
                   child: selected!
@@ -152,6 +152,15 @@ class PlayerMenuRow extends StatelessWidget {
                         ),
                 ),
               ],
+              // Its icon has the place a tick would take.
+              if (icon != null && selected == true) ...[
+                const SizedBox(width: Space.s8),
+                Icon(
+                  Icons.check_rounded,
+                  size: IconSizes.control,
+                  color: context.colors.foreground,
+                ),
+              ],
               if (chevron)
                 Icon(
                   Icons.chevron_right_rounded,
@@ -178,135 +187,41 @@ class PlayerMenuHeader extends StatelessWidget {
   final VoidCallback onBack;
 
   @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      InitialFocus(
-        child: Interactive(
-          onTap: onBack,
-          borderRadius: Radii.control,
-          focusColor: context.colors.focus,
-          semanticLabel: 'Back from $title',
-          builder: (context, s) => AnimatedContainer(
-            duration: Motion.hover,
-            constraints: BoxConstraints(minHeight: context.density.control),
-            padding: const EdgeInsets.symmetric(horizontal: Space.s8),
-            decoration: BoxDecoration(
-              color: s.hovered
-                  ? context.colors.stateHover
-                  : context.colors.stateHover.clear,
-              borderRadius: BorderRadius.circular(Radii.control),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.chevron_left_rounded,
-                  size: IconSizes.control,
-                  color: context.colors.foreground,
-                ),
-                const SizedBox(width: Space.s8),
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.type.label.copyWith(
-                      color: context.colors.foreground,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      const Padding(
-        padding: EdgeInsets.symmetric(vertical: Space.s4),
-        child: Divider(height: 1),
-      ),
-    ],
-  );
-}
-
-/// One menu row that is on or off, pressed anywhere along it.
-class PlayerToggleRow extends StatelessWidget {
-  const PlayerToggleRow({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.onChanged,
-    this.icon,
-    this.initial = false,
-  });
-
-  final String label;
-  final bool value;
-
-  /// Null when it cannot be changed now.
-  final ValueChanged<bool>? onChanged;
-  final IconData? icon;
-
-  /// Where a TV remote starts on its page.
-  final bool initial;
-
-  @override
   Widget build(BuildContext context) => InitialFocus(
-    enabled: initial,
-    child: Semantics(
-      toggled: value,
-      child: Interactive(
-        onTap: onChanged == null ? null : () => onChanged!(!value),
-        borderRadius: Radii.control,
-        focusColor: context.colors.focus,
-        semanticLabel: label,
-        builder: (context, s) => AnimatedContainer(
-          duration: Motion.hover,
-          constraints: BoxConstraints(minHeight: context.density.control),
-          padding: const EdgeInsets.symmetric(horizontal: Space.s12),
-          decoration: BoxDecoration(
-            color: s.pressed
-                ? context.colors.statePressed
-                : s.hovered
-                ? context.colors.stateHover
-                : context.colors.stateHover.clear,
-            borderRadius: BorderRadius.circular(Radii.control),
-          ),
-          child: Row(
-            children: [
-              if (icon != null) ...[
-                Icon(
-                  icon,
-                  size: IconSizes.control,
+    child: Interactive(
+      onTap: onBack,
+      borderRadius: Radii.control,
+      focusColor: context.colors.focus,
+      semanticLabel: 'Back from $title',
+      builder: (context, s) => AnimatedContainer(
+        duration: Motion.hover,
+        constraints: BoxConstraints(minHeight: context.density.control),
+        padding: const EdgeInsets.symmetric(horizontal: Space.s8),
+        decoration: BoxDecoration(
+          color: s.hovered
+              ? context.colors.stateHover
+              : context.colors.stateHover.clear,
+          borderRadius: BorderRadius.circular(Radii.control),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.chevron_left_rounded,
+              size: IconSizes.control,
+              color: context.colors.foreground,
+            ),
+            const SizedBox(width: Space.s8),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.type.subtitle.copyWith(
                   color: context.colors.foreground,
                 ),
-                const SizedBox(width: Space.s12),
-              ],
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.type.label.copyWith(
-                    color: context.colors.foreground,
-                  ),
-                ),
               ),
-              const SizedBox(width: Space.s8),
-              // The row is the control; this shows its state.
-              ExcludeSemantics(
-                child: ExcludeFocus(
-                  child: IgnorePointer(
-                    child: SToggle(
-                      value: value,
-                      onChanged: onChanged,
-                      semanticLabel: label,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     ),

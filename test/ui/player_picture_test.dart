@@ -7,6 +7,7 @@ import 'package:sentorr/settings/video_compatibility.dart';
 import 'package:sentorr/ui/pages/player/picture_view.dart';
 import 'package:sentorr/ui/pages/player/player_actions.dart';
 import 'package:sentorr/ui/pages/player/player_input.dart';
+import 'package:sentorr/ui/pages/player/stage_gestures.dart';
 import 'package:sentorr/ui/pages/player/player_ui.dart';
 import 'package:sentorr/ui/shared/player_view.dart';
 

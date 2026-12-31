@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../components/buttons.dart';
+import '../../components/interactive.dart';
 import '../../components/remote/remote.dart';
 import '../../shared/theme/theme.dart';
 
@@ -54,7 +55,7 @@ class PlayerStepRow extends StatelessWidget {
           message: 'Reset',
           child: InitialFocus(
             enabled: initial,
-            child: SButton.ghost(label: value, onPressed: onReset),
+            child: _Amount(value, onReset: onReset),
           ),
         ),
         SIconButton(
@@ -63,6 +64,54 @@ class PlayerStepRow extends StatelessWidget {
           onPressed: onMore,
         ),
       ],
+    ),
+  );
+}
+
+/// The current value: as readable at its default, where there is nothing to
+/// reset, and as wide in every row so that the buttons line up.
+class _Amount extends StatelessWidget {
+  const _Amount(this.value, {required this.onReset});
+
+  final String value;
+  final VoidCallback? onReset;
+
+  static const _minWidth = 72.0;
+
+  @override
+  Widget build(BuildContext context) => Interactive(
+    onTap: onReset,
+    borderRadius: Radii.control,
+    focusColor: context.colors.focus,
+    semanticLabel: value,
+    builder: (context, s) => AnimatedContainer(
+      duration: Motion.hover,
+      constraints: BoxConstraints(
+        minWidth: _minWidth,
+        minHeight: context.density.control,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: Space.s8),
+      decoration: BoxDecoration(
+        color: s.pressed
+            ? context.colors.statePressed
+            : s.hovered
+            ? context.colors.stateHover
+            : context.colors.stateHover.clear,
+        borderRadius: BorderRadius.circular(Radii.control),
+      ),
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Text(
+          value,
+          maxLines: 1,
+          style: context.type.label.copyWith(
+            color: onReset == null
+                ? context.colors.foregroundSecondary
+                : context.colors.foreground,
+          ),
+        ),
+      ),
     ),
   );
 }

@@ -4,18 +4,12 @@ import '../../../../settings/picture_settings.dart';
 import '../menu_rows.dart';
 import '../player_actions.dart';
 import 'picture_page.dart';
-import 'settings_nav.dart';
 
 /// When to smooth interlaced video.
 class DeinterlacingPage extends StatelessWidget {
-  const DeinterlacingPage({
-    super.key,
-    required this.actions,
-    required this.nav,
-  });
+  const DeinterlacingPage({super.key, required this.actions});
 
   final PlayerActions actions;
-  final SettingsNav nav;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -24,7 +18,6 @@ class DeinterlacingPage extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PlayerMenuHeader(title: 'Deinterlacing', onBack: nav.back),
         for (final choice in Deinterlacing.values)
           PlayerMenuRow(
             label: choice.label,

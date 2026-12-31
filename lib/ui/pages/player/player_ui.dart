@@ -12,25 +12,26 @@ enum PlayerPanel { none, settings, queue, torrents }
 
 /// A page of player settings and the one it opens from, where Back leads.
 enum PlayerSettingsPage {
-  root(null),
-  picture(root),
-  aspect(picture),
-  deinterlacing(picture),
-  compatibility(picture),
-  audio(root),
-  volume(audio),
-  audioOptions(audio),
-  channels(audioOptions),
-  outputDevice(audioOptions),
-  subtitles(root),
-  subtitleOptions(subtitles),
-  speed(root),
-  sleep(root),
-  more(root);
+  root(null, 'Settings'),
+  picture(root, 'Picture'),
+  aspect(picture, 'Aspect ratio'),
+  deinterlacing(picture, 'Deinterlacing'),
+  compatibility(picture, 'Video compatibility'),
+  audio(root, 'Audio'),
+  volume(audio, 'Volume'),
+  audioOptions(audio, 'Sound options'),
+  channels(audioOptions, 'Channels'),
+  outputDevice(audioOptions, 'Output device'),
+  subtitles(root, 'Subtitles'),
+  subtitleOptions(subtitles, 'Subtitle options'),
+  speed(root, 'Playback speed'),
+  sleep(root, 'Sleep timer'),
+  more(root, 'More');
 
-  const PlayerSettingsPage(this.parent);
+  const PlayerSettingsPage(this.parent, this.title);
 
   final PlayerSettingsPage? parent;
+  final String title;
 }
 
 /// A brief acknowledgement in the middle of the picture, YouTube style:

@@ -7,7 +7,6 @@ import '../../../settings/streaming_settings.dart';
 import '../../shared/layout/adaptive.dart';
 import 'menu_rows.dart';
 import 'player_actions.dart';
-import 'player_ui.dart';
 
 final _log = Logger('sentorr.player.compatibility');
 
@@ -122,11 +121,6 @@ class _VideoCompatibilityMenuState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PlayerMenuHeader(
-          title: 'Video compatibility',
-          onBack: () =>
-              widget.actions.ui.openSettings(PlayerSettingsPage.picture),
-        ),
         if (fallback)
           PlayerMenuNote(
             'Direct surface cannot play this video, so it is using GPU.',

@@ -38,6 +38,7 @@ import 'remote_scope.dart';
 import 'player_pip.dart';
 import 'player_ui.dart';
 import 'player_value.dart';
+import 'stage_gestures.dart';
 import 'stage_states.dart';
 import 'nerd_stats.dart';
 import 'torrent_stats.dart';

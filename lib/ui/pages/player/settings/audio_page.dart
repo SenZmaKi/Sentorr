@@ -35,7 +35,6 @@ class AudioPage extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PlayerMenuHeader(title: 'Audio', onBack: nav.back),
         PlayerValue(
           stream: player.stream.volume,
           initial: player.state.volume,
@@ -87,7 +86,6 @@ class AudioOptionsPage extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      PlayerMenuHeader(title: 'Sound options', onBack: nav.back),
       SoundRows(actions: actions, nav: nav),
       DelayRow(
         label: 'Audio delay',
@@ -100,22 +98,15 @@ class AudioOptionsPage extends StatelessWidget {
 }
 
 class VolumePage extends StatelessWidget {
-  const VolumePage({
-    super.key,
-    required this.player,
-    required this.actions,
-    required this.nav,
-  });
+  const VolumePage({super.key, required this.player, required this.actions});
 
   final Player player;
   final PlayerActions actions;
-  final SettingsNav nav;
 
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      PlayerMenuHeader(title: 'Volume', onBack: nav.back),
       PlayerValue(
         stream: player.stream.volume,
         initial: player.state.volume,

@@ -3,14 +3,12 @@ import 'package:flutter/material.dart';
 import '../../../../settings/picture_settings.dart';
 import '../menu_rows.dart';
 import '../player_actions.dart';
-import 'settings_nav.dart';
 
 /// The shape to show this movie or series in.
 class AspectPage extends StatelessWidget {
-  const AspectPage({super.key, required this.actions, required this.nav});
+  const AspectPage({super.key, required this.actions});
 
   final PlayerActions actions;
-  final SettingsNav nav;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -22,7 +20,6 @@ class AspectPage extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PlayerMenuHeader(title: 'Aspect ratio', onBack: nav.back),
           for (final aspect in PictureAspect.values)
             PlayerMenuRow(
               label: aspect.label,

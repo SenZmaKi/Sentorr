@@ -47,7 +47,6 @@ class SubtitlesPage extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            PlayerMenuHeader(title: 'Subtitles', onBack: nav.back),
             PlayerMenuRow(
               icon: Icons.tune_rounded,
               label: 'Subtitle options',

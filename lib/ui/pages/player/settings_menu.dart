@@ -94,15 +94,7 @@ class _SettingsMenuState extends State<SettingsMenu> {
         mainAxisSize: hugs ? MainAxisSize.min : MainAxisSize.max,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionHeader(
-            icon: Icons.settings_outlined,
-            title: 'Settings',
-            action: SIconButton(
-              icon: Icons.close_rounded,
-              tooltip: 'Close settings',
-              onPressed: _ui.closePanel,
-            ),
-          ),
+          _header(),
           SizedBox(height: dense ? Space.s8 : Space.s16),
           Flexible(
             fit: hugs ? FlexFit.loose : FlexFit.tight,
@@ -118,6 +110,35 @@ class _SettingsMenuState extends State<SettingsMenu> {
     );
   }
 
+  /// One line on every page, and still there as its rows scroll: what it is,
+  /// the way back from it and the way out.
+  Widget _header() {
+    final close = SIconButton(
+      icon: Icons.close_rounded,
+      tooltip: 'Close settings',
+      onPressed: _ui.closePanel,
+    );
+    if (_page.parent == null) {
+      return SectionHeader(
+        icon: Icons.settings_outlined,
+        title: _page.title,
+        action: close,
+      );
+    }
+    return Row(
+      children: [
+        Expanded(
+          child: PlayerMenuHeader(
+            key: ValueKey(_page),
+            title: _page.title,
+            onBack: _ui.settingsBack,
+          ),
+        ),
+        close,
+      ],
+    );
+  }
+
   Widget _content() {
     final player = widget.player, actions = widget.actions;
     final nav = SettingsNav(_ui, _page, _left);
@@ -128,11 +149,8 @@ class _SettingsMenuState extends State<SettingsMenu> {
         nav: nav,
       ),
       PlayerSettingsPage.picture => PicturePage(actions: actions, nav: nav),
-      PlayerSettingsPage.aspect => AspectPage(actions: actions, nav: nav),
-      PlayerSettingsPage.deinterlacing => DeinterlacingPage(
-        actions: actions,
-        nav: nav,
-      ),
+      PlayerSettingsPage.aspect => AspectPage(actions: actions),
+      PlayerSettingsPage.deinterlacing => DeinterlacingPage(actions: actions),
       PlayerSettingsPage.compatibility => VideoCompatibilityMenu(
         actions: actions,
       ),
@@ -141,20 +159,13 @@ class _SettingsMenuState extends State<SettingsMenu> {
         actions: actions,
         nav: nav,
       ),
-      PlayerSettingsPage.volume => VolumePage(
-        player: player,
-        actions: actions,
-        nav: nav,
-      ),
+      PlayerSettingsPage.volume => VolumePage(player: player, actions: actions),
       PlayerSettingsPage.audioOptions => AudioOptionsPage(
         actions: actions,
         nav: nav,
       ),
-      PlayerSettingsPage.channels => ChannelsPage(actions: actions, nav: nav),
-      PlayerSettingsPage.outputDevice => OutputDevicePage(
-        actions: actions,
-        nav: nav,
-      ),
+      PlayerSettingsPage.channels => ChannelsPage(actions: actions),
+      PlayerSettingsPage.outputDevice => OutputDevicePage(actions: actions),
       PlayerSettingsPage.subtitles => SubtitlesPage(
         player: player,
         actions: actions,
@@ -162,19 +173,10 @@ class _SettingsMenuState extends State<SettingsMenu> {
       ),
       PlayerSettingsPage.subtitleOptions => SubtitleOptionsPage(
         actions: actions,
-        nav: nav,
       ),
-      PlayerSettingsPage.speed => SpeedPage(
-        player: player,
-        actions: actions,
-        nav: nav,
-      ),
-      PlayerSettingsPage.sleep => SleepPage(nav: nav),
-      PlayerSettingsPage.more => MorePage(
-        player: player,
-        actions: actions,
-        nav: nav,
-      ),
+      PlayerSettingsPage.speed => SpeedPage(player: player, actions: actions),
+      PlayerSettingsPage.sleep => const SleepPage(),
+      PlayerSettingsPage.more => MorePage(player: player, actions: actions),
     };
   }
 }

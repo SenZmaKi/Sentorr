@@ -9,25 +9,18 @@ import '../delay_row.dart';
 import '../menu_rows.dart';
 import '../player_actions.dart';
 import '../step_row.dart';
-import 'settings_nav.dart';
 
 /// How subtitles show, whichever track they come from.
 class SubtitleOptionsPage extends StatelessWidget {
-  const SubtitleOptionsPage({
-    super.key,
-    required this.actions,
-    required this.nav,
-  });
+  const SubtitleOptionsPage({super.key, required this.actions});
 
   final PlayerActions actions;
-  final SettingsNav nav;
 
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      PlayerMenuHeader(title: 'Subtitle options', onBack: nav.back),
       DelayRow(
         label: 'Subtitle delay',
         value: actions.delay.subtitles,

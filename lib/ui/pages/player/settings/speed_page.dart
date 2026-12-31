@@ -6,19 +6,12 @@ import '../menu_rows.dart';
 import '../player_actions.dart';
 import '../player_value.dart';
 import '../step_row.dart';
-import 'settings_nav.dart';
 
 class SpeedPage extends StatelessWidget {
-  const SpeedPage({
-    super.key,
-    required this.player,
-    required this.actions,
-    required this.nav,
-  });
+  const SpeedPage({super.key, required this.player, required this.actions});
 
   final Player player;
   final PlayerActions actions;
-  final SettingsNav nav;
 
   VoidCallback? _to(double? rate) =>
       rate == null ? null : () => actions.setRate(rate);
@@ -30,7 +23,6 @@ class SpeedPage extends StatelessWidget {
     builder: (context, rate) => Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        PlayerMenuHeader(title: 'Playback speed', onBack: nav.back),
         PlayerStepRow(
           label: 'Speed',
           value: PlaybackSpeed.amount(rate),

@@ -5,12 +5,13 @@ import '../../../lists/models.dart';
 import '../../../lists/notifier.dart';
 import '../../components/content_column.dart';
 import '../../components/motion.dart';
-import '../../shared/layout/layout_size.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import '../home/home_layout.dart';
 import '../home/continue_shelf.dart';
 import 'list_filter.dart';
 import 'list_grid.dart';
+import 'list_panes.dart';
 import 'list_rail.dart';
 import 'list_sections.dart';
 import 'new_episodes_panel.dart';
@@ -62,32 +63,34 @@ class ListsPage extends ConsumerWidget {
         final layout = LayoutSize(box.biggest);
         final rail = layout.pick(compact: 200.0, expanded: ListRail.width);
         final gap = layout.pick(compact: Space.s24, expanded: Space.s32);
+        // The list scrolls to the panel's edges on a television, leaving
+        // room for what focus draws around its tiles.
+        final remote = context.input == InputMode.remote;
         return Padding(
           padding: EdgeInsets.fromLTRB(
             insets.gutter,
-            insets.gutter,
-            insets.gutter,
+            remote ? 0 : insets.gutter,
+            remote ? 0 : insets.gutter,
             0,
           ),
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: _maxWidth),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: rail,
-                    // Short windows cannot fit every section.
-                    child: const SingleChildScrollView(child: ListRail()),
-                  ),
-                  SizedBox(width: gap),
-                  const Expanded(
-                    child: _Section(
-                      padding: EdgeInsets.only(bottom: Space.s24),
-                    ),
-                  ),
-                ],
+              child: ListPanes(
+                railWidth: rail,
+                railTop: remote ? insets.gutter : 0,
+                gap: remote ? 0 : gap,
+                section: _Section(
+                  padding: remote
+                      ? EdgeInsets.fromLTRB(
+                          insets.gutter,
+                          insets.gutter,
+                          insets.gutter,
+                          Space.s48,
+                        )
+                      : const EdgeInsets.only(bottom: Space.s24),
+                ),
               ),
             ),
           ),
@@ -111,8 +114,19 @@ class _Section extends ConsumerWidget {
       duration: reduceMotion(context) ? Duration.zero : Motion.panel,
       switchInCurve: Motion.enter,
       switchOutCurve: Motion.change,
-      layoutBuilder: (current, previous) =>
-          Stack(fit: StackFit.expand, children: [...previous, ?current]),
+      layoutBuilder: (current, previous) => Stack(
+        fit: StackFit.expand,
+        children: [
+          // One fading out must not keep or catch a remote's focus.
+          for (final section in [...previous, ?current])
+            ExcludeFocus(
+              key: section.key,
+              excluding:
+                  section != current && context.input == InputMode.remote,
+              child: section,
+            ),
+        ],
+      ),
       // Each visit to a section is fresh, so its entrance plays again.
       child: RevealMemory(
         key: ValueKey(section),
@@ -121,8 +135,11 @@ class _Section extends ConsumerWidget {
           key: PageStorageKey(section),
           slivers: [
             SliverPadding(
-              padding: padding,
-              sliver: _SectionBody(section.status),
+              padding: EdgeInsets.only(
+                top: padding.top,
+                bottom: padding.bottom,
+              ),
+              sliver: _SectionBody(section.status, side: padding.left),
             ),
           ],
         ),
@@ -132,15 +149,22 @@ class _Section extends ConsumerWidget {
 }
 
 class _SectionBody extends ConsumerWidget {
-  const _SectionBody(this.status);
+  const _SectionBody(this.status, {required this.side});
 
   /// Null for New episodes.
   final WatchStatus? status;
+  final double side;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final status = this.status;
-    if (status == null) return const NewEpisodesPanel();
+    SliverPadding inset(Widget sliver) => SliverPadding(
+      padding: EdgeInsets.symmetric(horizontal: side),
+      sliver: sliver,
+    );
+    // The row's own gutter keeps it from clipping its first tile.
+    final gutter = context.input == InputMode.remote ? side : 0.0;
+    if (status == null) return inset(const NewEpisodesPanel());
     final entries = [
       for (final e in ref.watch(watchListsProvider))
         if (e.status == status) e,
@@ -155,18 +179,21 @@ class _SectionBody extends ConsumerWidget {
     return SliverMainAxisGroup(
       slivers: [
         if (status == WatchStatus.watching)
-          SliverToBoxAdapter(
-            child: LayoutBuilder(
-              // Sized like Home's, so the cards read the same in both.
-              builder: (context, box) => HomeLayout(
-                layout: LayoutSize(Size(box.maxWidth, 0)),
-                textScaler: MediaQuery.textScalerOf(context),
-                child: const Padding(
-                  padding: EdgeInsets.only(bottom: Space.s24),
-                  child: ContinueWatchingShelf(
-                    gutter: 0,
-                    top: 0,
-                    editable: true,
+          SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: side - gutter),
+            sliver: SliverToBoxAdapter(
+              child: LayoutBuilder(
+                // Sized like Home's, so the cards read the same in both.
+                builder: (context, box) => HomeLayout(
+                  layout: LayoutSize(Size(box.maxWidth, 0)),
+                  textScaler: MediaQuery.textScalerOf(context),
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: Space.s24),
+                    child: ContinueWatchingShelf(
+                      gutter: gutter,
+                      top: 0,
+                      editable: true,
+                    ),
                   ),
                 ),
               ),
@@ -174,11 +201,11 @@ class _SectionBody extends ConsumerWidget {
           ),
         if (entries.length >= ListFilterBar.worthwhile ||
             (entries.isNotEmpty && filter.narrows))
-          const SliverToBoxAdapter(child: ListFilterBar()),
+          inset(const SliverToBoxAdapter(child: ListFilterBar())),
         if (entries.isNotEmpty && shown.isEmpty)
-          const SliverToBoxAdapter(child: NoListMatches())
+          inset(const SliverToBoxAdapter(child: NoListMatches()))
         else
-          ListGrid(status: status, entries: shown),
+          inset(ListGrid(status: status, entries: shown)),
       ],
     );
   }

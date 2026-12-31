@@ -12,6 +12,7 @@ import '../../../settings/models.dart';
 import '../../../settings/notifier.dart';
 import '../../components/buttons.dart';
 import '../../components/motion.dart';
+import '../../components/remote/remote.dart';
 import '../../components/title_link.dart';
 import '../../components/toggle.dart';
 import '../../components/skeleton.dart';
@@ -22,6 +23,7 @@ import '../../shared/standing_label.dart';
 import '../../shared/title_format.dart';
 import '../settings/settings_category.dart';
 import '../settings/settings_group.dart';
+import 'browse_titles.dart';
 import 'list_filter.dart';
 import 'new_releases_group.dart';
 import '../settings/settings_page.dart';
@@ -80,6 +82,7 @@ class _NewEpisodesPanelState extends ConsumerState<NewEpisodesPanel> {
     final shownDone = done.take(_limit - shown.length).toList();
     final more =
         watching.length + done.length - shown.length - shownDone.length;
+    final rows = shown.length + shownDone.length;
     return SliverToBoxAdapter(
       child: Reveal(
         child: Column(
@@ -90,41 +93,66 @@ class _NewEpisodesPanelState extends ConsumerState<NewEpisodesPanel> {
                 filter.words.isNotEmpty)
               const ListFilterBar(arrange: false),
             if (watching.isEmpty && done.isEmpty) const NoListMatches(),
-            if (shown.isNotEmpty)
-              SettingsGroup(
-                title: 'Series you are watching',
-                description:
-                    'Checked as episodes air. Turn on notifications and '
-                    'downloads for each; the defaults are in Settings',
-                trailing: SIconButton(
-                  icon: Icons.settings_outlined,
-                  tooltip: 'Download defaults in Settings',
-                  onPressed: () => ref.openSettings(SettingsCategory.downloads),
-                ),
-                children: [for (final s in shown) SeriesSwitches(s)],
-              ),
-            if (shownDone.isNotEmpty)
-              SettingsGroup(
-                title: 'Completed, may return',
-                description:
-                    'You hear about new seasons of these. Playing one moves '
-                    'the series back to Watching',
+            // Focus goes to a neighbour when a series leaves, and to the first
+            // of those shown when the last of them are.
+            FocusGroup.column(
+              itemCount: rows + (more > 0 ? 1 : 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final s in shownDone) SeriesSwitches(s, completed: true),
+                  if (shown.isNotEmpty)
+                    SettingsGroup(
+                      title: 'Series you are watching',
+                      description:
+                          'Checked as episodes air. Turn on notifications and '
+                          'downloads for each; the defaults are in Settings',
+                      trailing: SIconButton(
+                        icon: Icons.settings_outlined,
+                        tooltip: 'Download defaults in Settings',
+                        onPressed: () =>
+                            ref.openSettings(SettingsCategory.downloads),
+                      ),
+                      children: [
+                        for (final (i, s) in shown.indexed) _item(i, s),
+                      ],
+                    ),
+                  if (shownDone.isNotEmpty)
+                    SettingsGroup(
+                      title: 'Completed, may return',
+                      description:
+                          'You hear about new seasons of these. Playing one moves '
+                          'the series back to Watching',
+                      children: [
+                        for (final (i, s) in shownDone.indexed)
+                          _item(shown.length + i, s, completed: true),
+                      ],
+                    ),
+                  if (more > 0)
+                    Center(
+                      child: FocusItem(
+                        index: rows,
+                        id: 'more',
+                        child: SButton(
+                          label: 'Show $more more',
+                          onPressed: () => setState(() => _limit += _page),
+                        ),
+                      ),
+                    ),
                 ],
               ),
-            if (more > 0)
-              Center(
-                child: SButton(
-                  label: 'Show $more more',
-                  onPressed: () => setState(() => _limit += _page),
-                ),
-              ),
+            ),
           ],
         ),
       ),
     );
   }
+
+  Widget _item(int i, FollowedSeries s, {bool completed = false}) => FocusItem(
+    key: ValueKey(s.id),
+    index: i,
+    id: s.id,
+    child: SeriesSwitches(s, completed: completed),
+  );
 }
 
 /// One series' new-episode switches. A [completed] one only notifies.
@@ -219,6 +247,7 @@ class _Empty extends StatelessWidget {
                 color: c.foregroundSecondary,
               ),
             ),
+            const BrowseTitles(),
           ],
         ),
       ),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../home/series_updates.dart';
 import '../../components/buttons.dart';
+import '../../components/remote/remote.dart';
 import '../../shared/play_route.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
@@ -20,23 +21,37 @@ class NewReleasesGroup extends ConsumerWidget {
     final releases = ref.watch(newReleasesProvider).value ?? const [];
     final check = ref.watch(releaseCheckProvider);
     final failed = check.failed;
-    return SettingsGroup(
-      title: 'New episodes',
-      description: check.checking > 0
-          ? 'Checking ${check.checking} more series'
-          : releases.isNotEmpty || failed.isNotEmpty
-          ? null
-          : 'Nothing new right now. Episodes show up here once they air',
-      children: [
-        for (final r in releases) _Release(r),
-        if (failed.isNotEmpty)
-          SettingsTile(
-            icon: Icons.error_outline_rounded,
-            title: 'Couldn’t check ${failedSeriesLabel(failed)}',
-            subtitle: 'There may be new episodes not shown here',
-            trailing: SButton(label: 'Retry', onPressed: ref.retryReleases),
-          ),
-      ],
+    return FocusGroup.column(
+      itemCount: releases.length + (failed.isEmpty ? 0 : 1),
+      child: SettingsGroup(
+        title: 'New episodes',
+        description: check.checking > 0
+            ? 'Checking ${check.checking} more series'
+            : releases.isNotEmpty || failed.isNotEmpty
+            ? null
+            : 'Nothing new right now. Episodes show up here once they air',
+        children: [
+          for (final (i, r) in releases.indexed)
+            FocusItem(
+              key: ValueKey(r.update.series.id),
+              index: i,
+              id: r.update.series.id,
+              child: _Release(r),
+            ),
+          if (failed.isNotEmpty)
+            FocusItem(
+              key: const ValueKey('failed'),
+              index: releases.length,
+              id: 'failed',
+              child: SettingsTile(
+                icon: Icons.error_outline_rounded,
+                title: 'Couldn’t check ${failedSeriesLabel(failed)}',
+                subtitle: 'There may be new episodes not shown here',
+                trailing: SButton(label: 'Retry', onPressed: ref.retryReleases),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

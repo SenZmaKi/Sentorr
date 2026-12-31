@@ -8,7 +8,9 @@ import '../../../watching/notifier.dart';
 import '../../components/buttons.dart';
 import '../../components/inputs.dart';
 import '../../components/select.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
+import 'list_panes.dart';
 import 'list_sections.dart';
 
 /// How a list is ordered.
@@ -147,8 +149,11 @@ class _ListFilterBarState extends ConsumerState<ListFilterBar> {
     text: ref.read(listFilterProvider).words,
   );
 
+  final _focus = FocusNode();
+
   @override
   void dispose() {
+    _focus.dispose();
     _words.dispose();
     super.dispose();
   }
@@ -162,6 +167,8 @@ class _ListFilterBarState extends ConsumerState<ListFilterBar> {
     });
     final find = STextField(
       controller: _words,
+      focusNode: _focus,
+      onSubmitted: (_) => ListPanes.toTitles(context),
       hint: 'Find a title',
       semanticLabel: 'Find a title in this list',
       prefixIcon: Icons.search_rounded,
@@ -171,7 +178,11 @@ class _ListFilterBarState extends ConsumerState<ListFilterBar> {
           : SIconButton(
               icon: Icons.close_rounded,
               tooltip: 'Clear',
-              onPressed: () => change(words: ''),
+              onPressed: () {
+                // This button goes with the words.
+                if (context.input == InputMode.remote) _focus.requestFocus();
+                change(words: '');
+              },
             ),
     );
     return Padding(
@@ -242,9 +253,12 @@ class NoListMatches extends ConsumerWidget {
         ),
         SButton.ghost(
           label: 'Show all',
-          onPressed: () => ref
-              .read(listFilterProvider.notifier)
-              .change(words: '', kind: ListKind.all),
+          onPressed: () {
+            ref
+                .read(listFilterProvider.notifier)
+                .change(words: '', kind: ListKind.all);
+            ListPanes.toTitles(context);
+          },
         ),
       ],
     ),

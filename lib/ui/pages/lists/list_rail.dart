@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../components/interactive.dart';
 import '../../components/motion.dart';
+import '../../components/remote/remote.dart';
 import '../../components/surface.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import 'list_sections.dart';
 
@@ -11,17 +13,19 @@ import 'list_sections.dart';
 /// apart from them since it configures rather than lists. One raised pill
 /// glides between items to mark the selection.
 class ListRail extends ConsumerWidget {
-  const ListRail({super.key});
+  const ListRail({super.key, this.group});
+
+  /// Goes on its [FocusGroup].
+  final Key? group;
 
   /// Matches the Settings sidebar on wide windows.
   static const width = 240.0;
 
-  static const _item = 40.0;
   static const _divider = Space.s8 * 2 + 1;
 
   /// Where [s] sits in the column below, for the pill to glide to.
-  static double _top(ListsSection s) {
-    const step = _item + Space.s4;
+  static double _top(ListsSection s, double item) {
+    final step = item + Space.s4;
     final lists = ListsSection.values.where((s) => s.status != null).length;
     return s.status != null
         ? s.index * step
@@ -32,11 +36,21 @@ class ListRail extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final current = ref.watch(listsSectionProvider);
     final tallies = ref.watch(sectionTallyProvider);
-    Widget item(ListsSection s) => _RailItem(
-      section: s,
-      tally: tallies[s],
-      selected: s == current,
-      onTap: () => ref.read(listsSectionProvider.notifier).pick(s),
+    final height = context.input == InputMode.remote
+        ? context.density.control
+        : 40.0;
+    Widget item(ListsSection s) => FocusItem(
+      index: s.index,
+      child: InitialFocus(
+        enabled: s == current,
+        child: _RailItem(
+          section: s,
+          tally: tallies[s],
+          height: height,
+          selected: s == current,
+          onTap: () => ref.read(listsSectionProvider.notifier).pick(s),
+        ),
+      ),
     );
     final column = Column(
       spacing: Space.s4,
@@ -59,16 +73,21 @@ class ListRail extends ConsumerWidget {
         AnimatedPositioned(
           duration: reduceMotion(context) ? Duration.zero : Motion.reveal,
           curve: Motion.change,
-          top: _top(current),
+          top: _top(current, height),
           left: 0,
           right: 0,
-          height: _item,
+          height: height,
           child: DepthBox(
             style: context.depth.of(SurfaceDepth.raised),
             radius: Radii.control,
           ),
         ),
-        column,
+        FocusGroup.column(
+          key: group,
+          itemCount: ListsSection.values.length,
+          entry: current.index,
+          child: column,
+        ),
       ],
     );
   }
@@ -78,12 +97,14 @@ class _RailItem extends StatelessWidget {
   const _RailItem({
     required this.section,
     required this.tally,
+    required this.height,
     required this.selected,
     required this.onTap,
   });
 
   final ListsSection section;
   final String? tally;
+  final double height;
   final bool selected;
   final VoidCallback onTap;
 
@@ -110,7 +131,7 @@ class _RailItem extends StatelessWidget {
             fill: !selected && s.hovered ? c.stateHover : raised.fill.clear,
           ),
           radius: Radii.control,
-          height: ListRail._item,
+          height: height,
           padding: const EdgeInsets.symmetric(horizontal: Space.s12),
           child: Row(
             children: [

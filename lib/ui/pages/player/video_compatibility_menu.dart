@@ -5,7 +5,6 @@ import 'package:logging/logging.dart';
 import '../../../settings/notifier.dart';
 import '../../../settings/streaming_settings.dart';
 import '../../shared/layout/adaptive.dart';
-import '../../shared/theme/theme.dart';
 import 'menu_rows.dart';
 import 'player_actions.dart';
 import 'player_ui.dart';
@@ -125,13 +124,18 @@ class _VideoCompatibilityMenuState
       children: [
         PlayerMenuHeader(
           title: 'Video compatibility',
-          onBack: () => widget.actions.ui.openSettings(PlayerSettingsPage.root),
+          onBack: () =>
+              widget.actions.ui.openSettings(PlayerSettingsPage.picture),
         ),
         if (fallback)
-          _note('Direct surface cannot play this video, so it is using GPU.')
+          PlayerMenuNote(
+            'Direct surface cannot play this video, so it is using GPU.',
+          )
         else if (format != null)
-          _note('Changes apply to ${format.label} videos on this device.'),
-        _heading('Decoder'),
+          PlayerMenuNote(
+            'Changes apply to ${format.label} videos on this device.',
+          ),
+        PlayerMenuHeading('Decoder'),
         for (final decoder in VideoCompatibility.decoders())
           PlayerMenuRow(
             label: autoLabel(
@@ -146,7 +150,7 @@ class _VideoCompatibilityMenuState
                 : () => _apply(current.copyWith(decoder: decoder)),
           ),
         if (renderers.length > 1) ...[
-          _heading('Renderer'),
+          PlayerMenuHeading('Renderer'),
           for (final renderer in renderers)
             PlayerMenuRow(
               label: autoLabel(
@@ -167,31 +171,11 @@ class _VideoCompatibilityMenuState
             ),
         ],
         if (current.resolve().isDirect)
-          _note(
+          PlayerMenuNote(
             'Direct surface disables video screenshots and frame-based credits detection.',
           ),
-        if (_message case final message?) _note(message),
+        if (_message case final message?) PlayerMenuNote(message),
       ],
     );
   }
-
-  Widget _heading(String label) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      Space.s12,
-      Space.s12,
-      Space.s12,
-      Space.s4,
-    ),
-    child: Text(label, style: context.type.label),
-  );
-
-  Widget _note(String text) => Padding(
-    padding: const EdgeInsets.all(Space.s12),
-    child: Text(
-      text,
-      style: context.type.bodySmall.copyWith(
-        color: context.colors.foregroundSecondary,
-      ),
-    ),
-  );
 }

@@ -44,7 +44,7 @@ class PlayerChrome extends StatelessWidget {
         !ui.covered &&
         !(layout.barsYieldToPanels &&
             ui.panel != PlayerPanel.none &&
-            !ui.settingsPopup);
+            !layout.settingsPopup(ui));
     final offers = !ended && !ui.covered && ui.panel == PlayerPanel.none;
     final queue = session.queue;
     final duration = reduceMotion(context) ? Duration.zero : Motion.panel;
@@ -104,7 +104,7 @@ class PlayerChrome extends StatelessWidget {
               child: CancelNext(engine: engine),
             ),
         PanelSlot(
-          popup: ui.settingsPopup,
+          popup: layout.settingsPopup(ui),
           floatingBars: context.player.floatingBars,
           panel: openPlayerPanel(
             ui: ui,

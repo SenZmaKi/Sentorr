@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 
+import '../../components/interactive.dart';
 import 'menu_rows.dart';
 import 'player_actions.dart';
 
@@ -37,7 +38,7 @@ class _ScreenshotActionState extends State<ScreenshotAction> {
         widget.actions.engine.supportsFrameCapture;
     return PlayerMenuRow(
       icon: Icons.photo_camera_outlined,
-      label: 'Take screenshot (Shift S)',
+      label: shortcutLabel(context, 'Take screenshot (Shift S)'),
       value: !supported
           ? 'Unavailable'
           : _saving

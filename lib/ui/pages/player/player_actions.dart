@@ -230,6 +230,11 @@ class PlayerActions {
     await minimize();
   }
 
+  /// The system's Back, such as a phone's gesture: up a settings page first.
+  Future<void> systemBack() async {
+    if (!ui.settingsBack()) await back();
+  }
+
   /// Docks the player; a full-screen window is restored first, since a
   /// corner card over a full-screen app is not browsing.
   Future<void> minimize() async {

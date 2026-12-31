@@ -230,10 +230,7 @@ class PlayerRemote {
       if (_inPassing) ui.putAway();
       return;
     }
-    if (ui.panel == PlayerPanel.settings &&
-        ui.settingsPage != PlayerSettingsPage.root) {
-      return ui.openSettings(PlayerSettingsPage.root);
-    }
+    if (ui.settingsBack()) return;
     if (ui.panel != PlayerPanel.none) return ui.closePanel();
     if (ui.statsVisible) return ui.toggleStats();
     if (ui.covered) return actions.close();

@@ -227,7 +227,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
       // Docked, Back belongs to the app beneath.
       canPop: view == PlayerView.mini,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(remote?.back() ?? actions.back());
+        if (!didPop) unawaited(remote?.back() ?? actions.systemBack());
       },
       child: PlayerUiScope(
         ui: ui,

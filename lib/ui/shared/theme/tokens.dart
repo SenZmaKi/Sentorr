@@ -90,7 +90,7 @@ abstract final class PlayerMetrics {
   static const double previewAspectRatio = 16 / 9;
 
   /// Floating panels over video: settings menu and queue.
-  static const double menuWidth = 280;
+  static const double menuWidth = 320;
   static const double queueWidth = 460;
 
   /// Wider than the queue: torrent names and their facts need the room.

@@ -4,6 +4,7 @@ import '../../components/interactive.dart';
 import '../../components/remote/remote.dart';
 import '../../components/scrolling_text.dart';
 import '../../components/surface.dart';
+import '../../components/toggle.dart';
 import '../../shared/theme/theme.dart';
 
 /// The app's floating surface (as menus and preview cards use), so panels
@@ -84,82 +85,84 @@ class PlayerMenuRow extends StatelessWidget {
               : context.colors.stateHover.clear,
           borderRadius: BorderRadius.circular(Radii.control),
         ),
-        child: Row(
-          children: [
-            if (selected != null)
-              SizedBox(
-                width: IconSizes.control + Space.s12,
-                child: selected!
-                    ? Align(
-                        alignment: Alignment.centerLeft,
-                        child: Icon(
-                          Icons.check_rounded,
-                          size: IconSizes.control,
+        child: LayoutBuilder(
+          builder: (context, box) => Row(
+            children: [
+              if (selected != null)
+                SizedBox(
+                  width: IconSizes.control + Space.s12,
+                  child: selected!
+                      ? Align(
+                          alignment: Alignment.centerLeft,
+                          child: Icon(
+                            Icons.check_rounded,
+                            size: IconSizes.control,
+                            color: context.colors.foreground,
+                          ),
+                        )
+                      : null,
+                )
+              else if (icon != null) ...[
+                Icon(
+                  icon,
+                  size: IconSizes.control,
+                  color: context.colors.foreground,
+                ),
+                const SizedBox(width: Space.s12),
+              ],
+              Expanded(
+                child: scrollLabel
+                    ? ScrollingText(
+                        label,
+                        style: context.type.label.copyWith(
                           color: context.colors.foreground,
                         ),
                       )
-                    : null,
-              )
-            else if (icon != null) ...[
-              Icon(
-                icon,
-                size: IconSizes.control,
-                color: context.colors.foreground,
-              ),
-              const SizedBox(width: Space.s12),
-            ],
-            Expanded(
-              child: scrollLabel
-                  ? ScrollingText(
-                      label,
-                      style: context.type.label.copyWith(
-                        color: context.colors.foreground,
-                      ),
-                    )
-                  : Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.type.label.copyWith(
-                        color: context.colors.foreground,
-                      ),
-                    ),
-            ),
-            if (value != null) ...[
-              const SizedBox(width: Space.s8),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 120),
-                child: scrollValue
-                    ? ScrollingText(
-                        value!,
-                        style: context.type.bodySmall.copyWith(
-                          color: context.colors.foregroundSecondary,
-                        ),
-                      )
                     : Text(
-                        value!,
+                        label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: context.type.bodySmall.copyWith(
-                          color: context.colors.foregroundSecondary,
+                        style: context.type.label.copyWith(
+                          color: context.colors.foreground,
                         ),
                       ),
               ),
+              if (value != null) ...[
+                const SizedBox(width: Space.s8),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxWidth * 0.45),
+                  child: scrollValue
+                      ? ScrollingText(
+                          value!,
+                          style: context.type.bodySmall.copyWith(
+                            color: context.colors.foregroundSecondary,
+                          ),
+                        )
+                      : Text(
+                          value!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.type.bodySmall.copyWith(
+                            color: context.colors.foregroundSecondary,
+                          ),
+                        ),
+                ),
+              ],
+              if (chevron)
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: IconSizes.control,
+                  color: context.colors.foregroundSecondary,
+                ),
             ],
-            if (chevron)
-              Icon(
-                Icons.chevron_right_rounded,
-                size: IconSizes.control,
-                color: context.colors.foregroundSecondary,
-              ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// Sub-page header: back to the menu's first page.
+/// Sub-page header: back to the page it opened from.
 class PlayerMenuHeader extends StatelessWidget {
   const PlayerMenuHeader({
     super.key,
@@ -179,7 +182,7 @@ class PlayerMenuHeader extends StatelessWidget {
           onTap: onBack,
           borderRadius: Radii.control,
           focusColor: context.colors.focus,
-          semanticLabel: 'Back to settings',
+          semanticLabel: 'Back from $title',
           builder: (context, s) => AnimatedContainer(
             duration: Motion.hover,
             constraints: BoxConstraints(minHeight: context.density.control),
@@ -198,11 +201,15 @@ class PlayerMenuHeader extends StatelessWidget {
                   color: context.colors.foreground,
                 ),
                 const SizedBox(width: Space.s8),
-                Text(
-                  title,
-                  style: context.type.label.copyWith(
-                    color: context.colors.foreground,
-                    fontWeight: FontWeight.w600,
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.type.label.copyWith(
+                      color: context.colors.foreground,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
@@ -215,5 +222,125 @@ class PlayerMenuHeader extends StatelessWidget {
         child: Divider(height: 1),
       ),
     ],
+  );
+}
+
+/// One menu row that is on or off, pressed anywhere along it.
+class PlayerToggleRow extends StatelessWidget {
+  const PlayerToggleRow({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.icon,
+    this.initial = false,
+  });
+
+  final String label;
+  final bool value;
+
+  /// Null when it cannot be changed now.
+  final ValueChanged<bool>? onChanged;
+  final IconData? icon;
+
+  /// Where a TV remote starts on its page.
+  final bool initial;
+
+  @override
+  Widget build(BuildContext context) => InitialFocus(
+    enabled: initial,
+    child: Semantics(
+      toggled: value,
+      child: Interactive(
+        onTap: onChanged == null ? null : () => onChanged!(!value),
+        borderRadius: Radii.control,
+        focusColor: context.colors.focus,
+        semanticLabel: label,
+        builder: (context, s) => AnimatedContainer(
+          duration: Motion.hover,
+          constraints: BoxConstraints(minHeight: context.density.control),
+          padding: const EdgeInsets.symmetric(horizontal: Space.s12),
+          decoration: BoxDecoration(
+            color: s.pressed
+                ? context.colors.statePressed
+                : s.hovered
+                ? context.colors.stateHover
+                : context.colors.stateHover.clear,
+            borderRadius: BorderRadius.circular(Radii.control),
+          ),
+          child: Row(
+            children: [
+              if (icon != null) ...[
+                Icon(
+                  icon,
+                  size: IconSizes.control,
+                  color: context.colors.foreground,
+                ),
+                const SizedBox(width: Space.s12),
+              ],
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.type.label.copyWith(
+                    color: context.colors.foreground,
+                  ),
+                ),
+              ),
+              const SizedBox(width: Space.s8),
+              // The row is the control; this shows its state.
+              ExcludeSemantics(
+                child: ExcludeFocus(
+                  child: IgnorePointer(
+                    child: SToggle(
+                      value: value,
+                      onChanged: onChanged,
+                      semanticLabel: label,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Names a group of rows within a page.
+class PlayerMenuHeading extends StatelessWidget {
+  const PlayerMenuHeading(this.label, {super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      Space.s12,
+      Space.s12,
+      Space.s12,
+      Space.s4,
+    ),
+    child: Text(label, style: context.type.label),
+  );
+}
+
+/// A sentence among the rows, explaining them or saying what happened.
+class PlayerMenuNote extends StatelessWidget {
+  const PlayerMenuNote(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(Space.s12),
+    child: Text(
+      text,
+      style: context.type.bodySmall.copyWith(
+        color: context.colors.foregroundSecondary,
+      ),
+    ),
   );
 }

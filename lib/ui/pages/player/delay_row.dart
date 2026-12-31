@@ -1,8 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../../player/track_delay.dart';
-import '../../components/buttons.dart';
-import '../../shared/theme/theme.dart';
+import 'step_row.dart';
 
 /// Moves a track earlier or later in tenths of a second. Pressing the
 /// amount puts it back in step with the file.
@@ -26,40 +25,13 @@ class DelayRow extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: Space.s12),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: context.type.label.copyWith(
-              color: context.colors.foreground,
-            ),
-          ),
-        ),
-        SIconButton(
-          icon: Icons.remove_rounded,
-          tooltip: '$label: 0.1 s earlier',
-          onPressed: () => onChanged(value - TrackDelay.step),
-        ),
-        Tooltip(
-          message: 'Reset',
-          child: SButton.ghost(
-            label: amount(value),
-            onPressed: value == Duration.zero
-                ? null
-                : () => onChanged(Duration.zero),
-          ),
-        ),
-        SIconButton(
-          icon: Icons.add_rounded,
-          tooltip: '$label: 0.1 s later',
-          onPressed: () => onChanged(value + TrackDelay.step),
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => PlayerStepRow(
+    label: label,
+    value: amount(value),
+    lessTooltip: '$label: 0.1 s earlier',
+    moreTooltip: '$label: 0.1 s later',
+    onLess: () => onChanged(value - TrackDelay.step),
+    onMore: () => onChanged(value + TrackDelay.step),
+    onReset: value == Duration.zero ? null : () => onChanged(Duration.zero),
   );
 }

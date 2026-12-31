@@ -12,6 +12,7 @@ Start with the root [README](../README.md#building-from-source) for builds,
 - [Torrent resolution](Torrent/TORRENT_RESOLUTION.md),
   [source adapters](Torrent/torrent-sources/README.md) and
   [filename parsing](Torrent/parser-evaluation.md).
+- [Android TV](tv.md): focus, sizing and tests for pages used with a remote.
 - [Playback integration](Torrent/torrent-playback-engine.md) and
   [downloaded timeline](downloaded-timeline.md).
 - [Downloads](downloads/ARCHITECTURE.md), [queue API](downloads/README.md)

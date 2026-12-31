@@ -75,11 +75,19 @@ extension _FormatConfiguration on VideoCompatibilityController {
   /// Waits for the decoder mpv settles on, however long the stream takes to
   /// deliver a frame. That confirms HEVC's bit depth, and shows when Direct
   /// surface cannot play this video, which would leave sound without picture.
+  /// On Android it then keeps watching, as a decoder can also stop partway and
+  /// Direct surface has no software decoding to continue with.
   Future<void> _follow(NativePlayer native, int epoch) async {
     bool current() => !_closed && !native.disposed && _epoch == epoch;
+    var started = false;
     while (current()) {
-      await Future<void>.delayed(const Duration(milliseconds: 150));
+      await Future<void>.delayed(
+        started
+            ? const Duration(seconds: 1)
+            : const Duration(milliseconds: 150),
+      );
       if (!current()) return;
+      if (_switching || (started && !_configured.isDirect)) continue;
       final decoder = await native.getProperty('hwdec-current');
       final refused =
           _configured.isDirect &&
@@ -87,7 +95,7 @@ extension _FormatConfiguration on VideoCompatibilityController {
           (decoder.isEmpty
               ? await native.getProperty('vid') == 'no'
               : decoder != 'mediacodec');
-      if (decoder.isEmpty && !refused) continue;
+      if ((decoder.isEmpty || started) && !refused) continue;
       final format = await _readFormat(native) ?? _format;
       if (!current()) return;
       if (format != _format) {
@@ -100,18 +108,22 @@ extension _FormatConfiguration on VideoCompatibilityController {
           if (!current()) return;
           _log.info('Video is ${format?.label}; using ${confirmed.label}');
           await apply(confirmed);
-          return;
+          started = true;
+          continue;
         }
       }
       if (refused && !_switching) {
         _log.warning(
-          'Direct surface cannot play ${format?.label ?? 'this video'} '
+          'Direct surface ${started ? 'stopped playing' : 'cannot play'} '
+          '${format?.label ?? 'this video'} '
           '(decoder: ${decoder.isEmpty ? 'none' : decoder}); using GPU for it',
         );
         await apply(const VideoCompatibility(renderer: VideoRendererMode.gpu));
         if (current()) _fallback = true;
+        return;
       }
-      return;
+      if (_android == null) return;
+      started = true;
     }
   }
 }

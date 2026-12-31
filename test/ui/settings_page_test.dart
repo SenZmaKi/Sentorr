@@ -12,7 +12,9 @@ import 'package:sentorr/player/models.dart';
 import 'package:sentorr/player/stream/session_config.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/settings/notifier.dart';
+import 'package:sentorr/settings/picture_settings.dart';
 import 'package:sentorr/settings/repository.dart';
+import 'package:sentorr/settings/sound_settings.dart';
 import 'package:sentorr/shared/net/net.dart';
 import 'package:sentorr/shared/persistence/json_file_store.dart';
 import 'package:sentorr/torrents/models.dart';
@@ -23,6 +25,7 @@ import 'package:sentorr/ui/pages/settings/settings_group.dart';
 import 'package:sentorr/ui/pages/settings/settings_page.dart';
 import 'package:sentorr/ui/pages/settings/settings_nav.dart';
 import 'package:sentorr/ui/components/interactive.dart';
+import 'package:sentorr/ui/components/toggle.dart';
 import 'package:sentorr/ui/pages/settings/settings_search.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
 import 'package:sentorr/watching/models.dart';
@@ -323,6 +326,61 @@ void main() {
     );
     expect(find.bySemanticsLabel('Video renderer: Auto (GPU)'), findsOneWidget);
   }, variant: TargetPlatformVariant({TargetPlatform.android}));
+
+  testWidgets('player defaults are searchable and saved for the player', (
+    tester,
+  ) async {
+    final container = await _pump(tester, const Size(1440, 1000));
+    await tester.pumpAndSettle();
+    StreamingSettings saved() => container.read(settingsProvider).streaming;
+    Finder controlOf(String tile, Type type) => find.descendant(
+      of: find.ancestor(
+        of: find.text(tile),
+        matching: find.byType(SettingsTile),
+      ),
+      matching: find.byType(type),
+    );
+    Future<void> choose(String tile, String from, String to) async {
+      await tester.enterText(find.byType(TextField).first, tile);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.ancestor(
+            of: find.text(tile).last,
+            matching: find.byType(SettingsTile),
+          ),
+          matching: find.text(from),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(_menuItem(to));
+      await tester.pumpAndSettle();
+      await tester.tap(_menuItem(to));
+      await tester.pumpAndSettle();
+    }
+
+    await choose('Picture size', 'Fit', 'Fill');
+    expect(saved().playback.picture.size, PictureSize.fill);
+    await choose('Deinterlacing', 'Auto', 'On');
+    expect(saved().playback.picture.deinterlacing, Deinterlacing.on);
+    await choose('Playback speed', 'Normal', '1.25×');
+    expect(saved().playback.speed, 1.25);
+    await choose('Channels', 'Auto', 'Stereo');
+    expect(saved().playback.sound.channels, SoundChannels.stereo);
+    await choose('Subtitle size', '100%', '120%');
+    expect(saved().subtitleStyle.scale, 120);
+    await choose('Subtitle position', 'Bottom', '+10%');
+    expect(saved().subtitleStyle.position, 90);
+    await choose('Subtitle background', 'Box', 'Outline');
+    expect(saved().subtitleStyle.background, SubtitleBackground.outline);
+
+    await tester.enterText(find.byType(TextField).first, 'Night mode');
+    await tester.pumpAndSettle();
+    await tester.tap(controlOf('Night mode', SToggle).last);
+    await tester.pumpAndSettle();
+    expect(saved().playback.sound.nightMode, isTrue);
+    expect(saved().playback.sound.channels, SoundChannels.stereo);
+  });
 
   testWidgets('search forgives typos only when nothing matches as typed', (
     tester,

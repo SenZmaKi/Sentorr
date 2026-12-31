@@ -3,13 +3,16 @@ import 'json.dart';
 /// How many channels the sound leaves the player with.
 enum SoundChannels {
   /// As many as the system's output takes.
-  auto,
+  auto('Auto'),
 
   /// Surround mixed down to two.
-  stereo,
+  stereo('Stereo'),
 
   /// Dolby and DTS sent on as they are, for a receiver to decode.
-  passthrough,
+  passthrough('Surround to receiver');
+
+  const SoundChannels(this.label);
+  final String label;
 }
 
 /// An audio output of this machine. [name] is mpv's own, and [label] what the

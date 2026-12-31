@@ -4,11 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../settings/notifier.dart';
 import '../../../../settings/subtitle_style.dart';
 import '../../../shared/theme/theme.dart';
-import '../caption_text.dart';
 import '../delay_row.dart';
 import '../menu_rows.dart';
 import '../player_actions.dart';
 import '../step_row.dart';
+import '../subtitle_sample.dart';
 
 /// How subtitles show, whichever track they come from.
 class SubtitleOptionsPage extends StatelessWidget {
@@ -36,12 +36,6 @@ class SubtitleOptionsPage extends StatelessWidget {
 class SubtitleAppearance extends ConsumerWidget {
   const SubtitleAppearance({super.key});
 
-  static String _name(SubtitleBackground background) => switch (background) {
-    SubtitleBackground.box => 'Box',
-    SubtitleBackground.outline => 'Outline',
-    SubtitleBackground.none => 'None',
-  };
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final style = ref.watch(
@@ -63,7 +57,15 @@ class SubtitleAppearance extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const PlayerMenuHeading('Appearance'),
-        _Sample(style),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Space.s12,
+            Space.s4,
+            Space.s12,
+            Space.s8,
+          ),
+          child: SubtitleSample(style),
+        ),
         PlayerStepRow(
           label: 'Size',
           value: '${style.scale}%',
@@ -81,7 +83,7 @@ class SubtitleAppearance extends ConsumerWidget {
         ),
         PlayerStepRow(
           label: 'Position',
-          value: style.raised == 0 ? 'Bottom' : '+${style.raised}%',
+          value: SubtitleStyle.positionLabel(style.position),
           lessTooltip: 'Lower subtitles',
           moreTooltip: 'Raise subtitles',
           onLess: style.position < SubtitleStyle.lowest
@@ -97,7 +99,7 @@ class SubtitleAppearance extends ConsumerWidget {
         const PlayerMenuHeading('Background'),
         for (final background in SubtitleBackground.values)
           PlayerMenuRow(
-            label: _name(background),
+            label: background.label,
             selected: style.background == background,
             // Not where a remote starts: the page has more above.
             initial: false,
@@ -112,42 +114,4 @@ class SubtitleAppearance extends ConsumerWidget {
       ],
     );
   }
-}
-
-/// A caption over a stand-in for the picture, since settings may cover the
-/// real one, and nobody may be speaking.
-class _Sample extends StatelessWidget {
-  const _Sample(this.style);
-
-  final SubtitleStyle style;
-
-  static const _size = 14.0;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Container(
-      height: Space.s64,
-      margin: const EdgeInsets.fromLTRB(
-        Space.s12,
-        Space.s4,
-        Space.s12,
-        Space.s8,
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: Space.s8),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: OverlayColors.inactiveTrack,
-        borderRadius: BorderRadius.circular(Radii.control),
-      ),
-      // Large text on a narrow panel still shows whole.
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: CaptionText(
-          'Subtitle sample',
-          size: _size * style.scale / 100,
-          background: style.background,
-        ),
-      ),
-    ),
-  );
 }

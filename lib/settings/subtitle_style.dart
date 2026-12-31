@@ -1,7 +1,14 @@
 import 'json.dart';
 
 /// What sits behind the text of a subtitle, keeping it legible.
-enum SubtitleBackground { box, outline, none }
+enum SubtitleBackground {
+  box('Box'),
+  outline('Outline'),
+  none('None');
+
+  const SubtitleBackground(this.label);
+  final String label;
+}
 
 /// How subtitles look on this device, whatever draws them. The defaults are
 /// the app's own look; each value maps to one of mpv's: [scale] to
@@ -28,6 +35,10 @@ class SubtitleStyle {
 
   /// Percent of the picture's height above the usual place.
   int get raised => lowest - position;
+
+  /// What [position] is called, e.g. `+10%`.
+  static String positionLabel(int position) =>
+      position == lowest ? 'Bottom' : '+${lowest - position}%';
 
   SubtitleStyle copyWith({
     int? scale,

@@ -35,7 +35,7 @@ class SoundRows extends StatelessWidget {
         PlayerMenuRow(
           icon: Icons.speaker_group_outlined,
           label: 'Channels',
-          value: _channelsLabel(sound.channels),
+          value: sound.channels.label,
           scrollValue: true,
           chevron: true,
           initial: nav.starts(PlayerSettingsPage.channels),
@@ -71,7 +71,7 @@ class ChannelsPage extends StatelessWidget {
         for (final channels in SoundChannels.values)
           if (channels != SoundChannels.passthrough || sound.canPassThrough)
             PlayerMenuRow(
-              label: _channelsLabel(channels),
+              label: channels.label,
               scrollLabel: true,
               selected: sound.channels == channels,
               onTap: () => sound.setChannels(channels),
@@ -125,12 +125,6 @@ class OutputDevicePage extends StatelessWidget {
     );
   }
 }
-
-String _channelsLabel(SoundChannels channels) => switch (channels) {
-  SoundChannels.auto => 'Auto',
-  SoundChannels.stereo => 'Stereo',
-  SoundChannels.passthrough => 'Surround to receiver',
-};
 
 String _passthroughNote(Set<PassthroughHold> holds) {
   if (holds.isEmpty) {

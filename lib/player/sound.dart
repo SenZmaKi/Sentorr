@@ -53,8 +53,7 @@ class PlaybackSound extends ChangeNotifier {
 
   /// Whether the platform's output takes a passed-through track, and the
   /// bundled FFmpeg can wrap one for it. Without that mpv plays nothing.
-  late final bool canPassThrough =
-      SoundOutput.passthroughCodecs(_platform) != null && _spdif();
+  late final bool canPassThrough = _canPassThrough(_platform, _spdif);
 
   /// Phones and televisions choose the output themselves.
   bool get canChooseDevice => switch (_platform) {
@@ -180,6 +179,15 @@ class PlaybackSound extends ChangeNotifier {
     super.dispose();
   }
 }
+
+bool _canPassThrough(TargetPlatform platform, bool Function() spdif) =>
+    SoundOutput.passthroughCodecs(platform) != null && spdif();
+
+/// [PlaybackSound.canPassThrough] on this device, without a player open.
+final bool passthroughAvailable = _canPassThrough(
+  defaultTargetPlatform,
+  _bundledSpdif,
+);
 
 bool _bundledSpdif() {
   try {

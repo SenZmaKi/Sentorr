@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../../imdb/models.dart';
 import '../../components/buttons.dart';
+import '../../components/remote/remote.dart';
 import '../../components/title_artwork.dart';
 import '../../shared/theme/theme.dart';
 
@@ -212,7 +213,8 @@ class PlaybackProblem extends StatelessWidget {
                   alignment: WrapAlignment.center,
                   children: [
                     SButton(label: 'Back', onPressed: onBack),
-                    ?recovery,
+                    if (recovery case final recovery?)
+                      InitialFocus(child: recovery),
                     if (onSkip != null)
                       SButton(
                         label: 'Play next',
@@ -220,16 +222,20 @@ class PlaybackProblem extends StatelessWidget {
                         onPressed: onSkip,
                       ),
                     if (onChoose != null)
-                      SButton(
-                        label: chooseLabel,
-                        icon: Icons.swap_horiz_rounded,
-                        onPressed: onChoose,
+                      InitialFocus(
+                        child: SButton(
+                          label: chooseLabel,
+                          icon: Icons.swap_horiz_rounded,
+                          onPressed: onChoose,
+                        ),
                       ),
                     if (onRetry != null)
-                      SButton.primary(
-                        label: 'Try again',
-                        icon: Icons.refresh_rounded,
-                        onPressed: onRetry,
+                      InitialFocus(
+                        child: SButton.primary(
+                          label: 'Try again',
+                          icon: Icons.refresh_rounded,
+                          onPressed: onRetry,
+                        ),
                       ),
                   ],
                 ),

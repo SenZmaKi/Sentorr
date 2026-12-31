@@ -7,8 +7,8 @@ import 'package:flutter/services.dart';
 
 import '../../components/motion.dart';
 import '../../shared/theme/theme.dart';
-import '../../shared/layout/adaptive.dart';
 import '../../shared/title_format.dart';
+import 'remote_scrub.dart';
 import 'seek_track.dart';
 
 /// The scrubber: played, downloaded and not-yet-loaded spans on one track.
@@ -26,6 +26,8 @@ class SeekBar extends StatefulWidget {
     this.onScrubbing,
     this.previews,
     this.seeking,
+    this.scrub,
+    this.focusNode,
   });
 
   final PreviewController? previews;
@@ -42,6 +44,11 @@ class SeekBar extends StatefulWidget {
 
   /// Dragging started or ended; chrome stays up meanwhile.
   final ValueChanged<bool>? onScrubbing;
+
+  /// Where a TV remote is scrubbing to, which it works out from presses that
+  /// reach the player.
+  final RemoteScrub? scrub;
+  final FocusNode? focusNode;
 
   @override
   State<SeekBar> createState() => _SeekBarState();
@@ -62,10 +69,34 @@ class _SeekBarState extends State<SeekBar> with SingleTickerProviderStateMixin {
   double get _played {
     final total = widget.duration.inMilliseconds;
     if (_drag != null) return _drag!;
+    if (widget.scrub?.shown case final shown? when total > 0) {
+      return (shown.inMilliseconds / total).clamp(0, 1);
+    }
     if (_pending != null && total > 0) {
       return _pending!.inMilliseconds / total;
     }
     return total <= 0 ? 0 : widget.position.inMilliseconds / total;
+  }
+
+  /// 0–1 where the viewer is looking, by pointer or by remote.
+  double? get _looking {
+    final target = widget.scrub?.target;
+    final total = widget.duration.inMilliseconds;
+    return _drag ??
+        (target == null || total <= 0
+            ? _hover
+            : (target.inMilliseconds / total).clamp(0, 1));
+  }
+
+  void _scrubbed() {
+    setState(() {});
+    _syncActive();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.scrub?.addListener(_scrubbed);
   }
 
   Duration _at(double fraction) => widget.duration * fraction.clamp(0, 1);
@@ -89,6 +120,10 @@ class _SeekBarState extends State<SeekBar> with SingleTickerProviderStateMixin {
   @override
   void didUpdateWidget(SeekBar old) {
     super.didUpdateWidget(old);
+    if (old.scrub != widget.scrub) {
+      old.scrub?.removeListener(_scrubbed);
+      widget.scrub?.addListener(_scrubbed);
+    }
     final source = widget.previews?.source();
     if (source != _previewSource) {
       _previewSource = source;
@@ -106,15 +141,14 @@ class _SeekBarState extends State<SeekBar> with SingleTickerProviderStateMixin {
   }
 
   void _requestPreview() {
-    final fraction = _drag ?? _hover;
+    final fraction = _looking;
     widget.previews?.request(fraction == null ? null : _at(fraction));
   }
 
   void _syncActive() {
     _requestPreview();
     // Touch has no hover to reveal the thumb, so it shows with the chrome.
-    final on =
-        _hover != null || _drag != null || _focused || context.density.isTouch;
+    final on = _looking != null || _focused || context.density.isTouch;
     final target = on ? 1.0 : 0.0;
     if (reduceMotion(context)) {
       _active.value = target;
@@ -155,6 +189,7 @@ class _SeekBarState extends State<SeekBar> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    widget.scrub?.removeListener(_scrubbed);
     widget.previews?.request(null);
     _active.dispose();
     _pendingTimeout?.cancel();
@@ -167,12 +202,13 @@ class _SeekBarState extends State<SeekBar> with SingleTickerProviderStateMixin {
     return LayoutBuilder(
       builder: (context, box) {
         final width = box.maxWidth;
-        final preview = _drag ?? _hover;
+        final preview = _looking;
         return Semantics(
           slider: true,
           label: 'Seek',
           value: clockLabel(_at(_played)),
           child: Focus(
+            focusNode: widget.focusNode,
             canRequestFocus: enabled,
             onFocusChange: (v) {
               setState(() => _focused = v);
@@ -235,6 +271,7 @@ class _SeekBarState extends State<SeekBar> with SingleTickerProviderStateMixin {
                                 hover: _drag == null ? _hover : null,
                                 active: _active.value,
                                 focused: _focused,
+                                focusWidth: context.focusStyle.ring,
                               ),
                             ),
                           ),
@@ -275,24 +312,9 @@ class _SeekBarState extends State<SeekBar> with SingleTickerProviderStateMixin {
     return chapter == null ? time : '${chapter.label} · $time';
   }
 
-  // On TV the seek bar claims horizontal D-pad presses; on a keyboard the
-  // player owns the arrow shortcuts regardless of which control is focused.
+  // The arrows belong to the player: a keyboard's seek whichever control is
+  // focused, and a remote's scrub.
   KeyEventResult _key(KeyEvent event) {
-    if (event is KeyUpEvent) return KeyEventResult.ignored;
-    if (context.input == InputMode.remote &&
-        (event.logicalKey == LogicalKeyboardKey.arrowLeft ||
-            event.logicalKey == LogicalKeyboardKey.arrowRight)) {
-      final step = event.logicalKey == LogicalKeyboardKey.arrowLeft ? -10 : 10;
-      final target = (_pending ?? widget.position) + Duration(seconds: step);
-      _seek(
-        target < Duration.zero
-            ? Duration.zero
-            : target > widget.duration
-            ? widget.duration
-            : target,
-      );
-      return KeyEventResult.handled;
-    }
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     if (event.logicalKey == LogicalKeyboardKey.home) {
       _seek(Duration.zero);

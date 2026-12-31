@@ -26,7 +26,14 @@ mixin PlayerEnding<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   PlayerUi get ui;
 
   /// The end screen shows.
-  bool ended = false;
+  bool get ended => _ended;
+  bool _ended = false;
+  set ended(bool value) {
+    _ended = value;
+    endedChanged();
+  }
+
+  void endedChanged();
 
   /// Item already advanced past its credits, so a late position event
   /// cannot skip a second item.

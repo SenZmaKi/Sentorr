@@ -56,7 +56,12 @@ class PlayerLayout {
   /// Phones: bars inset less, panels become sheets, Up next stays hidden.
   bool get handheld => compact || short;
 
+  bool get remote => input == InputMode.remote;
+
+  /// A television has no picture to point at beside a panel, and needs the
+  /// height: every panel there is a sheet at the side.
   PanelPlacement get panels => switch (shape) {
+    _ when remote => PanelPlacement.sideSheet,
     PlayerShape.compact => PanelPlacement.bottomSheet,
     PlayerShape.short => PanelPlacement.sideSheet,
     PlayerShape.regular => PanelPlacement.floating,
@@ -94,7 +99,10 @@ class PlayerLayout {
 
   /// Space the bottom bar occupies; floating panels and cards sit above.
   double barClearance({required bool floatingBars}) =>
-      (floatingBars ? 124 : 96) - (short ? Space.s40 : 0);
+      (floatingBars ? 124 : 96) -
+      (short ? Space.s40 : 0) +
+      // The bar itself clears a television's edge.
+      (remote ? size.size.height * TenFoot.overscan : 0);
 
   /// Space a floating top bar occupies.
   double topClearance({required bool floatingBars}) =>

@@ -11,6 +11,7 @@ import '../../components/artwork_frame.dart';
 import '../../components/download_button.dart';
 import '../../components/player_control.dart';
 import '../../components/title_link.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import 'player_layout.dart';
@@ -55,9 +56,9 @@ class TopBar extends StatelessWidget {
       onExit: (_) => ui.hovering = false,
       child: Padding(
         // A floating bar already insets its content.
-        padding: EdgeInsets.all(
-          context.player.floatingBars ? Space.s8 : Space.s16,
-        ),
+        padding: context.player.floatingBars
+            ? const EdgeInsets.all(Space.s8)
+            : context.clearOfEdges(Space.s16),
         child: _row(context, context.playerLayout, eyebrow, heading),
       ),
     );
@@ -75,12 +76,15 @@ class TopBar extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _BarButton(
-          icon: Icons.keyboard_arrow_down_rounded,
-          tooltip: 'Keep watching while browsing (i)',
-          onPressed: panelOpen ? null : onBack,
-        ),
-        const SizedBox(width: Space.s16),
+        // A remote has a Back button of its own for this.
+        if (!layout.remote) ...[
+          _BarButton(
+            icon: Icons.keyboard_arrow_down_rounded,
+            tooltip: 'Keep watching while browsing (i)',
+            onPressed: panelOpen ? null : onBack,
+          ),
+          const SizedBox(width: Space.s16),
+        ],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

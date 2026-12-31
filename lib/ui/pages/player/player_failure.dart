@@ -9,6 +9,7 @@ import '../../../player/session.dart';
 import '../../../player/stream/torrent_playback.dart';
 import '../../../torrents/route_status.dart';
 import '../../components/network_settings_button.dart';
+import '../../components/remote/remote.dart';
 import 'player_actions.dart';
 import 'player_ui.dart';
 import 'recover_download.dart';
@@ -30,6 +31,12 @@ class PlayerFailure extends ConsumerWidget {
   final PlaybackEngine engine;
   final PlayerActions actions;
 
+  /// Whether it has something to say.
+  static bool shows(PlayerSession session, StreamStatus? stream) =>
+      (session.queue == null && session.error != null) ||
+      stream?.stage == StreamStage.switching ||
+      stream?.stage == StreamStage.failed;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ui = PlayerUiScope.of(context);
@@ -37,7 +44,9 @@ class PlayerFailure extends ConsumerWidget {
       valueListenable: engine.streaming.status,
       builder: (context, stream, _) => ui.panel == PlayerPanel.torrents
           ? const SizedBox.shrink()
-          : _content(ref, stream),
+          : !shows(session, stream)
+          ? const SizedBox.shrink()
+          : PageFocus(autofocus: true, child: _content(ref, stream)),
     );
   }
 

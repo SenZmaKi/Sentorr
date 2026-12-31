@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'captions_control.dart';
 
 import 'package:flutter/material.dart';
@@ -10,6 +12,7 @@ import '../../components/skeleton.dart';
 import '../../components/player_control.dart';
 import '../../shared/picture_in_picture.dart';
 import '../../shared/screen_rotation.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import 'player_actions.dart';
@@ -20,6 +23,8 @@ import 'bar_parts.dart';
 import 'next_peek.dart';
 import 'play_state.dart';
 import 'player_layout.dart';
+import 'remote_scope.dart';
+import 'remote_focus.dart';
 import 'player_value.dart';
 import 'scrubber.dart';
 import 'volume_control.dart';
@@ -45,15 +50,19 @@ class BottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = PlayerUiScope.of(context);
     final layout = context.playerLayout;
+    // A floating bar already insets its content.
+    final edges = context.player.floatingBars
+        ? EdgeInsets.zero
+        : context.overscan;
     return MouseRegion(
       onEnter: (_) => ui.hovering = true,
       onExit: (_) => ui.hovering = false,
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          layout.barInset,
+          math.max(layout.barInset, edges.left),
           0,
-          layout.barInset,
-          Space.s8,
+          math.max(layout.barInset, edges.right),
+          math.max(Space.s8, edges.bottom),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -73,15 +82,9 @@ class BottomBar extends StatelessWidget {
                   builder: (context, rate) => PlayerValue(
                     stream: player.stream.duration,
                     initial: player.state.duration,
-                    builder: (context, duration) => ClipRect(
-                      child: _row(
-                        context,
-                        ui,
-                        layout,
-                        box.maxWidth,
-                        rate,
-                        duration,
-                      ),
+                    builder: (context, duration) => _clipped(
+                      context,
+                      _row(context, ui, layout, box.maxWidth, rate, duration),
                     ),
                   ),
                 ),
@@ -89,6 +92,21 @@ class BottomBar extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Cuts off what a bar too narrow for it lays out past its ends, as while
+  /// docking. A focused control draws a ring outside the row, which stays.
+  Widget _clipped(BuildContext context, Widget row) {
+    final remote = PlayerRemoteScope.maybeOf(context);
+    if (remote == null) return ClipRect(child: row);
+    return ClipRect(
+      clipper: _Outside(context.focusStyle.reach),
+      child: Focus(
+        focusNode: remote.focus.buttons,
+        includeSemantics: false,
+        child: row,
       ),
     );
   }
@@ -115,14 +133,16 @@ class BottomBar extends StatelessWidget {
       fixed: fixed,
       available: {
         if (ScreenRotation.supported(context)) BarControl.rotate,
-        BarControl.fullscreen,
+        // A television has one screen, always filled, and its own volume.
+        if (!layout.remote) BarControl.fullscreen,
         BarControl.settings,
         BarControl.captions,
         BarControl.torrents,
         if (queue != null || resolving) BarControl.episodes,
         if (queue != null || resolving) BarControl.next,
         if (queue?.previous != null) BarControl.previous,
-        if (PictureInPicture.instance.supported) BarControl.popOut,
+        if (PictureInPicture.instance.supported && !layout.remote)
+          BarControl.popOut,
         if (layout.showVolume) BarControl.volume,
       },
     );
@@ -132,11 +152,14 @@ class BottomBar extends StatelessWidget {
       children: [
         PlayState(
           engine: actions.engine,
-          builder: (context, playing) => PlayerControl(
-            icon: Icons.play_arrow_rounded,
-            tooltip: playing ? 'Pause (k)' : 'Play (k)',
-            onPressed: () => actions.togglePlay(acknowledge: false),
-            child: PlayPauseGlyph(playing: playing),
+          builder: (context, playing) => RemoteAnchor(
+            RemoteSpot.play,
+            child: PlayerControl(
+              icon: Icons.play_arrow_rounded,
+              tooltip: playing ? 'Pause (k)' : 'Play (k)',
+              onPressed: () => actions.togglePlay(acknowledge: false),
+              child: PlayPauseGlyph(playing: playing),
+            ),
           ),
         ),
         if (has(BarControl.previous))
@@ -178,22 +201,25 @@ class BottomBar extends StatelessWidget {
           child: has(BarControl.episodes)
               ? Align(
                   alignment: Alignment.centerLeft,
-                  child: queue == null
-                      ? SButton.ghost(
-                          label: 'Loading episodes',
-                          labelContent: const ButtonLabelSkeleton(
-                            sample: 'Episodes',
+                  child: RemoteAnchor(
+                    RemoteSpot.episodes,
+                    child: queue == null
+                        ? SButton.ghost(
+                            label: 'Loading episodes',
+                            labelContent: const ButtonLabelSkeleton(
+                              sample: 'Episodes',
+                            ),
+                            icon: Icons.video_library_outlined,
+                            onPressed: () => ui.toggle(PlayerPanel.queue),
+                          )
+                        : EpisodeChip(
+                            item: queue.current,
+                            open: ui.panel == PlayerPanel.queue,
+                            onTap: canOpenQueue
+                                ? () => ui.toggle(PlayerPanel.queue)
+                                : null,
                           ),
-                          icon: Icons.video_library_outlined,
-                          onPressed: () => ui.toggle(PlayerPanel.queue),
-                        )
-                      : EpisodeChip(
-                          item: queue.current,
-                          open: ui.panel == PlayerPanel.queue,
-                          onTap: canOpenQueue
-                              ? () => ui.toggle(PlayerPanel.queue)
-                              : null,
-                        ),
+                  ),
                 )
               : const SizedBox.shrink(),
         ),
@@ -208,23 +234,29 @@ class BottomBar extends StatelessWidget {
           ),
         if (has(BarControl.captions)) CaptionsControl(actions: actions),
         if (has(BarControl.torrents))
-          PlayerControl(
-            icon: Icons.swap_horiz_rounded,
-            tooltip: 'Torrents (t)',
-            selected: ui.panel == PlayerPanel.torrents,
-            onPressed: actions.toggleTorrents,
+          RemoteAnchor(
+            RemoteSpot.torrents,
+            child: PlayerControl(
+              icon: Icons.swap_horiz_rounded,
+              tooltip: 'Torrents (t)',
+              selected: ui.panel == PlayerPanel.torrents,
+              onPressed: actions.toggleTorrents,
+            ),
           ),
         if (has(BarControl.settings))
-          PlayerControl(
-            icon: Icons.settings_outlined,
-            tooltip: 'Settings (s)',
-            selected: ui.panel == PlayerPanel.settings,
-            onPressed: () => ui.toggle(PlayerPanel.settings),
-            child: AnimatedRotation(
-              turns: ui.panel == PlayerPanel.settings ? 0.125 : 0,
-              duration: reduceMotion(context) ? Duration.zero : Motion.panel,
-              curve: Motion.change,
-              child: const Icon(Icons.settings_outlined),
+          RemoteAnchor(
+            RemoteSpot.settings,
+            child: PlayerControl(
+              icon: Icons.settings_outlined,
+              tooltip: 'Settings (s)',
+              selected: ui.panel == PlayerPanel.settings,
+              onPressed: () => ui.toggle(PlayerPanel.settings),
+              child: AnimatedRotation(
+                turns: ui.panel == PlayerPanel.settings ? 0.125 : 0,
+                duration: reduceMotion(context) ? Duration.zero : Motion.panel,
+                curve: Motion.change,
+                child: const Icon(Icons.settings_outlined),
+              ),
             ),
           ),
         if (has(BarControl.popOut))
@@ -282,6 +314,18 @@ class BottomBar extends StatelessWidget {
     painter.dispose();
     return width.ceilToDouble();
   }
+}
+
+class _Outside extends CustomClipper<Rect> {
+  const _Outside(this.reach);
+
+  final double reach;
+
+  @override
+  Rect getClip(Size size) => (Offset.zero & size).inflate(reach);
+
+  @override
+  bool shouldReclip(_Outside old) => old.reach != reach;
 }
 
 /// Captions are on when a real subtitle track is chosen.

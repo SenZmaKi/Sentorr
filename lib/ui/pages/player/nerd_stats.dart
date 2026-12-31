@@ -13,6 +13,8 @@ import '../../../player/engine.dart';
 import '../../../settings/notifier.dart';
 import '../../../shared/persistence/app_paths.dart';
 import '../../components/confirm_dialog.dart';
+import '../../components/reading_scroll.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import 'nerd_stats_controls.dart';
 import 'nerd_stats_rows.dart';
@@ -201,7 +203,14 @@ class _NerdStatsState extends ConsumerState<NerdStats> {
         return Align(
           alignment: Alignment.topLeft,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 72, 12, 96),
+            padding:
+                EdgeInsets.fromLTRB(
+                  12,
+                  context.input == InputMode.remote ? 84 : 72,
+                  12,
+                  96,
+                ) +
+                context.overscan,
             child: ListenableBuilder(
               listenable: Listenable.merge([
                 _diagnostics,
@@ -229,6 +238,78 @@ class _NerdStatsState extends ConsumerState<NerdStats> {
   Widget _panel(BuildContext context, {required bool wide}) {
     final recording = _recorder.recording;
     final recordingLive = recording != null && !recording.stopped;
+    final remote = context.input == InputMode.remote;
+    const padding = EdgeInsets.fromLTRB(
+      Space.s12,
+      Space.s4,
+      Space.s4,
+      Space.s12,
+    );
+    final header = [
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Stats for nerds',
+              style: context.type.label.copyWith(
+                color: OverlayColors.foreground,
+              ),
+            ),
+          ),
+          if (recording != null) RecordingBadge(recording: recording),
+          StatsIconButton(
+            tooltip: recordingLive ? 'Stop recording' : 'Record stats',
+            icon: recordingLive
+                ? Icons.stop_circle_outlined
+                : Icons.radio_button_checked_rounded,
+            color: recordingLive
+                ? OverlayColors.recording
+                : OverlayColors.foreground,
+            onPressed: _toggleRecording,
+          ),
+          if (!recordingLive)
+            StatsIconButton(
+              tooltip: 'Export the last 15 minutes',
+              icon: Icons.history_rounded,
+              onPressed: _recent,
+            ),
+          StatsIconButton(
+            tooltip: 'Copy stats for nerds',
+            icon: Icons.copy_outlined,
+            onPressed: _copySnapshot,
+          ),
+          StatsIconButton(
+            tooltip: 'Close stats for nerds',
+            icon: Icons.close_rounded,
+            onPressed: widget.onToggle,
+          ),
+        ],
+      ),
+      if (recording != null && recording.stopped)
+        RecordingExportBar(
+          recording: recording,
+          onCopy: () => _export((json) async {
+            await StatsExport.copy(json);
+            return true;
+          }),
+          onSave: () => _export(
+            (json) => StatsExport.save(json, widget.title, recording.startedAt),
+          ),
+          onDiscard: _discard,
+        ),
+    ];
+    final body = [
+      StatsSectionList(sections: _snapshot.sections, columns: wide ? 2 : 1),
+      const SizedBox(height: Space.s8),
+      Text(
+        'Sampled every second · ${remote ? '' : 'D to toggle · '}recordings include '
+        'the playback events before them\n'
+        'FPS is an estimate; downloaded bytes are not playable buffer.',
+        style: context.type.caption.copyWith(
+          color: OverlayColors.foregroundMuted,
+        ),
+      ),
+    ];
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: wide ? 1000 : 520),
       child: DecoratedBox(
@@ -236,88 +317,36 @@ class _NerdStatsState extends ConsumerState<NerdStats> {
           color: statsSurface,
           borderRadius: BorderRadius.circular(Radii.card),
         ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            Space.s12,
-            Space.s4,
-            Space.s4,
-            Space.s12,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Stats for nerds',
-                      style: context.type.label.copyWith(
-                        color: OverlayColors.foreground,
+        child: remote
+            // Read with Up and Down, its buttons staying in sight.
+            ? Padding(
+                padding: padding,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ...header,
+                    Flexible(
+                      child: ReadingScroll(
+                        autofocus: false,
+                        label: 'Stats for nerds',
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: body,
+                        ),
                       ),
                     ),
-                  ),
-                  if (recording != null) RecordingBadge(recording: recording),
-                  StatsIconButton(
-                    tooltip: recordingLive ? 'Stop recording' : 'Record stats',
-                    icon: recordingLive
-                        ? Icons.stop_circle_outlined
-                        : Icons.radio_button_checked_rounded,
-                    color: recordingLive
-                        ? OverlayColors.recording
-                        : OverlayColors.foreground,
-                    onPressed: _toggleRecording,
-                  ),
-                  if (!recordingLive)
-                    StatsIconButton(
-                      tooltip: 'Export the last 15 minutes',
-                      icon: Icons.history_rounded,
-                      onPressed: _recent,
-                    ),
-                  StatsIconButton(
-                    tooltip: 'Copy stats for nerds',
-                    icon: Icons.copy_outlined,
-                    onPressed: _copySnapshot,
-                  ),
-                  StatsIconButton(
-                    tooltip: 'Close stats for nerds',
-                    icon: Icons.close_rounded,
-                    onPressed: widget.onToggle,
-                  ),
-                ],
-              ),
-              if (recording != null && recording.stopped)
-                RecordingExportBar(
-                  recording: recording,
-                  onCopy: () => _export((json) async {
-                    await StatsExport.copy(json);
-                    return true;
-                  }),
-                  onSave: () => _export(
-                    (json) => StatsExport.save(
-                      json,
-                      widget.title,
-                      recording.startedAt,
-                    ),
-                  ),
-                  onDiscard: _discard,
+                  ],
                 ),
-              StatsSectionList(
-                sections: _snapshot.sections,
-                columns: wide ? 2 : 1,
-              ),
-              const SizedBox(height: Space.s8),
-              Text(
-                'Sampled every second · D to toggle · recordings include '
-                'the playback events before them\n'
-                'FPS is an estimate; downloaded bytes are not playable buffer.',
-                style: context.type.caption.copyWith(
-                  color: OverlayColors.foregroundMuted,
+              )
+            : SingleChildScrollView(
+                padding: padding,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [...header, ...body],
                 ),
               ),
-            ],
-          ),
-        ),
       ),
     );
   }

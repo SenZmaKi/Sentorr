@@ -19,6 +19,7 @@ class SeekTrackPainter extends CustomPainter {
     required this.hover,
     required this.active,
     required this.focused,
+    this.focusWidth = Borders.focus,
     required this.colors,
     this.flat = false,
     this.chapters = const [],
@@ -35,6 +36,9 @@ class SeekTrackPainter extends CustomPainter {
   final List<({double start, double end})> downloaded;
   final double? hover;
   final bool focused;
+
+  /// Width of the ring around the thumb while [focused].
+  final double focusWidth;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -104,10 +108,10 @@ class SeekTrackPainter extends CustomPainter {
     if (focused) {
       canvas.drawCircle(
         center,
-        r + Borders.focus * 2,
+        r + Borders.focus + focusWidth,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = Borders.focus
+          ..strokeWidth = focusWidth
           ..color = colors.focus,
       );
     }

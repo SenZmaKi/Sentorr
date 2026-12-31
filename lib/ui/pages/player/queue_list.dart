@@ -12,11 +12,14 @@ import '../../components/cards/episode_row.dart';
 import '../../components/download_button.dart';
 import '../../components/elsewhere_button.dart';
 import '../../components/title_artwork.dart';
+import '../../components/remote/remote.dart';
 import '../../components/title_link.dart';
 import '../../shared/play_route.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
+import 'panel_list.dart';
 import 'player_layout.dart';
+import 'remote_scope.dart';
 
 /// What the player calls its queue.
 String queueLabel(QueueKind? kind) => switch (kind) {
@@ -32,6 +35,23 @@ bool onlyElsewhere(WidgetRef ref, PlaybackItem item) {
   final here = ref.read(offlineStateProvider(item.id));
   if (here is Downloaded || here is Downloading) return false;
   return ref.read(elsewhereOfProvider(item.id))?.finished ?? false;
+}
+
+/// What pressing a panel's row does. A remote has no picture beside the panel
+/// to look at, so playing something closes it, as does the [current] one.
+VoidCallback? playFromPanel(
+  BuildContext context,
+  VoidCallback? play, {
+  required bool current,
+}) {
+  final remote = PlayerRemoteScope.maybeOf(context);
+  if (remote == null) return play;
+  if (current) return remote.watch;
+  if (play == null) return null;
+  return () {
+    play();
+    remote.watch();
+  };
 }
 
 /// A movie's queue as rows: its collection numbered in release order, then
@@ -68,7 +88,7 @@ class QueueList extends StatelessWidget {
       for (final (i, item) in queue.items.indexed)
         if (season == null || item.season == season) (i, item),
     ];
-    return ListView(
+    return PanelList(
       children: [
         for (final (i, item) in shown) ...[
           if (i == rest)
@@ -121,47 +141,56 @@ class _QueueRow extends ConsumerWidget {
   final VoidCallback? onBrowse;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => EpisodeRow(
-    compact: true,
-    dense: context.playerLayout.handheld,
-    selected: current,
-    code: number == null ? null : '$number',
-    name: item.name,
-    nameLink: TitleLink(
-      title: item.series ?? item.title,
-      episode: item.isEpisode
-          ? ImdbEpisode(
-              title: item.title,
-              seasonNumber: item.season,
-              episodeNumber: item.episode,
-            )
-          : null,
-      season: item.season,
-      beforeOpen: onBrowse,
-      child: CardTitle(item.name, large: true),
+  Widget build(BuildContext context, WidgetRef ref) => InitialFocus(
+    enabled: current,
+    child: EpisodeRow(
+      compact: true,
+      dense: context.playerLayout.handheld,
+      selected: current,
+      code: number == null ? null : '$number',
+      name: item.name,
+      nameLink: TitleLink(
+        title: item.series ?? item.title,
+        episode: item.isEpisode
+            ? ImdbEpisode(
+                title: item.title,
+                seasonNumber: item.season,
+                episodeNumber: item.episode,
+              )
+            : null,
+        season: item.season,
+        beforeOpen: onBrowse,
+        child: CardTitle(item.name, large: true),
+      ),
+      trailing: DownloadButton(item: item),
+      meta: [
+        if (number != null)
+          if (yearLabel(item.title) case final year?) MetaItem(year),
+        if (item.title.rating != null)
+          MetaItem(
+            item.title.rating!.toStringAsFixed(1),
+            icon: Icons.star_rounded,
+            technical: true,
+          ),
+        if (number == null && item.title.genres.isNotEmpty)
+          MetaItem(item.title.genres.take(2).join(', ')),
+        ?elsewhereFact(ref, item.id),
+        if (number != null && ref.watch(movieSeenProvider(item.id)))
+          const MetaItem('Watched', icon: Icons.check_rounded),
+      ],
+      plot: item.title.plot,
+      duration: item.runtime == null ? null : stampLabel(item.runtime!),
+      artwork: TitleBackdrop(title: item.title),
+      semanticLabel: current
+          ? 'Now playing: ${item.name}'
+          : 'Play ${item.name}',
+      onTap: playFromPanel(
+        context,
+        current
+            ? null
+            : () => onlyElsewhere(ref, item) ? ref.playItem(item) : onJump(),
+        current: current,
+      ),
     ),
-    trailing: DownloadButton(item: item),
-    meta: [
-      if (number != null)
-        if (yearLabel(item.title) case final year?) MetaItem(year),
-      if (item.title.rating != null)
-        MetaItem(
-          item.title.rating!.toStringAsFixed(1),
-          icon: Icons.star_rounded,
-          technical: true,
-        ),
-      if (number == null && item.title.genres.isNotEmpty)
-        MetaItem(item.title.genres.take(2).join(', ')),
-      ?elsewhereFact(ref, item.id),
-      if (number != null && ref.watch(movieSeenProvider(item.id)))
-        const MetaItem('Watched', icon: Icons.check_rounded),
-    ],
-    plot: item.title.plot,
-    duration: item.runtime == null ? null : stampLabel(item.runtime!),
-    artwork: TitleBackdrop(title: item.title),
-    semanticLabel: current ? 'Now playing: ${item.name}' : 'Play ${item.name}',
-    onTap: current
-        ? null
-        : () => onlyElsewhere(ref, item) ? ref.playItem(item) : onJump(),
   );
 }

@@ -11,7 +11,10 @@ import '../../../torrents/providers.dart';
 import '../../../torrents/resolution_models.dart';
 import '../../components/buttons.dart';
 import '../../components/dialog_actions.dart';
+import '../../components/remote/focus_targets.dart';
+import '../../components/remote/remote.dart';
 import '../../components/section_header.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import '../torrent_picker/torrent_search_view.dart';
 import 'menu_rows.dart';
@@ -45,9 +48,34 @@ class _TorrentsPanelState extends ConsumerState<TorrentsPanel> {
     ref.read(torrentSearchProvider),
   );
 
+  /// Around the button that streams the one picked.
+  final _stream = FocusNode(
+    debugLabel: 'Stream torrent',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+  TorrentCandidate? _pick;
+
+  /// With a remote, picking a torrent leads straight to streaming it, rather
+  /// than past every other one listed. Back up returns to the list.
+  void _picked() {
+    final picked = _search.selected;
+    if (picked == _pick) return;
+    _pick = picked;
+    if (picked == null || context.input != InputMode.remote) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _stream.traversalDescendants
+          .where(isFocusTarget)
+          .firstOrNull
+          ?.requestFocus();
+    });
+  }
+
   @override
   void initState() {
     super.initState();
+    _search.addListener(_picked);
     // An item opened from a remembered torrent has no list to offer yet.
     if (widget.status.value?.options == null) unawaited(_search.search(null));
   }
@@ -55,6 +83,7 @@ class _TorrentsPanelState extends ConsumerState<TorrentsPanel> {
   @override
   void dispose() {
     _search.dispose();
+    _stream.dispose();
     super.dispose();
   }
 
@@ -94,28 +123,34 @@ class _TorrentsPanelState extends ConsumerState<TorrentsPanel> {
               ),
               SizedBox(height: gap),
               Expanded(
-                child: TorrentSearchView(
-                  search: _search,
-                  options: options,
-                  playing: playing?.release.infoHash,
-                  failed: _search.found == null
-                      ? status?.failed ?? const {}
-                      : const {},
+                child: InitialFocus(
+                  child: TorrentSearchView(
+                    search: _search,
+                    options: options,
+                    playing: playing?.release.infoHash,
+                    failed: _search.found == null
+                        ? status?.failed ?? const {}
+                        : const {},
+                  ),
                 ),
               ),
               SizedBox(height: gap),
               DialogActions(
                 children: [
                   SButton.ghost(label: 'Cancel', onPressed: widget.onClose),
-                  SButton.primary(
-                    label: 'Stream this torrent',
-                    icon: Icons.play_arrow_rounded,
-                    onPressed:
-                        selected == null ||
-                            selected.release.infoHash ==
-                                playing?.release.infoHash
-                        ? null
-                        : () => widget.onSwitch(selected, _search.found),
+                  Focus(
+                    focusNode: _stream,
+                    includeSemantics: false,
+                    child: SButton.primary(
+                      label: 'Stream this torrent',
+                      icon: Icons.play_arrow_rounded,
+                      onPressed:
+                          selected == null ||
+                              selected.release.infoHash ==
+                                  playing?.release.infoHash
+                          ? null
+                          : () => widget.onSwitch(selected, _search.found),
+                    ),
                   ),
                 ],
               ),

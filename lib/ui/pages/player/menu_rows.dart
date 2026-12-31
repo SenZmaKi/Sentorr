@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../components/interactive.dart';
+import '../../components/remote/remote.dart';
 import '../../components/scrolling_text.dart';
 import '../../components/surface.dart';
 import '../../shared/theme/theme.dart';
@@ -43,7 +44,8 @@ class PlayerMenuRow extends StatelessWidget {
     this.chevron = false,
     this.scrollLabel = false,
     this.scrollValue = false,
-  });
+    bool? initial,
+  }) : initial = initial ?? selected ?? false;
 
   final String label;
   final VoidCallback? onTap;
@@ -55,8 +57,15 @@ class PlayerMenuRow extends StatelessWidget {
   final bool chevron;
   final bool scrollLabel, scrollValue;
 
+  /// Where a TV remote starts on its page: the active choice, unless said
+  /// otherwise.
+  final bool initial;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      InitialFocus(enabled: initial, child: _row(context));
+
+  Widget _row(BuildContext context) {
     return Interactive(
       onTap: onTap,
       selected: selected,
@@ -165,37 +174,39 @@ class PlayerMenuHeader extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Interactive(
-        onTap: onBack,
-        borderRadius: Radii.control,
-        focusColor: context.colors.focus,
-        semanticLabel: 'Back to settings',
-        builder: (context, s) => AnimatedContainer(
-          duration: Motion.hover,
-          constraints: BoxConstraints(minHeight: context.density.control),
-          padding: const EdgeInsets.symmetric(horizontal: Space.s8),
-          decoration: BoxDecoration(
-            color: s.hovered
-                ? context.colors.stateHover
-                : context.colors.stateHover.clear,
-            borderRadius: BorderRadius.circular(Radii.control),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                Icons.chevron_left_rounded,
-                size: IconSizes.control,
-                color: context.colors.foreground,
-              ),
-              const SizedBox(width: Space.s8),
-              Text(
-                title,
-                style: context.type.label.copyWith(
+      InitialFocus(
+        child: Interactive(
+          onTap: onBack,
+          borderRadius: Radii.control,
+          focusColor: context.colors.focus,
+          semanticLabel: 'Back to settings',
+          builder: (context, s) => AnimatedContainer(
+            duration: Motion.hover,
+            constraints: BoxConstraints(minHeight: context.density.control),
+            padding: const EdgeInsets.symmetric(horizontal: Space.s8),
+            decoration: BoxDecoration(
+              color: s.hovered
+                  ? context.colors.stateHover
+                  : context.colors.stateHover.clear,
+              borderRadius: BorderRadius.circular(Radii.control),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.chevron_left_rounded,
+                  size: IconSizes.control,
                   color: context.colors.foreground,
-                  fontWeight: FontWeight.w600,
                 ),
-              ),
-            ],
+                const SizedBox(width: Space.s8),
+                Text(
+                  title,
+                  style: context.type.label.copyWith(
+                    color: context.colors.foreground,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

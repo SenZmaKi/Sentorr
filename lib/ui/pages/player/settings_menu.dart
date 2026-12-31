@@ -5,6 +5,8 @@ import 'package:media_kit/media_kit.dart';
 import '../../../player/sleep_timer.dart';
 import '../../../settings/playback_preferences.dart';
 import '../../components/buttons.dart';
+import '../../components/interactive.dart';
+import '../../components/remote/remote.dart';
 import '../../components/section_header.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
@@ -36,6 +38,46 @@ class SettingsMenu extends ConsumerStatefulWidget {
 class _SettingsMenuState extends ConsumerState<SettingsMenu> {
   void _go(PlayerSettingsPage page) => widget.actions.ui.openSettings(page);
 
+  /// The page showing, and the one before it, whose row a remote returns to.
+  late PlayerSettingsPage _page = widget.actions.ui.settingsPage;
+  PlayerSettingsPage? _left;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.actions.ui.addListener(_turned);
+  }
+
+  @override
+  void dispose() {
+    widget.actions.ui.removeListener(_turned);
+    super.dispose();
+  }
+
+  void _turned() {
+    final page = widget.actions.ui.settingsPage;
+    if (page == _page) return;
+    _left = _page;
+    _page = page;
+    // The row that had a remote's focus goes with its page; let go of it, so
+    // the new page's first focus applies rather than an earlier control's.
+    if (mounted && context.input == InputMode.remote) {
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
+  }
+
+  /// [label] without the keyboard shortcut at its end, which a remote lacks.
+  String _keyed(String label) =>
+      context.input == InputMode.remote ? shortcutLabel(context, label) : label;
+
+  /// Whether the row leading to [page] is where a remote starts.
+  bool _starts(PlayerSettingsPage page) =>
+      page ==
+      switch (_left) {
+        null || PlayerSettingsPage.root => PlayerSettingsPage.speed,
+        final left => left,
+      };
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([
@@ -50,7 +92,7 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
   Widget _build(BuildContext context) {
     final p = widget.player;
     final dense = context.playerLayout.handheld;
-    final popup = !widget.actions.ui.fullscreen;
+    final popup = widget.actions.ui.smallSettings;
     return PlayerMenuSurface(
       padding: EdgeInsets.all(dense ? Space.s12 : Space.s16),
       child: Column(
@@ -69,7 +111,7 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
           SizedBox(height: dense ? Space.s8 : Space.s16),
           Flexible(
             fit: popup ? FlexFit.loose : FlexFit.tight,
-            child: SingleChildScrollView(
+            child: FocusScroll(
               child: PlayerValue(
                 stream: p.stream.tracks,
                 initial: p.state.tracks,
@@ -84,6 +126,8 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
                       stream: p.stream.rate,
                       initial: p.state.rate,
                       builder: (context, rate) => Column(
+                        // Each page's own rows, so its first focus is too.
+                        key: ValueKey(widget.actions.ui.settingsPage),
                         mainAxisSize: MainAxisSize.min,
                         children: switch (widget.actions.ui.settingsPage) {
                           PlayerSettingsPage.root => _root(
@@ -134,29 +178,32 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
           label: 'Volume',
           value: '${volume.round()}%',
           chevron: true,
+          initial: _starts(PlayerSettingsPage.volume),
           onTap: () => _go(PlayerSettingsPage.volume),
         ),
       ),
       PlayerMenuRow(
         icon: Icons.speed_rounded,
-        label: 'Playback speed (R)',
+        label: _keyed('Playback speed (R)'),
         value: rateLabel(rate),
         chevron: true,
+        initial: _starts(PlayerSettingsPage.speed),
         onTap: () => _go(PlayerSettingsPage.speed),
       ),
       PlayerMenuRow(
         icon: Icons.audiotrack_outlined,
-        label: 'Audio (A)',
+        label: _keyed('Audio (A)'),
         value: _isReal(track.audio.id)
             ? audioLabel(track.audio)
             : '${audio.length} available',
         scrollValue: _isReal(track.audio.id),
         chevron: audio.isNotEmpty,
+        initial: _starts(PlayerSettingsPage.audio),
         onTap: audio.isNotEmpty ? () => _go(PlayerSettingsPage.audio) : null,
       ),
       PlayerMenuRow(
         icon: Icons.subtitles_outlined,
-        label: 'Subtitles (V)',
+        label: _keyed('Subtitles (V)'),
         value: !captions.active
             ? '$count available'
             : captions.selected != null
@@ -168,17 +215,19 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
             : 'On',
         scrollValue: captions.active,
         chevron: available,
+        initial: _starts(PlayerSettingsPage.subtitles),
         onTap: available ? () => _go(PlayerSettingsPage.subtitles) : null,
       ),
       PlayerMenuRow(
         icon: Icons.memory_outlined,
         label: 'Video compatibility',
         chevron: true,
+        initial: _starts(PlayerSettingsPage.compatibility),
         onTap: () => _go(PlayerSettingsPage.compatibility),
       ),
       PlayerMenuRow(
         icon: Icons.bedtime_outlined,
-        label: 'Sleep timer (Z)',
+        label: _keyed('Sleep timer (Z)'),
         value: switch (timer) {
           null => 'Off',
           SleepTimer(endOfItem: true) => 'End of video',
@@ -187,12 +236,15 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
           _ => 'On',
         },
         chevron: true,
+        initial: _starts(PlayerSettingsPage.sleep),
         onTap: () => _go(PlayerSettingsPage.sleep),
       ),
-      ScreenshotAction(player: widget.player, actions: widget.actions),
+      // A television has nowhere to look at one.
+      if (context.input != InputMode.remote)
+        ScreenshotAction(player: widget.player, actions: widget.actions),
       PlayerMenuRow(
         icon: Icons.analytics_outlined,
-        label: 'Stats for nerds (D)',
+        label: _keyed('Stats for nerds (D)'),
         onTap: () {
           widget.actions.ui.toggleStats();
           widget.actions.ui.closePanel();
@@ -229,25 +281,40 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
       stream: widget.player.stream.volume,
       initial: widget.player.state.volume,
       builder: (context, volume) => Column(
-        children: [
-          Text('${volume.round()}%', style: context.type.label),
-          Material(
-            type: MaterialType.transparency,
-            child: Slider(
-              value: volume.clamp(0, PlaybackPreferences.maxVolume).toDouble(),
-              max: PlaybackPreferences.maxVolume,
-              divisions: 40,
-              label: '${volume.round()}%',
-              onChanged: (value) => widget.actions.setVolume(value),
-            ),
-          ),
-          PlayerMenuRow(
-            label: 'Reset to 100%',
-            onTap: () => widget.actions.setVolume(100),
-          ),
-        ],
+        children: context.input == InputMode.remote
+            ? _levels(volume)
+            : [
+                Text('${volume.round()}%', style: context.type.label),
+                Material(
+                  type: MaterialType.transparency,
+                  child: Slider(
+                    value: volume
+                        .clamp(0, PlaybackPreferences.maxVolume)
+                        .toDouble(),
+                    max: PlaybackPreferences.maxVolume,
+                    divisions: 40,
+                    label: '${volume.round()}%',
+                    onChanged: (value) => widget.actions.setVolume(value),
+                  ),
+                ),
+                PlayerMenuRow(
+                  label: 'Reset to 100%',
+                  onTap: () => widget.actions.setVolume(100),
+                ),
+              ],
       ),
     ),
+  ];
+
+  /// The set's own buttons turn it down; here it is mostly turned up, for a
+  /// quiet film. A slider would keep Up and Down to itself.
+  List<Widget> _levels(double volume) => [
+    for (final level in const [50.0, 75.0, 100.0, 125.0, 150.0, 175.0, 200.0])
+      PlayerMenuRow(
+        label: '${level.round()}%',
+        selected: (volume - level).abs() < 0.5,
+        onTap: () => widget.actions.setVolume(level),
+      ),
   ];
 
   List<Widget> _audio(Tracks tracks, Track track) => [

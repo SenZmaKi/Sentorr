@@ -19,10 +19,14 @@ class SettingsNav extends StatelessWidget {
     this.active,
     this.sidebar = true,
     this.startsHere = false,
+    this.onFocused,
   });
 
   /// A TV remote starts on the [active] category.
   final bool startsHere;
+
+  /// A TV remote came to a category in the sidebar.
+  final ValueChanged<SettingsCategory>? onFocused;
 
   final SettingsCategory? active;
   final ValueChanged<SettingsCategory> onSelect;
@@ -73,7 +77,12 @@ class SettingsNav extends StatelessWidget {
                 id: c,
                 child: InitialFocus(
                   enabled: startsHere && c == active,
-                  child: _SidebarItem(c, c == active, onSelect),
+                  child: FocusSpot(
+                    onFocusChange: (focused) {
+                      if (focused) onFocused?.call(c);
+                    },
+                    child: _SidebarItem(c, c == active, onSelect),
+                  ),
                 ),
               )
             : _CardItem(c, onSelect),

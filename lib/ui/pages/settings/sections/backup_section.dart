@@ -8,6 +8,7 @@ import '../../../../settings/models.dart';
 import '../../../../settings/notifier.dart';
 import '../../../components/buttons.dart';
 import '../../../components/confirm_dialog.dart';
+import '../../../shared/layout/adaptive.dart';
 import '../../../shared/theme/theme.dart';
 import '../../../shared/title_format.dart';
 import '../settings_controls.dart';
@@ -80,34 +81,37 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
           'change to each wins',
       keywords: 'backup restore export import sync history google drive',
       children: [
-        SettingsTile(
-          icon: Icons.file_upload_outlined,
-          title: 'Export to a file',
-          subtitle: _exported?.done ?? false
-              ? 'Saved the backup file'
-              : 'Save a backup as a JSON file',
-          below: _problem(_exported?.error),
-          keywords: 'save download',
-          trailing: SButton(
-            label: 'Export',
-            loading: _exporting,
-            onPressed: _exporting ? null : _export,
+        // A television has no files to pick from.
+        if (context.input != InputMode.remote) ...[
+          SettingsTile(
+            icon: Icons.file_upload_outlined,
+            title: 'Export to a file',
+            subtitle: _exported?.done ?? false
+                ? 'Saved the backup file'
+                : 'Save a backup as a JSON file',
+            below: _problem(_exported?.error),
+            keywords: 'save download',
+            trailing: SButton(
+              label: 'Export',
+              loading: _exporting,
+              onPressed: _exporting ? null : _export,
+            ),
           ),
-        ),
-        SettingsTile(
-          icon: Icons.file_download_outlined,
-          title: 'Import from a file',
-          subtitle: _imported?.done ?? false
-              ? 'Merged the backup into your history'
-              : 'Merge a backup into this device',
-          below: _problem(_imported?.error),
-          keywords: 'restore load',
-          trailing: SButton(
-            label: 'Import',
-            loading: _importing,
-            onPressed: _importing ? null : _import,
+          SettingsTile(
+            icon: Icons.file_download_outlined,
+            title: 'Import from a file',
+            subtitle: _imported?.done ?? false
+                ? 'Merged the backup into your history'
+                : 'Merge a backup into this device',
+            below: _problem(_imported?.error),
+            keywords: 'restore load',
+            trailing: SButton(
+              label: 'Import',
+              loading: _importing,
+              onPressed: _importing ? null : _import,
+            ),
           ),
-        ),
+        ],
         // Release builds without the credentials simply leave Drive out; a
         // developer build says why it is missing.
         if (!driveConfigured && kDebugMode)

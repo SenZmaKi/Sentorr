@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../shared/layout/adaptive.dart';
 import '../shared/theme/theme.dart';
+import 'focus_tooltip.dart';
 import 'interactive.dart';
 import 'surface.dart';
 
@@ -215,42 +217,42 @@ class SIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final label = shortcutLabel(context, tooltip);
-    return Tooltip(
-      message: label,
-      child: Interactive(
-        onTap: onPressed,
-        semanticLabel: label,
-        selected: selected,
-        builder: (context, s) => SizedBox.square(
-          dimension: context.density.iconButton,
-          child: Center(
-            child: AnimatedContainer(
-              duration: Motion.hover,
-              width: context.density.iconFace,
-              height: context.density.iconFace,
-              decoration: BoxDecoration(
-                color: s.pressed
-                    ? c.statePressed
-                    : s.hovered
-                    ? c.stateHover
-                    : selected
-                    ? c.selection
-                    : c.stateHover.clear,
-                borderRadius: BorderRadius.circular(Radii.control),
-              ),
-              child: Center(
-                child:
-                    glyph ??
-                    Icon(
-                      icon,
-                      size: IconSizes.control,
-                      color: s.enabled ? c.foreground : c.foregroundDisabled,
-                    ),
-              ),
+    final button = Interactive(
+      onTap: onPressed,
+      semanticLabel: label,
+      selected: selected,
+      builder: (context, s) => SizedBox.square(
+        dimension: context.density.iconButton,
+        child: Center(
+          child: AnimatedContainer(
+            duration: Motion.hover,
+            width: context.density.iconFace,
+            height: context.density.iconFace,
+            decoration: BoxDecoration(
+              color: s.pressed
+                  ? c.statePressed
+                  : s.hovered
+                  ? c.stateHover
+                  : selected
+                  ? c.selection
+                  : c.stateHover.clear,
+              borderRadius: BorderRadius.circular(Radii.control),
+            ),
+            child: Center(
+              child:
+                  glyph ??
+                  Icon(
+                    icon,
+                    size: IconSizes.control,
+                    color: s.enabled ? c.foreground : c.foregroundDisabled,
+                  ),
             ),
           ),
         ),
       ),
     );
+    return context.input == InputMode.remote
+        ? FocusTooltip(message: label, child: button)
+        : Tooltip(message: label, child: button);
   }
 }

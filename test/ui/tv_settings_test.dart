@@ -132,6 +132,48 @@ Future<void> _to(WidgetTester tester, Object label, [dynamic way]) async {
 }
 
 void main() {
+  testWidgets('moving along the categories shows each', (tester) async {
+    await _pump(tester);
+    SettingsCategory shown() =>
+        tester.widget<SettingsPanes>(find.byType(SettingsPanes)).active!;
+    while (shown() != SettingsCategory.values.first) {
+      final before = shown();
+      await press(tester, Remote.up);
+      expect(shown(), isNot(before));
+    }
+    for (final category in SettingsCategory.values) {
+      expect(shown(), category);
+      // Still among the categories.
+      expect(focusedLabel(), category.title);
+      expectFocusVisible();
+      if (category != SettingsCategory.values.last) {
+        await press(tester, Remote.down);
+      }
+    }
+    await press(tester, Remote.up, times: SettingsCategory.values.length);
+    expect(focusedLabel(), 'Search settings');
+    // Which gives way to the category last shown.
+    await press(tester, Remote.down);
+    expect(focusedLabel(), SettingsCategory.values.first.title);
+  });
+
+  testWidgets('an icon button names itself while focused', (tester) async {
+    await pumpTv(
+      tester,
+      Center(
+        child: InitialFocus(
+          child: SIconButton(
+            icon: Icons.done_all_rounded,
+            tooltip: 'Mark season watched',
+            onPressed: () {},
+          ),
+        ),
+      ),
+    );
+    await settleTv(tester);
+    expect(find.text('Mark season watched'), findsOneWidget);
+  });
+
   testWidgets('choosing a category goes to its settings, Back returns', (
     tester,
   ) async {
@@ -265,7 +307,20 @@ void main() {
   for (final category in SettingsCategory.values) {
     testWidgets('everything in ${category.title} is in reach', (tester) async {
       await _pump(tester, open: category);
-      await expectRemoteReachesAll(tester);
+      // Up and Down among the categories would show another; a test above
+      // goes along them.
+      final others = {
+        for (final c in SettingsCategory.values)
+          if (c != category) c.title,
+      };
+      await expectRemoteReachesAll(
+        tester,
+        ignoring: (name) => others.contains(name) || name == 'Search settings',
+        skipping: (name, direction) =>
+            name == 'Search settings' ||
+            (name == category.title &&
+                (direction == Remote.up || direction == Remote.down)),
+      );
     });
   }
 }

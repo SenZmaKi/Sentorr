@@ -78,7 +78,12 @@ class _QueueControlState extends State<QueueControl> {
                     ? widget.loading
                           ? const _LoadingPeek()
                           : const SizedBox.shrink()
-                    : _Peek(item: item, label: '$label · $shortcut'),
+                    : _Peek(
+                        item: item,
+                        label: context.input == InputMode.remote
+                            ? label
+                            : '$label · $shortcut',
+                      ),
               ),
             ),
           ),

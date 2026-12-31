@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/app/bootstrap.dart';
 import 'package:sentorr/app/startup.dart';
+import 'package:sentorr/settings/models.dart';
 
 class StartupBinding extends AutomatedTestWidgetsFlutterBinding {
   int deferredFrames = 0;
@@ -34,17 +35,17 @@ void main() {
       tester,
     ) async {
       final initialization = Completer<AppRuntime>();
-      ValueChanged<ThemeMode>? loaded;
+      ValueChanged<AppSettings>? loaded;
       await tester.pumpWidget(
         AppStartup(
-          initialize: ({onThemeLoaded}) {
-            loaded = onThemeLoaded;
+          initialize: ({onSettingsLoaded}) {
+            loaded = onSettingsLoaded;
             return initialization.future;
           },
         ),
       );
       expect(binding.deferredFrames, 1);
-      loaded!(ThemeMode.light);
+      loaded!(const AppSettings(themeMode: ThemeMode.light));
       await tester.pump();
       // Reading settings must not submit a loading frame on any target.
       expect(binding.deferredFrames, 1);

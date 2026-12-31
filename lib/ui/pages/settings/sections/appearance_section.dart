@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../settings/notifier.dart';
 import '../../../components/navigation.dart';
+import '../../../components/toggle.dart';
+import '../../../shared/layout/adaptive.dart';
 import '../settings_group.dart';
 
 class AppearanceSection extends ConsumerWidget {
@@ -11,6 +13,7 @@ class AppearanceSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(settingsProvider.select((s) => s.themeMode));
+    final intro = ref.watch(settingsProvider.select((s) => s.launchIntro));
     return SettingsGroup(
       title: 'Theme',
       description: 'How Sentorr looks',
@@ -32,6 +35,20 @@ class AppearanceSection extends ConsumerWidget {
                 .update((s) => s.copyWith(themeMode: m)),
           ),
         ),
+        if (context.input == InputMode.remote)
+          SettingsTile(
+            icon: Icons.animation_rounded,
+            title: 'Opening animation',
+            subtitle: 'Play the animated logo and its sound as Sentorr opens',
+            keywords: 'intro launch startup',
+            trailing: SToggle(
+              value: intro,
+              semanticLabel: 'Opening animation',
+              onChanged: (v) => ref
+                  .read(settingsProvider.notifier)
+                  .update((s) => s.copyWith(launchIntro: v)),
+            ),
+          ),
       ],
     );
   }

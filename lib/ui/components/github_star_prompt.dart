@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../../app/services.dart';
+import '../../shared/android_tv.dart';
 import '../../shared/persistence/json_file_store.dart';
 import '../shared/open_link.dart';
 import '../shared/theme/theme.dart';
@@ -30,7 +31,8 @@ class _GithubStarPromptHostState extends ConsumerState<GithubStarPromptHost> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
+      // A television has no way to star it.
+      if (!mounted || isAndroidTv) return;
       final paths = ref.read(appPathsProvider);
       if (await recordGithubStarPromptLaunch(
             JsonFileStore(paths.githubStarPromptFile),

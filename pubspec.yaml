@@ -93,6 +93,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+    - assets/images/intro/
     - assets/images/sources/
     - assets/playback_compatibility/
   fonts:

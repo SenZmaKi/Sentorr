@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../../player/stream/stream_status.dart';
 import 'player_actions.dart';
 import 'player_ui.dart';
 import 'remote_focus.dart';
@@ -224,7 +223,7 @@ class PlayerRemote {
   }
 
   /// One press of Back: what is innermost closes, and only with nothing
-  /// left does the player give way to the app.
+  /// left does the player close.
   Future<void> back() async {
     if (scrub.active) {
       scrub.cancel();
@@ -237,19 +236,14 @@ class PlayerRemote {
     }
     if (ui.panel != PlayerPanel.none) return ui.closePanel();
     if (ui.statsVisible) return ui.toggleStats();
-    // Nothing is left to go on with in the corner, unless another torrent is
-    // about to be tried.
-    if (ui.covered) {
-      return actions.engine.streaming.status.value?.stage ==
-              StreamStage.switching
-          ? actions.back()
-          : actions.close();
-    }
+    if (ui.covered) return actions.close();
     if (isPlayable()) {
       if (ui.controlsVisible) return ui.putAway();
       if (offer case final offer? when offer.hasFocus) return offer.decline();
     }
-    await actions.back();
+    // Not docked, as elsewhere: the card would cover the page, and is out of
+    // a remote's way.
+    await actions.close();
   }
 
   void _uiChanged() {

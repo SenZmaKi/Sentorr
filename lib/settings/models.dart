@@ -88,6 +88,7 @@ class WindowPreferences {
 class AppSettings {
   const AppSettings({
     this.themeMode = ThemeMode.system,
+    this.launchIntro = true,
     this.window = const WindowPreferences(),
     this.imageCacheMaxBytes = defaultImageCacheMaxBytes,
     this.cache = const CacheSettings(),
@@ -107,6 +108,9 @@ class AppSettings {
   static const defaultImageCacheMaxBytes = 100 * 1024 * 1024;
 
   final ThemeMode themeMode;
+
+  /// Open with the animated logo and its sound, on a television.
+  final bool launchIntro;
   final WindowPreferences window;
 
   /// Zero means unlimited.
@@ -126,6 +130,7 @@ class AppSettings {
 
   AppSettings copyWith({
     ThemeMode? themeMode,
+    bool? launchIntro,
     WindowPreferences? window,
     int? imageCacheMaxBytes,
     CacheSettings? cache,
@@ -142,6 +147,7 @@ class AppSettings {
     BackupSettings? backup,
   }) => AppSettings(
     themeMode: themeMode ?? this.themeMode,
+    launchIntro: launchIntro ?? this.launchIntro,
     window: window ?? this.window,
     imageCacheMaxBytes: imageCacheMaxBytes ?? this.imageCacheMaxBytes,
     cache: cache ?? this.cache,
@@ -160,6 +166,7 @@ class AppSettings {
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
     themeMode: jsonEnum(ThemeMode.values, json['themeMode'], ThemeMode.system),
+    launchIntro: json['launchIntro'] != false,
     window: WindowPreferences.fromJson(jsonObject(json['window'])),
     imageCacheMaxBytes: jsonInt(
       json['imageCacheMaxBytes'],
@@ -187,6 +194,7 @@ class AppSettings {
   Map<String, dynamic> toJson() => {
     'version': 1,
     'themeMode': themeMode.name,
+    'launchIntro': launchIntro,
     'window': window.toJson(),
     'imageCacheMaxBytes': imageCacheMaxBytes,
     'cache': cache.toJson(),

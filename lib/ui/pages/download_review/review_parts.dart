@@ -4,6 +4,7 @@ import '../../../library/review_models.dart';
 import '../../components/buttons.dart';
 import '../../components/cards/card_parts.dart';
 import '../../components/progress_track.dart';
+import '../../components/remote/remote.dart';
 import '../../shared/download_actions.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
@@ -142,7 +143,8 @@ class ReviewBusy extends StatelessWidget {
 }
 
 /// Cancel and the step forward, with a way past misses when a batch is
-/// blocked on them.
+/// blocked on them. A TV remote starts on what gets furthest, unless
+/// [startsHere] is off as the content has something better.
 class ReviewActions extends StatelessWidget {
   const ReviewActions({
     super.key,
@@ -150,21 +152,31 @@ class ReviewActions extends StatelessWidget {
     this.primary,
     this.onSkipMissing,
     this.missing = 0,
+    this.primaryKey,
+    this.startsHere = true,
   });
 
+  final bool startsHere;
   final VoidCallback? onCancel;
   final SButton? primary;
+
+  /// To send a remote's focus to [primary].
+  final GlobalKey<FocusSpotState>? primaryKey;
   final VoidCallback? onSkipMissing;
   final int missing;
 
   @override
   Widget build(BuildContext context) {
+    final forward = primary?.onPressed != null;
     final skip = onSkipMissing == null
         ? null
-        : SButton.ghost(
-            label: 'Skip $missing not found',
-            icon: Icons.skip_next_rounded,
-            onPressed: onSkipMissing,
+        : InitialFocus(
+            enabled: startsHere && !forward,
+            child: SButton.ghost(
+              label: 'Skip $missing not found',
+              icon: Icons.skip_next_rounded,
+              onPressed: onSkipMissing,
+            ),
           );
     final trailing = Wrap(
       alignment: WrapAlignment.end,
@@ -172,8 +184,18 @@ class ReviewActions extends StatelessWidget {
       runSpacing: Space.s8,
       children: [
         if (onCancel != null)
-          SButton.ghost(label: 'Cancel', onPressed: onCancel),
-        ?primary,
+          InitialFocus(
+            key: const ValueKey('cancel'),
+            enabled: startsHere && !forward && skip == null,
+            child: SButton.ghost(label: 'Cancel', onPressed: onCancel),
+          ),
+        // Keyed, as focus must not pass to another that takes its place.
+        if (primary case final primary?)
+          InitialFocus(
+            key: ValueKey(('primary', primary.icon)),
+            enabled: startsHere && forward,
+            child: FocusSpot(key: primaryKey, child: primary),
+          ),
       ],
     );
     if (skip == null) return trailing;

@@ -4,6 +4,8 @@ import '../../../library/review_models.dart';
 import '../../../player/torrent_lookup.dart';
 import '../../../torrents/resolution_models.dart';
 import '../../components/buttons.dart';
+import '../../components/remote/remote.dart';
+import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import '../launch/launch_states.dart';
 import '../torrent_picker/torrent_option.dart';
@@ -85,7 +87,7 @@ class _ReviewEntryViewState extends State<ReviewEntryView> {
       return LaunchSearching(searchText: _searchText(e));
     }
     if (e.error case final error?) {
-      return SingleChildScrollView(
+      return FocusScroll(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -94,10 +96,12 @@ class _ReviewEntryViewState extends State<ReviewEntryView> {
             const SizedBox(height: Space.s16),
             Align(
               alignment: Alignment.centerLeft,
-              child: SButton(
-                label: 'Search again',
-                icon: Icons.refresh_rounded,
-                onPressed: () => widget.onSearch(e.title),
+              child: InitialFocus(
+                child: SButton(
+                  label: 'Search again',
+                  icon: Icons.refresh_rounded,
+                  onPressed: () => widget.onSearch(e.title),
+                ),
               ),
             ),
           ],
@@ -107,7 +111,7 @@ class _ReviewEntryViewState extends State<ReviewEntryView> {
     final resolution = e.resolution;
     final torrent = e.torrent;
     if (torrent == null) {
-      return SingleChildScrollView(
+      return FocusScroll(
         child: resolution == null
             ? const SizedBox.shrink()
             : LaunchMiss(
@@ -153,7 +157,8 @@ class _ReviewEntryViewState extends State<ReviewEntryView> {
             candidate: torrent,
             best: identical(torrent, all.firstOrNull),
             selected: true,
-            onTap: () {},
+            // Nothing to press; a remote goes on to what does something.
+            onTap: context.input == InputMode.remote ? null : () {},
           ),
           const SizedBox(height: Space.s8),
           Align(
@@ -176,9 +181,7 @@ class _ReviewEntryViewState extends State<ReviewEntryView> {
       ],
     );
     // The picker scrolls itself; a single choice scrolls here.
-    return _showAll && all.isNotEmpty
-        ? body
-        : SingleChildScrollView(child: body);
+    return _showAll && all.isNotEmpty ? body : FocusScroll(child: body);
   }
 
   String? _searchText(ReviewEntry e) {

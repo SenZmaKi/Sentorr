@@ -22,10 +22,14 @@ class SideNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const item = RailNavItem.size;
+    final item = RailNavItem.sizeFor(context, [
+      for (final d in AppDestination.values) d.label,
+      ...UpdateNavigationAction.railLabels,
+    ]);
+    final bounds = context.input == InputMode.remote ? item : null;
     final edge = context.overscan;
     return Container(
-      width: edge.left > 0 ? edge.left + item + Space.s8 : width,
+      width: edge.left > 0 ? edge.left + item.width + Space.s8 : width,
       padding: EdgeInsets.only(
         left: edge.left,
         right: edge.left > 0 ? Space.s8 : 0,
@@ -49,7 +53,7 @@ class SideNav extends StatelessWidget {
           Expanded(
             child: SingleChildScrollView(
               child: SizedBox(
-                width: item,
+                width: item.width,
                 child: Stack(
                   children: [
                     AnimatedPositioned(
@@ -57,10 +61,10 @@ class SideNav extends StatelessWidget {
                           ? Duration.zero
                           : Motion.reveal,
                       curve: Motion.change,
-                      top: current.index * (item + _gap),
+                      top: current.index * (item.height + _gap),
                       left: 0,
-                      width: item,
-                      height: item,
+                      width: item.width,
+                      height: item.height,
                       child: DepthBox(
                         style: context.depth.of(SurfaceDepth.raised),
                         radius: Radii.card,
@@ -77,6 +81,7 @@ class SideNav extends StatelessWidget {
                               child: FocusItem(
                                 index: d.index,
                                 child: RailNavItem(
+                                  bounds: bounds,
                                   icon: d == current ? d.selectedIcon : d.icon,
                                   label: d.label,
                                   selected: d == current,
@@ -84,7 +89,7 @@ class SideNav extends StatelessWidget {
                                 ),
                               ),
                             ),
-                          const UpdateNavigationAction(rail: true),
+                          UpdateNavigationAction(rail: true, bounds: bounds),
                         ],
                       ),
                     ),

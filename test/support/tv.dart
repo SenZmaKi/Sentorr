@@ -61,6 +61,18 @@ Future<void> pumpTv(
   await settleTv(tester);
 }
 
+/// Loads the app's own text faces, for a test of what fits. Without it text
+/// is set in squares, far wider than the real thing.
+Future<void> loadTvFonts() async {
+  for (final family in ['Barlow', 'Inter']) {
+    final font = FontLoader(family);
+    for (final weight in ['Regular', 'Medium', 'SemiBold']) {
+      font.addFont(rootBundle.load('assets/fonts/$family-$weight.ttf'));
+    }
+    await font.load();
+  }
+}
+
 /// Lets focus, scrolling and entrances finish. Unlike `pumpAndSettle` it
 /// copes with spinners and other animation that never ends.
 Future<void> settleTv(WidgetTester tester) async {

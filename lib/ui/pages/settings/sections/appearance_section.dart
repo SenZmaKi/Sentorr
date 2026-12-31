@@ -1,10 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../settings/notifier.dart';
 import '../../../components/navigation.dart';
 import '../../../components/toggle.dart';
-import '../../../shared/layout/adaptive.dart';
 import '../settings_group.dart';
 
 class AppearanceSection extends ConsumerWidget {
@@ -35,7 +35,7 @@ class AppearanceSection extends ConsumerWidget {
                 .update((s) => s.copyWith(themeMode: m)),
           ),
         ),
-        if (context.input == InputMode.remote)
+        if (defaultTargetPlatform == TargetPlatform.android)
           SettingsTile(
             icon: Icons.animation_rounded,
             title: 'Opening animation',

@@ -1,4 +1,4 @@
-"""Writes the television intro's sound (android/app/src/main/res/raw/intro.ogg).
+"""Writes the launch intro's sound (android/app/src/main/res/raw/intro.ogg).
 
 An original two-beat cue: a soft, plucked upbeat as the mark first pulses,
 then a low bloom under an open D chord as it pulses again. Needs ffmpeg.

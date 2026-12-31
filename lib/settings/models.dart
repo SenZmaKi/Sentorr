@@ -109,7 +109,7 @@ class AppSettings {
 
   final ThemeMode themeMode;
 
-  /// Open with the animated logo and its sound, on a television.
+  /// Open with the animated logo and its sound, on Android.
   final bool launchIntro;
   final WindowPreferences window;
 

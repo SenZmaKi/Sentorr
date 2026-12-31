@@ -45,7 +45,9 @@ void main() {
         ),
       );
       expect(binding.deferredFrames, 1);
-      loaded!(const AppSettings(themeMode: ThemeMode.light));
+      loaded!(
+        const AppSettings(themeMode: ThemeMode.light, launchIntro: false),
+      );
       await tester.pump();
       // Reading settings must not submit a loading frame on any target.
       expect(binding.deferredFrames, 1);

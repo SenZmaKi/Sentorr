@@ -32,10 +32,11 @@ class LaunchIntroArt {
   }
 }
 
-/// Opens the app on a television, over whatever is still loading: the mark
+/// Opens the app on Android, over whatever is still loading: the mark
 /// Android's launch screen left pulses twice to a sound, then the view goes
 /// through the play shape in it, into the app. Waits on the mark for as long
-/// as the app is not [ready]. Any key skips it, and does nothing else.
+/// as the app is not [ready]. Any key or
+/// touch skips it, and does nothing else.
 class LaunchIntro extends StatefulWidget {
   const LaunchIntro({
     super.key,
@@ -100,15 +101,18 @@ class _LaunchIntroState extends State<LaunchIntro>
 
   KeyEventResult _key(KeyEvent event) {
     if (_passes.contains(event.logicalKey)) return KeyEventResult.ignored;
-    if (event is KeyDownEvent && !_skipped) {
-      _skipped = true;
-      unawaited(IntroSound.stop());
-      _beats.stop();
-      _through.duration = Motion.hover;
-      if (_through.isAnimating) _through.forward();
-      _leaveWhenReady();
-    }
+    if (event is KeyDownEvent) _skip();
     return KeyEventResult.handled;
+  }
+
+  void _skip() {
+    if (_skipped) return;
+    _skipped = true;
+    unawaited(IntroSound.stop());
+    _beats.stop();
+    _through.duration = Motion.hover;
+    if (_through.isAnimating) _through.forward();
+    _leaveWhenReady();
   }
 
   void _leaveWhenReady() {
@@ -140,10 +144,14 @@ class _LaunchIntroState extends State<LaunchIntro>
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: RepaintBoundary(
-      child: CustomPaint(
-        size: Size.infinite,
-        painter: _IntroPainter(widget.art, _beats, _through),
+    child: Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (_) => _skip(),
+      child: RepaintBoundary(
+        child: CustomPaint(
+          size: Size.infinite,
+          painter: _IntroPainter(widget.art, _beats, _through),
+        ),
       ),
     ),
   );

@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 
-/// The television intro's sound, played by the platform: the app's own player
+/// The launch intro's sound, played by the platform: the app's own player
 /// is not up yet that early.
 abstract final class IntroSound {
   static const _channel = MethodChannel('sentorr/intro');

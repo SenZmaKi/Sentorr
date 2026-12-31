@@ -16,9 +16,11 @@ import 'recent_searches.dart';
 import 'search_field.dart';
 import 'search_filter_sheet.dart';
 import 'search_filters.dart';
+import 'search_remote.dart';
 import 'search_results.dart';
 import 'search_toolbar.dart';
 import '../../shared/layout/adaptive.dart';
+import '../../shared/title_route.dart';
 
 /// IMDb catalog search: a title field, collapsible filters summarised as
 /// removable chips, ordering, people the name fits, and an endlessly
@@ -35,9 +37,13 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   // How close to the end of the grid the next page starts loading.
   static const _prefetchExtent = 800.0;
 
+  // An end this near is built, so the scroll extent is up to date.
+  static const _nearEnd = 200.0;
+
   final _scroll = ScrollController();
   final _term = TextEditingController();
   final _termFocus = FocusNode();
+  late final _remote = SearchRemote(_termFocus);
   bool _visited = false;
   bool _filtersOpen = false;
 
@@ -49,6 +55,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     // The destination changed before this page was first built.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_here) return;
+      if (_onRemote && _remote.askedSince(ref.read(searchProvider))) {
+        return _toResults();
+      }
       final asked = ref.read(searchFocusProvider) > 0;
       if (asked || context.input.canHover) _focusTerm();
     });
@@ -64,9 +73,36 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   bool get _here => ref.read(appDestinationProvider) == AppDestination.search;
 
+  bool get _onRemote => context.input == InputMode.remote;
+
+  /// Shown again with a TV remote: on the results another page asked for,
+  /// else ready to search.
+  void _arrive({required bool asked}) {
+    // [PageFocus] first goes back to what the page had.
+    _nextFrame(
+      () => _nextFrame(() {
+        if (_here) asked ? _toResults() : _focusTerm();
+      }),
+    );
+  }
+
+  void _nextFrame(VoidCallback act) => WidgetsBinding.instance
+    ..addPostFrameCallback((_) {
+      if (mounted) act();
+    })
+    ..scheduleFrame();
+
+  void _toResults() {
+    _remote.awaitResults();
+    // They may be there already.
+    _nextFrame(_settle);
+  }
+
+  void _settle() => _remote.settle(ref.read(searchProvider).results);
+
   /// Ready to type, with what was searched selected so typing replaces it.
   void _focusTerm() {
-    if (_termFocus.hasFocus) {
+    if (_termFocus.hasFocus && !_onRemote) {
       // Focus alone will not bring back a keyboard closed with Back.
       SystemChannels.textInput.invokeMethod<void>('TextInput.show');
     }
@@ -84,6 +120,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   void _submit(String term) {
     ref.read(searchProvider.notifier).submit();
     ref.read(recentSearchesProvider.notifier).add(term);
+    if (_onRemote) _toResults();
   }
 
   void _toggleFilters() {
@@ -93,8 +130,13 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   }
 
   void _maybeLoadMore() {
+    // A held key on a remote outruns a finger.
+    _loadWithin(_prefetchExtent * (_onRemote ? 2 : 1));
+  }
+
+  void _loadWithin(double ahead) {
     if (!_scroll.hasClients) return;
-    if (_scroll.position.extentAfter < _prefetchExtent) {
+    if (_scroll.position.extentAfter < ahead) {
       ref.read(searchProvider.notifier).loadMore();
     }
   }
@@ -112,16 +154,30 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     if (!_visited && !here) return const SizedBox.shrink();
     _visited = true;
     ref.listen(appDestinationProvider, (_, next) {
-      if (next != AppDestination.search) return;
+      final now = ref.read(searchProvider);
+      if (next != AppDestination.search) return _remote.left(now);
+      final asked = _remote.askedSince(now);
       ref
           .read(searchProvider.notifier)
           .resume(atTop: !_scroll.hasClients || _scroll.offset <= 0);
+      if (_onRemote) return _arrive(asked: asked);
       // Focusing would raise a touch keyboard over the results.
       if (!context.input.canHover) return;
       // After the page stack stops excluding this page from focus.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _here) _focusTerm();
       });
+    });
+    // Back to the tile that opened a page is [PageFocus]'s doing; a page may
+    // also close by asking for another search, e.g. a genre.
+    ref.listen(openRoutesProvider, (was, now) {
+      if (!_onRemote || !_here) return;
+      final search = ref.read(searchProvider);
+      if (now.isNotEmpty) {
+        if (was?.isEmpty ?? true) _remote.left(search);
+      } else if (_remote.askedSince(search)) {
+        _arrive(asked: true);
+      }
     });
     ref.listen(searchFocusProvider, (_, _) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -136,11 +192,20 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     });
     // A search started elsewhere, e.g. a Home row's See all.
     ref.listen(searchProvider.select((s) => s.query.term), (_, term) {
-      if (_term.text != term) _term.text = term;
+      if (_term.text != term) {
+        _term.text = term;
+      } else {
+        _remote.cancel();
+      }
     });
     // A page that does not fill the viewport never scrolls to ask for more.
+    // One whose end is out of sight may: until it does, the extent leaves out
+    // what just arrived, and asking by it would never stop.
     ref.listen(searchProvider.select((s) => s.results), (_, _) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _maybeLoadMore());
+      _nextFrame(() {
+        _loadWithin(_nearEnd);
+        _settle();
+      });
     });
     return LayoutBuilder(
       builder: (context, box) {
@@ -148,9 +213,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         final gutter = insets.gutter;
         final side = insets.side;
         final layout = LayoutSize(box.biggest);
-        // Phones open the filters as a sheet rather than pushing the
-        // results a screen down; wider layouts expand them under the field.
-        final sheetFilters = layout.compact;
+        // Phones and televisions open the filters on their own rather than
+        // pushing the results a screen down; others expand them in place.
+        final sheetFilters = layout.compact || _onRemote;
         // Where height is scarce the field floats back in on any upward
         // scroll, so refining the search never means scrolling to the top.
         final floatField = layout.compact || context.screen.short;
@@ -173,7 +238,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                         side,
                         Space.s8,
                       ),
-                      child: _field(sheetFilters: sheetFilters),
+                      child: _field(layout, sheetFilters: sheetFilters),
                     ),
                   ),
                 ),
@@ -186,7 +251,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 ),
                 sliver: SliverToBoxAdapter(
                   child: _header(
-                    context,
+                    layout,
                     sheetFilters: sheetFilters,
                     field: !floatField,
                   ),
@@ -194,7 +259,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               ),
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(side, Space.s24, side, gutter * 2),
-                sliver: const SearchResults(),
+                sliver: SearchResults(remote: _remote),
               ),
             ],
           ),
@@ -203,13 +268,13 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     );
   }
 
-  Widget _field({required bool sheetFilters}) => SearchField(
+  Widget _field(LayoutSize layout, {required bool sheetFilters}) => SearchField(
     controller: _term,
     focusNode: _termFocus,
     onSubmitted: _submit,
     onClear: _clearTerm,
-    compact: sheetFilters,
-    filtersOpen: _filtersOpen && !sheetFilters,
+    compact: layout.compact,
+    filtersOpen: sheetFilters ? null : _filtersOpen,
     onFilters: sheetFilters ? _showFilterSheet : _toggleFilters,
   );
 
@@ -219,7 +284,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   );
 
   Widget _header(
-    BuildContext context, {
+    LayoutSize layout, {
     required bool sheetFilters,
     required bool field,
   }) {
@@ -229,7 +294,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (field) _field(sheetFilters: sheetFilters),
+        if (field) _field(layout, sheetFilters: sheetFilters),
         if (!sheetFilters)
           AnimatedSize(
             duration: reduceMotion(context) ? Duration.zero : Motion.panel,
@@ -246,7 +311,12 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           const SizedBox(height: Space.s16),
           const ActiveFilters(),
         ],
-        if (_term.text.isEmpty) const RecentSearchChips(),
+        if (_term.text.isEmpty)
+          RecentSearchChips(
+            onSearch: () {
+              if (_onRemote) _toResults();
+            },
+          ),
         const PeopleRow(),
         const SizedBox(height: Space.s24),
         const SearchToolbar(),

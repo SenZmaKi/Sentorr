@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../components/buttons.dart';
 import '../../components/dialog_actions.dart';
+import '../../components/remote/remote.dart';
 import '../../shared/theme/theme.dart';
 import 'search_filters.dart';
 
-/// The search filters on a phone, in an adaptive sheet: they apply as they
+/// The search filters on a phone or a television, in an adaptive sheet: they apply as they
 /// change, so the results are already right when Done closes it. The
 /// range inputs scroll above the keyboard with the sheet.
 class SearchFilterSheet extends StatelessWidget {
@@ -21,7 +22,7 @@ class SearchFilterSheet extends StatelessWidget {
         style: context.type.title.copyWith(color: context.colors.foreground),
       ),
       const SizedBox(height: Space.s16),
-      const Flexible(child: SingleChildScrollView(child: SearchFilters())),
+      const Flexible(child: FocusScroll(child: SearchFilters())),
       const SizedBox(height: Space.s24),
       DialogActions(
         children: [

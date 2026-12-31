@@ -6,6 +6,8 @@ import '../../../search/notifier.dart';
 import '../../components/select.dart';
 import '../../shared/theme/theme.dart';
 import '../../components/range_field.dart';
+import '../../shared/layout/adaptive.dart';
+import 'range_choice.dart';
 
 Set<T> toggled<T>(Set<T> set, T value) =>
     set.contains(value) ? ({...set}..remove(value)) : {...set, value};
@@ -34,6 +36,8 @@ class SearchFilters extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final q = ref.watch(searchProvider.select((s) => s.query));
     final search = ref.read(searchProvider.notifier);
+    // Numbers are picked rather than typed with a TV remote.
+    final remote = context.input == InputMode.remote;
     final fields = [
       _Labeled(
         label: 'Genre',
@@ -67,38 +71,62 @@ class SearchFilters extends ConsumerWidget {
       _Labeled(
         label: 'Rating',
         icon: Icons.star_outline_rounded,
-        child: RangeField<double>(
-          name: 'rating',
-          decimal: true,
-          value: q.rating,
-          parse: _clamped(double.tryParse, 0.0, 10.0),
-          onChanged: (b) => search.update((q) => q.copyWith(rating: b)),
-        ),
+        child: remote
+            ? RangeChoice<double>(
+                name: 'rating',
+                value: q.rating,
+                minimums: ratingChoices,
+                maximums: ratingChoices,
+                onChanged: (b) => search.update((q) => q.copyWith(rating: b)),
+              )
+            : RangeField<double>(
+                name: 'rating',
+                decimal: true,
+                value: q.rating,
+                parse: _clamped(double.tryParse, 0.0, 10.0),
+                onChanged: (b) => search.update((q) => q.copyWith(rating: b)),
+              ),
       ),
       _Labeled(
         label: 'Year',
         icon: Icons.calendar_today_outlined,
-        child: RangeField<int>(
-          name: 'year',
-          value: q.years,
-          // Shorter is a year still being typed.
-          parse: _clamped(
-            (text) => text.length < 4 ? null : int.tryParse(text),
-            1870,
-            DateTime.now().year + 10,
-          ),
-          onChanged: (b) => search.update((q) => q.copyWith(years: b)),
-        ),
+        child: remote
+            ? RangeChoice<int>(
+                name: 'year',
+                value: q.years,
+                minimums: yearChoices(),
+                maximums: yearChoices(ends: true),
+                onChanged: (b) => search.update((q) => q.copyWith(years: b)),
+              )
+            : RangeField<int>(
+                name: 'year',
+                value: q.years,
+                // Shorter is a year still being typed.
+                parse: _clamped(
+                  (text) => text.length < 4 ? null : int.tryParse(text),
+                  1870,
+                  DateTime.now().year + 10,
+                ),
+                onChanged: (b) => search.update((q) => q.copyWith(years: b)),
+              ),
       ),
       _Labeled(
         label: 'Runtime (min)',
         icon: Icons.schedule_rounded,
-        child: RangeField<int>(
-          name: 'runtime in minutes',
-          value: q.runtime,
-          parse: _clamped(int.tryParse, 0, 9999),
-          onChanged: (b) => search.update((q) => q.copyWith(runtime: b)),
-        ),
+        child: remote
+            ? RangeChoice<int>(
+                name: 'runtime in minutes',
+                value: q.runtime,
+                minimums: runtimeChoices,
+                maximums: runtimeChoices,
+                onChanged: (b) => search.update((q) => q.copyWith(runtime: b)),
+              )
+            : RangeField<int>(
+                name: 'runtime in minutes',
+                value: q.runtime,
+                parse: _clamped(int.tryParse, 0, 9999),
+                onChanged: (b) => search.update((q) => q.copyWith(runtime: b)),
+              ),
       ),
     ];
     return LayoutBuilder(

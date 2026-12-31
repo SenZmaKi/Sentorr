@@ -21,6 +21,7 @@ import 'app_icon_sync.dart';
 import 'error_toasts.dart';
 import 'github_star_prompt.dart';
 import 'notification_taps.dart';
+import 'remote/remote.dart';
 import 'video_test_offer.dart';
 import '../../shared/android_tv.dart';
 import '../../shared/application_identity.dart';
@@ -32,18 +33,21 @@ class SentorrApp extends ConsumerStatefulWidget {
 }
 
 class _SentorrAppState extends ConsumerState<SentorrApp> {
-  bool _isTv = false;
+  // Known before the first frame, unless startup gave up waiting.
+  bool _isTv = isAndroidTv;
 
   @override
   void initState() {
     super.initState();
+    if (_isTv) return;
     detectAndroidTv().then((tv) {
-      if (mounted) setState(() => _isTv = tv);
+      if (mounted && tv) setState(() => _isTv = tv);
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final input = _isTv ? InputMode.remote : InputMode.platform;
     final home = VideoTestOffer(
       child: LaunchHost(
         child: DownloadReviewHost(
@@ -66,16 +70,18 @@ class _SentorrAppState extends ConsumerState<SentorrApp> {
     return MaterialApp(
       title: ApplicationIdentity.name,
       debugShowCheckedModeBanner: false,
-      theme: buildSentorrTheme(Brightness.light),
-      darkTheme: buildSentorrTheme(Brightness.dark),
+      theme: buildSentorrTheme(Brightness.light, input: input),
+      darkTheme: buildSentorrTheme(Brightness.dark, input: input),
       themeMode: ref.watch(
         settingsProvider.select((settings) => settings.themeMode),
       ),
       builder: (context, child) => AppActivity(
         child: AdaptiveScope(
-          input: _isTv ? InputMode.remote : InputMode.platform,
-          child: AppIconSync(
-            child: NotificationTaps(child: ErrorToasts(child: child!)),
+          input: input,
+          child: RemoteHost(
+            child: AppIconSync(
+              child: NotificationTaps(child: ErrorToasts(child: child!)),
+            ),
           ),
         ),
       ),

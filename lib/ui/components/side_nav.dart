@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../shared/layout/adaptive.dart';
 import '../shared/theme/theme.dart';
 import 'app_shell.dart';
 import 'motion.dart';
 import 'navigation.dart';
+import 'remote/remote.dart';
 import 'surface.dart';
 import 'update_navigation_action.dart';
 
@@ -21,11 +23,16 @@ class SideNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const item = RailNavItem.size;
-    return SizedBox(
-      width: width,
+    final edge = context.overscan;
+    return Container(
+      width: edge.left > 0 ? edge.left + item + Space.s8 : width,
+      padding: EdgeInsets.only(
+        left: edge.left,
+        right: edge.left > 0 ? Space.s8 : 0,
+      ),
       child: Column(
         children: [
-          const SizedBox(height: Space.s16),
+          SizedBox(height: context.clearOfEdges(Space.s16).top),
           ClipRRect(
             borderRadius: BorderRadius.circular(Radii.control),
             child: Image.asset(
@@ -59,20 +66,27 @@ class SideNav extends StatelessWidget {
                         radius: Radii.card,
                       ),
                     ),
-                    Column(
-                      children: [
-                        for (final d in AppDestination.values)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: _gap),
-                            child: RailNavItem(
-                              icon: d == current ? d.selectedIcon : d.icon,
-                              label: d.label,
-                              selected: d == current,
-                              onTap: () => onSelect(d),
+                    FocusGroup.column(
+                      itemCount: AppDestination.values.length,
+                      entry: current.index,
+                      child: Column(
+                        children: [
+                          for (final d in AppDestination.values)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: _gap),
+                              child: FocusItem(
+                                index: d.index,
+                                child: RailNavItem(
+                                  icon: d == current ? d.selectedIcon : d.icon,
+                                  label: d.label,
+                                  selected: d == current,
+                                  onTap: () => onSelect(d),
+                                ),
+                              ),
                             ),
-                          ),
-                        const UpdateNavigationAction(rail: true),
-                      ],
+                          const UpdateNavigationAction(rail: true),
+                        ],
+                      ),
                     ),
                   ],
                 ),

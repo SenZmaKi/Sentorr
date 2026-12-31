@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../shared/layout/adaptive.dart';
 import '../shared/theme/theme.dart';
 import 'app_shell.dart';
 import 'motion.dart';
 import 'navigation.dart';
+import 'remote/remote.dart';
 import 'surface.dart';
 import 'update_navigation_action.dart';
 
@@ -20,12 +22,21 @@ class SideNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const item = RailNavItem.size;
-    return SizedBox(
-      width: width,
+    final item = RailNavItem.sizeFor(context, [
+      for (final d in AppDestination.values) d.label,
+      ...UpdateNavigationAction.railLabels,
+    ]);
+    final bounds = context.input == InputMode.remote ? item : null;
+    final edge = context.overscan;
+    return Container(
+      width: edge.left > 0 ? edge.left + item.width + Space.s8 : width,
+      padding: EdgeInsets.only(
+        left: edge.left,
+        right: edge.left > 0 ? Space.s8 : 0,
+      ),
       child: Column(
         children: [
-          const SizedBox(height: Space.s16),
+          SizedBox(height: context.clearOfEdges(Space.s16).top),
           ClipRRect(
             borderRadius: BorderRadius.circular(Radii.control),
             child: Image.asset(
@@ -42,7 +53,7 @@ class SideNav extends StatelessWidget {
           Expanded(
             child: SingleChildScrollView(
               child: SizedBox(
-                width: item,
+                width: item.width,
                 child: Stack(
                   children: [
                     AnimatedPositioned(
@@ -50,29 +61,37 @@ class SideNav extends StatelessWidget {
                           ? Duration.zero
                           : Motion.reveal,
                       curve: Motion.change,
-                      top: current.index * (item + _gap),
+                      top: current.index * (item.height + _gap),
                       left: 0,
-                      width: item,
-                      height: item,
+                      width: item.width,
+                      height: item.height,
                       child: DepthBox(
                         style: context.depth.of(SurfaceDepth.raised),
                         radius: Radii.card,
                       ),
                     ),
-                    Column(
-                      children: [
-                        for (final d in AppDestination.values)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: _gap),
-                            child: RailNavItem(
-                              icon: d == current ? d.selectedIcon : d.icon,
-                              label: d.label,
-                              selected: d == current,
-                              onTap: () => onSelect(d),
+                    FocusGroup.column(
+                      itemCount: AppDestination.values.length,
+                      entry: current.index,
+                      child: Column(
+                        children: [
+                          for (final d in AppDestination.values)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: _gap),
+                              child: FocusItem(
+                                index: d.index,
+                                child: RailNavItem(
+                                  bounds: bounds,
+                                  icon: d == current ? d.selectedIcon : d.icon,
+                                  label: d.label,
+                                  selected: d == current,
+                                  onTap: () => onSelect(d),
+                                ),
+                              ),
                             ),
-                          ),
-                        const UpdateNavigationAction(rail: true),
-                      ],
+                          UpdateNavigationAction(rail: true, bounds: bounds),
+                        ],
+                      ),
                     ),
                   ],
                 ),

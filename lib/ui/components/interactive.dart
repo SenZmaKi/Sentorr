@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 
 import '../shared/layout/adaptive.dart';
 import '../shared/theme/theme.dart';
+import 'focus_frame.dart';
 import 'preview_host.dart';
+import 'remote/focus_reveal.dart';
 
 /// Control labels name their keyboard shortcut in a trailing "(k)" or
 /// "(Shift+N)". Touch has no keyboard to use it, so the suffix is dropped
@@ -47,8 +49,8 @@ class HoldAction extends InheritedWidget {
   bool updateShouldNotify(HoldAction old) => false;
 }
 
-/// Shared hover/press/focus/keyboard behavior with the central focus ring:
-/// 2 units wide, 2 units outside the component boundary.
+/// Shared hover/press/focus/keyboard behavior with the central focus ring
+/// ([FocusFrame]) outside the component boundary.
 class Interactive extends StatefulWidget {
   const Interactive({
     super.key,
@@ -75,6 +77,11 @@ class Interactive extends StatefulWidget {
   /// Keep nested independent controls accessible when a tile has links.
   final bool excludeChildSemantics;
 
+  /// Whether [node] is the focus of an [Interactive], rather than of
+  /// something in or around one.
+  static bool owns(FocusNode node) =>
+      node.context?.findAncestorStateOfType<_InteractiveState>()?._node == node;
+
   @override
   State<Interactive> createState() => _InteractiveState();
 }
@@ -94,6 +101,25 @@ class _InteractiveState extends State<Interactive> {
     LogicalKeyboardKey.select,
     LogicalKeyboardKey.gameButtonA,
   };
+
+  @override
+  void initState() {
+    super.initState();
+    _node.addListener(_focusMoved);
+  }
+
+  /// With a remote only one control at a time shows focus: not the card
+  /// around a focused link, and the card again when focus returns to it.
+  void _focusMoved() {
+    if (!mounted || context.input != InputMode.remote) return;
+    final focused = _node.hasPrimaryFocus;
+    if (focused == _focused) return;
+    setState(() => _focused = focused);
+    if (!focused) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) revealFocused(context);
+    });
+  }
 
   @override
   void dispose() {
@@ -142,37 +168,25 @@ class _InteractiveState extends State<Interactive> {
       focused: _focused,
       enabled: _enabled,
     );
-    final ring = widget.focusColor ?? context.colors.focus;
+    // A remote has only focus to go by: a control that turns off while
+    // focused, e.g. to load, keeps it until the viewer moves on.
+    final held = _focused && context.input == InputMode.remote;
     return Semantics(
       button: widget.button,
       enabled: _enabled,
       selected: widget.selected,
       label: widget.semanticLabel,
       child: FocusableActionDetector(
-        enabled: _enabled,
+        enabled: _enabled || held,
         focusNode: _node,
         mouseCursor: _enabled
             ? SystemMouseCursors.click
             : SystemMouseCursors.basic,
         onShowHoverHighlight: (v) => setState(() => _hovered = v),
-        onShowFocusHighlight: (v) => setState(() => _focused = v),
-        onFocusChange: (focused) {
-          _down = null;
-          if (context.input == InputMode.remote) {
-            setState(() => _focused = focused);
-          }
-          if (focused && context.input == InputMode.remote) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) {
-                Scrollable.ensureVisible(
-                  context,
-                  alignment: 0.35,
-                  duration: const Duration(milliseconds: 180),
-                );
-              }
-            });
-          }
+        onShowFocusHighlight: (v) {
+          if (context.input != InputMode.remote) setState(() => _focused = v);
         },
+        onFocusChange: (_) => _down = null,
         shortcuts: const {
           SingleActivator(LogicalKeyboardKey.enter, includeRepeats: false):
               ActivateIntent(),
@@ -196,12 +210,10 @@ class _InteractiveState extends State<Interactive> {
           onTapUp: _enabled ? (_) => setState(() => _pressed = false) : null,
           onTapCancel: _enabled ? () => setState(() => _pressed = false) : null,
           onTap: _enabled ? _activate : null,
-          child: CustomPaint(
-            foregroundPainter: _FocusRingPainter(
-              visible: _focused,
-              color: ring,
-              radius: widget.borderRadius,
-            ),
+          child: FocusFrame(
+            focused: _focused,
+            color: widget.focusColor,
+            radius: widget.borderRadius,
             // A semantic label replaces the visual text so it isn't read twice.
             child: widget.semanticLabel == null || !widget.excludeChildSemantics
                 ? widget.builder(context, state)
@@ -211,35 +223,4 @@ class _InteractiveState extends State<Interactive> {
       ),
     );
   }
-}
-
-class _FocusRingPainter extends CustomPainter {
-  _FocusRingPainter({
-    required this.visible,
-    required this.color,
-    required this.radius,
-  });
-
-  final bool visible;
-  final Color color;
-  final double radius;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (!visible) return;
-    const gap = Borders.focus;
-    const width = Borders.focus;
-    final rect = (Offset.zero & size).inflate(gap + width / 2);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, Radius.circular(radius + gap + width / 2)),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = width
-        ..color = color,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_FocusRingPainter old) =>
-      old.visible != visible || old.color != color || old.radius != radius;
 }

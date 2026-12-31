@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
+import '../shared/layout/adaptive.dart';
 import '../shared/theme/theme.dart';
 import 'interactive.dart';
 import 'surface.dart';
@@ -14,9 +17,43 @@ class RailNavItem extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.bounds,
   });
 
+  /// From [sizeFor], with a TV remote; otherwise [size] square.
+  final Size? bounds;
+
   static const double size = 56;
+
+  static TextStyle _style(BuildContext context) => context.type.caption
+      .copyWith(fontWeight: FontWeight.w500, fontSize: 11, height: 14 / 11);
+
+  /// What each item takes for the longest of [labels] to fit. Only a TV
+  /// remote's text outgrows [size]; far enough beyond, labels shrink to fit
+  /// rather than the rail taking the page's room.
+  static Size sizeFor(BuildContext context, Iterable<String> labels) {
+    if (context.input != InputMode.remote) return const Size.square(size);
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    );
+    var width = 0.0, height = 0.0;
+    for (final label in labels) {
+      painter
+        ..text = TextSpan(text: label, style: _style(context))
+        ..layout();
+      width = math.max(width, painter.width);
+      height = math.max(height, painter.height);
+    }
+    painter.dispose();
+    return Size(
+      (width.ceilToDouble() + Space.s8).clamp(size, size * 1.5),
+      math.max(size, _icon + Space.s4 + height.ceilToDouble() + Space.s8),
+    );
+  }
+
+  static const double _icon = IconSizes.navigation - 2;
 
   final IconData icon;
   final String label;
@@ -26,6 +63,7 @@ class RailNavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final box = bounds ?? const Size.square(size);
     return Interactive(
       onTap: onTap,
       selected: selected,
@@ -33,30 +71,33 @@ class RailNavItem extends StatelessWidget {
       borderRadius: Radii.card,
       builder: (context, s) {
         final fg = selected || s.hovered ? c.foreground : c.foregroundMuted;
+        final text = Text(
+          label,
+          maxLines: 1,
+          style: _style(context).copyWith(color: fg),
+        );
         return AnimatedContainer(
           duration: Motion.hover,
-          width: size,
-          height: size,
           decoration: BoxDecoration(
             color: !selected && s.hovered ? c.stateHover : c.stateHover.clear,
             borderRadius: BorderRadius.circular(Radii.card),
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: IconSizes.navigation - 2, color: fg),
-              const SizedBox(height: Space.s4),
-              Text(
-                label,
-                maxLines: 1,
-                style: context.type.caption.copyWith(
-                  color: fg,
-                  fontWeight: FontWeight.w500,
-                  fontSize: 11,
-                  height: 14 / 11,
-                ),
-              ),
-            ],
+          child: SizedBox.fromSize(
+            size: box,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: _icon, color: fg),
+                const SizedBox(height: Space.s4),
+                if (bounds == null)
+                  text
+                else
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Space.s4),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: text),
+                  ),
+              ],
+            ),
           ),
         );
       },

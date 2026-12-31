@@ -9,6 +9,7 @@ import 'adaptive_sheet.dart';
 import 'buttons.dart';
 import 'menu.dart';
 import 'preview_host.dart';
+import 'remote/remote.dart';
 
 /// Opens and closes an [AdaptiveMenu], whichever form it takes.
 abstract interface class AdaptiveMenuController {
@@ -20,7 +21,9 @@ abstract interface class AdaptiveMenuController {
 /// A menu of [entries] opened from the control [builder] draws. With a
 /// pointer, or wherever there is room, it floats beside its control; on a
 /// touch phone it rises as a bottom sheet list with full-height rows (and
-/// Done when choices stay open). Entries follow [MenuAction]: toggles keep
+/// Done when choices stay open). With a TV remote it is that list in a
+/// dialog, which takes focus on the current choice and closes with Back.
+/// Entries follow [MenuAction]: toggles keep
 /// the menu open unless they say otherwise.
 class AdaptiveMenu extends StatefulWidget {
   const AdaptiveMenu({
@@ -45,9 +48,10 @@ class AdaptiveMenu extends StatefulWidget {
   /// Heads the bottom sheet, saying what is being chosen.
   final String? title;
 
-  /// Whether menus open as bottom sheets here: touch on a phone.
+  /// Whether menus open as sheets here: touch on a phone, or a TV remote.
   static bool asSheet(BuildContext context) =>
-      context.input.isTouch && context.screen.compact;
+      context.input == InputMode.remote ||
+      (context.input.isTouch && context.screen.compact);
 
   @override
   State<AdaptiveMenu> createState() => _AdaptiveMenuState();
@@ -105,6 +109,7 @@ class _AdaptiveMenuState extends State<AdaptiveMenu>
     setState(() => _sheetOpen = true);
     showAdaptiveSheet<void>(
       context,
+      maxWidth: 400,
       builder: (context) =>
           _SheetMenu(title: widget.title, entries: _entries, onRun: _run),
     ).whenComplete(() {
@@ -171,54 +176,63 @@ class _SheetMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: entries,
-    builder: (context, entries, _) => Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (title != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: Space.s8),
-            child: Text(
-              title!,
-              style: context.type.subtitle.copyWith(
-                color: context.colors.foreground,
+    builder: (context, entries, _) {
+      // One choice is current; of several toggles none is.
+      final checked = entries.where((a) => a.checked ?? false);
+      final current = checked.length == 1 ? checked.single : null;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Space.s8),
+              child: Text(
+                title!,
+                style: context.type.subtitle.copyWith(
+                  color: context.colors.foreground,
+                ),
+              ),
+            ),
+          Flexible(
+            child: FocusScroll(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, a) in entries.indexed)
+                    InitialFocus(
+                      key: ValueKey(i),
+                      enabled: a == current,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: ControlHeights.touch,
+                        ),
+                        child: MenuOption(
+                          label: a.label,
+                          icon: a.icon,
+                          checked: a.checked,
+                          destructive: a.destructive,
+                          closeOnActivate: false,
+                          onPressed: () {
+                            if (!a.staysOpen) Navigator.of(context).pop();
+                            onRun(a);
+                          },
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
-        Flexible(
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final a in entries)
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minHeight: ControlHeights.touch,
-                    ),
-                    child: MenuOption(
-                      label: a.label,
-                      icon: a.icon,
-                      checked: a.checked,
-                      destructive: a.destructive,
-                      closeOnActivate: false,
-                      onPressed: () {
-                        if (!a.staysOpen) Navigator.of(context).pop();
-                        onRun(a);
-                      },
-                    ),
-                  ),
-              ],
+          if (entries.any((a) => a.staysOpen)) ...[
+            const SizedBox(height: Space.s16),
+            SButton.primary(
+              label: 'Done',
+              onPressed: () => Navigator.of(context).pop(),
             ),
-          ),
-        ),
-        if (entries.any((a) => a.staysOpen)) ...[
-          const SizedBox(height: Space.s16),
-          SButton.primary(
-            label: 'Done',
-            onPressed: () => Navigator.of(context).pop(),
-          ),
+          ],
         ],
-      ],
-    ),
+      );
+    },
   );
 }

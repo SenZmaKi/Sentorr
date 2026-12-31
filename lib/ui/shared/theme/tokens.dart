@@ -28,6 +28,9 @@ abstract final class Radii {
 abstract final class Borders {
   static const double edge = 1;
   static const double focus = 2;
+
+  /// The focus ring on a television.
+  static const double focusTenFoot = 3;
 }
 
 abstract final class IconSizes {
@@ -47,6 +50,9 @@ abstract final class Motion {
   static const Duration press = Duration(milliseconds: 100);
   static const Duration hover = Duration(milliseconds: 150);
   static const Duration panel = Duration(milliseconds: 200);
+
+  /// Focus arriving with a TV remote: the lift, and scrolling to it.
+  static const Duration focus = Duration(milliseconds: 180);
 
   /// Two brief outline pulses locating a linked episode.
   static const Duration linkHighlight = Duration(milliseconds: 1800);

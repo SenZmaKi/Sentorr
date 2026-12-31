@@ -96,6 +96,8 @@ class MenuOption extends StatelessWidget {
     WidgetStateProperty<V> by<V>(V Function(Set<WidgetState> s) f) =>
         WidgetStateProperty.resolveWith(f);
     final selected = checked ?? false;
+    // A border alone is lost across a room.
+    final lifts = context.focusStyle.lifts;
     return MenuItemButton(
       onPressed: onPressed,
       closeOnActivate: closeOnActivate,
@@ -117,7 +119,8 @@ class MenuOption extends StatelessWidget {
               ? destructive
                     ? c.errorSurface
                     : c.statePressed
-              : s.contains(WidgetState.hovered)
+              : s.contains(WidgetState.hovered) ||
+                    (lifts && s.contains(WidgetState.focused))
               ? destructive
                     ? c.errorSurface
                     : c.stateHover
@@ -139,7 +142,7 @@ class MenuOption extends StatelessWidget {
         ),
         side: by(
           (s) => s.contains(WidgetState.focused)
-              ? BorderSide(color: c.focus, width: Borders.focus)
+              ? BorderSide(color: c.focus, width: context.focusStyle.ring)
               : BorderSide.none,
         ),
       ),

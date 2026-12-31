@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../shared/layout/adaptive.dart';
 import '../shared/theme/theme.dart';
 import 'surface.dart';
 
@@ -79,8 +80,10 @@ class _BackGestureState extends State<BackGesture>
   /// the search box doesn't also leave Search.
   void _escape() {
     final focused = FocusManager.instance.primaryFocus;
-    if (focused?.context?.findAncestorWidgetOfExactType<EditableText>() !=
-        null) {
+    // A TV remote's field gives focus back only by moving on.
+    if (context.input != InputMode.remote &&
+        focused?.context?.findAncestorWidgetOfExactType<EditableText>() !=
+            null) {
       // Its scope takes focus, so the next Escape still reaches Back.
       return focused!.unfocus();
     }

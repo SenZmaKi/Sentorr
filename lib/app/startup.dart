@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
+import '../shared/android_tv.dart';
 import '../ui/components/app.dart';
 import '../ui/shared/theme/theme.dart';
 import '../ui/shared/window_manager.dart';
@@ -45,6 +46,8 @@ class _AppStartupState extends State<AppStartup> {
       _busy = true;
       _error = null;
     });
+    // Alongside the rest, which outlasts it, so nothing waits on it.
+    final tv = settleAndroidTv();
     try {
       final runtime = await widget.initialize(
         onThemeLoaded: (mode) {
@@ -52,6 +55,7 @@ class _AppStartupState extends State<AppStartup> {
           setState(() => _themeMode = mode);
         },
       );
+      await tv;
       if (!mounted) {
         await runtime.dispose();
         return;
@@ -67,6 +71,7 @@ class _AppStartupState extends State<AppStartup> {
       );
     } catch (error, stack) {
       Logger('sentorr.app').severe('Startup failed', error, stack);
+      await tv;
       if (!mounted) return;
       setState(() {
         _error = error;
@@ -123,7 +128,12 @@ class _AppStartupState extends State<AppStartup> {
                   children: [
                     const Text('Sentorr could not start'),
                     Text('$_error', textAlign: TextAlign.center),
-                    TextButton(onPressed: _start, child: const Text('Retry')),
+                    TextButton(
+                      // A remote has nothing else to go to.
+                      autofocus: isAndroidTv,
+                      onPressed: _start,
+                      child: const Text('Retry'),
+                    ),
                   ],
                 ),
         ),

@@ -13,8 +13,14 @@ import 'navigation.dart';
 
 /// An update's status stays visible outside settings; ready updates install here.
 class UpdateNavigationAction extends ConsumerWidget {
-  const UpdateNavigationAction({super.key, this.rail = false});
+  const UpdateNavigationAction({super.key, this.rail = false, this.bounds});
   final bool rail;
+
+  /// The rail's [RailNavItem.bounds].
+  final Size? bounds;
+
+  /// The longest it says in the rail.
+  static const railLabels = ['Update', 'Install', '100%'];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -51,6 +57,7 @@ class UpdateNavigationAction extends ConsumerWidget {
       return Tooltip(
         message: label,
         child: RailNavItem(
+          bounds: bounds,
           icon: icon,
           label:
               state.phase == UpdatePhase.downloading && state.progress != null

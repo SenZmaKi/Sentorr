@@ -4,10 +4,12 @@ import '../shared/theme/theme.dart';
 import 'adaptive_sheet.dart';
 import 'buttons.dart';
 import 'dialog_actions.dart';
+import 'remote/remote.dart';
 
 /// Asks before an action that can't be undone; true when confirmed. A
 /// bottom sheet on a phone, the floating dialog elsewhere. [extra] goes under
-/// the message, e.g. a choice that belongs to the action.
+/// the message, e.g. a choice that belongs to the action. A TV remote starts
+/// on Cancel when [destructive], else on the action.
 Future<bool> confirm(
   BuildContext context, {
   required String title,
@@ -24,7 +26,7 @@ Future<bool> confirm(
       final c = context.colors;
       // All of it scrolls: in a short window at large text even the title
       // and actions may not fit.
-      return SingleChildScrollView(
+      return FocusScroll(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -42,19 +44,25 @@ Future<bool> confirm(
             const SizedBox(height: Space.s24),
             DialogActions(
               children: [
-                SButton.ghost(
-                  label: cancelLabel,
-                  onPressed: () => Navigator.pop(context, false),
+                InitialFocus(
+                  enabled: destructive,
+                  child: SButton.ghost(
+                    label: cancelLabel,
+                    onPressed: () => Navigator.pop(context, false),
+                  ),
                 ),
-                destructive
-                    ? SButton.destructive(
-                        label: confirmLabel,
-                        onPressed: () => Navigator.pop(context, true),
-                      )
-                    : SButton.primary(
-                        label: confirmLabel,
-                        onPressed: () => Navigator.pop(context, true),
-                      ),
+                InitialFocus(
+                  enabled: !destructive,
+                  child: destructive
+                      ? SButton.destructive(
+                          label: confirmLabel,
+                          onPressed: () => Navigator.pop(context, true),
+                        )
+                      : SButton.primary(
+                          label: confirmLabel,
+                          onPressed: () => Navigator.pop(context, true),
+                        ),
+                ),
               ],
             ),
           ],

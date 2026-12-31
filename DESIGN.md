@@ -69,6 +69,8 @@ Add abstractions when a real repeated need appears.
 Adapt composition to available space and input method. Preserve hierarchy and
 access to actions as layouts change; allow text to wrap and scale. Use the shared
 spacing and layout vocabulary rather than unrelated per-screen breakpoints.
+A television is read from across a room and driven by a remote; its sizing and
+focus are central, as [Android TV](docs/tv.md) describes.
 
 Consider hover, focus, pressed, selected, disabled, loading and error states as
 part of a component. Loading should preserve context and avoid disruptive shifts.

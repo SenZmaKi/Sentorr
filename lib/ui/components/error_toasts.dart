@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../shared/errors/error_reports.dart';
+import '../shared/layout/adaptive.dart';
 import '../shared/theme/theme.dart';
 import 'buttons.dart';
 import 'motion.dart';
@@ -68,10 +69,11 @@ class _ErrorToastsState extends State<ErrorToasts> {
   }
 
   Widget _buildLayer(BuildContext context) {
+    final edge = context.clearOfEdges(Space.s16);
     return Positioned(
-      top: Space.s16,
-      right: Space.s16,
-      left: Space.s16,
+      top: edge.top,
+      right: edge.right,
+      left: edge.left,
       child: SafeArea(
         child: Align(
           alignment: Alignment.topRight,

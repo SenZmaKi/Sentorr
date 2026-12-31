@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../layout/adaptive.dart';
 import 'tokens.dart';
 
 enum TextRole {
@@ -69,9 +70,19 @@ class TypeFace {
 /// Named text roles from DESIGN.md "Typography", uncolored.
 @immutable
 class SentorrType extends ThemeExtension<SentorrType> {
-  const SentorrType._();
+  const SentorrType._({this.headings = 1});
 
   static const instance = SentorrType._();
+
+  /// For a television, where all text is scaled up for the distance
+  /// (`TenFoot.textScale`): headings, large enough already, start smaller.
+  static const tenFoot = SentorrType._(headings: 0.875);
+
+  static SentorrType of(InputMode input) =>
+      input == InputMode.remote ? tenFoot : instance;
+
+  /// Scales display, headline and title roles.
+  final double headings;
 
   /// The active face. Barlow is on trial; Inter remains bundled.
   static const face = TypeFace.barlow;
@@ -84,7 +95,12 @@ class SentorrType extends ThemeExtension<SentorrType> {
           TextRole.title => face.headings,
           _ => face.text,
         },
-        fontSize: size,
+        fontSize: switch (role) {
+          TextRole.display ||
+          TextRole.headline ||
+          TextRole.title => size * headings,
+          _ => size,
+        },
         height: line / size,
         fontWeight: w,
         letterSpacing: face.tracking[role],
@@ -138,5 +154,6 @@ class SentorrType extends ThemeExtension<SentorrType> {
   SentorrType copyWith() => this;
 
   @override
-  SentorrType lerp(SentorrType? other, double t) => this;
+  SentorrType lerp(SentorrType? other, double t) =>
+      t < 0.5 ? this : other ?? this;
 }

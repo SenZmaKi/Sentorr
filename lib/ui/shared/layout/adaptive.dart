@@ -5,10 +5,16 @@ import '../theme/tokens.dart';
 import 'layout_size.dart';
 
 export 'layout_size.dart';
+export 'ten_foot.dart';
 
 /// How the user mostly points. Touch drops hover-only affordances and grows
 /// targets to 48; pointer keeps hover previews, tooltips and 40 targets.
-/// Input decides interaction, never layout: layout follows size.
+/// Between those, input decides interaction and layout follows size alone.
+///
+/// Remote is the exception: it also says the screen is a television across
+/// the room, which size cannot (its window measures like a tablet's). So it
+/// sets text size, targets, focus, edge margins and hero height (see
+/// `ten_foot.dart`). Columns and breakpoints still follow size.
 enum InputMode {
   touch,
   pointer,

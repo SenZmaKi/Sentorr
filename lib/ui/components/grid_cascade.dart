@@ -2,11 +2,13 @@ import 'package:flutter/widgets.dart';
 
 import '../shared/theme/theme.dart';
 import 'motion.dart';
+import 'remote/remote.dart';
 
 /// Diagonal wave entrance for a poster grid. Tiles a grid builds together,
 /// all at once or as a lazy grid scrolls to them or loads its next page,
 /// ripple in from the top-left of their batch; tiles already shown stay
-/// put as the grid changes around them.
+/// put as the grid changes around them. Each tile is a [FocusItem]: wrap the
+/// grid in a [FocusGroup.grid] for a TV remote.
 class GridCascade {
   GridCascade(this.played);
 
@@ -30,14 +32,18 @@ class GridCascade {
       // Later rows join the crest rather than trailing far behind it.
       wave = ((index - batch) ~/ columns + index % columns).clamp(0, 10);
     }
-    return Reveal(
+    return FocusItem(
       key: ValueKey(key),
-      delay: Duration(milliseconds: 45 * wave),
-      offset: Space.s24,
-      duration: Motion.reveal * 1.5,
-      animate: animate,
-      onDone: () => played.add(key),
-      child: child,
+      index: index,
+      id: key,
+      child: Reveal(
+        delay: Duration(milliseconds: 45 * wave),
+        offset: Space.s24,
+        duration: Motion.reveal * 1.5,
+        animate: animate,
+        onDone: () => played.add(key),
+        child: child,
+      ),
     );
   }
 

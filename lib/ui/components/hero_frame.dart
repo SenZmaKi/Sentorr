@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../shared/layout/adaptive.dart';
 import '../shared/theme/theme.dart';
+import 'remote/remote.dart';
 import 'surface.dart';
 
 /// Panel-framed backdrop area shared by the hero and its loading/error
@@ -29,7 +30,7 @@ class HeroFrame extends StatelessWidget {
 
   /// A cinematic 21:9 band between 400 and 600 tall; in a short window no
   /// more than most of its height, so the page's actions and first shelf
-  /// are in view without scrolling.
+  /// are in view without scrolling. On a television, [TenFoot.hero] of it.
   static double minHeight(
     BuildContext context,
     BoxConstraints box, {
@@ -38,6 +39,9 @@ class HeroFrame extends StatelessWidget {
     if (banner && stacked(context, box.maxWidth)) return box.maxWidth * 0.9;
     final band = (box.maxWidth * 9 / 21).clamp(400.0, 600.0);
     final screen = context.screen;
+    if (context.input == InputMode.remote) {
+      return math.min(band, screen.size.height * TenFoot.hero);
+    }
     return screen.short ? math.min(band, screen.size.height * 0.7) : band;
   }
 
@@ -59,13 +63,13 @@ class HeroFrame extends StatelessWidget {
     bool leading = true,
   }) {
     if (stacked(context, width)) return bandHeight(width) - Space.s64;
-    return context.screen.pickHeight(
-      // Clear of the pinned control's target, whatever the input.
-      short: leading
-          ? Space.s16 + context.density.iconButton + Space.s8
-          : Space.s24,
-      regular: Space.s96,
-    );
+    if (!context.screen.short && context.input != InputMode.remote) {
+      return Space.s96;
+    }
+    // Clear of the pinned control's target, whatever the input.
+    return leading
+        ? Space.s16 + context.density.iconButton + Space.s8
+        : Space.s24;
   }
 
   @override
@@ -131,7 +135,8 @@ class HeroFrame extends StatelessWidget {
 }
 
 /// A hero's actions. Wide, they wrap in one run; on a phone ([compact])
-/// the first spans the width and the rest share a row beneath it.
+/// the first spans the width and the rest share a row beneath it. A TV
+/// remote comes back to the one last focused.
 class HeroActions extends StatelessWidget {
   const HeroActions({
     super.key,
@@ -147,7 +152,9 @@ class HeroActions extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => FocusGroup(child: _actions(context));
+
+  Widget _actions(BuildContext context) {
     if (!compact || children.isEmpty) {
       return Wrap(spacing: Space.s8, runSpacing: Space.s8, children: children);
     }

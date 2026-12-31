@@ -1,15 +1,21 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
+import '../shared/layout/adaptive.dart';
 import '../shared/theme/theme.dart';
-import 'interactive.dart';
 import 'motion.dart';
+import 'remote/remote.dart';
 import 'section_header.dart';
-import 'surface.dart';
+import 'shelf_arrow.dart';
+import 'shelf_end.dart';
 
 /// A titled, horizontally scrolling row of tiles. Tiles share one width so
 /// the row height can be derived from the tile's aspect ratio and text.
-/// Paging arrows float over the row's edges while it is hovered.
+/// Paging arrows float over the row's edges while it is hovered. With a TV
+/// remote it is a [FocusGroup.row], and what its header offers follows the
+/// last tile, so going up and down the page takes one press a row.
 class Shelf extends StatefulWidget {
   const Shelf({
     super.key,
@@ -17,6 +23,7 @@ class Shelf extends StatefulWidget {
     required this.title,
     required this.itemCount,
     required this.itemBuilder,
+    this.itemId,
     required this.tileWidth,
     required this.tileHeight,
     required this.artworkHeight,
@@ -41,6 +48,11 @@ class Shelf extends StatefulWidget {
   final Widget? message;
   final int itemCount;
   final IndexedWidgetBuilder itemBuilder;
+
+  /// What tells an item apart, unique in the row, or null for a tile that
+  /// is not one. Tiles then keep their state and focus as others come, go
+  /// and change places.
+  final Object? Function(int index)? itemId;
   final double tileWidth;
 
   /// Full tile height including text; text scaling is the caller's to apply.
@@ -55,7 +67,8 @@ class Shelf extends StatefulWidget {
   /// Stagger the first screenful of tiles in as content arrives.
   final bool reveal;
 
-  /// Trailing control in the row's header.
+  /// Trailing control in the row's header; with a TV remote, after the last
+  /// tile, unless there are none.
   final Widget? action;
 
   @override
@@ -63,8 +76,11 @@ class Shelf extends StatefulWidget {
 }
 
 class _ShelfState extends State<Shelf> {
-  // Room around tiles for raised shadows and the outset focus ring.
-  static const _bleed = Space.s8;
+  // Room around tiles for raised shadows and what focus draws outside them.
+  double get _bleed => math.max(
+    Space.s8,
+    (context.focusStyle.reach / Space.s4).ceil() * Space.s4,
+  );
   final _scroll = ScrollController();
   bool _hovered = false;
   bool _canBack = false;
@@ -119,6 +135,48 @@ class _ShelfState extends State<Shelf> {
     );
   }
 
+  /// The header's controls stand at the end of the row instead.
+  bool get _ends =>
+      context.input == InputMode.remote &&
+      widget.message == null &&
+      widget.itemCount > 0 &&
+      (widget.action != null || widget.subtitleLink != null);
+
+  static const _endKey = ValueKey('Shelf end');
+
+  Widget _item(BuildContext context, int i) {
+    if (i == widget.itemCount) {
+      return FocusItem(
+        key: _endKey,
+        index: i,
+        id: _endKey,
+        child: ShelfEnd(
+          height: widget.artworkHeight,
+          maxWidth: widget.tileWidth,
+          link: widget.subtitleLink,
+          action: widget.action,
+        ),
+      );
+    }
+    final id = widget.itemId?.call(i);
+    return FocusItem(
+      key: id == null ? null : ValueKey(id),
+      index: i,
+      id: id,
+      child: _tile(context, i),
+    );
+  }
+
+  int? _indexOf(Key key) {
+    if (key == _endKey) return _ends ? widget.itemCount : null;
+    final id = widget.itemId;
+    if (id == null || key is! ValueKey) return null;
+    for (var i = 0; i < widget.itemCount; i++) {
+      if (id(i) == key.value) return i;
+    }
+    return null;
+  }
+
   Widget _tile(BuildContext context, int i) {
     final tile = SizedBox(
       width: widget.tileWidth,
@@ -146,9 +204,12 @@ class _ShelfState extends State<Shelf> {
 
   @override
   Widget build(BuildContext context) {
+    final ends = _ends;
+    final count = widget.itemCount + (ends ? 1 : 0);
+    final link = widget.subtitleLink;
     final arrowTop =
         _bleed + widget.artworkHeight / 2 - ControlHeights.touch / 2;
-    return Column(
+    final row = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
@@ -157,12 +218,14 @@ class _ShelfState extends State<Shelf> {
             icon: widget.icon,
             title: widget.title,
             subtitle: widget.subtitle,
-            subtitleLink: widget.subtitleLink,
+            subtitleLink: ends && link != null
+                ? ExcludeFocus(child: link)
+                : link,
             count: widget.count,
-            action: widget.action,
+            action: ends ? null : widget.action,
           ),
         ),
-        const SizedBox(height: Space.s16 - _bleed),
+        SizedBox(height: Space.s16 - _bleed),
         SizedBox(
           height: widget.tileHeight + _bleed * 2,
           child: widget.message != null
@@ -191,18 +254,24 @@ class _ShelfState extends State<Shelf> {
                             horizontal: widget.gutter,
                             vertical: _bleed,
                           ),
-                          // Build tiles as they enter so their entrance is seen.
-                          scrollCacheExtent: const ScrollCacheExtent.pixels(0),
-                          itemCount: widget.itemCount,
+                          // Build tiles as they enter so their entrance is
+                          // seen; a remote needs the next one to go to.
+                          scrollCacheExtent: ScrollCacheExtent.pixels(
+                            context.input == InputMode.remote
+                                ? widget.tileWidth + Space.s16
+                                : 0,
+                          ),
+                          itemCount: count,
                           separatorBuilder: (_, _) =>
                               const SizedBox(width: Space.s16),
-                          itemBuilder: _tile,
+                          findItemIndexCallback: _indexOf,
+                          itemBuilder: _item,
                         ),
                       ),
                       Positioned(
                         left: Space.s8,
                         top: arrowTop,
-                        child: _EdgeArrow(
+                        child: ShelfArrow(
                           visible: _hovered && _canBack,
                           icon: Icons.chevron_left_rounded,
                           label: 'Scroll ${widget.title} back',
@@ -212,7 +281,7 @@ class _ShelfState extends State<Shelf> {
                       Positioned(
                         right: Space.s8,
                         top: arrowTop,
-                        child: _EdgeArrow(
+                        child: ShelfArrow(
                           visible: _hovered && _canForward,
                           icon: Icons.chevron_right_rounded,
                           label: 'Scroll ${widget.title} forward',
@@ -225,61 +294,10 @@ class _ShelfState extends State<Shelf> {
         ),
       ],
     );
-  }
-}
-
-/// Floating circular pager; pointer-only, since keyboard focus already
-/// scrolls the row to the focused tile.
-class _EdgeArrow extends StatelessWidget {
-  const _EdgeArrow({
-    required this.visible,
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final bool visible;
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final floating = context.depth.of(SurfaceDepth.floating);
-    return IgnorePointer(
-      ignoring: !visible,
-      child: AnimatedOpacity(
-        opacity: visible ? 1 : 0,
-        duration: Motion.hover,
-        curve: Motion.change,
-        child: ExcludeFocus(
-          child: Tooltip(
-            message: label,
-            child: Interactive(
-              onTap: onTap,
-              semanticLabel: label,
-              borderRadius: Radii.full,
-              builder: (context, s) => DepthBox(
-                style: s.pressed
-                    ? floating.pressed(c.statePressed)
-                    : s.hovered
-                    ? floating.hovered()
-                    : floating,
-                radius: Radii.full,
-                width: ControlHeights.touch,
-                height: ControlHeights.touch,
-                border: Border.all(color: c.borderStrong),
-                child: Icon(
-                  icon,
-                  size: IconSizes.navigation,
-                  color: c.foreground,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+    return FocusGroup.row(
+      itemCount: widget.message == null ? count : 0,
+      trailing: ends,
+      child: row,
     );
   }
 }

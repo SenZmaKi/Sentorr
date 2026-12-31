@@ -12,6 +12,7 @@ import 'motion.dart';
 import 'bottom_nav.dart';
 import 'page_stack.dart';
 import 'preview_hint.dart';
+import 'remote/remote.dart';
 import 'search_shortcuts.dart';
 import 'side_nav.dart';
 import 'inert.dart';
@@ -104,7 +105,10 @@ class AppShell extends ConsumerWidget {
               index: current.index,
               children: [
                 for (final d in AppDestination.values)
-                  pages[d] ?? const SizedBox.shrink(),
+                  PageFocus(
+                    active: opened == null && d == current,
+                    child: pages[d] ?? const SizedBox.shrink(),
+                  ),
               ],
             ),
           ),
@@ -171,21 +175,32 @@ class AppShell extends ConsumerWidget {
                 ],
               );
             }
+            final remote = context.input == InputMode.remote;
             return SafeArea(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SideNav(current: current, onSelect: go),
+                  FocusRail(
+                    child: SideNav(
+                      current: current,
+                      onSelect: (d) {
+                        FocusRail.chosen(context);
+                        go(d);
+                      },
+                    ),
+                  ),
                   // Pages sit on a panel above the canvas the nav shares.
                   Expanded(
                     // A phone on its side keeps every row for the page.
                     child: layout.phoneLandscape
                         ? ColoredBox(color: context.colors.surface, child: body)
                         : Padding(
-                            padding: const EdgeInsets.fromLTRB(
+                            // With a page's own gutter, this keeps its
+                            // controls clear of a television's edges.
+                            padding: EdgeInsets.fromLTRB(
                               0,
                               Space.s8,
-                              Space.s8,
+                              remote ? Space.s24 : Space.s8,
                               Space.s8,
                             ),
                             child: DepthBox(
@@ -226,8 +241,18 @@ class _RouteLayer extends StatelessWidget {
       duration: reduceMotion(context) ? Duration.zero : Motion.reveal,
       switchInCurve: Motion.enter,
       switchOutCurve: Motion.change,
-      layoutBuilder: (current, previous) =>
-          Stack(fit: StackFit.expand, children: [...previous, ?current]),
+      layoutBuilder: (current, previous) => Stack(
+        fit: StackFit.expand,
+        children: [
+          // A page fading out must not keep or catch a remote's focus.
+          for (final page in [...previous, ?current])
+            ExcludeFocus(
+              key: page.key,
+              excluding: page != current && context.input == InputMode.remote,
+              child: page,
+            ),
+        ],
+      ),
       transitionBuilder: (child, animation) => FadeTransition(
         opacity: animation,
         child: SlideTransition(
@@ -240,7 +265,10 @@ class _RouteLayer extends StatelessWidget {
       ),
       child: route == null
           ? const SizedBox.shrink(key: ValueKey('no page'))
-          : KeyedSubtree(key: ObjectKey(route), child: builder(route)),
+          : KeyedSubtree(
+              key: ObjectKey(route),
+              child: PageFocus(child: builder(route)),
+            ),
     );
   }
 }

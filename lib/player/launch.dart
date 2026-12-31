@@ -65,8 +65,15 @@ final playbackLaunchProvider =
       PlaybackLaunchNotifier.new,
     );
 
+/// Something to settle with the viewer before playback starts, e.g. a one-time
+/// offer. The interface sets it; playback waits for it to finish.
+typedef BeforePlayback = Future<void> Function();
+
 class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
   CancelToken? _cancel;
+
+  BeforePlayback? beforePlayback;
+  PlayRequest? _waiting;
 
   /// The whole queue, when building it was needed to find the first item.
   PlayQueue? _prepared;
@@ -87,6 +94,23 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
   /// Finds a torrent for [request]. An exact match plays at once when the
   /// viewer has turned review off; anything else waits for [play].
   void start(PlayRequest request) {
+    final before = beforePlayback;
+    if (before == null) return _start(request);
+    final asked = _waiting != null;
+    _waiting = request;
+    if (asked) return;
+    before()
+        .catchError((Object error, StackTrace stack) {
+          _log.warning('Could not prepare for playback', error, stack);
+        })
+        .whenComplete(() {
+          final next = _waiting;
+          _waiting = null;
+          if (ref.mounted && next != null) _start(next);
+        });
+  }
+
+  void _start(PlayRequest request) {
     _log.info('Launching ${request.subject.title} (${request.subject.id})');
     final cancel = _restart();
     _prepared = null;

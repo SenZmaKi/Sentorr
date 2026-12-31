@@ -17,6 +17,7 @@ import 'player_ui.dart';
 import 'player_value.dart';
 import 'player_layout.dart';
 import 'screenshot_action.dart';
+import 'video_compatibility_menu.dart';
 
 export 'track_labels.dart' show audioLabel, subtitleLabel;
 
@@ -101,6 +102,9 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
                             selectedTrack,
                           ),
                           PlayerSettingsPage.sleep => _sleep(),
+                          PlayerSettingsPage.compatibility => [
+                            VideoCompatibilityMenu(actions: widget.actions),
+                          ],
                         },
                       ),
                     ),
@@ -165,6 +169,12 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
         scrollValue: captions.active,
         chevron: available,
         onTap: available ? () => _go(PlayerSettingsPage.subtitles) : null,
+      ),
+      PlayerMenuRow(
+        icon: Icons.memory_outlined,
+        label: 'Video compatibility',
+        chevron: true,
+        onTap: () => _go(PlayerSettingsPage.compatibility),
       ),
       PlayerMenuRow(
         icon: Icons.bedtime_outlined,

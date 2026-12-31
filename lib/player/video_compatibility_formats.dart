@@ -1,0 +1,117 @@
+part of 'video_compatibility.dart';
+
+/// Gives each opened video the configuration chosen for its format.
+extension _FormatConfiguration on VideoCompatibilityController {
+  /// Runs before the file's decoders start, so nothing on screen restarts.
+  Future<void> _preloaded(NativePlayer native, bool Function() expired) {
+    _epoch++;
+    final operation = _commands.then((_) async {
+      if (_closed || native.disposed || expired()) return;
+      await ready;
+      final format = await _readFormat(native);
+      final next = preferred!(format).normalized();
+      final target = next.resolve();
+      final hwdec = await _hwdec(target);
+      await _locked(() async {
+        if (_closed || native.disposed || expired()) return;
+        _format = format;
+        _fallback = false;
+        _prepare(native, target, hwdec);
+        if (next != _selected) {
+          _log.info(
+            'Using ${next.label} for ${format?.label ?? 'this video format'}',
+          );
+        }
+        _selected = next;
+        _uncertain = false;
+      });
+      unawaited(
+        _follow(native, _epoch).catchError((Object error, StackTrace stack) {
+          _log.warning('Could not check the video output', error, stack);
+        }),
+      );
+    });
+    _commands = operation.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return operation;
+  }
+
+  void _prepare(
+    NativePlayer native,
+    VideoNativeConfiguration target,
+    String hwdec,
+  ) {
+    final rendererChanged =
+        _android != null && (_configured.vo != target.vo || _uncertain);
+    _configured = target;
+    _set(native, 'hwdec', hwdec);
+    if (rendererChanged) {
+      _detachedTrack = 'auto';
+      _set(native, 'vo', 'null');
+      _bindSurface(native, target.vo, resetTrack: true);
+    }
+  }
+
+  Future<VideoFormat?> _readFormat(NativePlayer native) async {
+    final count =
+        int.tryParse(await native.getProperty('track-list/count')) ?? 0;
+    for (var i = 0; i < count; i++) {
+      Future<String> read(String name) =>
+          native.getProperty('track-list/$i/$name');
+      if (await read('type') != 'video' || await read('albumart') == 'yes') {
+        continue;
+      }
+      return VideoFormat.of(
+        await read('codec'),
+        profile: await read('codec-profile'),
+        releaseName: releaseName?.call(),
+      );
+    }
+    return null;
+  }
+
+  /// Waits for the decoder mpv settles on, however long the stream takes to
+  /// deliver a frame. That confirms HEVC's bit depth, and shows when Direct
+  /// surface cannot play this video, which would leave sound without picture.
+  Future<void> _follow(NativePlayer native, int epoch) async {
+    bool current() => !_closed && !native.disposed && _epoch == epoch;
+    while (current()) {
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      if (!current()) return;
+      final decoder = await native.getProperty('hwdec-current');
+      final refused =
+          _configured.isDirect &&
+          !_videoDetached &&
+          (decoder.isEmpty
+              ? await native.getProperty('vid') == 'no'
+              : decoder != 'mediacodec');
+      if (decoder.isEmpty && !refused) continue;
+      final format = await _readFormat(native) ?? _format;
+      if (!current()) return;
+      if (format != _format) {
+        final before = preferred!(_format).normalized();
+        final confirmed = preferred!(format).normalized();
+        _format = format;
+        // A choice the viewer made meanwhile stands.
+        if (before == _selected && confirmed != _selected) {
+          await Future<void>.delayed(_OutputVerification._settled);
+          if (!current()) return;
+          _log.info('Video is ${format?.label}; using ${confirmed.label}');
+          await apply(confirmed);
+          return;
+        }
+      }
+      if (refused && !_switching) {
+        _log.warning(
+          'Direct surface cannot play ${format?.label ?? 'this video'} '
+          '(decoder: ${decoder.isEmpty ? 'none' : decoder}); using GPU for it',
+        );
+        await apply(const VideoCompatibility(renderer: VideoRendererMode.gpu));
+        if (current()) _fallback = true;
+      }
+      return;
+    }
+  }
+}

@@ -40,7 +40,7 @@ enum SettingsCategory {
     SettingsArea.torrents,
     'Streaming',
     Icons.play_circle_outline_rounded,
-    'Buffering, and the torrents kept after watching',
+    'Playback, buffering and torrents kept after watching',
   ),
   downloads(
     SettingsArea.torrents,

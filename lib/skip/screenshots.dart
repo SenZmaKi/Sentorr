@@ -14,23 +14,24 @@ import 'detect/frames.dart';
 /// Measured on macOS: one request every 5 s of video costs no visible
 /// playback (0–2 dropped frames in 4 minutes at every 3 s).
 class FrameSampler {
-  FrameSampler(this.native) {
+  FrameSampler(this.native, {this.canSample}) {
     _client = native.mpv.mpv_create_client(native.ctx, nullptr);
   }
 
   final NativePlayer native;
+  final bool Function()? canSample;
   Pointer<mpv.mpv_handle> _client = nullptr;
   final _pending = <int, Duration>{};
   var _nextId = 1;
 
-  bool get available => _client != nullptr;
+  bool get available => _client != nullptr && (canSample?.call() ?? true);
 
   /// Whether a frame is still on its way.
   bool get busy => _pending.isNotEmpty;
 
   /// Requests the frame shown at [position]; [poll] returns it later.
   void request(Duration position) {
-    if (_client == nullptr || busy) return;
+    if (!available || busy) return;
     final id = _nextId++;
     final argv = calloc<Pointer<Utf8>>(3);
     argv[0] = 'screenshot-raw'.toNativeUtf8();
@@ -55,7 +56,7 @@ class FrameSampler {
       if (event.event_id == mpv.mpv_event_id.MPV_EVENT_NONE) break;
       if (event.event_id != mpv.mpv_event_id.MPV_EVENT_COMMAND_REPLY) continue;
       final position = _pending.remove(event.reply_userdata);
-      if (position == null || event.error < 0) continue;
+      if (!available || position == null || event.error < 0) continue;
       // mpv_event_command begins with its result node, freed by mpv on the
       // next wait.
       final stats = _measure(event.data.cast<mpv.mpv_node>());

@@ -66,3 +66,46 @@ validation/windows-current-mpv-smoke.json, decoder-list JSON files and
 validation/windows-current-mpv-playback.txt. Downloaded binaries and PCM output
 are ignored under validation/mpv-current/. The portable build came from the
 Windows builds linked by https://mpv.io/installation/.
+
+## Cropped video fixtures (2026-12-30)
+
+- FFprobe verified all three synthetic files are 1920×804, 30 fps, four
+  seconds, using H.264 8-bit, HEVC 8-bit and HEVC Main10 as specified.
+- FFmpeg decoded a frame from each fixture. All six sampled color bars met
+  the same RGB tolerance used by the app's readback check (maximum
+  observed channel error was 3 out of 255).
+- The app and Codec Lab copies were verified byte-for-byte. The three app
+  assets total 1,809,486 bytes.
+- Twelve focused Flutter tests passed for ranking, known color matching,
+  visual confirmation, cancellation, active playback exclusion, settings
+  search, TV remote traversal at 962×541, initialization timeout handling
+  and deferred cleanup. These use a simulated probe at the widget boundary.
+- Hidden macOS release probe completed successfully using the app's native
+  player and all four platform candidates. Hardware decoder activation
+  and measured drops across the three clips were Auto (3/3, 0), Hardware
+  (3/3, 0), Hardware copy (3/3, 3) and Software (0/3, 19). Auto ranked first.
+  No color readback mismatches were reported. Unavailable readback is
+  permitted by design, and the hidden smoke does not verify final display
+  composition or replace visual confirmation.
+- Hidden macOS release smoke (`SMOKE_VIDEO_COMPATIBILITY=true` with
+  `SENTORR_SMOKE_REJECT_MEDIA` set to a VP8 clip, Apple M1) switched between
+  Software, Hardware, Hardware copy and Auto on a running video. Requesting
+  Hardware for VP8 was refused and Auto restored without stopping playback; a
+  pause made during the refused switch was kept.
+- Per-format configurations (2026-12-31, hidden macOS release smoke with
+  `SENTORR_FORMAT_SMOKE=1`, Apple M1): 18 of 18 opens across H.264, HEVC,
+  HEVC 10-bit, AV1 and VP9 in one player got their own configuration at the
+  requested start position. The format is read in mpv's `on_preloaded` hook, so
+  no other decoder ran first. mpv reports HEVC's bit depth only after a decoder
+  opens: without a hint in the release name, 10-bit starts as HEVC and moves
+  over within the first second or so when the two are configured differently.
+- Android release smoke (2026-12-31, OnePlus CPH2691, Snapdragon 8 Gen 3,
+  Android 17): the same 18 opens passed. Direct surface played all five
+  formats, and switching GPU to Direct surface and back on a running video
+  worked, keeping a pause made during the switch. An MJPEG video with audio,
+  which MediaCodec cannot play, fell back to GPU on its own twice, and the next
+  video returned to Direct surface. Detection chose Auto for every format, with
+  no drops or color mismatches.
+- These runs read mpv's state and frames, not the final picture on the panel.
+  Android TV chipsets, including the MediaTek devices with corrupted video,
+  remain untested.

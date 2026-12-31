@@ -331,6 +331,9 @@ class ItemRun {
     final sampler = _sampler ??= owner.playback.sampler();
     if (sampler == null || !sampler.available) {
       status['Credits frames'] = 'unavailable for this player';
+      sampler?.poll();
+      _grey.reset();
+      _lastFrame = _nextFrame = null;
       return;
     }
     if (_lastFrame != null && position < _lastFrame! - _frameStep * 2) {

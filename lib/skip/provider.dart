@@ -103,7 +103,10 @@ class _EnginePlayback implements SkipPlayback {
 
   @override
   FrameSampler? sampler() => switch (engine.player.platform) {
-    final NativePlayer native => FrameSampler(native),
+    final NativePlayer native => FrameSampler(
+      native,
+      canSample: () => engine.supportsFrameCapture,
+    ),
     _ => null,
   };
 }

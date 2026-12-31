@@ -27,6 +27,7 @@ import 'stream/offline_source.dart';
 import 'stream/parked_stream.dart';
 import 'stream/torrent_playback.dart';
 import 'track_delay.dart';
+import 'video_compatibility.dart';
 import 'volume.dart';
 
 export 'engine_provider.dart' show playbackEngineProvider;
@@ -62,6 +63,9 @@ class PlaybackEngine {
            logLevel: MPVLogLevel.warn,
          ),
        ) {
+    _settings = bufferSettings;
+    _initialVideoCompatibility =
+        bufferSettings?.call().videoCompatibility ?? const VideoCompatibility();
     _lifecycle = lifecycle;
     _lifecycle?.register(dispose);
     _restartReady = PlayerHotRestart.register(player);
@@ -81,13 +85,14 @@ class PlaybackEngine {
       prepared: prepared,
       share: share,
       bufferSettings: bufferSettings,
+      videoReconfiguring: () => _compatibility?.switching ?? false,
       saveSelection: (change) {
         final id = streaming.item?.id;
         if (id != null) savePreferences?.call((p) => p.updateItem(id, change));
       },
       outputReady: () async {
         await _preferencesReady;
-        await video.platform.future;
+        await _videoPipeline.ready;
       },
     );
     intent = PlaybackIntent(player, streaming);
@@ -151,7 +156,47 @@ class PlaybackEngine {
   late final PlaybackIntent intent;
   late final PlaybackVolume volume;
   late final TrackDelay delay;
-  late final VideoController video = VideoController(player);
+  late final StreamingSettings Function()? _settings;
+  late final VideoCompatibility _initialVideoCompatibility;
+  VideoCompatibilityController? _compatibility;
+  VideoCompatibilityController get _videoPipeline =>
+      _compatibility ??= VideoCompatibilityController(
+        player,
+        _initialVideoCompatibility,
+        shouldResume: () => intent.wanted && intent.allowed(),
+        preferred: preferredVideoCompatibility,
+        releaseName: () => streaming.status.value?.torrent?.release.name,
+      );
+  VideoController get video => _videoPipeline.video;
+
+  VideoCompatibility get currentVideoCompatibility =>
+      _compatibility?.selected ?? _initialVideoCompatibility.normalized();
+
+  /// The open video's format, null while unknown.
+  VideoFormat? get videoFormat => _compatibility?.format;
+
+  /// Whether the open video could not use its chosen configuration.
+  bool get usingVideoFallback => _compatibility?.usingFallback ?? false;
+
+  VideoCompatibility preferredVideoCompatibility(VideoFormat? format) =>
+      _settings?.call().videoCompatibilityFor(format) ??
+      _initialVideoCompatibility;
+
+  bool get videoCompatibilityNeedsRecovery =>
+      _compatibility?.needsRecovery ?? false;
+
+  bool get supportsFrameCapture =>
+      _compatibility?.supportsFrameCapture ??
+      !currentVideoCompatibility.resolve().isDirect;
+
+  Future<VideoDecoderMode?> activeVideoDecoder() async =>
+      await _compatibility?.activeDecoder();
+
+  Future<void> updateVideoCompatibility(VideoCompatibility config) async {
+    if (_disposal != null) throw StateError('The video player is closed');
+    await _videoPipeline.apply(config);
+  }
+
   String? _opened;
   Object? _openedRequest;
   String? _openedTorrent;
@@ -282,6 +327,7 @@ class PlaybackEngine {
 
   Future<void> _dispose() => cleanupAll([
     () async => beforeDispose?.call(),
+    () async => _compatibility?.dispose(),
     previews.dispose,
     _errors.cancel,
     _native.cancel,

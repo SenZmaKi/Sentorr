@@ -94,6 +94,7 @@ flutter:
   assets:
     - assets/images/
     - assets/images/sources/
+    - assets/playback_compatibility/
   fonts:
     - family: Barlow
       fonts:

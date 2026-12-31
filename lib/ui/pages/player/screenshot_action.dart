@@ -31,10 +31,19 @@ class _ScreenshotActionState extends State<ScreenshotAction> {
   }
 
   @override
-  Widget build(BuildContext context) => PlayerMenuRow(
-    icon: Icons.photo_camera_outlined,
-    label: 'Take screenshot (Shift S)',
-    value: _saving ? 'Saving…' : null,
-    onTap: _saving ? null : _capture,
-  );
+  Widget build(BuildContext context) {
+    final supported =
+        widget.player.platform is! NativePlayer ||
+        widget.actions.engine.supportsFrameCapture;
+    return PlayerMenuRow(
+      icon: Icons.photo_camera_outlined,
+      label: 'Take screenshot (Shift S)',
+      value: !supported
+          ? 'Unavailable'
+          : _saving
+          ? 'Saving…'
+          : null,
+      onTap: _saving || !supported ? null : _capture,
+    );
+  }
 }

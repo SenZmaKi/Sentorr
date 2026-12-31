@@ -1,10 +1,14 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 
 import '../../../player/stream/subtitles.dart';
+import '../../../settings/subtitle_style.dart';
 import '../../components/motion.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
+import 'caption_text.dart';
 import 'player_value.dart';
 
 /// Subtitles drawn by the app rather than the video surface, so they use
@@ -17,6 +21,7 @@ class CaptionsView extends StatelessWidget {
     required this.captions,
     required this.lifted,
     this.compact = false,
+    this.style = const SubtitleStyle(),
   });
 
   final Player player;
@@ -27,6 +32,7 @@ class CaptionsView extends StatelessWidget {
 
   /// Mini and pop-out players have no bottom control bar to clear.
   final bool compact;
+  final SubtitleStyle style;
 
   @override
   Widget build(BuildContext context) {
@@ -37,32 +43,50 @@ class CaptionsView extends StatelessWidget {
     );
   }
 
+  /// Scales with the picture, within readable bounds. A small picture keeps
+  /// its own whatever the viewer's size, so captions never fill it.
+  double _size(double height) {
+    final scale = style.scale / 100;
+    return compact
+        ? (height * 0.042 * scale).clamp(12.0, 24.0)
+        : (height * 0.042).clamp(16.0, 44.0) * scale;
+  }
+
+  double _bottom(BuildContext context, double height) {
+    final raised = height * style.raised / 100;
+    if (compact) return (height * 0.05).clamp(4.0, 16.0) + raised;
+    // Near the frame's bottom edge, as YouTube and broadcast captions sit,
+    // without crowding it on short phone screens.
+    final resting = (height * 0.08).clamp(Space.s16, Space.s48) + raised;
+    // Captions already above the controls stay where they are.
+    return lifted ? max(128.0 + context.overscan.bottom, resting) : resting;
+  }
+
   Widget _overlay(BuildContext context) => IgnorePointer(
     child: LayoutBuilder(
       builder: (context, box) {
-        // Scale with the picture, within readable bounds.
-        final size = (box.maxHeight * 0.042).clamp(
-          compact ? 12.0 : 16.0,
-          compact ? 24.0 : 44.0,
-        );
-        final bottom = compact
-            ? (box.maxHeight * 0.05).clamp(4.0, 16.0)
-            : lifted
-            ? 128.0 + context.overscan.bottom
-            // Near the frame's bottom edge, as YouTube and broadcast
-            // captions sit, without crowding it on short phone screens.
-            : (box.maxHeight * 0.08).clamp(Space.s16, Space.s48);
-        return AnimatedPadding(
-          duration: reduceMotion(context) ? Duration.zero : Motion.panel,
-          curve: Motion.change,
-          padding: EdgeInsets.fromLTRB(
-            compact ? Space.s8 : Space.s24,
-            0,
-            compact ? Space.s8 : Space.s24,
-            bottom,
+        final size = _size(box.maxHeight);
+        final overscan = context.overscan;
+        return Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: compact
+                ? Space.s8
+                // Larger lines reach the edges a television may cut off.
+                : style.scale > 100
+                ? max(Space.s24, overscan.left)
+                : Space.s24,
           ),
-          child: Align(
-            alignment: Alignment.bottomCenter,
+          child: TweenAnimationBuilder(
+            tween: Tween<double>(end: _bottom(context, box.maxHeight)),
+            duration: reduceMotion(context) ? Duration.zero : Motion.panel,
+            curve: Motion.change,
+            builder: (context, bottom, child) => CustomSingleChildLayout(
+              delegate: _AboveBottom(
+                bottom,
+                top: max(compact ? 0 : Space.s8, overscan.top),
+              ),
+              child: child,
+            ),
             child: PlayerValue(
               stream: player.stream.subtitle,
               initial: player.state.subtitle,
@@ -74,24 +98,10 @@ class CaptionsView extends StatelessWidget {
                 if (text.isEmpty) return const SizedBox.shrink();
                 return Semantics(
                   liveRegion: true,
-                  child: Text.rich(
-                    TextSpan(
-                      text: text,
-                      style: TextStyle(
-                        background: Paint()..color = OverlayColors.scrim,
-                      ),
-                    ),
-                    textAlign: TextAlign.center,
-                    style: context.type.body.copyWith(
-                      fontSize: size,
-                      height: 1.35,
-                      fontWeight: FontWeight.w500,
-                      letterSpacing: 0,
-                      color: OverlayColors.foreground,
-                      shadows: const [
-                        Shadow(blurRadius: 4, color: Color(0xCC000000)),
-                      ],
-                    ),
+                  child: CaptionText(
+                    text,
+                    size: size,
+                    background: style.background,
                   ),
                 );
               },
@@ -101,4 +111,28 @@ class CaptionsView extends StatelessWidget {
       },
     ),
   );
+}
+
+/// Centres its child [bottom] above the lower edge, or lower when it is too
+/// tall to fit beneath [top] from there.
+class _AboveBottom extends SingleChildLayoutDelegate {
+  const _AboveBottom(this.bottom, {required this.top});
+
+  final double bottom, top;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.loosen().copyWith(
+        maxHeight: max(0, constraints.maxHeight - top),
+      );
+
+  @override
+  Offset getPositionForChild(Size size, Size child) => Offset(
+    (size.width - child.width) / 2,
+    max(top, size.height - bottom - child.height),
+  );
+
+  @override
+  bool shouldRelayout(_AboveBottom old) =>
+      old.bottom != bottom || old.top != top;
 }

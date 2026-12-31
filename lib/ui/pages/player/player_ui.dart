@@ -10,14 +10,28 @@ import 'credits_countdown.dart';
 /// A floating panel over the video; one at a time.
 enum PlayerPanel { none, settings, queue, torrents }
 
+/// A page of player settings and the one it opens from, where Back leads.
 enum PlayerSettingsPage {
-  root,
-  speed,
-  volume,
-  audio,
-  subtitles,
-  sleep,
-  compatibility,
+  root(null, 'Settings'),
+  picture(root, 'Picture'),
+  aspect(picture, 'Aspect ratio'),
+  deinterlacing(picture, 'Deinterlacing'),
+  compatibility(picture, 'Video compatibility'),
+  audio(root, 'Audio'),
+  volume(audio, 'Volume'),
+  audioOptions(audio, 'Sound options'),
+  channels(audioOptions, 'Channels'),
+  outputDevice(audioOptions, 'Output device'),
+  subtitles(root, 'Subtitles'),
+  subtitleOptions(subtitles, 'Subtitle options'),
+  speed(root, 'Playback speed'),
+  sleep(root, 'Sleep timer'),
+  more(root, 'More');
+
+  const PlayerSettingsPage(this.parent, this.title);
+
+  final PlayerSettingsPage? parent;
+  final String title;
 }
 
 /// A brief acknowledgement in the middle of the picture, YouTube style:
@@ -176,6 +190,15 @@ class PlayerUi extends ChangeNotifier {
     _settingsPage = page;
     _panel = PlayerPanel.settings;
     notifyListeners();
+  }
+
+  /// Steps from a settings page to the one it opened from. False when none
+  /// is open, or there is nowhere further up.
+  bool settingsBack() {
+    final parent = _settingsPage.parent;
+    if (_panel != PlayerPanel.settings || parent == null) return false;
+    openSettings(parent);
+    return true;
   }
 
   void toggle(PlayerPanel panel) {

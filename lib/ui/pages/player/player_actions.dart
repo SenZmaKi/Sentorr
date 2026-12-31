@@ -5,19 +5,26 @@ import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
 
 import '../../../player/engine.dart';
+import '../../../player/playback_speed.dart';
+import '../../../player/picture.dart';
+import '../../../settings/picture_settings.dart';
 import '../../../settings/playback_preferences.dart';
 import '../../../player/stream/audio_tracks.dart';
+import '../../../player/stream/subtitle_store.dart';
 import '../../../player/stream/subtitles.dart';
+import '../../../player/sound.dart';
 import '../../../player/track_delay.dart';
 import '../../../player/session.dart';
 import '../../../player/models.dart';
 import '../../../torrents/resolution_models.dart';
+import '../../shared/picture_in_picture.dart';
 import '../../shared/player_view.dart';
 import '../../shared/screen_rotation.dart';
 import '../../shared/window_manager.dart';
 import 'player_ui.dart';
 import 'player_screenshot.dart';
 import 'shortcuts_dialog.dart';
+import 'subtitle_picker.dart';
 
 final _log = Logger('sentorr.player.actions');
 
@@ -31,7 +38,6 @@ class PlayerActions {
     required this.view,
   });
 
-  static const rates = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
   static const seekStep = Duration(seconds: 10);
   static const nudgeStep = Duration(seconds: 5);
 
@@ -60,6 +66,12 @@ class PlayerActions {
   PlaybackSubtitles get captions => engine.streaming.subtitles;
   PlaybackAudio get audio => engine.streaming.audio;
   TrackDelay get delay => engine.delay;
+  PlaybackPicture get picture => engine.picture;
+
+  /// Whether the decoder in use lets mpv deinterlace.
+  bool get canDeinterlace =>
+      engine.currentVideoCompatibility.resolve().canDeinterlace;
+  PlaybackSound get sound => engine.sound;
 
   void togglePlay({bool acknowledge = true}) {
     final playing = engine.intent.playing;
@@ -116,12 +128,16 @@ class PlayerActions {
     ui.flash(PlayerFeedback(Icons.speed_rounded, label: rateLabel(rate)));
   }
 
-  void stepRate(int direction) {
-    final current = _player.state.rate;
-    final i = rates.indexWhere((r) => r >= current - 0.001);
-    final next = (i < 0 ? rates.length - 1 : i) + direction;
-    setRate(rates[next.clamp(0, rates.length - 1)]);
+  /// Moves between presets, from in between them to the nearest that way.
+  void stepRate(int direction) =>
+      setRate(PlaybackSpeed.preset(_player.state.rate, direction));
+
+  void setPictureSize(PictureSize size) {
+    picture.setSize(size);
+    ui.flash(PlayerFeedback(pictureSizeIcon(size), label: size.label));
   }
+
+  void cyclePictureSize() => setPictureSize(picture.size.next);
 
   /// , and . step one frame, only while paused as on YouTube.
   void stepFrame({required bool forward}) {
@@ -152,6 +168,26 @@ class PlayerActions {
         label: captions.enabled
             ? 'Captions ${captions.status.toLowerCase()}'
             : 'Captions off',
+      ),
+    );
+  }
+
+  late final _subtitlePicker = SubtitlePicker(captions, session, ui);
+
+  /// Asks for a subtitle file on this device, and shows it.
+  Future<void> loadSubtitles(SubtitleStore store) async {
+    final pip = PictureInPicture.instance;
+    // Older Android takes the picker opening for the viewer leaving.
+    unawaited(pip.sync(null));
+    await _subtitlePicker.choose(store);
+    final queue = session.queue;
+    if (queue == null) return;
+    unawaited(
+      pip.sync(
+        PipControls(
+          playing: engine.intent.playing,
+          hasNext: queue.next != null,
+        ),
       ),
     );
   }
@@ -230,6 +266,11 @@ class PlayerActions {
     await minimize();
   }
 
+  /// The system's Back, such as a phone's gesture: up a settings page first.
+  Future<void> systemBack() async {
+    if (!ui.settingsBack()) await back();
+  }
+
   /// Docks the player; a full-screen window is restored first, since a
   /// corner card over a full-screen app is not browsing.
   Future<void> minimize() async {
@@ -272,12 +313,17 @@ class PlayerActions {
       ui.flash(PlayerFeedback(volumeIcon(volume), label: '${volume.round()}%'));
 }
 
+IconData pictureSizeIcon(PictureSize size) => switch (size) {
+  PictureSize.fit => Icons.fit_screen_outlined,
+  PictureSize.fill => Icons.crop_rounded,
+  PictureSize.stretch => Icons.open_in_full_rounded,
+};
+
 IconData volumeIcon(double volume) => volume <= 0
     ? Icons.volume_off_rounded
     : volume < 50
     ? Icons.volume_down_rounded
     : Icons.volume_up_rounded;
 
-String rateLabel(double rate) => rate == 1
-    ? 'Normal'
-    : '${rate.toString().replaceFirst(RegExp(r'\.0$'), '')}×';
+String rateLabel(double rate) =>
+    PlaybackSpeed.same(rate, 1) ? 'Normal' : PlaybackSpeed.label(rate);

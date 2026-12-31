@@ -13,9 +13,12 @@ import 'package:sentorr/ui/pages/player/player_layout.dart';
 
 import '../support/fake_playback.dart';
 
+import 'package:sentorr/player/picture.dart';
 import 'package:sentorr/player/stream/audio_tracks.dart';
 import 'package:sentorr/player/stream/subtitles.dart';
+import 'package:sentorr/player/sound.dart';
 import 'package:sentorr/player/track_delay.dart';
+import 'package:sentorr/settings/sound_settings.dart';
 
 void main() {
   for (final size in [const Size(1000, 700), const Size(1920, 1080)]) {
@@ -82,6 +85,8 @@ void main() {
       );
       expect(rect.top, 16);
       expect(rect.bottom, size.height - (size.width >= 1440 ? 16 : 96));
+      await tester.tap(find.text('Audio'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Volume'));
       await tester.pumpAndSettle();
       final slider = tester.widget<Slider>(find.byType(Slider));
@@ -92,7 +97,7 @@ void main() {
       expect(actions.volume, 100);
       ui.openSettings(PlayerSettingsPage.root);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Playback speed (R)'));
+      await tester.tap(find.text('Playback speed'));
       await tester.pumpAndSettle();
       expect(find.text('0.25×'), findsOneWidget);
       ui.openSettings(PlayerSettingsPage.sleep);
@@ -139,6 +144,17 @@ class _Actions implements PlayerActions {
   );
   @override
   late final delay = TrackDelay(captions.player, ValueNotifier(null));
+  @override
+  late final picture = PlaybackPicture(
+    ValueNotifier(null),
+    titleId: () => null,
+  );
+  @override
+  late final sound = PlaybackSound(
+    captions.player,
+    const SoundSettings(),
+    null,
+  );
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }

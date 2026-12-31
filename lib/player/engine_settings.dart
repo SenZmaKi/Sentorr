@@ -111,6 +111,10 @@ void _share(Ref ref, SharedStream stream) {
 void followPlaybackSettings(Ref ref, PlaybackEngine engine) {
   _followVideoCompatibility(ref, engine);
   ref.listen(
+    settingsProvider.select((s) => s.streaming.playback.picture),
+    (_, next) => engine.picture.sync(next),
+  );
+  ref.listen(
     settingsProvider.select(
       (s) => (
         s.streaming.playbackResumeBufferSeconds,
@@ -144,6 +148,10 @@ void followPlaybackSettings(Ref ref, PlaybackEngine engine) {
         unawaited(engine.player.setRate(speed).catchError(failed));
       }
     },
+  );
+  ref.listen(
+    settingsProvider.select((s) => s.streaming.playback.sound),
+    (_, sound) => unawaited(engine.sound.follow(sound)),
   );
 }
 

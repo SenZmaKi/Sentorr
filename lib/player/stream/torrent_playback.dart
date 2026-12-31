@@ -31,6 +31,7 @@ import 'stream_status.dart';
 import 'subtitles.dart';
 import 'audio_tracks.dart';
 import 'subtitle_files.dart';
+import 'torrent_file_key.dart';
 
 export 'stream_status.dart';
 
@@ -88,6 +89,7 @@ class TorrentPlayback {
     );
     subtitles = PlaybackSubtitles(
       player,
+      itemId: () => _item?.id,
       saved: () => bufferSettings?.call().playback.items[_item?.id],
       onChoose: ({subtitle, enabled}) => saveSelection?.call(
         (s) => s.copyWith(subtitle: subtitle, captionsEnabled: enabled),

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../../player/engine.dart';
 import '../../../player/focus_playback.dart';
@@ -24,6 +23,7 @@ import 'center_feedback.dart';
 import 'end_screen.dart';
 import 'mini_chrome.dart';
 import 'mini_status.dart';
+import 'picture_view.dart';
 import 'player_actions.dart';
 import 'player_chrome.dart';
 import 'player_dock.dart';
@@ -38,6 +38,7 @@ import 'remote_scope.dart';
 import 'player_pip.dart';
 import 'player_ui.dart';
 import 'player_value.dart';
+import 'stage_gestures.dart';
 import 'stage_states.dart';
 import 'nerd_stats.dart';
 import 'torrent_stats.dart';
@@ -211,23 +212,20 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
         !(view == PlayerView.popOut &&
             PictureInPicture.instance.systemControls);
     final p = engine.player;
+    final subtitleStyle = ref.watch(
+      settingsProvider.select((s) => s.streaming.subtitleStyle),
+    );
 
-    final video = Video(
+    final video = PictureView(
       controller: engine.video,
-      controls: NoVideoControls,
-      // Sentorr owns focus pausing, including inactive and pop-out behavior.
-      pauseUponEnteringBackgroundMode: false,
-      resumeUponEnteringForegroundMode: false,
-      fill: Colors.black,
-      subtitleViewConfiguration: const SubtitleViewConfiguration(
-        visible: false,
-      ),
+      picture: engine.picture,
+      plain: !full,
     );
     return PopScope(
       // Docked, Back belongs to the app beneath.
       canPop: view == PlayerView.mini,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(remote?.back() ?? actions.back());
+        if (!didPop) unawaited(remote?.back() ?? actions.systemBack());
       },
       child: PlayerUiScope(
         ui: ui,
@@ -273,6 +271,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
                             captions: engine.streaming.subtitles,
                             lifted: full && ui.controlsVisible,
                             compact: !full,
+                            style: subtitleStyle,
                           ),
                         ),
                         ValueListenableBuilder<bool>(

@@ -46,6 +46,7 @@ extension _FormatConfiguration on VideoCompatibilityController {
     final rendererChanged =
         _android != null && (_configured.vo != target.vo || _uncertain);
     _configured = target;
+    _deinterlace(native, target);
     _set(native, 'hwdec', hwdec);
     if (rendererChanged) {
       _detachedTrack = 'auto';

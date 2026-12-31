@@ -2,7 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:sentorr/player/handoff_settings.dart';
 import 'package:sentorr/player/track_selection.dart';
+import 'package:sentorr/settings/file_delays.dart';
+import 'package:sentorr/settings/picture_settings.dart';
 import 'package:sentorr/settings/playback_preferences.dart';
+import 'package:sentorr/settings/sound_settings.dart';
 import 'package:sentorr/player/stream/audio_tracks.dart';
 import 'package:sentorr/player/stream/subtitles.dart';
 
@@ -32,6 +35,69 @@ void main() {
     expect(next.items['movie']!.subtitle!.title, 'English SDH');
     expect(next.items['other'], same(local.items['other']));
     expect(HandoffSettings.decode(null), isNull);
+  });
+  test('delays reach the same file; an older device leaves them alone', () {
+    const here = FileDelays(audio: Duration(seconds: 1));
+    const there = FileDelays(subtitles: Duration(milliseconds: -300));
+    const local = PlaybackPreferences(delays: {'a:0': here, 'b:0': here});
+    PlaybackPreferences receive(Map<String, dynamic> json) =>
+        HandoffSettings.decode(json)!.applyTo(local, 'movie', file: 'a:0');
+    final sent = HandoffSettings(
+      volume: 100,
+      speed: 1.05,
+      item: intent.item,
+      delays: there,
+    ).toJson();
+    expect(receive(sent).delays, {'a:0': there, 'b:0': here});
+    expect(receive(sent).speed, 1.05);
+    expect(receive({...sent, 'delays': const FileDelays().toJson()}).delays, {
+      'b:0': here,
+    });
+    expect(receive(intent.toJson()).delays, local.delays);
+    expect(receive({...sent, 'delays': 'late'}).delays, local.delays);
+  });
+  test('a title brings its shape and zoom, never how the screen is filled', () {
+    const local = PlaybackPreferences(
+      picture: PictureSettings(
+        size: PictureSize.fill,
+        deinterlacing: Deinterlacing.off,
+        titles: {'tt1': TitlePicture(zoom: 150)},
+      ),
+    );
+    HandoffSettings sent(TitlePicture? picture) => HandoffSettings.decode(
+      HandoffSettings(
+        volume: 100,
+        speed: 1,
+        item: const ItemPlaybackPreferences(),
+        picture: picture,
+      ).toJson(),
+    )!;
+    PictureSettings applied(TitlePicture? picture) =>
+        sent(picture).applyTo(local, 'tt101', titleId: 'tt1').picture;
+
+    const chosen = TitlePicture(aspect: PictureAspect.fourThree, zoom: 110);
+    expect(applied(chosen).titles, {'tt1': chosen});
+    expect(applied(chosen).size, PictureSize.fill);
+    expect(applied(chosen).deinterlacing, Deinterlacing.off);
+    // Unchanged there is unchanged here; an older peer says nothing.
+    expect(applied(const TitlePicture()).titles, isEmpty);
+    expect(sent(null).toJson(), isNot(contains('picture')));
+    expect(applied(null).titled('tt1').zoom, 150);
+    expect(
+      HandoffSettings.decode({...intent.toJson(), 'picture': 'newer'})!.picture,
+      isNull,
+    );
+  });
+  test('handoff leaves how this device sounds alone', () {
+    const sound = SoundSettings(
+      nightMode: true,
+      channels: SoundChannels.stereo,
+      device: SoundDevice('wasapi/tv', 'TV'),
+    );
+    expect(intent.toJson().keys, isNot(contains('sound')));
+    final next = HandoffSettings.decode(intent.toJson())!
+        .applyTo(const PlaybackPreferences(sound: sound), 'movie');
+    expect(next.sound, sound);
   });
   test('rejects invalid transferred speed and volume', () {
     for (final fields in [

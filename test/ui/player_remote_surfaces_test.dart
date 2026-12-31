@@ -138,8 +138,8 @@ void main() {
         await expectRemoteReachesAll(tester);
         expect(player.engine.seeks, isEmpty);
         await player.back();
-        if (page != PlayerSettingsPage.root) {
-          expect(player.ui.settingsPage, PlayerSettingsPage.root);
+        for (var up = page.parent; up != null; up = up.parent) {
+          expect(player.ui.settingsPage, up);
           expectFocusVisible();
           await player.back();
         }
@@ -176,6 +176,8 @@ void main() {
     await player.openAndWatch();
     player.ui.toggle(PlayerPanel.settings);
     await settleTv(tester);
+    expect(focusedLabel(), 'Subtitles, None');
+    await press(tester, Remote.down, times: 3);
     expect(focusedLabel(), 'Playback speed, Normal');
     await press(tester, Remote.select);
     expect(focusedLabel(), 'Normal');
@@ -184,9 +186,14 @@ void main() {
     expect(player.playback.state.rate, 1.25);
     await player.back();
     expect(focusedLabel(), startsWith('Playback speed'));
-    await press(tester, Remote.up);
+    await press(tester, Remote.up, times: 2);
     await press(tester, Remote.select);
+    expect(player.ui.settingsPage, PlayerSettingsPage.audio);
+    player.ui.openSettings(PlayerSettingsPage.volume);
+    await settleTv(tester);
     expect(focusedLabel(), '100%');
+    await player.back();
+    expect(focusedLabel(), startsWith('Volume'));
   });
 
   group('the end', () {
@@ -300,7 +307,7 @@ void main() {
     player.ui.toggle(PlayerPanel.settings);
     await settleTv(tester);
     await press(tester, Remote.left, times: 2);
-    expect(focusedLabel(), startsWith('Playback speed'));
+    expect(focusedLabel(), startsWith('Subtitles'));
     await player.back();
     await player.back();
     expect(player.ui.statsVisible, isFalse);

@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../components/player_control.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
+import 'player_ui.dart';
 
 /// The shapes the full player takes, from its own size (it is the window
 /// when full) and the input mode:
@@ -72,6 +73,10 @@ class PlayerLayout {
   bool get barsYieldToPanels =>
       panels == PanelPlacement.bottomSheet ||
       panels == PanelPlacement.sideSheet;
+
+  /// Settings float as a small card above the bar. A phone has no height to
+  /// spare for the bars as well, so there they are a sheet like any panel.
+  bool settingsPopup(PlayerUi ui) => ui.settingsPopup && !handheld;
 
   /// Glyph size in the player's controls; their targets stay 48.
   double get icon => handheld ? PlayerMetrics.iconHandheld : PlayerMetrics.icon;

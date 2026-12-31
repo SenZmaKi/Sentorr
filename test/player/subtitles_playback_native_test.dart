@@ -145,6 +145,21 @@ void main() {
           (await tracks()).where((track) => track['type'] == 'sub').length,
           importedCount,
         );
+
+        // A file the viewer loads: styled text, then one that is not
+        // subtitles at all, which MediaKit itself does not report.
+        captions.load(
+          File('tool/codec_lab/assets/media/styled.ass').absolute.path,
+        );
+        await until(() => captions.visible);
+        await until(() => player.state.subtitle.any((l) => l.isNotEmpty));
+        final folder = await Directory.systemTemp.createTemp('sentorr-bad-');
+        final bad = File('${folder.path}/bad.srt');
+        await bad.writeAsString('not subtitles');
+        captions.load(bad.path);
+        await until(() => captions.selected!.failed);
+        expect(captions.visible, false);
+        await folder.delete(recursive: true);
       } finally {
         await captions.reset();
         captions.dispose();

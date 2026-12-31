@@ -190,4 +190,22 @@ void main() {
     expect(decoderModeOf('mediacodec-copy'), VideoDecoderMode.copyBack);
     expect(decoderModeOf('videotoolbox'), VideoDecoderMode.hardware);
   });
+
+  test('only MediaCodec surfaces cannot be deinterlaced', () {
+    bool can(
+      VideoCompatibility c,
+      TargetPlatform platform, {
+      bool tv = false,
+    }) => c.resolve(platform: platform, tv: tv).canDeinterlace;
+    const auto = VideoCompatibility();
+    const hardware = VideoCompatibility(decoder: VideoDecoderMode.hardware);
+    const copy = VideoCompatibility(decoder: VideoDecoderMode.copyBack);
+    const android = TargetPlatform.android;
+    expect(can(auto, android), isTrue);
+    expect(can(auto, android, tv: true), isFalse);
+    expect(can(hardware, android), isFalse);
+    expect(can(copy, android, tv: true), isTrue);
+    expect(can(hardware, TargetPlatform.macOS), isTrue);
+    expect(can(hardware, TargetPlatform.windows), isTrue);
+  });
 }

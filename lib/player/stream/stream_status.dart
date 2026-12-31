@@ -42,6 +42,7 @@ class StreamStatus {
     this.retryDelay = Duration.zero,
     this.localFile,
     this.peer,
+    this.fileKey,
     this.receivedAtStart = 0,
     this.uploadedAtStart = 0,
     this.tryingBackup = false,
@@ -80,6 +81,10 @@ class StreamStatus {
 
   /// The paired device [localFile] plays from; null when it is this one's.
   final String? peer;
+
+  /// Which torrent's file is opening or open, wherever it plays from; null
+  /// until it is chosen, or when unknown. See `torrentFileKey`.
+  final String? fileKey;
 
   /// Torrent lifetime counters when this playback attached to the transfer.
   final int receivedAtStart, uploadedAtStart;
@@ -143,6 +148,7 @@ class StreamStatus {
     TorrentResolution? options,
     Set<String>? failed,
     bool? tryingBackup,
+    String? fileKey,
   }) {
     final resolved = stage ?? this.stage;
     return StreamStatus(
@@ -158,6 +164,7 @@ class StreamStatus {
       retryDelay: retryDelay,
       localFile: localFile,
       peer: peer,
+      fileKey: fileKey ?? this.fileKey,
       receivedAtStart: receivedAtStart ?? this.receivedAtStart,
       uploadedAtStart: uploadedAtStart ?? this.uploadedAtStart,
       tryingBackup: tryingBackup ?? this.tryingBackup,

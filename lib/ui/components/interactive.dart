@@ -16,7 +16,7 @@ String shortcutLabel(BuildContext context, String label) =>
     : label.replaceFirst(_shortcutSuffix, '');
 
 final _shortcutSuffix = RegExp(
-  r'\s*\((?:(?:Shift|Ctrl|Alt|Cmd)\+)?[^\s()]{1,3}\)$',
+  r'\s*\((?:(?:Shift|Ctrl|Alt|Cmd)[+ ])?[^\s()]{1,3}\)$',
 );
 
 /// Resolved interaction state handed to [Interactive.builder].

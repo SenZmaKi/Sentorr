@@ -32,7 +32,8 @@ class PlayerMenuSurface extends StatelessWidget {
 }
 
 /// One menu row: optional leading glyph, a label, then a value and chevron
-/// (navigates) or a check (selected choice).
+/// (navigates) or a check (selected choice), which leads the row unless a
+/// glyph does.
 class PlayerMenuRow extends StatelessWidget {
   const PlayerMenuRow({
     super.key,
@@ -84,82 +85,97 @@ class PlayerMenuRow extends StatelessWidget {
               : context.colors.stateHover.clear,
           borderRadius: BorderRadius.circular(Radii.control),
         ),
-        child: Row(
-          children: [
-            if (selected != null)
-              SizedBox(
-                width: IconSizes.control + Space.s12,
-                child: selected!
-                    ? Align(
-                        alignment: Alignment.centerLeft,
-                        child: Icon(
-                          Icons.check_rounded,
-                          size: IconSizes.control,
-                          color: context.colors.foreground,
-                        ),
-                      )
-                    : null,
-              )
-            else if (icon != null) ...[
-              Icon(
-                icon,
-                size: IconSizes.control,
-                color: context.colors.foreground,
-              ),
-              const SizedBox(width: Space.s12),
-            ],
-            Expanded(
-              child: scrollLabel
-                  ? ScrollingText(
-                      label,
-                      style: context.type.label.copyWith(
-                        color: context.colors.foreground,
-                      ),
-                    )
-                  : Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.type.label.copyWith(
-                        color: context.colors.foreground,
-                      ),
-                    ),
-            ),
-            if (value != null) ...[
-              const SizedBox(width: Space.s8),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 120),
-                child: scrollValue
+        child: LayoutBuilder(
+          builder: (context, box) => Row(
+            children: [
+              if (selected != null && icon == null)
+                SizedBox(
+                  width: IconSizes.control + Space.s12,
+                  child: selected!
+                      ? Align(
+                          alignment: Alignment.centerLeft,
+                          child: Icon(
+                            Icons.check_rounded,
+                            size: IconSizes.control,
+                            color: context.colors.foreground,
+                          ),
+                        )
+                      : null,
+                )
+              else if (icon != null) ...[
+                Icon(
+                  icon,
+                  size: IconSizes.control,
+                  color: context.colors.foreground,
+                ),
+                const SizedBox(width: Space.s12),
+              ],
+              Expanded(
+                child: scrollLabel
                     ? ScrollingText(
-                        value!,
-                        style: context.type.bodySmall.copyWith(
-                          color: context.colors.foregroundSecondary,
+                        label,
+                        style: context.type.label.copyWith(
+                          color: onTap == null
+                              ? context.colors.foregroundDisabled
+                              : context.colors.foreground,
                         ),
                       )
                     : Text(
-                        value!,
+                        label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: context.type.bodySmall.copyWith(
-                          color: context.colors.foregroundSecondary,
+                        style: context.type.label.copyWith(
+                          color: onTap == null
+                              ? context.colors.foregroundDisabled
+                              : context.colors.foreground,
                         ),
                       ),
               ),
+              if (value != null) ...[
+                const SizedBox(width: Space.s8),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxWidth * 0.45),
+                  child: scrollValue
+                      ? ScrollingText(
+                          value!,
+                          style: context.type.bodySmall.copyWith(
+                            color: context.colors.foregroundSecondary,
+                          ),
+                        )
+                      : Text(
+                          value!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.type.bodySmall.copyWith(
+                            color: context.colors.foregroundSecondary,
+                          ),
+                        ),
+                ),
+              ],
+              // Its icon has the place a tick would take.
+              if (icon != null && selected == true) ...[
+                const SizedBox(width: Space.s8),
+                Icon(
+                  Icons.check_rounded,
+                  size: IconSizes.control,
+                  color: context.colors.foreground,
+                ),
+              ],
+              if (chevron)
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: IconSizes.control,
+                  color: context.colors.foregroundSecondary,
+                ),
             ],
-            if (chevron)
-              Icon(
-                Icons.chevron_right_rounded,
-                size: IconSizes.control,
-                color: context.colors.foregroundSecondary,
-              ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// Sub-page header: back to the menu's first page.
+/// Sub-page header: back to the page it opened from.
 class PlayerMenuHeader extends StatelessWidget {
   const PlayerMenuHeader({
     super.key,
@@ -171,49 +187,79 @@ class PlayerMenuHeader extends StatelessWidget {
   final VoidCallback onBack;
 
   @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      InitialFocus(
-        child: Interactive(
-          onTap: onBack,
-          borderRadius: Radii.control,
-          focusColor: context.colors.focus,
-          semanticLabel: 'Back to settings',
-          builder: (context, s) => AnimatedContainer(
-            duration: Motion.hover,
-            constraints: BoxConstraints(minHeight: context.density.control),
-            padding: const EdgeInsets.symmetric(horizontal: Space.s8),
-            decoration: BoxDecoration(
-              color: s.hovered
-                  ? context.colors.stateHover
-                  : context.colors.stateHover.clear,
-              borderRadius: BorderRadius.circular(Radii.control),
+  Widget build(BuildContext context) => InitialFocus(
+    child: Interactive(
+      onTap: onBack,
+      borderRadius: Radii.control,
+      focusColor: context.colors.focus,
+      semanticLabel: 'Back from $title',
+      builder: (context, s) => AnimatedContainer(
+        duration: Motion.hover,
+        constraints: BoxConstraints(minHeight: context.density.control),
+        padding: const EdgeInsets.symmetric(horizontal: Space.s8),
+        decoration: BoxDecoration(
+          color: s.hovered
+              ? context.colors.stateHover
+              : context.colors.stateHover.clear,
+          borderRadius: BorderRadius.circular(Radii.control),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.chevron_left_rounded,
+              size: IconSizes.control,
+              color: context.colors.foreground,
             ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.chevron_left_rounded,
-                  size: IconSizes.control,
+            const SizedBox(width: Space.s8),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.type.subtitle.copyWith(
                   color: context.colors.foreground,
                 ),
-                const SizedBox(width: Space.s8),
-                Text(
-                  title,
-                  style: context.type.label.copyWith(
-                    color: context.colors.foreground,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
-      const Padding(
-        padding: EdgeInsets.symmetric(vertical: Space.s4),
-        child: Divider(height: 1),
+    ),
+  );
+}
+
+/// Names a group of rows within a page.
+class PlayerMenuHeading extends StatelessWidget {
+  const PlayerMenuHeading(this.label, {super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      Space.s12,
+      Space.s12,
+      Space.s12,
+      Space.s4,
+    ),
+    child: Text(label, style: context.type.label),
+  );
+}
+
+/// A sentence among the rows, explaining them or saying what happened.
+class PlayerMenuNote extends StatelessWidget {
+  const PlayerMenuNote(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(Space.s12),
+    child: Text(
+      text,
+      style: context.type.bodySmall.copyWith(
+        color: context.colors.foregroundSecondary,
       ),
-    ],
+    ),
   );
 }

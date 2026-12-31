@@ -29,6 +29,9 @@ class PlaybackItem {
 
   bool get isEpisode => series != null;
   String get id => title.id;
+
+  /// The movie, or the series an episode belongs to.
+  String get titleId => (series ?? title).id;
   String get name => title.title;
   ImdbImage? get artwork => title.poster ?? series?.poster;
 

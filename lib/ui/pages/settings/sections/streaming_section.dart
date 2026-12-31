@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../player/track_labels.dart';
 import '../../../../settings/models.dart';
 import '../../../../settings/notifier.dart';
-import '../../../components/toggle.dart';
 import '../limit_field.dart';
 import '../settings_controls.dart';
 import '../settings_group.dart';
+import 'picture_group.dart';
 import 'playback_detection_tile.dart';
+import 'playback_group.dart';
 import 'skip_group.dart';
+import 'sound_group.dart';
+import 'subtitles_group.dart';
 import 'torrent_files_group.dart';
 import 'video_formats_tile.dart';
 
@@ -26,90 +28,10 @@ class StreamingSection extends ConsumerWidget {
         notifier.update((a) => a.copyWith(streaming: change(a.streaming)));
     return Column(
       children: [
-        SettingsGroup(
-          title: 'Playback',
-          children: [
-            SettingsTile(
-              icon: Icons.replay_rounded,
-              title: 'Resume rewind',
-              subtitle: 'Seconds replayed when continuing media or reopening the app. Disabled resumes at the saved position',
-              keywords:
-                  'auto resume delay continue watching seconds rewind recovery',
-              trailing: LimitField(
-                value: s.resumeRewindSeconds,
-                presets: const {0: 'Disabled'},
-                example: 5,
-                min: 1,
-                unit: 's',
-                semanticLabel: 'Resume rewind',
-                onChanged: (n) =>
-                    edit((s) => s.copyWith(resumeRewindSeconds: n)),
-              ),
-            ),
-            SettingsTile(
-              icon: Icons.closed_caption_outlined,
-              title: 'Enable captions by default',
-              subtitle: 'Applies when playback starts. You can change captions in the player',
-              keywords: 'subtitles captions on off',
-              trailing: SToggle(
-                value: s.captionsEnabled,
-                semanticLabel: 'Enable captions by default',
-                onChanged: (v) => edit((s) => s.copyWith(captionsEnabled: v)),
-              ),
-            ),
-            SettingsTile(
-              icon: Icons.translate_rounded,
-              title: 'Preferred subtitle language',
-              subtitle: 'Used when captions are enabled. Falls back to the first available track',
-              keywords: 'captions subtitles automatic language',
-              trailing: ChoiceField<String>(
-                value: s.subtitleLanguage,
-                options: {
-                  '',
-                  ...subtitleLanguages,
-                  if (s.subtitleLanguage.isNotEmpty) s.subtitleLanguage,
-                }.toList(),
-                labelOf: (language) =>
-                    language.isEmpty ? 'Any language' : language,
-                semanticLabel: 'Preferred subtitle language',
-                onChanged: (language) =>
-                    edit((s) => s.copyWith(subtitleLanguage: language)),
-              ),
-            ),
-            SettingsTile(
-              icon: Icons.translate_rounded,
-              title: 'Preferred audio language',
-              subtitle:
-                  'Used when playback starts. Falls back to the file default',
-              keywords: 'audio tracks automatic language',
-              trailing: ChoiceField<String>(
-                value: s.audioLanguage,
-                options: {
-                  '',
-                  ...subtitleLanguages,
-                  if (s.audioLanguage.isNotEmpty) s.audioLanguage,
-                }.toList(),
-                labelOf: (language) =>
-                    language.isEmpty ? 'Any language' : language,
-                semanticLabel: 'Preferred audio language',
-                onChanged: (language) =>
-                    edit((s) => s.copyWith(audioLanguage: language)),
-              ),
-            ),
-            SettingsTile(
-              icon: Icons.pause_circle_outline_rounded,
-              title: 'Pause when leaving the app',
-              subtitle:
-                  'Resumes when you return. Pop-out playback keeps playing',
-              keywords: 'focus background alt tab resume',
-              trailing: SToggle(
-                value: s.pauseOnFocusLoss,
-                semanticLabel: 'Pause when leaving the app',
-                onChanged: (v) => edit((s) => s.copyWith(pauseOnFocusLoss: v)),
-              ),
-            ),
-          ],
-        ),
+        PlaybackGroup(settings: s, edit: edit),
+        PictureGroup(settings: s, edit: edit),
+        SoundGroup(settings: s, edit: edit),
+        SubtitlesGroup(settings: s, edit: edit),
         SettingsGroup(
           title: 'Video compatibility',
           keywords:

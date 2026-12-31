@@ -11,6 +11,7 @@ import '../imdb/models.dart';
 import '../player/models.dart';
 import '../player/queue_builder.dart';
 import '../player/stream/offline_source.dart';
+import '../player/stream/torrent_file_key.dart';
 import '../torrents/resolution_models.dart';
 import 'models.dart';
 import 'download_transfer.dart';
@@ -66,6 +67,7 @@ OfflineSource? offlineSourceFor(Ref ref, PlaybackItem item) {
   return switch (state) {
     Downloaded() when exists => LocalFile(
       entry.path,
+      fileKey: torrentFileKey(entry.infoHash, entry.fileIndex),
       transfers: download == null
           ? null
           : downloadTransfers(

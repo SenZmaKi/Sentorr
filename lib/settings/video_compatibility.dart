@@ -47,6 +47,10 @@ class VideoNativeConfiguration {
 
   bool get isDirect => vo == directSurface;
 
+  /// Whether mpv can filter the frames. MediaCodec's stay in Android's own
+  /// surfaces unless copied back, on Direct surface and with GPU alike.
+  bool get canDeinterlace => hwdec != 'mediacodec';
+
   VideoRendererMode get renderer =>
       isDirect ? VideoRendererMode.directSurface : VideoRendererMode.gpu;
 

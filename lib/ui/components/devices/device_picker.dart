@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../sync/move/place_state.dart';
 import '../../../sync/places.dart';
 import '../../../sync/session/shared_session.dart';
 import '../../pages/settings/sections/pairing_sheet.dart';
@@ -10,9 +11,8 @@ import '../adaptive_sheet.dart';
 import '../device_icon.dart';
 import '../remote/remote.dart';
 import 'place_row.dart';
-import 'place_state.dart';
 
-export 'place_state.dart';
+export '../../../sync/move/place_state.dart';
 
 /// Asks where something should play. Choosing closes it and calls [onChoose]
 /// at once, also for the current place, which takes back an earlier choice.

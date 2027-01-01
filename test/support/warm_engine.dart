@@ -16,12 +16,16 @@ class WarmPlayer extends FakePlayback {
   Completer<void>? gate;
   bool played = false;
 
+  /// Asked to play, it never does.
+  bool stalls = false;
+
   @override
   Future<void> open(Playable playable, {bool play = true}) async {
     await gate?.future;
     await super.open(playable, play: play);
     played |= play;
     state = state.copyWith(
+      playing: play && !stalls,
       duration: const Duration(hours: 1),
       width: 1920,
       position: (playable as Media).start ?? Duration.zero,
@@ -30,6 +34,7 @@ class WarmPlayer extends FakePlayback {
 
   @override
   Future<void> play() async {
+    if (stalls) return;
     played = true;
     state = state.copyWith(playing: true);
     emitPlaying(true);
@@ -49,6 +54,9 @@ class WarmTestEngine implements PlaybackEngine {
   }
 
   final native = WarmPlayer();
+
+  /// How long a seek takes to show its picture.
+  Duration seekTime = Duration.zero;
   bool disposed = false;
   Object? _request;
   String? _opened;
@@ -83,6 +91,8 @@ class WarmTestEngine implements PlaybackEngine {
   @override
   Future<bool> holdsFrame() async => true;
   @override
+  Future<void> silence() async {}
+  @override
   void followSettings() {}
   @override
   void claim(Object? requestKey) => _request = requestKey;
@@ -112,6 +122,7 @@ class WarmTestEngine implements PlaybackEngine {
   @override
   Future<void> seek(Duration position) async {
     seekGeneration++;
+    if (seekTime > Duration.zero) await Future<void>.delayed(seekTime);
     await streaming.seek(position);
     native.emitPosition(position);
   }

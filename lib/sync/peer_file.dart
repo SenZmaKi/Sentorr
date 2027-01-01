@@ -9,7 +9,7 @@ import 'service.dart';
 
 final _log = Logger('sentorr.sync.peer');
 
-/// One transport contract for ordinary peer playback and continuity. A partial
+/// One transport contract for ordinary peer playback and playback that moves. A partial
 /// offer always uses verified bytes on its host, never a receiving torrent.
 PeerFile? peerFileForOffer(
   SyncService service,
@@ -39,6 +39,7 @@ PeerFile? peerFileForOffer(
       requiresFileSelection: false,
     ),
     fileIndex: media.fileIndex,
+    origin: (deviceId: deviceId, media: media),
     // Only a finished download has its subtitles saved beside it.
     subtitles: buffered
         ? null

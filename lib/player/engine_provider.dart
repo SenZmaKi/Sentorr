@@ -7,7 +7,6 @@ import '../library/notifier.dart';
 import '../lists/notifier.dart';
 import '../settings/notifier.dart';
 import '../watching/notifier.dart';
-import 'continuity_presence.dart';
 import 'discord_presence.dart';
 import 'engine.dart';
 import 'engine_settings.dart';
@@ -26,7 +25,6 @@ final playbackEngineProvider = Provider.autoDispose<PlaybackEngine>((ref) {
       ref.read(warmPlaybackProvider).adopt(ref.read(playerSessionProvider)) ??
       createPlaybackEngine(ref);
   followPlaybackSettings(ref, engine);
-  registerContinuityPlayer(ref, engine);
   registerDiscordPresence(ref, engine);
   // Subtitles saved for a download while it plays show up at once.
   ref.listen(libraryProvider, (_, library) {

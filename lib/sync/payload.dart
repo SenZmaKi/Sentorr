@@ -8,6 +8,7 @@ import '../following/snapshot.dart';
 import '../lists/snapshot.dart';
 import '../library/models.dart';
 import '../player/models.dart';
+import '../player/stream/torrent_file_key.dart';
 import '../smart_downloads/dismissals.dart';
 import '../tmdb/ids.dart';
 import '../torrents/models.dart';
@@ -103,6 +104,7 @@ class PeerMedia {
       'torrent-${release.infoHash.toLowerCase()}-$fileIndex-$size';
 
   String get id => item.id;
+  String get fileKey => torrentFileKey(release.infoHash, fileIndex);
 
   Map<String, dynamic> toJson() => {
     ...itemToJson(item),

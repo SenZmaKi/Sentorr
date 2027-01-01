@@ -50,7 +50,7 @@ class ProgressTracker {
   (Duration, Duration)? _snapshot;
 
   /// The snapshot last handed to [save] for [_item]. Saving it again would
-  /// give stale progress a new revision, e.g. a player paused by a handoff
+  /// give stale progress a new revision, e.g. a player paused by a move
   /// closing after the other device synced newer progress, or re-adding an
   /// item removed from history while paused.
   (Duration, Duration)? _saved;

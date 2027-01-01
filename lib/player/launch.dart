@@ -82,6 +82,7 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
 
   BeforePlayback? beforePlayback;
   (PlayRequest, {String? early})? _waiting;
+  final _starts = Expando<Duration>();
 
   /// The whole queue, when building it was needed to find the first item.
   PlayQueue? _prepared;
@@ -102,7 +103,9 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
   /// Finds a torrent for [request]. An exact match plays at once when the
   /// viewer has turned review off; anything else waits for [play].
   /// [early] warns about a title not out yet; see [PlaybackLaunch.early].
-  void start(PlayRequest request, {String? early}) {
+  /// [at] is where to begin instead of where this device left off.
+  void start(PlayRequest request, {String? early, Duration? at}) {
+    _starts[request] = at;
     final before = beforePlayback;
     if (before == null) return _start(request, early: early);
     final asked = _waiting != null;
@@ -166,7 +169,12 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
     cancel();
     ref
         .read(playerSessionProvider.notifier)
-        .play(s.request, queue: queue, source: source);
+        .play(
+          s.request,
+          queue: queue,
+          source: source,
+          start: _starts[s.request],
+        );
   }
 
   /// Passes on the paired device's copy and finds a torrent instead.
@@ -194,7 +202,13 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
     state = null;
     ref
         .read(playerSessionProvider.notifier)
-        .play(s.request, queue: queue, torrent: torrent, options: s.resolution);
+        .play(
+          s.request,
+          queue: queue,
+          torrent: torrent,
+          options: s.resolution,
+          start: _starts[s.request],
+        );
   }
 
   /// Downloads the launch's item with [torrent] instead of playing it.
@@ -339,7 +353,9 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
         final queue = _prepared;
         final request = state!.request;
         this.cancel();
-        ref.read(playerSessionProvider.notifier).play(request, queue: queue);
+        ref
+            .read(playerSessionProvider.notifier)
+            .play(request, queue: queue, start: _starts[request]);
         return;
       }
       if (offline == null && !skipPeer) {
@@ -356,6 +372,7 @@ class PlaybackLaunchNotifier extends Notifier<PlaybackLaunch?> {
             .play(
               request,
               queue: queue,
+              start: _starts[request],
               torrent: TorrentCandidate(
                 release: saved,
                 score: 0,

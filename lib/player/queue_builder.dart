@@ -48,6 +48,20 @@ class PlayEpisode extends PlayRequest {
   ImdbTitle get subject => episode.title;
 }
 
+/// The request that plays [item]: a movie, or its episode onward.
+PlayRequest requestFor(PlaybackItem item) => switch (item.series) {
+  null => PlayTitle(item.title),
+  final series => PlayEpisode(
+    series,
+    ImdbEpisode(
+      title: item.title,
+      seasonNumber: item.season,
+      episodeNumber: item.episode,
+    ),
+    season: item.season,
+  ),
+};
+
 /// Turns a request into a queue: a season of episodes, or a movie within
 /// its collection and then recommendations, the way a viewer would keep
 /// watching.

@@ -69,8 +69,8 @@ class LinkedPlayer extends Notifier<LinkedPlayback?> {
   }
 
   /// Shows what [deviceId] plays in place of anything else elsewhere. False
-  /// when it plays nothing.
-  bool open(String deviceId) {
+  /// when it plays nothing. [handedOver] when it played here until now.
+  bool open(String deviceId, {bool handedOver = false}) {
     final heard = ref.read(_heardProvider)[deviceId];
     final session = heard?.session;
     if (session == null) {
@@ -78,7 +78,7 @@ class LinkedPlayer extends Notifier<LinkedPlayback?> {
       return false;
     }
     _dismissed.remove(session.id);
-    _show(_at(deviceId, heard!, asked: true));
+    _show(_at(deviceId, heard!, asked: true, handedOver: handedOver));
     return true;
   }
 
@@ -174,19 +174,24 @@ class LinkedPlayer extends Notifier<LinkedPlayback?> {
     return paused;
   }
 
-  LinkedPlayback _at(String id, _Heard heard, {bool asked = false}) =>
-      LinkedPlayback(
-        deviceId: id,
-        device: LinkedDevice(
-          name:
-              heard.info?.name ??
-              ref.read(devicesProvider).byId(id)?.name ??
-              'another device',
-          kind: heard.info?.kind,
-        ),
-        session: heard.session!,
-        asked: asked,
-      );
+  LinkedPlayback _at(
+    String id,
+    _Heard heard, {
+    bool asked = false,
+    bool handedOver = false,
+  }) => LinkedPlayback(
+    deviceId: id,
+    device: LinkedDevice(
+      name:
+          heard.info?.name ??
+          ref.read(devicesProvider).byId(id)?.name ??
+          'another device',
+      kind: heard.info?.kind,
+    ),
+    session: heard.session!,
+    asked: asked,
+    handedOver: handedOver,
+  );
 }
 
 /// The playback elsewhere to show; null while something plays here, which

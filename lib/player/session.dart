@@ -42,16 +42,16 @@ class PlayerSession {
   OfflineSource? sourceFor(String itemId) =>
       itemId == sourceItem ? source : null;
 
-  /// [source] alone may play, with no reconnect or fallback, until a handoff
-  /// is accepted.
+  /// [source] alone may play, with no reconnect or fallback, until playback
+  /// has moved.
   final bool pinSource;
 
   /// The item whose torrent is only what it last streamed from: a download
   /// or a paired copy made since plays first. Null when the viewer chose it.
   final String? rememberedItem;
 
-  /// Whether the session starts out wanting to play. Recovery and a handoff
-  /// prepare media paused until told to play; see [PlaybackIntent].
+  /// Whether the session starts out wanting to play. Recovery
+  /// prepares media paused until told to play; see [PlaybackIntent].
   final bool autoplay;
   final Map<String, Duration> starts;
 

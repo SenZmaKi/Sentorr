@@ -4,6 +4,7 @@ import '../../settings/playback_preferences.dart';
 import '../models.dart';
 import '../session.dart';
 import '../stream/offline_source.dart';
+import '../stream/torrent_file_key.dart';
 
 /// What to prepare: [item] from [source], held at [position] with the choices
 /// made where it plays now. Volume is not among them, as each device has its
@@ -18,15 +19,15 @@ class WarmRequest {
     this.delays,
     this.picture,
   }) {
-    // Anything else would start a torrent, and leave one behind.
-    if (source is! PeerFile && source is! LocalFile) {
+    if (source is MissingFile || source is DownloadTorrent) {
       throw ArgumentError.value(source, 'source', 'not a file to open');
     }
   }
 
   final PlaybackItem item;
 
-  /// A paired device's copy, or this one's own finished file.
+  /// A paired device's copy, this one's own finished file, or the torrent it
+  /// has part of already. Any other torrent would be started and left behind.
   final OfflineSource source;
   final Duration position;
   final double? speed;
@@ -50,6 +51,10 @@ class WarmRequest {
     }
     final file = switch (source) {
       PeerFile(:final fileKey) || LocalFile(:final fileKey) => fileKey,
+      CachedPlayback(:final torrent, fileIndex: final index?) => torrentFileKey(
+        torrent.release.infoHash,
+        index,
+      ),
       _ => null,
     };
     return file == null || delays == null
@@ -77,5 +82,8 @@ bool _same(OfflineSource a, OfflineSource? b) => switch ((a, b)) {
   (final PeerFile a, final PeerFile b) =>
     a.url == b.url && a.captionData == b.captionData,
   (final LocalFile a, final LocalFile b) => a.path == b.path,
+  (final CachedPlayback a, final CachedPlayback b) =>
+    a.fileIndex == b.fileIndex &&
+        a.torrent.release.infoHash == b.torrent.release.infoHash,
   _ => false,
 };

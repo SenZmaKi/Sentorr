@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:basic_utils/basic_utils.dart';
 import 'package:crypto/crypto.dart';
 
+import '../shared/android_tv.dart';
 import '../shared/application_identity.dart';
 
 /// This device as its paired devices know it: a stable id, a name for
@@ -87,11 +88,10 @@ class DeviceIdentity {
 }
 
 /// What this device calls itself until the viewer renames it.
-String defaultDeviceName() {
+Future<String> defaultDeviceName() async {
   if (Platform.isAndroid) {
-    return ApplicationIdentity.nightly
-        ? 'Android device (Nightly)'
-        : 'Android device';
+    final name = await androidDeviceName() ?? 'Android device';
+    return ApplicationIdentity.nightly ? '$name (Nightly)' : name;
   }
   if (Platform.isIOS) return 'iPhone';
   final host = Platform.localHostname.split('.').first;

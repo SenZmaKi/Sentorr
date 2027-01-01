@@ -10,6 +10,7 @@ import 'coordinator.dart';
 import 'user_state.dart';
 import 'devices.dart';
 import 'exchange.dart';
+import 'link/link.dart';
 import 'media_proxy.dart';
 import 'models.dart';
 import 'payload.dart';
@@ -92,11 +93,16 @@ class PeersNotifier extends Notifier<Map<String, PeerStatus>> {
     ]);
   }
 
-  /// Where [id] is: found nearby, or where it was last reached.
+  /// Where [id] is. While linked, where that link goes: what it announces can
+  /// be an address nothing here reaches, such as its VPN's. Otherwise where it
+  /// was found nearby, or last reached.
   PeerRoute? route(String id) {
     final device = ref.read(devicesProvider).byId(id);
+    final linked = ref.read(linkHubProvider).links[id]?.isOpen ?? false;
     final address =
-        ref.read(syncServiceProvider).nearby[id]?.address ?? device?.address;
+        (linked ? device?.address : null) ??
+        ref.read(syncServiceProvider).nearby[id]?.address ??
+        device?.address;
     if (device == null || address == null) return null;
     return (address: address, fingerprint: device.fingerprint);
   }

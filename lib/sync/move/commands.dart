@@ -16,7 +16,8 @@ abstract final class MoveCommand {
   static const offer = 'move.offer';
 
   /// To where it plays: stop once at `atMs` and answer with the exact
-  /// `positionMs` and the `epoch` to play it under. `item` is what plays.
+  /// `positionMs`, the `epoch` to play it under and whether it was `playing`.
+  /// `item` is what plays.
   static const commit = 'move.commit';
 
   /// To where it played: it could not start, so play on.

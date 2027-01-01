@@ -7,6 +7,7 @@ import 'package:sentorr/following/snapshot.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/sync/client.dart';
 import 'package:sentorr/sync/identity.dart';
+import 'package:sentorr/sync/link/link.dart';
 import 'package:sentorr/sync/models.dart';
 import 'package:sentorr/sync/payload.dart';
 import 'package:sentorr/sync/peers.dart';
@@ -23,6 +24,7 @@ import '../support/fake_imdb.dart';
 import '../support/fake_library.dart';
 import '../support/fake_sync.dart';
 import '../support/fake_torrents.dart';
+import '../support/memory_links.dart';
 
 final _shapeProvider = NotifierProvider<_Shape, String>(_Shape.new);
 
@@ -71,6 +73,8 @@ class _Service extends SyncService {
   final _Client transport;
   @override
   PeerClient get client => transport;
+  @override
+  Map<String, NearbyDevice> nearby = const {};
 }
 
 Map<String, dynamic> _payload({int? item, double progress = .8}) => {
@@ -104,9 +108,11 @@ void main() {
   late ProviderContainer container;
   late PeersNotifier peers;
   late _BlockingHistory history;
+  late MemoryHub hub;
   setUp(() {
     client = _Client();
     history = _BlockingHistory();
+    hub = MemoryHub('here');
     final identity = DeviceIdentity.generate('Peer');
     peer = PairedDevice(
       id: identity.id,
@@ -124,6 +130,7 @@ void main() {
         sharedLibraryShapeProvider.overrideWith(
           (ref) => ref.watch(_shapeProvider),
         ),
+        linkHubProvider.overrideWithValue(hub),
         syncServiceProvider.overrideWith((ref) => _Service(ref, client)),
       ],
     );
@@ -132,6 +139,23 @@ void main() {
   tearDown(() {
     container.dispose();
     client.close();
+  });
+
+  test('an announced address never replaces one that works', () async {
+    const announced = (host: '10.0.2.15', port: 2);
+    (container.read(syncServiceProvider) as _Service).nearby = {
+      peer.id: NearbyDevice(
+        id: peer.id,
+        name: 'Peer',
+        address: announced,
+        pairing: false,
+      ),
+    };
+    expect(peers.route(peer.id)!.address, announced);
+    final (link, _) = connectHubs(hub, MemoryHub(peer.id));
+    expect(peers.route(peer.id)!.address, peer.address);
+    await link.close();
+    expect(peers.route(peer.id)!.address, announced);
   });
 
   test('outgoing sync retains partial stream offers', () async {

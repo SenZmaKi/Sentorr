@@ -36,3 +36,16 @@ Future<void> settleAndroidTv({
     return false;
   },
 );
+
+/// What the viewer named this device in Android's settings, or its model.
+Future<String?> androidDeviceName() async {
+  try {
+    final name = await const MethodChannel('sentorr/device')
+        .invokeMethod<String>('name')
+        .timeout(const Duration(seconds: 2));
+    return name == null || name.trim().isEmpty ? null : name.trim();
+  } on Exception catch (error) {
+    Logger('sentorr.app').info('Could not read the device name', error);
+    return null;
+  }
+}

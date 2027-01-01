@@ -23,7 +23,8 @@ final _log = Logger('sentorr.sync.move');
 /// Why nothing starts on a device whose app is out of sight.
 const notOpen = 'Open Sentorr on that device to play there.';
 
-/// Opens the player on what is held and waits until it plays. Throws, with
+/// Opens the player on what is held and waits until it plays, or only has it
+/// ready to when not [playing]. Throws, with
 /// nothing left open, when it does not by [deadline] on the link's clock: by
 /// then the other device may be about to go on.
 Future<void> land(
@@ -32,6 +33,7 @@ Future<void> land(
   required OfflineSource source,
   required SessionKey session,
   required Duration at,
+  required bool playing,
   required Duration deadline,
 }) async {
   final hub = ref.read(linkHubProvider);
@@ -44,13 +46,20 @@ Future<void> land(
   ref
       .read(sessionHostProvider)
       .openAs(request, id: session.id, epoch: session.epoch);
-  player.play(request, queue: offer.queue, source: source, start: at);
+  player.play(
+    request,
+    queue: offer.queue,
+    source: source,
+    start: at,
+    autoplay: playing,
+  );
   final controls = _hold(ref, request);
   bool open() => identical(player.session?.request, request);
   final started = Completer<void>();
   void check() {
     if (started.isCompleted) return;
-    if (!open() || !(controls.local?.engine.intent.wanted ?? true)) {
+    final wanted = controls.local?.engine.intent.wanted ?? true;
+    if (!open() || (playing && !wanted)) {
       // Closed or paused here already, which is the viewer's to do.
       started.complete();
     } else if (controls.status.value?.stage == StreamStage.failed) {
@@ -59,7 +68,7 @@ Future<void> land(
           controls.status.value?.problem ?? 'The video did not open there.',
         ),
       );
-    } else if (controls.running.value &&
+    } else if ((controls.running.value || !playing) &&
         controls.status.value?.stage == StreamStage.streaming) {
       started.complete();
     }

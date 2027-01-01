@@ -22,6 +22,7 @@ import 'peer_subtitles.dart';
 import 'peers.dart';
 import 'places.dart';
 import 'server.dart';
+import 'session/device_info.dart';
 import 'session/session_host.dart';
 import 'session/this_device.dart';
 import 'shared_library.dart';
@@ -75,6 +76,10 @@ class SyncService
   );
   LocalDiscovery? _discovery;
   SocketHub? _hub;
+
+  /// Through the container, since this provider's own listeners pause while
+  /// nothing watches it.
+  final _listeners = <ProviderSubscription<Object?>>[];
   bool _started = false;
   bool _closing = false;
   Future<void>? _starting, _closed;
@@ -114,7 +119,12 @@ class SyncService
     _ref.read(thisDeviceProvider);
     _ref.read(linkLayerProvider);
     // Kept from the start, so one that leaves early keeps its icon.
-    _ref.listen(heardDevicesProvider, (_, _) {});
+    _listeners.add(
+      _ref.container.listen<Map<String, DeviceInfo>>(
+        heardDevicesProvider,
+        (_, heard) => _rename(heard),
+      ),
+    );
     // Before discovery, which can take a while: the last address may do.
     hub.start(port: server.port);
     final discovery = _discovery = LocalDiscovery(
@@ -122,11 +132,30 @@ class SyncService
       port: server.port,
       onChanged: _onNearby,
     );
-    _ref.listen(devicesProvider.select((s) => s.identity), (_, renamed) {
-      if (!_closing) unawaited(discovery.rename(renamed));
-    });
+    _listeners.add(
+      _ref.container.listen<DeviceIdentity>(
+        devicesProvider.select((s) => s.identity),
+        (_, renamed) {
+          if (!_closing) unawaited(discovery.rename(renamed));
+        },
+      ),
+    );
     await discovery.start();
     if (!_closing && _ref.mounted) _ref.read(peersProvider.notifier).start();
+  }
+
+  /// Keeps the names paired devices go by now, for when they are away.
+  void _rename(Map<String, DeviceInfo> heard) {
+    if (_closing || !_ref.mounted) return;
+    for (final MapEntry(key: id, value: info) in heard.entries) {
+      if (_ref.read(devicesProvider).byId(id)?.name == info.name) continue;
+      _ref
+          .read(devicesProvider.notifier)
+          .update(id, (d) => d.copyWith(name: info.name))
+          .catchError(
+            (Object error) => _log.warning('Could not save a new name', error),
+          );
+    }
   }
 
   void _onNearby(Map<String, NearbyDevice> found) {
@@ -274,6 +303,10 @@ class SyncService
 
   Future<void> close() {
     _closing = true;
+    for (final listener in _listeners) {
+      listener.close();
+    }
+    _listeners.clear();
     return _closed ??= _close();
   }
 

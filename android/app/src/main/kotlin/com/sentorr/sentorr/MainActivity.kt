@@ -146,6 +146,10 @@ class MainActivity : FlutterActivity() {
             "sentorr/device",
         ).setMethodCallHandler { call, result ->
             when (call.method) {
+                "name" -> result.success(
+                    Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME)
+                        ?: Build.MODEL,
+                )
                 "isTv" -> {
                     val mode = getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
                     result.success(

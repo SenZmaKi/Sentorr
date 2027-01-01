@@ -32,6 +32,10 @@ void main() {
     expect((info.read()!.name, info.read()!.kind), ('TV', DeviceKind.tv));
     await tv.read(devicesProvider.notifier).rename('Bedroom');
     await until(() => info.read()?.name == 'Bedroom');
+    // And keeps it for when that one is away.
+    await until(
+      () => phone.read(devicesProvider).byId(idOf(tv))!.name == 'Bedroom',
+    );
 
     await until(() => linkTo(phone, tv).clockOffset != null);
     final position = hubOf(phone).positionOf(idOf(tv), seen()!);

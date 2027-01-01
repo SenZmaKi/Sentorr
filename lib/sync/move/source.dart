@@ -131,6 +131,7 @@ class MoveSource {
     return CommandReply.done({
       'positionMs': position.inMilliseconds,
       'epoch': claim.session.epoch + 1,
+      'playing': claim.wanted,
     });
   }
 
@@ -255,7 +256,7 @@ class MoveSource {
         SessionStatus.playing || SessionStatus.ended => true,
         // For a moment as it opens too.
         SessionStatus.paused =>
-          _claim == null || _claim!.lost || _claim!.overdue,
+          _claim == null || !_claim!.wanted || _claim!.lost || _claim!.overdue,
         _ => false,
       };
       if (started && _host.movedAway) _handOver(device);

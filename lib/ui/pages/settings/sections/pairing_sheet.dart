@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../sync/devices.dart';
 import '../../../../shared/errors/error_reports.dart';
+import '../../../../sync/local_networks.dart';
 import '../../../../sync/models.dart';
 import '../../../../sync/pairing.dart';
 import '../../../../sync/server.dart';
@@ -338,7 +339,7 @@ class _Addresses extends ConsumerWidget {
       future: NetworkInterface.list(type: InternetAddressType.IPv4),
       builder: (context, snapshot) {
         final addresses = [
-          for (final i in snapshot.data ?? <NetworkInterface>[])
+          for (final i in localNetworks(snapshot.data ?? const []))
             for (final a in i.addresses)
               if (!a.isLoopback && !a.isLinkLocal) '${a.address}:$port',
         ];

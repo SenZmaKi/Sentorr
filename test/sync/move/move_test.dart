@@ -86,6 +86,26 @@ void main() {
     expect(devices.clashed, isFalse);
   });
 
+  testMove('a paused film is still paused on the TV, until Play', (
+    devices,
+  ) async {
+    final MovingDevices(:phone, :tv) = devices;
+    await phone.engine!.intent.pause();
+    final at = phone.position;
+    unawaited(phone.move.choose(phone.to('tv')));
+    await devices.pass(const Duration(seconds: 8));
+    expect(tv.session, isNotNull);
+    expect(tv.plays, isFalse);
+    expect(tv.sounds, isFalse);
+    expect(tv.position, at);
+    expect(phone.session, isNull);
+    expect(phone.remote!.deviceId, 'tv');
+    unawaited(phone.container.read(linkedControlsProvider)!.play());
+    await devices.pass(const Duration(seconds: 1));
+    expect(tv.plays, isTrue);
+    expect(devices.clashed, isFalse);
+  });
+
   testMove('and it comes back, with the phone showing it all along', (
     devices,
   ) async {

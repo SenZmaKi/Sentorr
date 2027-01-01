@@ -295,6 +295,8 @@ class MoveTarget {
           source: source,
           session: (id: from.session.id, epoch: epoch),
           at: at,
+          // A paused film stays paused wherever it goes.
+          playing: result.data['playing'] != false,
           deadline: deadline,
         );
       } else {

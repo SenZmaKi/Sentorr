@@ -34,7 +34,8 @@ class DevicesRepository {
         'device record(s)',
       );
     }
-    final identity = saved ?? DeviceIdentity.generate(defaultDeviceName());
+    final identity =
+        saved ?? DeviceIdentity.generate(await defaultDeviceName());
     if (saved == null) await save(identity, paired);
     return (identity: identity, devices: paired);
   }

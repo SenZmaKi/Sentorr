@@ -35,6 +35,7 @@ class LinkedPlayback {
     required this.device,
     required this.session,
     this.asked = false,
+    this.handedOver = false,
   });
 
   final String deviceId;
@@ -45,4 +46,7 @@ class LinkedPlayback {
 
   /// The viewer opened it, rather than it showing up by itself.
   final bool asked;
+
+  /// It has just left this device, whose player shows it on as it was.
+  final bool handedOver;
 }

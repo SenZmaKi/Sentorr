@@ -11,6 +11,7 @@ import '../../library/notifier.dart';
 import '../../media/finder.dart';
 import '../../imdb/models.dart';
 import '../../player/models.dart';
+import '../../player/queue_builder.dart';
 import '../../player/session.dart';
 import '../../settings/notifier.dart';
 import '../../shared/errors/error_reports.dart';

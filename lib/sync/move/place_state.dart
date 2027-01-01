@@ -1,4 +1,4 @@
-import '../../../sync/places.dart';
+import '../places.dart';
 
 /// Where playback is and how moving it goes, for the picker and its button
 /// to show. Whoever moves playback supplies it.

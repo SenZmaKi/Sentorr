@@ -81,6 +81,7 @@ import '../sync/link/hub.dart';
 import '../sync/peers.dart';
 import '../sync/repository.dart';
 import '../sync/service.dart';
+import '../sync/stay_awake.dart';
 import '../ui/shared/desktop_tray_controller.dart';
 import '../ui/shared/app_icon_controller.dart';
 import '../ui/shared/theme/brand.dart';
@@ -370,6 +371,7 @@ class AppRuntime with WidgetsBindingObserver {
       final sync = container.read(syncServiceProvider);
       rollback.add(sync.close);
       await sync.start();
+      container.read(stayAwakeProvider);
       if (Platform.isAndroid) container.read(mediaControlsProvider).start();
       // Listens for failed requests from the start, whatever page is open,
       // and checks once rather than waiting for a request to time out.

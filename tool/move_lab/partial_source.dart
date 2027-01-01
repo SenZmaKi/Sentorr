@@ -1,20 +1,23 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:libtorrent_dart/libtorrent_dart.dart';
 import 'package:torrent_stream/torrent_stream.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/player/stream/parked_stream.dart';
+import 'package:sentorr/player/stream/reusable_torrent.dart';
+import 'package:sentorr/player/stream/session_config.dart';
 import 'package:sentorr/torrents/models.dart';
 import 'package:sentorr/torrents/resolution_models.dart';
 
-Future<({ParkedStream stream, void Function() closeSeed})> partialSource(
+Future<ParkedStream> partialSource(
   TorrentEngine engine,
   File fixture,
   PlaybackItem item,
   Directory root,
 ) async {
-  final rendezvous = File('${root.parent.path}/Phone-seed.json');
+  final rendezvous = File('${root.parent.path}/seed.json');
   final clock = Stopwatch()..start();
   while (!rendezvous.existsSync()) {
     if (clock.elapsed > const Duration(seconds: 30)) {
@@ -25,16 +28,6 @@ Future<({ParkedStream stream, void Function() closeSeed})> partialSource(
   final seed = jsonDecode(await rendezvous.readAsString()) as Map;
   final metadata = await File(seed['torrent'] as String).readAsBytes();
   final hash = loadTorrentFile(seed['torrent'] as String).infohashHex;
-  await engine.configure(
-    TorrentEngineSettings(
-      transport: TorrentTransport.tcpOnly,
-      enableDht: false,
-      enableLsd: false,
-      enableUpnp: false,
-      enableNatPmp: false,
-      listenInterfaces: '127.0.0.1:0',
-    ),
-  );
   final session = TorrentStreamSession(
     engine: engine,
     config: TorrentStreamConfig(
@@ -69,13 +62,24 @@ Future<({ParkedStream stream, void Function() closeSeed})> partialSource(
     sizeScore: 1,
     requiresFileSelection: false,
   );
-  return (
-    stream: ParkedStream(
-      itemId: item.id,
-      candidate: candidate,
-      session: session,
-      stream: stream,
-    ),
-    closeSeed: () {},
+  return ParkedStream(
+    itemId: item.id,
+    candidate: candidate,
+    session: session,
+    stream: stream,
   );
+}
+
+/// What this device would have kept from having the torrent before: what it
+/// needs to open it again, which it does not fetch from a local address.
+Future<void> keepMetadata(ProviderContainer container, Directory root) async {
+  final torrent = File('${root.path}/seed.torrent');
+  final hash = loadTorrentFile(torrent.path).infohashHex;
+  final cache = container.read(torrentCacheProvider);
+  final directory = container.read(torrentDirectoryProvider);
+  final folder = await cache.reserve(directory, hash);
+  if (folder == null) throw StateError('Nothing is kept');
+  final kept = Directory('$directory/$folder');
+  await kept.create(recursive: true);
+  await torrent.copy(cachedTorrentMetadata(kept.path).path);
 }

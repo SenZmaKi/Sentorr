@@ -108,20 +108,6 @@ extension PlayMedia on WidgetRef {
 bool isPlaying(PlaybackItem? item, String titleId) =>
     (item?.series ?? item?.title)?.id == titleId;
 
-/// The request that plays [item]: a movie, or its episode onward.
-PlayRequest requestFor(PlaybackItem item) => switch (item.series) {
-  null => PlayTitle(item.title),
-  final series => PlayEpisode(
-    series,
-    ImdbEpisode(
-      title: item.title,
-      seasonNumber: item.season,
-      episodeNumber: item.episode,
-    ),
-    season: item.season,
-  ),
-};
-
 /// "Resume", "Resume S1 E3", "Continue S1 E4", or "Play" with nothing to
 /// pick up, or "Caught up" after a successful empty episode lookup.
 String pickUpLabel(PickUp? pick) => switch (pick) {

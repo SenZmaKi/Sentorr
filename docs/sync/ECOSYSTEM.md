@@ -1,7 +1,7 @@
 # Sentorr ecosystem
 
-Status: agreed design, not built. [ARCHITECTURE.md](ARCHITECTURE.md) and
-[continuity.md](continuity.md) describe what ships today. Each slice below
+Status: agreed design, partly built. [ARCHITECTURE.md](ARCHITECTURE.md) and
+[PEER_PLAYBACK.md](PEER_PLAYBACK.md) describe what ships today. Each slice below
 replaces part of them and updates those documents as it lands.
 
 **You own one Sentorr that happens to have several screens and disks.** The
@@ -155,7 +155,6 @@ Session
 - Viewers calculate the position from the anchor and clock offset. A new
   anchor is sent on play, pause, seek, stall or speed change, not on a timer.
 - Volume does not move between devices: 30% on a phone means nothing to a TV.
-  This changes today's handoff, which carries it.
 - If the renderer vanishes, other devices keep the session as something to
   continue from its last position.
 
@@ -167,10 +166,11 @@ operation, started from anywhere.
 1. **Warm.** Opening the device picker, or opening Sentorr on a TV or desktop
    while something plays, makes the target open the item paused at the live
    position. Nothing shows and no sound plays. It is dropped after 60 s unused.
-2. **Commit.** Once the target has a frame, the source pauses and answers with
-   its exact position and the next epoch. Until then it plays on.
-3. **Land.** The target seeks, plays and publishes the session. The source
-   shows the remote.
+2. **Commit.** Once the target holds a frame a little ahead, the source plays on
+   until it is there, pauses and answers with its exact position and the next
+   epoch.
+3. **Land.** The target plays from the held frame, or seeks if it was missed,
+   and publishes the session. The source shows the remote.
 4. **Detach.** The target looks for its own source: a file it has, another
    device's finished copy, then the torrent. It switches without a visible
    break or stays where it is.
@@ -180,7 +180,8 @@ Failure rules:
 - Warming fails: the source never stops, and the picker says why.
 - The answer to commit is lost: the target repeats the same command ID.
 - The target may start only within 3 s of the commit. If it reports a failure,
-  or 5 s pass with the link up and no session from it, the source resumes.
+  or 5 s pass with the link up and no session from it, the source resumes and
+  takes the session back with an epoch above the one it gave.
 - The link drops after commit: the source stays paused and offers Play. A
   pause is better than sound from two rooms.
 - Two devices claim one session: the higher epoch wins and the other pauses.
@@ -251,7 +252,7 @@ picture, screenshots, frame stepping and nerd stats stay local.
 Done when local playback behaves as before with no protocol work involved.
 
 **4. Session and commands.** Publish the session from
-`lib/player/continuity_presence.dart`'s hooks; commands with IDs, epochs and
+the player's controls; commands with IDs, epochs and
 expiry.
 Done when a test device can fully drive another and a repeated command runs once.
 
@@ -277,10 +278,21 @@ hand over. The code of Flutter and MediaKit says Android holds the frame too,
 on every output; no device has shown it yet. See `lib/player/warm/`.
 
 **7. Move.** The four steps and every failure rule, with the queue. A device
-picker component, used by the player first. Replaces
-`lib/sync/continuity/` and `ContinuityCard`, and works over an open player.
-Done when each failure rule has a test and `tool/continuity_lab` runs the move
+picker component, used by the player first. Replaces the earlier handoff and its card
+on Home, and works over an open player.
+Done when each failure rule has a test and `tool/move_lab` runs the move
 between two processes.
+
+**Built, except a detach without a break.** `lib/sync/move/`: whoever starts a
+move only tells the target (`move.prepare`, `move.here`), and the target asks
+the source for the rest (`move.offer`, `move.commit`, `move.failed`). Changing
+where a playing video comes from stops the player for a moment, so the target
+stays on the source and looks elsewhere only once that is gone. Opening Sentorr
+does not warm anything yet; the picker does. Play on another device
+(`move.play`) starts a title there as Play would. Between two debug builds on one
+Mac, a prepared move shows its first new frame about 450 ms after the choice and
+30 to 50 ms after the other device's last; the first move after launch takes
+about 1 s. Not yet run on a phone or TV.
 
 **8. Lock screen and volume.** *Prototype first.* The app has no media session.
 Add one in Kotlin for local playback and for remote playback with its own

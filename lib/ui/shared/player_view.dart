@@ -42,9 +42,11 @@ class PlayerViewNotifier extends Notifier<PlayerView> {
       }
     });
     // Playback elsewhere shows up docked, in nobody's way, unless the viewer
-    // opened it. One that moves on to another device stays as it was.
+    // opened it. One that moves between devices, this one included, stays as
+    // it was.
     ref.listen(linkedPlaybackProvider, (was, now) {
       if (now == null ||
+          now.handedOver ||
           was?.deviceId == now.deviceId ||
           was?.session.id == now.session.id) {
         return;

@@ -135,7 +135,7 @@ void main() {
   });
 
   test('an unchanged position is not saved again on close', () async {
-    // E.g. a handoff paused this player; the other device's newer progress
+    // E.g. a move paused this player; the other device's newer progress
     // must not be overwritten when it closes.
     await at(const Duration(minutes: 5), playing: true);
     await at(const Duration(minutes: 6), playing: false);

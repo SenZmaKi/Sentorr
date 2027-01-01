@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sentorr/player/handoff_settings.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/settings/playback_preferences.dart';
 
@@ -51,7 +50,7 @@ void main() {
     expect(style.raisedBy(-40).position, SubtitleStyle.lowest);
   });
 
-  test('a loaded file is remembered here but never crosses a handoff', () {
+  test('a loaded file is remembered here but never leaves this device', () {
     const choice = TrackPreference(
       '-1',
       'Film.en',
@@ -64,12 +63,7 @@ void main() {
       TrackPreference.fromJson({...choice.toJson(), 'path': 4})!.path,
       isNull,
     );
-    final sent = const HandoffSettings(
-      volume: 100,
-      speed: 1,
-      item: ItemPlaybackPreferences(subtitle: choice, captionsEnabled: true),
-    ).toJson();
-    final received = HandoffSettings.decode(sent)!.item.subtitle!;
+    final received = choice.portable;
     expect(received.title, 'Film.en');
     expect(received.path, isNull);
   });

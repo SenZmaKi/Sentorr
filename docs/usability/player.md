@@ -591,7 +591,6 @@ Five most worth fixing:
 - Queue selection has request and extension guards; rapid duplicate extension requests coalesce. Episodes can browse other seasons and offer season and individual download controls. Current episode and series names link back to their catalogue pages, and the top bar has a download control for the playing item. Collection/group-download behavior was outside this audit's findings.
 - In full view the player's underlying application is inert; mini preserves the same mounted engine rather than recreating it. I expands mini without being stolen from an editable text field, covered in `test/ui/player_mini_shortcut_test.dart`. Internal mini corner drag snaps to a safe margin and supports touch, mouse and pan cancellation.
 - Basic screenshot flow serializes captures, handles absent frames, cancellation and save exceptions. Stats export catches failures and asks before discarding unexported data. Playback errors gate recovery on the owning generation so an old error does not reload a new item.
-- Handoff opens the receiver paused, checks item/request identity, peer identity, duration and video width before claiming readiness; failed preparation restores transferred preferences if still owned. See `lib/player/continuity_receive.dart`.
 
 ## Deliberate behaviour worth reconsidering
 

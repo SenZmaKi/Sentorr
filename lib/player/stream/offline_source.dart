@@ -1,6 +1,7 @@
 import 'package:torrent_stream/torrent_stream.dart';
 import 'package:dio/dio.dart';
 
+import '../../sync/payload.dart';
 import '../../torrents/resolution_models.dart';
 import '../models.dart';
 import 'torrent_file_key.dart';
@@ -60,6 +61,7 @@ class PeerFile extends OfflineSource {
     this.torrent,
     this.fileIndex,
     this.cached,
+    this.origin,
   });
 
   /// Loopback; the proxy behind it reaches the device.
@@ -79,9 +81,12 @@ class PeerFile extends OfflineSource {
   /// finished file; recovery continues from it before any torrent.
   final CachedPlayback? cached;
 
-  /// Transient handoff sidecar, retained with this source for peer retries.
+  /// Captions that came along with a move, kept with this source for peer retries.
   final String? captionData, captionTitle;
   final bool? captionsEnabled;
+
+  /// The device it is on and what it offered, to pass on when playback moves.
+  final ({String deviceId, PeerMedia media})? origin;
 
   String? get fileKey => switch ((torrent, fileIndex)) {
     (final torrent?, final index?) => torrentFileKey(
@@ -100,6 +105,7 @@ class PeerFile extends OfflineSource {
     torrent: torrent,
     fileIndex: fileIndex,
     cached: cached,
+    origin: origin,
     captionData: captionData,
     captionTitle: captionTitle,
     captionsEnabled: captionsEnabled,
@@ -115,6 +121,7 @@ class PeerFile extends OfflineSource {
         torrent: torrent,
         fileIndex: fileIndex,
         cached: cached,
+        origin: origin,
         captionData: data,
         captionTitle: title,
         captionsEnabled: enabled,

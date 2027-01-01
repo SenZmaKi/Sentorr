@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../settings/notifier.dart';
 import '../../settings/sound_settings.dart';
 import '../../settings/streaming_settings.dart';
 import '../../shared/app_lifecycle.dart';
@@ -14,14 +15,10 @@ import 'warm_request.dart';
 
 /// Prepares playback that may move to this device; see [WarmPlayback].
 final warmPlaybackProvider = Provider<WarmPlayback>((ref) {
-  bool background(AppLifecycleState state) =>
-      Platform.isAndroid &&
-      state != AppLifecycleState.resumed &&
-      state != AppLifecycleState.inactive;
   final warm = WarmPlayback(
     refusal: () => ref.read(playerSessionProvider) != null
         ? 'Something else plays here.'
-        : background(ref.read(AppLifecycleNotifier.provider))
+        : _background(ref.read(AppLifecycleNotifier.provider))
         ? 'Sentorr is not open there.'
         : null,
     create: (request, adopted) {
@@ -49,7 +46,7 @@ final warmPlaybackProvider = Provider<WarmPlayback>((ref) {
     _,
     state,
   ) {
-    if (background(state)) warm.drop('the app went to the background');
+    if (_background(state)) warm.drop('the app went to the background');
   });
   final players = ref.read(playerLifecycleProvider)..register(warm.close);
   ref.onDispose(() {
@@ -60,6 +57,20 @@ final warmPlaybackProvider = Provider<WarmPlayback>((ref) {
   });
   return warm;
 });
+
+bool _background(AppLifecycleState state) =>
+    Platform.isAndroid &&
+    state != AppLifecycleState.resumed &&
+    state != AppLifecycleState.inactive;
+
+/// Whether playback asked for from elsewhere could not start here now, since
+/// the app is out of sight.
+bool outOfSight(Ref ref) {
+  final state = ref.read(AppLifecycleNotifier.provider);
+  return _background(state) ||
+      (state != AppLifecycleState.resumed &&
+          ref.read(settingsProvider).streaming.pauseOnFocusLoss);
+}
 
 /// This device's settings with what [request] brings. Passed-through sound
 /// waits for playback: it can take the output from other apps as it opens.

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 
 import 'compatibility.dart';
@@ -113,39 +114,6 @@ class SyncServer {
       }
       routes.seen(device, requestOrigin(request));
       switch ((request.method, path)) {
-        case ('GET', ['v1', 'continuity']):
-          final handler = routes;
-          if (handler is! ContinuityRoutes) {
-            throw const SyncRefusal('Unavailable', status: 404);
-          }
-          await sendJson(
-            request,
-            await (handler as ContinuityRoutes).continuity(device),
-          );
-        case ('POST', ['v1', 'continuity', 'caption']):
-          final handler = routes;
-          if (handler is! ContinuityCaptionRoutes) {
-            throw const SyncRefusal('Unavailable', status: 404);
-          }
-          await sendJson(
-            request,
-            await (handler as ContinuityCaptionRoutes).continuityCaption(
-              device,
-              await readJsonBody(request),
-            ),
-          );
-        case ('POST', ['v1', 'continuity', 'take']):
-          final handler = routes;
-          if (handler is! ContinuityRoutes) {
-            throw const SyncRefusal('Unavailable', status: 404);
-          }
-          await sendJson(
-            request,
-            await (handler as ContinuityRoutes).takePlayback(
-              device,
-              await readJsonBody(request),
-            ),
-          );
         case ('POST', ['v1', 'sync']):
           await sendJson(
             request,
@@ -176,7 +144,10 @@ class SyncServer {
           if (buffered is! BufferedSyncRoutes) {
             throw const SyncRefusal('Gone', status: 404);
           }
-          await (buffered as BufferedSyncRoutes).buffered(request, device, id);
+          await _read(
+            () =>
+                (buffered as BufferedSyncRoutes).buffered(request, device, id),
+          );
         case ('GET', ['v1', 'subtitles', final id]):
           final handler = routes;
           final found = handler is SubtitleRoutes
@@ -203,11 +174,13 @@ class SyncServer {
               status: HttpStatus.forbidden,
             );
           }
-          await sendFile(
-            request,
-            shared.file,
-            version: shared.version,
-            authorized: () => routes.paired(device.fingerprint) != null,
+          await _read(
+            () => sendFile(
+              request,
+              shared.file,
+              version: shared.version,
+              authorized: () => routes.paired(device.fingerprint) != null,
+            ),
           );
         default:
           throw const SyncRefusal('Unknown', status: HttpStatus.notFound);
@@ -228,6 +201,18 @@ class SyncServer {
         stack,
       );
       await sendJsonError(request, HttpStatus.internalServerError, 'Failed');
+    }
+  }
+
+  /// How many videos other devices are reading now.
+  final reading = ValueNotifier(0);
+
+  Future<void> _read(Future<void> Function() send) async {
+    reading.value++;
+    try {
+      await send();
+    } finally {
+      reading.value--;
     }
   }
 

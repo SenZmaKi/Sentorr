@@ -219,15 +219,6 @@ Five most worth fixing:
 **Confidence:** confirmed by reading. The seed can remain the same for some random draws or order changes.
 **Fix direction:** Preserve a seed ID until an intentional refresh, or postpone replacements while browsing the row. S.
 
-### H22 — A continuity offer can do nothing if its device disappears just before selection (annoying)
-
-**Steps:** Start playback on a paired device, see Continue here on Home, then disconnect or unpair that device before the next poll updates the card. Press Continue here.
-**Happens:** If the route or fingerprint is already gone, the transfer returns before setting a loading/error state. The offer later disappears through polling; the user has no indication whether the handoff was attempted. Subsequent transfer failures do display an inline error.
-**Expected:** Explain that the device is no longer reachable and refresh the offer.
-**Cause:** `lib/sync/continuity/notifier.dart:58-59,118-127` (ContinuityOffers._schedule, ContinuityTransfer.take) polls every three seconds and silently returns on missing route/fingerprint; `lib/ui/pages/home/continuity_card.dart:32-39,76-83` (ContinuityCard) shows errors only from transfer state.
-**Confidence:** confirmed by reading of the stale-route condition.
-**Fix direction:** Publish a specific unavailable-device state and refresh stale offers on selection. S.
-
 ## Needs checking in the running app
 
 - With TV D-pad and keyboard, move right from the last mounted card of a shelf. Shelf uses zero scroll cache extent and no explicit row navigation. Flutter directional traversal searches mounted focus nodes, and Interactive.ensureVisible only runs after focus is acquired. Check whether a partially visible next tile is always built, whether focus can escape to another row, and whether returning vertically restores that row's earlier card. Test at widths that fit an exact number of tiles.

@@ -178,6 +178,9 @@ class TorrentPlayback {
   final PeerLookup? peerLookup;
   final PlaybackDiscovery? discover;
   PeerFile? _peerFile;
+
+  /// The paired device's copy that plays; null when it is this device's own.
+  PeerFile? get peerFile => _peerFile;
   bool _pinnedSource = false;
   final PeerRecoveryPolicy peerRecoveryPolicy;
   final Duration peerStallGrace;
@@ -271,8 +274,18 @@ class TorrentPlayback {
     _failedPeers = {...failedPeers};
     _start = start;
     _autoSwitches = 0;
-    if (source == null &&
-        await _resume(generation, item, torrent, options, start)) {
+    // The torrent a cached source names may be parked here too, further along
+    // than opening it again would be.
+    final cached = source is CachedPlayback ? source : null;
+    if ((source == null || cached != null) &&
+        await _resume(
+          generation,
+          item,
+          cached?.torrent ?? torrent,
+          options,
+          start,
+          fileIndex: cached?.fileIndex,
+        )) {
       // A newer play may already own the preparation; leave it be.
       if (!_stale(generation)) prepared?.clear();
       return;

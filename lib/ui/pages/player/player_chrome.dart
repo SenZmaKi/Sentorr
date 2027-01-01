@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../player/session.dart';
+import '../../components/devices/move_button.dart';
 import '../../components/motion.dart';
 import '../../components/surface.dart';
 import '../../shared/layout/adaptive.dart';
@@ -64,6 +65,10 @@ class PlayerChrome extends StatelessWidget {
                 stream: actions.controls.status,
                 onBack: actions.minimize,
                 onClose: local == null ? null : actions.close,
+                devicePicker: const MoveButton(
+                  inPlayer: true,
+                  padding: EdgeInsets.only(right: Space.s8),
+                ),
               ),
             ),
           ),

@@ -23,14 +23,21 @@ class MemoryDevices extends DevicesRepository {
 /// Generated once: making a certificate takes a moment.
 final _identity = DeviceIdentity.generate('Test device');
 
-/// Overrides for a device paired with [devices], named [name].
+/// Overrides for a device paired with [devices], named [name], and known to
+/// them as [id].
 List<Override> syncOverrides({
   String name = 'Test device',
+  String? id,
   List<PairedDevice> devices = const [],
 }) => [
   devicesRepositoryProvider.overrideWithValue(MemoryDevices()),
   initialDevicesProvider.overrideWithValue((
-    identity: _identity.named(name),
+    identity: DeviceIdentity(
+      id: id ?? _identity.id,
+      name: name,
+      certificatePem: _identity.certificatePem,
+      privateKeyPem: _identity.privateKeyPem,
+    ),
     devices: devices,
   )),
 ];

@@ -37,7 +37,7 @@ class SoundDevice {
 }
 
 /// How the player sounds on this device. All of it follows from the speakers
-/// and the room, Night mode included, so none goes along in a handoff.
+/// and the room, Night mode included, so none goes along when playback moves.
 class SoundSettings {
   const SoundSettings({
     this.nightMode = false,

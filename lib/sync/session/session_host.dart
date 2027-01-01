@@ -100,6 +100,12 @@ class SessionHost {
         : (id: claim.id, epoch: claim.epoch);
   }
 
+  /// The session open here, also once it has [movedAway].
+  SessionKey? get claim => switch (_claimed()) {
+    final claim? => (id: claim.id, epoch: claim.epoch),
+    null => null,
+  };
+
   /// Another device has what is still open here, paused.
   bool get movedAway => _claimed()?.stoodDown ?? false;
 

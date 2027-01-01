@@ -15,7 +15,7 @@ as of 13 December 2026 and pending release.
 - **Tracks:** audio and subtitle choice from inside the torrent.
 - **Library:** lists, following series with release alerts, auto and smart
   downloads, search filters.
-- **Devices and network:** device sync and handoff, VPN interface binding with
+- **Devices and network:** device sync and moving playback between devices, VPN interface binding with
   a proxy, Google Drive backup.
 - **Desktop:** Discord status showing what is playing.
 
@@ -46,7 +46,7 @@ as of 13 December 2026 and pending release.
 ## Lower or situational
 
 11. **Profiles:** separate watching state per person.
-12. **Watch party:** synced playback with a friend, building on continuity.
+12. **Watch party:** synced playback with a friend, building on shared sessions.
 13. **Torznab, Jackett and Prowlarr** for user-added indexers.
 14. **Android TV:** D-pad-friendly layout and focus handling.
 15. **Parental filter** using IMDb age ratings.

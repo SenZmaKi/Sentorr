@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:libtorrent_dart/libtorrent_dart.dart';
 
-/// Independent torrent seed in the receiving process. The host can disappear
-/// entirely while the receiver's fallback still has a real TCP seed to reach.
+/// Independent torrent seed in the TV's process. The phone can disappear
+/// entirely while the TV still has a real TCP seed to fall back to.
 Future<Future<void> Function()> startLabSeed(Directory root) async {
   final fixture = File(Platform.environment['SENTORR_LAB_MEDIA']!);
   final metadata = createTorrentData(
@@ -67,7 +67,7 @@ Future<Future<void> Function()> startLabSeed(Directory root) async {
     }
     await request.response.close();
   });
-  await File('${root.path}/Phone-seed.json').writeAsString(
+  await File('${root.path}/seed.json').writeAsString(
     jsonEncode({
       'torrent': torrent.path,
       'port': native.listenPort,

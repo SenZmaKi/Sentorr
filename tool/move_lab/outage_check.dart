@@ -14,6 +14,10 @@ Future<Map<String, Object?>> checkOutage(
   await _until(() => File('${root.path}/outage-started').existsSync());
   final engine = container.read(playbackEngineProvider);
   final captionsEnabled = engine.streaming.subtitles.enabled;
+  final (:rate, :volume) = (
+    rate: engine.state.rate,
+    volume: engine.state.volume,
+  );
   final sidecar = engine.streaming.subtitles.embeddedTrack;
   final clock = Stopwatch()..start();
   // Jump beyond the normal 60-second demuxer window while the host is absent.
@@ -31,8 +35,8 @@ Future<Map<String, Object?>> checkOutage(
       'Wrong fallback policy: $kind produced $torrents local torrents',
     );
   }
-  if ((engine.state.rate - 1.25).abs() > .01 ||
-      (engine.state.volume - 37).abs() > .01) {
+  if ((engine.state.rate - rate).abs() > .01 ||
+      (engine.state.volume - volume).abs() > .01) {
     throw StateError('Recovery lost playback controls');
   }
   if (engine.streaming.subtitles.enabled != captionsEnabled ||

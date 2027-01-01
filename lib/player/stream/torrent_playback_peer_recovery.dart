@@ -26,6 +26,14 @@ extension _TorrentPlaybackPeerRecovery on TorrentPlayback {
         _lastPosition = position;
       }
     });
+    _peerEnds = _player.stream.completed.listen((_) {
+      if (!cutShort || status.value?.stage != StreamStage.streaming) return;
+      _log.info(
+        'The video from ${_peerFile!.deviceName} ran out at '
+        '${_player.state.position}',
+      );
+      unawaited(_recoverPeer());
+    });
     _peerWatchdog = PeerStallWatchdog(
       grace: peerStallGrace,
       sample: () =>

@@ -121,6 +121,39 @@ void main() {
     },
   );
 
+  test('a video that runs out early goes on, and is not over', () async {
+    final peer = PeerFile(
+      Uri.parse('http://127.0.0.1/peer'),
+      'MacBook',
+      torrent: candidate,
+      fileIndex: 0,
+      available: () async => false,
+    );
+    await start(peer);
+    void end(Duration at) {
+      native.state = native.state.copyWith(
+        position: at,
+        duration: const Duration(minutes: 90),
+        playing: false,
+        completed: true,
+      );
+      native
+        ..emitCompleted(false)
+        ..emitCompleted();
+    }
+
+    end(const Duration(minutes: 89, seconds: 58));
+    await settlePlayback();
+    expect(playback.cutShort, isFalse);
+    expect(playback.status.value?.stage, StreamStage.streaming);
+
+    end(const Duration(seconds: 42));
+    expect(playback.cutShort, isTrue);
+    await until(() => engine.sources.isNotEmpty);
+    await until(() => native.opened.length == 2);
+    expect(native.opened.last.start, const Duration(seconds: 42));
+  });
+
   test("a device's subtitles are listed, kept while reconnecting and "
       'deleted after', () async {
     var probes = 0;

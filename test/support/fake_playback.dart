@@ -16,6 +16,8 @@ class FakePlayback extends PlatformPlayer {
 
   void emitError(String message) => errorController.add(message);
   void emitPlaying(bool playing) => playingController.add(playing);
+  void emitCompleted([bool completed = true]) =>
+      completedController.add(completed);
   void emitPosition(Duration position) => positionController.add(position);
 
   @override

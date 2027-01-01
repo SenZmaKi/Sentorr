@@ -195,8 +195,19 @@ class TorrentPlayback {
   Duration? _lastPosition, _peerSeekTarget;
   late final PeerStallWatchdog _peerWatchdog;
   late final StreamSubscription<Duration> _peerPositions;
+  late final StreamSubscription<bool> _peerEnds;
   Duration get resumePosition =>
       _lastPosition ?? _start ?? _player.state.position;
+
+  /// The video ran out long before its end, as the device it came from was
+  /// lost. Nothing was finished.
+  bool get cutShort {
+    final state = _player.state;
+    return _peerFile != null &&
+        state.completed &&
+        state.duration - state.position > const Duration(seconds: 30);
+  }
+
   void allowPeerRecovery() => _pinnedSource = false;
   Set<Uri> _failedPeers = {};
 
@@ -339,6 +350,7 @@ class TorrentPlayback {
     _peerRecovery = null;
     _peerWatchdog.dispose();
     unawaited(_peerPositions.cancel());
+    unawaited(_peerEnds.cancel());
     _generation++;
     _errors.dispose();
     _switchTimer?.cancel();

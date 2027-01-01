@@ -42,7 +42,7 @@ PlaybackTracking trackPlayback(
       return;
     }
     await recovery.save(
-      engine.state.completed
+      engine.state.completed && !engine.streaming.cutShort
           ? null
           : WatchEntry.of(
               item,

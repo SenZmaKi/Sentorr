@@ -72,7 +72,10 @@ class LocalPlaybackControls extends PlaybackControls {
   @override
   ValueListenable<bool> get buffering => _engine.buffering;
   @override
-  late final completed = _value((s) => s.completed, () => _state.completed);
+  late final completed = _value(
+    (s) => s.completed,
+    () => _state.completed && !_engine.streaming.cutShort,
+  );
   @override
   late final position = _value((s) => s.position, () => _state.position);
   @override

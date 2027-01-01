@@ -19,13 +19,11 @@ import '../../components/list_button.dart';
 import '../../../shared/net/online.dart';
 import '../../components/load_error.dart';
 import '../../components/motion.dart';
-import '../../components/pick_up_button.dart';
 import '../../components/selection/selection_host.dart';
 import '../../components/upcoming_button.dart';
 import '../../shared/early_search.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_route.dart';
-import '../../shared/play_route.dart';
 import '../player/mini_clearance.dart';
 import 'cast_column.dart';
 import 'downloaded_episodes.dart';
@@ -34,6 +32,7 @@ import 'not_listed.dart';
 import 'reviews_shelf.dart';
 import 'route_memory.dart';
 import 'row_focus.dart';
+import 'play_action.dart';
 import 'title_collection.dart';
 import 'title_episodes.dart';
 import 'title_episodes_loading.dart';
@@ -214,11 +213,7 @@ class _TitlePageState extends ConsumerState<TitlePage> {
                       onBack: _back,
                       playAction: upcoming
                           ? UpcomingButton(title, released: d?.releaseDate)
-                          : PickUpButton(
-                              titleId: _title.id,
-                              onCaughtUp: _showEpisodes,
-                              onPressed: () => ref.playOrPickUp(title),
-                            ),
+                          : PlayAction(title: title, onCaughtUp: _showEpisodes),
                       onEpisodes: seasons.isEmpty && downloaded.isEmpty
                           ? null
                           : _showEpisodes,

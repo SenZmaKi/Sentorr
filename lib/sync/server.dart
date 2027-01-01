@@ -113,39 +113,6 @@ class SyncServer {
       }
       routes.seen(device, requestOrigin(request));
       switch ((request.method, path)) {
-        case ('GET', ['v1', 'continuity']):
-          final handler = routes;
-          if (handler is! ContinuityRoutes) {
-            throw const SyncRefusal('Unavailable', status: 404);
-          }
-          await sendJson(
-            request,
-            await (handler as ContinuityRoutes).continuity(device),
-          );
-        case ('POST', ['v1', 'continuity', 'caption']):
-          final handler = routes;
-          if (handler is! ContinuityCaptionRoutes) {
-            throw const SyncRefusal('Unavailable', status: 404);
-          }
-          await sendJson(
-            request,
-            await (handler as ContinuityCaptionRoutes).continuityCaption(
-              device,
-              await readJsonBody(request),
-            ),
-          );
-        case ('POST', ['v1', 'continuity', 'take']):
-          final handler = routes;
-          if (handler is! ContinuityRoutes) {
-            throw const SyncRefusal('Unavailable', status: 404);
-          }
-          await sendJson(
-            request,
-            await (handler as ContinuityRoutes).takePlayback(
-              device,
-              await readJsonBody(request),
-            ),
-          );
         case ('POST', ['v1', 'sync']):
           await sendJson(
             request,

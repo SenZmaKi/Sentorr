@@ -51,6 +51,18 @@ class PlayerHost extends ConsumerWidget {
                 duration: reduceMotion(context) ? Duration.zero : Motion.reveal,
                 switchInCurve: Motion.enter,
                 switchOutCurve: Motion.change,
+                // One player taking over from another covers it, rather than
+                // both fading and the app showing through.
+                transitionBuilder: (child, animation) => AnimatedBuilder(
+                  animation: animation,
+                  child: child,
+                  builder: (_, child) => FadeTransition(
+                    opacity: open && animation.status == AnimationStatus.reverse
+                        ? kAlwaysCompleteAnimation
+                        : animation,
+                    child: child,
+                  ),
+                ),
                 child: open
                     ? _PlayerFrame(
                         key: ValueKey(here ? 'player' : 'player on $elsewhere'),

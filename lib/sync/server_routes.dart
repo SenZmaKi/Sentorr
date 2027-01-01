@@ -74,18 +74,3 @@ abstract interface class UnpairRoutes {
 abstract interface class LinkRoutes {
   Future<void> link(HttpRequest request, PairedDevice device);
 }
-
-abstract interface class ContinuityRoutes {
-  Future<Map<String, dynamic>> continuity(PairedDevice device);
-  Future<Map<String, dynamic>> takePlayback(
-    PairedDevice device,
-    Map<String, dynamic> body,
-  );
-}
-
-abstract interface class ContinuityCaptionRoutes {
-  Future<Map<String, dynamic>> continuityCaption(
-    PairedDevice device,
-    Map<String, dynamic> body,
-  );
-}

@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import 'client.dart';
-import 'continuity/host.dart';
 import 'devices.dart';
 import 'discovery.dart';
 import 'file_version.dart';
@@ -16,6 +15,8 @@ import 'link/hub.dart';
 import 'link_layer.dart';
 import 'media_proxy.dart';
 import 'models.dart';
+import 'move/source.dart';
+import 'move/target.dart';
 import 'pairing.dart';
 import 'peer_subtitles.dart';
 import 'peers.dart';
@@ -58,9 +59,7 @@ class SyncService
         SubtitleRoutes,
         UnpairRoutes,
         LinkRoutes,
-        BoundPairingRoutes,
-        ContinuityRoutes,
-        ContinuityCaptionRoutes {
+        BoundPairingRoutes {
   SyncService(this._ref);
   final Ref _ref;
 
@@ -110,6 +109,8 @@ class SyncService
     if (_closing || !_ref.mounted) return;
     // Ready before a link opens, which asks for them at once.
     _ref.read(sessionHostProvider);
+    _ref.read(moveSourceProvider);
+    _ref.read(moveTargetProvider);
     _ref.read(thisDeviceProvider);
     _ref.read(linkLayerProvider);
     // Kept from the start, so one that leaves early keeps its icon.
@@ -270,46 +271,6 @@ class SyncService
     authorized: () =>
         _ref.mounted && paired(device.fingerprint)?.id == device.id,
   );
-
-  @override
-  Future<Map<String, dynamic>> continuity(PairedDevice device) async {
-    final presence = await _ref.read(continuityHostProvider).presence();
-    if (!_ref.mounted || paired(device.fingerprint)?.id != device.id) {
-      throw const SyncRefusal('Device is no longer paired', status: 403);
-    }
-    return presence;
-  }
-
-  @override
-  Future<Map<String, dynamic>> takePlayback(
-    PairedDevice device,
-    Map<String, dynamic> body,
-  ) => _ref
-      .read(continuityHostProvider)
-      .take(
-        device.id,
-        device.name,
-        body,
-        authorized: () =>
-            _ref.mounted && paired(device.fingerprint)?.id == device.id,
-      );
-
-  @override
-  Future<Map<String, dynamic>> continuityCaption(
-    PairedDevice device,
-    Map<String, dynamic> body,
-  ) async {
-    final session = body['session'];
-    if (session is! String) throw const FormatException('Invalid session');
-    final data = await _ref.read(continuityHostProvider).caption?.call(session);
-    if (!_ref.mounted || paired(device.fingerprint)?.id != device.id) {
-      throw const SyncRefusal('Device is no longer paired', status: 403);
-    }
-    if (data == null) {
-      throw const SyncRefusal('Selected captions are unavailable', status: 404);
-    }
-    return {'data': data};
-  }
 
   Future<void> close() {
     _closing = true;

@@ -1,8 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import '../../../sync/continuity/host.dart';
 
 import '../../../player/models.dart';
 import '../../../imdb/models.dart';
@@ -45,7 +42,8 @@ class TopBar extends StatelessWidget {
   /// torrent is not known.
   final VoidCallback? onClose;
 
-  /// Where to choose the device it plays on, before what trails.
+  /// Where to choose the device it plays on, before what trails. It keeps
+  /// its own distance, as it may show nothing.
   final Widget? devicePicker;
 
   @override
@@ -173,22 +171,6 @@ class TopBar extends StatelessWidget {
                     ),
                   ),
                 ),
-              if (onClose != null)
-                Consumer(
-                  builder: (context, ref, _) => ValueListenableBuilder(
-                    valueListenable: ref
-                        .watch(continuityHostProvider)
-                        .destination,
-                    builder: (context, name, _) => name == null
-                        ? const SizedBox.shrink()
-                        : Text(
-                            'Continued on $name',
-                            style: context.type.bodySmall.copyWith(
-                              color: context.player.foregroundSecondary,
-                            ),
-                          ),
-                  ),
-                ),
               if (onClose != null && layout.stackedStats)
                 TorrentStats(status: stream, dense: true),
             ],
@@ -203,10 +185,7 @@ class TopBar extends StatelessWidget {
             child: TorrentStats(status: stream, compact: layout.compactStats),
           ),
         const SizedBox(width: Space.s8),
-        if (devicePicker case final picker?) ...[
-          picker,
-          const SizedBox(width: Space.s8),
-        ],
+        ?devicePicker,
         if (item != null && !panelOpen) ...[
           ValueListenableBuilder(
             valueListenable: stream,

@@ -20,8 +20,8 @@ import 'featured_section.dart';
 import '../../shared/layout/adaptive.dart';
 import 'home_layout.dart';
 import 'home_section.dart';
+import 'bring_here.dart';
 import 'continue_shelf.dart';
-import 'continuity_card.dart';
 import 'home_shelves.dart';
 import 'new_episodes_shelf.dart';
 import 'offline_spotlight.dart';
@@ -77,7 +77,7 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   static const _sections = <Widget>[
     FeaturedSection(),
-    ContinuityCard(),
+    BringHere(),
     ContinueWatchingShelf(),
     NewEpisodesShelf(),
     ListShelf(WatchStatus.planned),
@@ -90,7 +90,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   /// from this device or a paired one nearby.
   static const _offlineSections = <Widget>[
     OfflineHead(),
-    ContinuityCard(),
+    BringHere(),
     ContinueWatchingShelf(),
     DownloadedShelf(),
     NearbyShelf(),
@@ -192,7 +192,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     onFocusChange: (focused) {
       if (!focused) return;
       setState(() => _focusedSection = i);
-      // Neither the actions nor a handoff has a tile to describe.
+      // Neither the actions nor what plays elsewhere has a tile to describe.
       if (i < 2) ref.read(browsedProvider.notifier).clear();
     },
     child: section,

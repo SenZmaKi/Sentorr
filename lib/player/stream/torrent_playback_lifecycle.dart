@@ -63,18 +63,20 @@ extension _TorrentPlaybackLifecycle on TorrentPlayback {
   }
 
   /// Plays [item] from its parked session when [torrent] is none or the
-  /// same release; false when nothing usable was parked.
+  /// same release, and its [fileIndex] when given; false when nothing usable was parked.
   Future<bool> _resume(
     int generation,
     PlaybackItem item,
     TorrentCandidate? torrent,
     TorrentResolution? options,
-    Duration? start,
-  ) async {
+    Duration? start, {
+    int? fileIndex,
+  }) async {
     final held = parked.take(item.id);
     if (held == null) return false;
     if (torrent != null &&
-        torrent.release.infoHash != held.candidate.release.infoHash) {
+            torrent.release.infoHash != held.candidate.release.infoHash ||
+        fileIndex != null && fileIndex != held.stream.file.index) {
       unawaited(_cleanup.run([held.session.close]));
       return false;
     }

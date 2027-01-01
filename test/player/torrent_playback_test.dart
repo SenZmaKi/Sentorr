@@ -135,7 +135,7 @@ void main() {
   );
 
   test(
-    'continuity preparation stays pinned until handoff is accepted',
+    'a copy prepared for a move is all it plays until it has moved',
     () async {
       final peer = PeerFile(
         Uri.parse('http://127.0.0.1/peer'),
@@ -373,6 +373,29 @@ void main() {
       },
     );
   }
+
+  test('a torrent that comes back here goes on as it was left', () async {
+    await playback.play(item, torrent: first);
+    final owner = engine.owners.keys.single;
+    final index = playback.status.value!.transfer.selectedFile?.index ?? 0;
+    await playback.park();
+    await playback.play(
+      item,
+      source: CachedPlayback(first, index),
+      pinSource: true,
+      start: const Duration(minutes: 9),
+    );
+    expect(playback.status.value!.stage, StreamStage.streaming);
+    expect(engine.owners.keys.single, owner);
+    expect(engine.sources, hasLength(1));
+    expect(engine.released, isEmpty);
+    expect(native.opened.last.start, const Duration(minutes: 9));
+
+    // Another file of it is another video.
+    await playback.park();
+    await playback.play(item, source: CachedPlayback(first, index + 1));
+    expect(engine.owners.keys.single, isNot(owner));
+  });
 
   test(
     'failed parked resume releases its session before fresh playback',

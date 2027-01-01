@@ -98,9 +98,8 @@ class PeersNotifier extends Notifier<Map<String, PeerStatus>> {
   /// was found nearby, or last reached.
   PeerRoute? route(String id) {
     final device = ref.read(devicesProvider).byId(id);
-    final linked = ref.read(linkHubProvider).links[id]?.isOpen ?? false;
     final address =
-        (linked ? device?.address : null) ??
+        (_linked(id) ? device?.address : null) ??
         ref.read(syncServiceProvider).nearby[id]?.address ??
         device?.address;
     if (device == null || address == null) return null;
@@ -325,7 +324,10 @@ class PeersNotifier extends Notifier<Map<String, PeerStatus>> {
     state = {...state}..remove(id);
   }
 
+  /// [id] is no longer announced, or its link closed. Still linked, it only
+  /// announces itself anew.
   void lost(String id) {
+    if (_linked(id)) return;
     _requests.invalidateLibrary(id);
     if (state.containsKey(id)) _set(id, (s) => s.copyWith(online: false));
   }
@@ -333,6 +335,20 @@ class PeersNotifier extends Notifier<Map<String, PeerStatus>> {
   /// [item] on a reachable paired device, streamed through the proxy.
   OfflineSource? sourceFor(PlaybackItem item) =>
       sharedPeerSource(ref, state, item);
+
+  bool _linked(String id) =>
+      ref.read(linkHubProvider).links[id]?.isOpen ?? false;
+
+  /// Follows [link] from when it opens: in reach at once, and gone with it.
+  void linked(PeerLink link) {
+    final id = link.deviceId;
+    if (state[id]?.online != true) unawaited(syncWith(id));
+    unawaited(
+      link.closed.then((_) {
+        if (ref.mounted) lost(id);
+      }),
+    );
+  }
 
   void _set(String id, PeerStatus Function(PeerStatus) change) {
     if (!ref.mounted) return;

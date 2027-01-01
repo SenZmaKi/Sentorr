@@ -6,6 +6,7 @@ import 'package:sentorr/library/models.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/player/stream/offline_source.dart';
 import 'package:sentorr/sync/peer_playback.dart';
+import 'package:sentorr/sync/link/hub.dart';
 import 'package:sentorr/sync/peers.dart';
 import 'package:sentorr/sync/service.dart';
 
@@ -36,8 +37,8 @@ void main() {
     try {
       await pair(host, viewer);
       await viewer.read(peersProvider.notifier).syncWith(idOf(host));
-      viewer.read(peersProvider.notifier).lost(idOf(host));
-      expect(viewer.read(peersProvider)[idOf(host)]!.online, isFalse);
+      await viewer.read(socketHubProvider).close();
+      await until(() => !viewer.read(peersProvider)[idOf(host)]!.online);
       final source = await viewer.read(_lookup)(item, {});
       expect(source, isA<PeerFile>());
       expect(viewer.read(peersProvider)[idOf(host)]!.online, isTrue);

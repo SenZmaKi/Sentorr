@@ -158,6 +158,21 @@ void main() {
     expect(peers.route(peer.id)!.address, announced);
   });
 
+  test('one that only announces itself anew is still there', () async {
+    final (link, _) = connectHubs(hub, MemoryHub(peer.id));
+    peers.linked(link);
+    await pumpEventQueue();
+    client.calls.single.$2.complete(_payload());
+    await pumpEventQueue();
+    bool online() => container.read(peersProvider)[peer.id]!.online;
+    expect(online(), isTrue);
+    peers.lost(peer.id);
+    expect(online(), isTrue);
+    await link.close();
+    await pumpEventQueue();
+    expect(online(), isFalse);
+  });
+
   test('outgoing sync retains partial stream offers', () async {
     final offer = PeerMedia(
       item: PlaybackItem(title: fakeTitle(1)),

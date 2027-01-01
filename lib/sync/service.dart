@@ -12,6 +12,7 @@ import 'discovery.dart';
 import 'file_version.dart';
 import 'identity.dart';
 import 'link/hub.dart';
+import 'link/link.dart';
 import 'link_layer.dart';
 import 'media_proxy.dart';
 import 'models.dart';
@@ -76,6 +77,7 @@ class SyncService
   );
   LocalDiscovery? _discovery;
   SocketHub? _hub;
+  StreamSubscription<PeerLink>? _links;
 
   /// Through the container, since this provider's own listeners pause while
   /// nothing watches it.
@@ -125,6 +127,11 @@ class SyncService
         (_, heard) => _rename(heard),
       ),
     );
+    _links = hub.opened.listen((link) {
+      if (!_closing && _ref.mounted) {
+        _ref.read(peersProvider.notifier).linked(link);
+      }
+    });
     // Before discovery, which can take a while: the last address may do.
     hub.start(port: server.port);
     final discovery = _discovery = LocalDiscovery(
@@ -317,6 +324,7 @@ class SyncService
     await cleanupAll([
       () async => _starting,
       () async => _discovery?.stop(),
+      () async => _links?.cancel(),
       () async => _hub?.close(),
       server.close,
       proxy.close,

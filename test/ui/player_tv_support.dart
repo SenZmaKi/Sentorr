@@ -1,31 +1,14 @@
-import 'dart:io';
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:media_kit/media_kit.dart';
-import 'package:media_kit_video/media_kit_video.dart';
 import 'package:sentorr/imdb/models.dart';
-import 'package:sentorr/player/buffering.dart';
-import 'package:sentorr/player/cache_ranges.dart';
 import 'package:sentorr/player/engine.dart';
 import 'package:sentorr/player/models.dart';
-import 'package:sentorr/player/picture.dart';
-import 'package:sentorr/player/playback_events.dart';
-import 'package:sentorr/player/playback_intent.dart';
-import 'package:sentorr/player/preview/controller.dart';
 import 'package:sentorr/player/queue_builder.dart';
 import 'package:sentorr/player/session.dart';
 import 'package:sentorr/player/stream/torrent_playback.dart';
-import 'package:sentorr/player/sound.dart';
-import 'package:sentorr/player/track_delay.dart';
-import 'package:sentorr/player/volume.dart';
-import 'package:sentorr/settings/file_delays.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/app/services.dart';
-import 'package:sentorr/settings/playback_preferences.dart';
-import 'package:sentorr/settings/sound_settings.dart';
 import 'package:sentorr/settings/repository.dart';
 import 'package:sentorr/shared/net/net.dart';
 import 'package:sentorr/skip/detection.dart';
@@ -37,175 +20,18 @@ import 'package:sentorr/ui/components/buttons.dart';
 import 'package:sentorr/ui/components/remote/remote.dart';
 import 'package:sentorr/ui/shared/player_view.dart';
 import 'package:sentorr/torrents/resolution_models.dart';
-import 'package:torrent_stream/torrent_stream.dart';
 
 import '../support/fake_following.dart';
 import '../support/fake_history.dart';
 import '../support/fake_imdb.dart';
 import '../support/fake_library.dart';
 import '../support/fake_lists.dart';
-import '../support/fake_playback.dart';
 import '../support/fake_sync.dart';
 import '../support/resolver_release.dart';
 import '../support/tv.dart';
+import '../support/tv_engine.dart';
 
-/// Playback that answers play and pause as a real player would.
-class TvPlayback extends FakePlayback {
-  @override
-  Future<void> play() async => _set(true);
-  @override
-  Future<void> pause() async => _set(false);
-  @override
-  Future<void> setVolume(double volume) async =>
-      state = state.copyWith(volume: volume);
-  @override
-  Future<void> setRate(double rate) async {
-    state = state.copyWith(rate: rate);
-    rateController.add(rate);
-  }
-
-  void _set(bool playing) {
-    state = state.copyWith(playing: playing);
-    emitPlaying(playing);
-  }
-
-  void moveTo(Duration position) {
-    state = state.copyWith(position: position);
-    emitPosition(position);
-  }
-
-  void complete() {
-    state = state.copyWith(completed: true, playing: false);
-    completedController.add(true);
-    emitPlaying(false);
-  }
-
-  void lasts(Duration duration) {
-    state = state.copyWith(duration: duration, width: 1920, height: 1080);
-    durationController.add(duration);
-    widthController.add(1920);
-  }
-}
-
-class _Video implements VideoController {
-  _Video(this.player);
-  @override
-  final Player player;
-  @override
-  final notifier = ValueNotifier(null);
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class TvEngine implements PlaybackEngine {
-  final playback = TvPlayback();
-
-  /// The delays kept for each file.
-  var delays = <String, FileDelays>{};
-
-  /// Every seek asked of the engine.
-  final seeks = <Duration>[];
-
-  @override
-  late final player = Player(platformPlayer: playback);
-  @override
-  late final video = _Video(player);
-  @override
-  late final TorrentPlayback streaming = _Streaming(player);
-  @override
-  late final intent = PlaybackIntent(player, streaming);
-  @override
-  late final cacheRanges = PlaybackCacheRanges.forPlayer(
-    player,
-    streaming.status,
-  );
-  @override
-  late final previews = PreviewController(
-    source: () => null,
-    allowed: () => false,
-  );
-  @override
-  late final volume = PlaybackVolume(player, const PlaybackPreferences(), null);
-  @override
-  late final delay = TrackDelay(
-    player,
-    streaming.status,
-    saved: (file) => delays[file],
-    remember: (file, value) => delays = value.rememberIn(delays, file),
-  );
-  @override
-  late final picture = PlaybackPicture(
-    streaming.status,
-    titleId: () => streaming.item?.titleId,
-  );
-  @override
-  late final sound = PlaybackSound(player, const SoundSettings(), null);
-  @override
-  final buffering = PlaybackBuffering();
-  @override
-  final events = PlaybackEvents();
-  @override
-  PlayerState get state => player.state;
-  @override
-  PlayerStream get stream => player.stream;
-  @override
-  VideoCompatibility currentVideoCompatibility = const VideoCompatibility()
-      .normalized();
-  @override
-  VideoCompatibility preferredVideoCompatibility(VideoFormat? format) =>
-      const VideoCompatibility().normalized();
-  @override
-  VideoFormat? get videoFormat => null;
-  @override
-  Future<VideoDecoderMode?> activeVideoDecoder() async => null;
-  @override
-  bool get usingVideoFallback => false;
-  @override
-  bool get supportsFrameCapture => true;
-  @override
-  int get seekGeneration => seeks.length;
-  @override
-  Future<void> silence() async {}
-  @override
-  Future<void> setVolume(double level) => player.setVolume(level);
-  @override
-  Future<void> setRate(double speed) => player.setRate(speed);
-  @override
-  Future<void> seek(Duration position) async {
-    seeks.add(position);
-    playback.moveTo(position);
-  }
-
-  @override
-  Future<void> dispose() async {
-    cacheRanges.dispose();
-    intent.dispose();
-    delay.dispose();
-    picture.dispose();
-    sound.dispose();
-    streaming.dispose();
-    previews.dispose();
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _Streaming extends TorrentPlayback {
-  _Streaming(Player player)
-    : super(
-        player: player,
-        engine: FakeStreamingEngine(),
-        configFor: (_) async =>
-            TorrentStreamConfig(cacheDirectory: Directory.systemTemp.path),
-        fetchMetadata: (_, _) async => Uint8List(0),
-        find: (_, _) async => throw StateError('unused'),
-        outputReady: () async {},
-      );
-
-  @override
-  PlaybackItem? item;
-}
+export '../support/tv_engine.dart';
 
 /// Keeps changed settings in the provider alone.
 class _MemorySettings implements SettingsRepository {
@@ -386,7 +212,7 @@ class TvPlayer {
       page: false,
     );
     final all = episodes(items);
-    (engine.streaming as _Streaming).item = all[index];
+    (engine.streaming as TvStreaming).item = all[index];
     container
         .read(playerSessionProvider.notifier)
         .play(

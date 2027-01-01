@@ -9,7 +9,7 @@ import 'package:sentorr/player/track_delay.dart';
 import 'package:sentorr/player/volume.dart';
 import 'package:sentorr/settings/models.dart';
 
-import '../ui/player_tv_support.dart' show TvEngine;
+import 'tv_engine.dart';
 import 'warm_engine.dart';
 
 /// A [WarmTestEngine] with the rest that a player page looks at.

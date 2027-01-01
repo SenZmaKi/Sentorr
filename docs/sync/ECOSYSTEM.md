@@ -107,8 +107,13 @@ can be a second implementation later.
 **Checked:** Dart 3.13.1 accepts a WebSocket with pinned certificates on both
 sides, and refuses an unpaired client and a wrong server certificate. On
 loopback on one Mac the round trip was 0.24 ms (median) idle, and 0.6 ms with
-1.2 ms at the 99th percentile while a 113 MB/s transfer ran beside it. Wi-Fi,
-Android and a busy UI isolate are not measured yet.
+1.2 ms at the 99th percentile while a 113 MB/s transfer ran beside it.
+
+A separate connection is not enough on Wi-Fi. An Android 17 phone sending video
+at 2.4 GHz held everything else it sent for 1 to 2 s, which closed the link. The
+link is therefore marked DSCP CS5: pings marked so took about 50 ms beside the
+same transfer, against 158 ms unmarked, and none took over 500 ms. A held film
+buffers 16 MiB at most, as the device that sends it is still playing.
 
 ### What travels
 

@@ -34,6 +34,7 @@ dependencies:
   media_kit: ^1.2.6
   media_kit_video: ^2.0.1
   media_kit_libs_video: ^1.0.7
+  wakelock_plus: ^1.5.2
   anitomy_dart: ^1.0.1
   libtorrent_dart: ^1.2.2
   torrent_stream:

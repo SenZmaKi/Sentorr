@@ -2,7 +2,7 @@
 
 Google Drive sync lives in `lib/backup/` and shares user-state capture and
 merge with LAN peers through `lib/sync/user_state.dart`. See also
-[continuity and peer recovery](continuity.md) and
+[playing from another device](PEER_PLAYBACK.md) and
 [download integrity](../downloads/integrity.md).
 
 ## Shape

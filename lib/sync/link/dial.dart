@@ -4,6 +4,7 @@ import 'dart:io';
 import '../identity.dart';
 import '../models.dart';
 import '../server_io.dart';
+import 'priority.dart';
 import 'socket_link.dart';
 
 const linkPath = '/v2/link';
@@ -16,11 +17,27 @@ class LinkDial {
     required DeviceIdentity identity,
     required String fingerprint,
     required this._port,
-  }) : _client = HttpClient(context: identity.context()) {
+  }) {
+    final context = identity.context();
     _client
       ..connectionTimeout = _limit
-      ..badCertificateCallback = (certificate, _, _) =>
-          fingerprintOfDer(certificate.der) == fingerprint;
+      ..connectionFactory = (uri, _, _) async {
+        final task = await SecureSocket.startConnect(
+          uri.host,
+          uri.port,
+          context: context,
+          onBadCertificate: (certificate) =>
+              fingerprintOfDer(certificate.der) == fingerprint,
+        );
+        _connecting = task;
+        return ConnectionTask.fromSocket(
+          task.socket.then((socket) {
+            sendFirst(socket);
+            return socket;
+          }),
+          task.cancel,
+        );
+      };
   }
 
   static const _limit = Duration(seconds: 5);
@@ -29,7 +46,8 @@ class LinkDial {
 
   /// Where this device listens, so the other can dial back.
   final int _port;
-  final HttpClient _client;
+  final _client = HttpClient();
+  ConnectionTask<SecureSocket>? _connecting;
   WebSocket? _socket;
   bool _aborted = false;
 
@@ -49,6 +67,7 @@ class LinkDial {
       }
       return _socket = socket;
     } on TimeoutException {
+      _connecting?.cancel();
       connecting.then((late) => late.close()).ignore();
       rethrow;
     } finally {
@@ -59,6 +78,7 @@ class LinkDial {
 
   void abort() {
     _aborted = true;
+    _connecting?.cancel();
     _client.close(force: true);
     _socket?.close().ignore();
   }

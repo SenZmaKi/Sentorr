@@ -185,6 +185,7 @@ class VideoCompatibilityController {
     final reinitialize = rendererChanged || _uncertain;
     _switching = true;
     try {
+      if (rendererChanged && _currentMedia != null) await _surfaceReady();
       _log.info('Applying video output ${target.vo}, decoder $newHwdec');
       final media = await _locked(
         () => _change(
@@ -242,6 +243,18 @@ class VideoCompatibilityController {
       rethrow;
     } finally {
       _switching = false;
+    }
+  }
+
+  /// Android makes the surface once the size of the video is known, which can
+  /// be a moment after its decoder is. Not under the lock the surface needs.
+  Future<void> _surfaceReady() async {
+    final wid = _android!.wid;
+    final clock = Stopwatch()..start();
+    while (!_closed &&
+        (wid.value ?? 0) == 0 &&
+        clock.elapsed < const Duration(seconds: 3)) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
     }
   }
 

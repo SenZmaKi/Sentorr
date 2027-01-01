@@ -154,6 +154,9 @@ void main() {
     expect(peers.route(peer.id)!.address, announced);
     final (link, _) = connectHubs(hub, MemoryHub(peer.id));
     expect(peers.route(peer.id)!.address, peer.address);
+    peers.seen(peer, (host: '192.168.1.1', port: 3));
+    await pumpEventQueue();
+    expect(peers.route(peer.id)!.address, peer.address);
     await link.close();
     expect(peers.route(peer.id)!.address, announced);
   });

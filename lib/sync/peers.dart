@@ -294,9 +294,10 @@ class PeersNotifier extends Notifier<Map<String, PeerStatus>> {
     }
   }
 
-  /// [device] reached this one from [address].
+  /// [device] reached this one from [address], which is not always where it can
+  /// be reached: while linked, the address of that link stands.
   void seen(PairedDevice device, DeviceAddress address) {
-    if (device.address != address) {
+    if (device.address != address && !_linked(device.id)) {
       unawaited(
         ref
             .read(devicesProvider.notifier)

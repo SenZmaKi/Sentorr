@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -72,11 +73,17 @@ bool outOfSight(Ref ref) {
           ref.read(settingsProvider).streaming.pauseOnFocusLoss);
 }
 
+/// A few seconds of the largest films.
+const _heldMiB = 16;
+
 /// This device's settings with what [request] brings. Passed-through sound
 /// waits for playback: it can take the output from other apps as it opens.
+/// It reads only what starting takes, as it may never play and the device that
+/// sends it is still playing.
 StreamingSettings _silent(StreamingSettings s, WarmRequest request) {
   final playback = request.applyTo(s.playback);
   return s.copyWith(
+    playerForwardBufferMiB: min(s.playerForwardBufferMiB, _heldMiB),
     playback: playback.sound.channels == SoundChannels.passthrough
         ? playback.copyWith(
             sound: playback.sound.copyWith(channels: SoundChannels.auto),

@@ -9,6 +9,7 @@ import 'compatibility.dart';
 import 'file_response.dart';
 import 'identity.dart';
 import 'link/dial.dart' show linkPath;
+import 'link/priority.dart';
 import 'server_io.dart';
 import 'server_routes.dart';
 
@@ -30,6 +31,7 @@ class SyncServer {
   final SyncRoutes routes;
   late final SecurityContext _context = identity.context();
   HttpServer? _server;
+  TrackedServerSocket? _sockets;
 
   int get port => _server?.port ?? 0;
 
@@ -56,22 +58,21 @@ class SyncServer {
       _context.setTrustedCertificatesBytes(utf8.encode(certificatePem));
 
   Future<HttpServer> _bind(int port) async {
+    Future<SecureServerSocket> on(InternetAddress address) =>
+        SecureServerSocket.bind(
+          address,
+          port,
+          _context,
+          requestClientCertificate: true,
+        );
+    SecureServerSocket socket;
     try {
-      return await HttpServer.bindSecure(
-        InternetAddress.anyIPv6,
-        port,
-        _context,
-        requestClientCertificate: true,
-      );
+      socket = await on(InternetAddress.anyIPv6);
     } on SocketException catch (error) {
       _log.info('No IPv6 listener (${error.message}); listening on IPv4');
-      return HttpServer.bindSecure(
-        InternetAddress.anyIPv4,
-        port,
-        _context,
-        requestClientCertificate: true,
-      );
+      socket = await on(InternetAddress.anyIPv4);
     }
+    return HttpServer.listenOn(_sockets = TrackedServerSocket(socket));
   }
 
   Future<void> _handle(HttpRequest request) async {
@@ -93,6 +94,7 @@ class SyncServer {
       // Its hello compares versions, so the formats below do not matter.
       if (request.uri.path == linkPath && routes is LinkRoutes) {
         routes.seen(device, requestOrigin(request));
+        if (_sockets?.of(request) case final socket?) sendFirst(socket);
         return await (routes as LinkRoutes).link(request, device);
       }
       if (!compatibility.acceptsHeader(
@@ -272,5 +274,9 @@ class SyncServer {
     );
   }
 
-  Future<void> close() async => _server?.close(force: true);
+  Future<void> close() async {
+    await _server?.close(force: true);
+    // A server given its socket leaves it open.
+    await _sockets?.close();
+  }
 }

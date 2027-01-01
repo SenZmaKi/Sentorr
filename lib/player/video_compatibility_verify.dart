@@ -8,6 +8,8 @@ extension HeldFrame on VideoCompatibilityController {
     if (_closed || _switching || native is! NativePlayer || native.disposed) {
       return false;
     }
+    // A change that failed can leave an output that shows nothing.
+    if (_uncertain) return false;
     return await _showing(native, _configured) &&
         await native.getProperty('seeking') == 'no';
   }

@@ -26,6 +26,7 @@ Future<void> land(
   bool current() => engine.streaming.item?.id == request.item.id;
   try {
     engine.followSettings();
+    engine.streaming.updateBuffers().ignore();
     if (request.hasChoices) engine.savePreferences?.call(request.applyTo);
     await _opened(engine, current);
     final start = session.starts[request.item.id];

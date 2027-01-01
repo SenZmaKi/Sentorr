@@ -128,8 +128,11 @@ class TorrentPlayback {
     } else {
       _session?.setDownloadAheadMinutes(minutes);
     }
-    await _adapter.updateBuffers();
+    await updateBuffers();
   }
+
+  /// Takes up how much to buffer as it is set now.
+  Future<void> updateBuffers() => _adapter.updateBuffers();
 
   /// Lists subtitles saved beside the download that is playing; called again
   /// once more were saved.

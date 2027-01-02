@@ -11,6 +11,7 @@ import 'package:path/path.dart' as path;
 
 import '../library/download_place.dart';
 import '../shared/app_lifecycle.dart';
+import '../shared/application_identity.dart';
 
 final _log = Logger('sentorr.notifications');
 
@@ -171,17 +172,20 @@ class NotificationService {
     try {
       final ready = await _plugin.initialize(
         settings: InitializationSettings(
-          android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
+          android: const AndroidInitializationSettings(
+            '@drawable/ic_notification',
+          ),
           iOS: darwin,
           macOS: darwin,
           linux: LinuxInitializationSettings(
-            defaultActionName: 'Open Sentorr',
+            defaultActionName: 'Open ${ApplicationIdentity.name}',
             defaultIcon: AssetsLinuxIcon('assets/images/sentorr-icon.png'),
           ),
           windows: WindowsInitializationSettings(
-            appName: 'Sentorr',
-            appUserModelId: 'Sentorr.Sentorr.App',
-            guid: '82f22417-abca-47dd-9e74-19da7c0f1c15',
+            // Each its own, or Windows takes one app's for the other's.
+            appName: ApplicationIdentity.name,
+            appUserModelId: ApplicationIdentity.windowsAppId,
+            guid: ApplicationIdentity.windowsNotificationsId,
             iconPath: _windowsIconPath,
           ),
         ),

@@ -23,6 +23,14 @@ The Android manifest, macOS asset catalogs, Windows resource files and Flutter
 asset directory already reference these locations. Linux installs its own
 packaging icon through CMake. The source artwork is not bundled at runtime.
 
+Android notifications use `drawable-*/ic_notification.png`, the mark as a white
+cutout: Android reads only its alpha, so the full icon would show as a square.
+
+For Nightly, `tool/release/nightly_branding.py` draws a moon into both source
+images and runs the generator, so every generated picture carries it. It also
+marks the television banners, which are not generated. A new picture of the app
+must come from one of the two; `tool/release/tests/test_nightly.py` lists them.
+
 ## Light variant and live switching
 
 `sentorr-icon-light-source.png` is the matching ImageGen edit: graphite ribbon

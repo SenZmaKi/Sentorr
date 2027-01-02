@@ -9,6 +9,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
+RES = 'android/app/src/main/res/'
+BANNERS = [RES + name for name in (
+    'drawable-xhdpi/tv_banner_dark.png', 'drawable-xhdpi/tv_banner_light.png',
+    'drawable-xhdpi/tv_banner_system.png', 'drawable-night-xhdpi/tv_banner_system.png')]
 
 
 class NightlyReleaseTests(unittest.TestCase):
@@ -33,11 +37,13 @@ class NightlyReleaseTests(unittest.TestCase):
                              'android/app/src/main/AndroidManifest.xml',
                              'linux/com.sentorr.sentorr.desktop', 'scripts/setup.iss',
                              'macos/Runner/Info.plist', 'assets/branding/sentorr-icon-source.png',
-                             'assets/branding/sentorr-icon-light-source.png'):
+                             'assets/branding/sentorr-icon-light-source.png',
+                             'assets/fonts/Inter-Medium.ttf',
+                             'windows/runner/main.cpp', 'linux/runner/my_application.cc',
+                             *BANNERS):
                 destination = root / relative
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / relative, destination)
-            (root / 'android/app/src/main/res').mkdir(parents=True)
             (root / 'windows/runner/resources').mkdir(parents=True)
             (root / 'macos/Runner/Assets.xcassets/AppIcon.appiconset').mkdir(parents=True)
             branding = runpy.run_path(str(root / 'tool/release/nightly_branding.py'))
@@ -60,8 +66,16 @@ class NightlyReleaseTests(unittest.TestCase):
             self.assertIn('SentorrNightlyData', (root / 'scripts/setup.iss').read_text())
             self.assertNotIn('CA87E71C-663D-422E-930E-181CB50C0021', (root / 'scripts/setup.iss').read_text())
             self.assertIn('Sentorr Nightly', (root / 'macos/Runner/Info.plist').read_text())
-            self.assertNotEqual((root / 'assets/images/sentorr-icon.png').read_bytes(),
-                                (ROOT / 'assets/images/sentorr-icon.png').read_bytes())
+            # Every picture of the app a viewer sees must tell the two apart.
+            for asset in (*BANNERS, 'assets/images/sentorr-icon.png',
+                          'assets/images/sentorr-icon-light.png',
+                          'assets/images/intro/mark-dark.webp',
+                          'linux/packaging/com.sentorr.sentorr.png',
+                          RES + 'drawable-xhdpi/splash_icon_dark.png',
+                          RES + 'drawable-mdpi/ic_notification.png',
+                          RES + 'mipmap-mdpi/ic_launcher_light.png'):
+                self.assertNotEqual((root / asset).read_bytes(),
+                                    (ROOT / asset).read_bytes(), asset)
 
 
 if __name__ == '__main__':

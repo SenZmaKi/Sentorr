@@ -1,3 +1,4 @@
+import '../shared/application_identity.dart';
 import '../shared/cleanup.dart';
 import '../settings/streaming_settings.dart';
 import '../settings/playback_preferences.dart';
@@ -59,7 +60,7 @@ class PlaybackEngine {
     this.savePreferences,
   }) : player = Player(
          configuration: const PlayerConfiguration(
-           title: 'Sentorr',
+           title: ApplicationIdentity.name,
            bufferSize: 128 * 1024 * 1024,
            // Warnings too, for the playback event log.
            logLevel: MPVLogLevel.warn,

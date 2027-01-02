@@ -140,6 +140,10 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/update_file_paths"/>
         </provider>
+        <!-- Looked up by lib/downloads/android/service.dart. -->
+        <meta-data
+            android:name="com.sentorr.sentorr.NOTIFICATION_ICON"
+            android:resource="@drawable/ic_notification"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

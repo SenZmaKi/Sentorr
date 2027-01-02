@@ -2,7 +2,7 @@
 from pathlib import Path
 import subprocess
 import sys
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
 SCALE = 4  # Drawn oversized, then downsampled, for smooth edges.
@@ -48,6 +48,24 @@ for name in ('sentorr-icon-source.png', 'sentorr-icon-light-source.png'):
     source = Image.open(path).convert('RGB').resize((1024, 1024), Image.Resampling.LANCZOS)
     badge(source).save(path)
 subprocess.run([sys.executable, str(ROOT / 'tool/generate_icons.py')], check=True)
+
+# A television shows these in place of the icon. Each has the icon's tile at
+# the left and "Sentorr" beside it; its room for a second line is ours.
+BANNER_TILE = (72, 96, 240, 264)
+for relative, name, muted in (
+    ('drawable-xhdpi/tv_banner_dark.png', 'sentorr-icon-source.png', '#a3a3a3'),
+    ('drawable-night-xhdpi/tv_banner_system.png', 'sentorr-icon-source.png', '#a3a3a3'),
+    ('drawable-xhdpi/tv_banner_light.png', 'sentorr-icon-light-source.png', '#666666'),
+    ('drawable-xhdpi/tv_banner_system.png', 'sentorr-icon-light-source.png', '#666666'),
+):
+    path = ROOT / 'android/app/src/main/res' / relative
+    banner = Image.open(path).convert('RGB')
+    left, top, right, bottom = BANNER_TILE
+    tile = Image.open(ROOT / 'assets/branding' / name).convert('RGB')
+    banner.paste(tile.resize((right - left, bottom - top), Image.Resampling.LANCZOS), (left, top))
+    font = ImageFont.truetype(str(ROOT / 'assets/fonts/Inter-Medium.ttf'), 32)
+    ImageDraw.Draw(banner).text((276, 210), 'Nightly', font=font, fill=muted)
+    banner.save(path)
 
 for relative, old, new in (
     ('android/app/src/main/AndroidManifest.xml', 'android:label="Sentorr"', 'android:label="Sentorr Nightly"'),

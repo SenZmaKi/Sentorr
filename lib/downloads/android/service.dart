@@ -126,6 +126,11 @@ class DownloadForegroundService {
     _render(queue.items);
   }
 
+  /// Named in the manifest.
+  static const _icon = NotificationIcon(
+    metaDataName: 'com.sentorr.sentorr.NOTIFICATION_ICON',
+  );
+
   void _initialize() {
     FlutterForegroundTask.initCommunicationPort();
     FlutterForegroundTask.init(
@@ -226,6 +231,7 @@ class DownloadForegroundService {
       final result = await FlutterForegroundTask.updateService(
         notificationTitle: summary.title,
         notificationText: summary.text,
+        notificationIcon: _icon,
         notificationProgress: progress,
         notificationButtons: buttons,
       );
@@ -242,6 +248,7 @@ class DownloadForegroundService {
       serviceTypes: const [ForegroundServiceTypes.dataSync],
       notificationTitle: summary.title,
       notificationText: summary.text,
+      notificationIcon: _icon,
       notificationProgress: progress,
       notificationButtons: buttons,
       callback: startDownloadTask,

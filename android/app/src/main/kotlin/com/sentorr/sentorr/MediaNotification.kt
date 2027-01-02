@@ -35,7 +35,7 @@ object MediaNotification {
                 .takeIf { state.hasNext },
         )
         return builder(context)
-            .setSmallIcon(R.drawable.ic_pip_play)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(state.title)
             .setContentText(state.line)
             .setLargeIcon(artwork)

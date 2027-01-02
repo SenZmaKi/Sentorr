@@ -33,6 +33,9 @@ replace('windows/runner/Runner.rc', '"CompanyName", "com.sentorr"',
 for field in ('FileDescription', 'ProductName'):
     replace('windows/runner/Runner.rc', f'"{field}", "Sentorr"',
             f'"{field}", "Sentorr Nightly"')
+# Shown until the app sets its own title.
+replace('windows/runner/main.cpp', 'L"Sentorr"', 'L"Sentorr Nightly"')
+replace('linux/runner/my_application.cc', '"Sentorr"', '"Sentorr Nightly"')
 replace('scripts/setup.iss',
         r'"{userappdata}\\com.sentorr.sentorr\\Sentorr\\SentorrData"',
         r'"{userappdata}\\com.sentorr.sentorr.nightly\\Sentorr Nightly\\SentorrNightlyData"')

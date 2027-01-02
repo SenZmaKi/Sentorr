@@ -81,5 +81,29 @@ save_splash(android_res, "dark", ICON)
 for density, size in {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}.items():
     save_png(android_res / f"mipmap-{density}/ic_launcher_light.png", size, source=light)
 
+
+
+def save_notification_icon(res: Path, source) -> None:
+    """Android draws a notification's small icon from its alpha alone, so this
+    is the mark cut out of its background. Nightly's badge comes with it."""
+    background = Image.new("RGB", source.size, source.getpixel((4, 4)))
+    # Solid even where the ribbon is shaded; only its edge is soft.
+    shape = ImageChops.difference(source, background).convert("L").point(
+        lambda v: max(0, min(255, (v - 20) * 5)))
+    shape = shape.crop(shape.point(lambda v: 255 if v > 60 else 0).getbbox())
+    side = int(max(shape.size) * 24 / 22)
+    alpha = Image.new("L", (side, side))
+    alpha.paste(shape, ((side - shape.width) // 2, (side - shape.height) // 2))
+    for density, scale in {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}.items():
+        size = int(24 * scale)
+        icon = Image.new("RGBA", (size, size), (255, 255, 255, 0))
+        icon.putalpha(alpha.resize((size, size), Image.Resampling.LANCZOS))
+        path = res / f"drawable-{density}/ic_notification.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        icon.save(path)
+
+
+save_notification_icon(android_res, ICON)
+
 save_png(ROOT / "linux/packaging/com.sentorr.sentorr.png", 512)
 print("Generated Sentorr launcher and tray icons.")

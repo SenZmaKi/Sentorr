@@ -61,7 +61,9 @@ void main() {
     );
     // Added again, it stays: the removal is older.
     await pair(phone, tv);
-    await until(() => _trusted(laptop).contains(idOf(tv)));
+    await until(
+      () => _trusted(laptop).contains(idOf(tv)) && _trusted(tv).length == 2,
+    );
     expect(_trusted(tv), {idOf(phone), idOf(laptop)});
   });
 

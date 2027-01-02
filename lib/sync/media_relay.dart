@@ -112,6 +112,7 @@ class ResumableMediaRelay {
           );
         }
         Object? readError;
+        var ended = false;
         Stream<List<int>> chunks() async* {
           try {
             await for (final chunk in response.timeout(timeout)) {
@@ -125,9 +126,12 @@ class ResumableMediaRelay {
           } catch (error) {
             readError = error;
           }
+          ended = true;
         }
 
         await cancelled.wait(request.response.addStream(chunks()));
+        // The player hung up, e.g. to read elsewhere. Nobody wants the rest.
+        if (!ended) return cancelled.cancel();
         if (readError != null) throw readError!;
         if (request.method != 'HEAD' && sent != end - start + 1) {
           throw const HttpException(
@@ -143,7 +147,13 @@ class ResumableMediaRelay {
             (error is PeerException && error.status != null)) {
           rethrow;
         }
-        outage ??= Stopwatch()..start();
+        if (outage == null) {
+          outage = Stopwatch()..start();
+          _log.info(
+            'A read broke off after $sent bytes from $start, trying again: '
+            '$error',
+          );
+        }
         if (outage!.elapsed >= budget) rethrow;
         final delay = retryDelay * (1 << failures.clamp(0, 3));
         failures++;

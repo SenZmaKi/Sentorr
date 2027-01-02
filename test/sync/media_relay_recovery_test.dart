@@ -75,6 +75,69 @@ void main() {
     }
   });
 
+  test('what the player stopped reading is not asked for again', () async {
+    const size = 64 * 1024 * 1024;
+    final chunk = List.filled(64 * 1024, 1);
+    var reads = 0;
+    final source = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    source.listen((r) async {
+      reads++;
+      r.response
+        ..statusCode = 206
+        ..contentLength = size;
+      r.response.headers.set(
+        HttpHeaders.contentRangeHeader,
+        'bytes 0-${size - 1}/$size',
+      );
+      try {
+        await r.response.addStream(
+          Stream.fromIterable(Iterable.generate(1024, (_) => chunk)),
+        );
+        await r.response.close();
+      } on Object {
+        // The relay hung up.
+      }
+    });
+    final proxy = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final over = Completer<void>();
+    final relays = <HttpClient>[];
+    proxy.listen((r) async {
+      try {
+        await ResumableMediaRelay(
+          retryDelay: const Duration(milliseconds: 5),
+          open: (headers, attempt) async {
+            final http = HttpClient();
+            relays.add(http);
+            attempt.bind(http);
+            final request = await http.getUrl(
+              Uri.parse('http://127.0.0.1:${source.port}/'),
+            );
+            return request.close();
+          },
+        ).send(r, {HttpHeaders.rangeHeader: 'bytes=0-'}, PeerRequest());
+        over.complete();
+      } catch (error) {
+        over.completeError(error);
+      }
+    });
+    final http = HttpClient();
+    try {
+      final response = await (await http.getUrl(
+        Uri.parse('http://127.0.0.1:${proxy.port}/'),
+      )).close();
+      await response.first;
+      http.close(force: true);
+      await over.future.timeout(const Duration(seconds: 3));
+      expect(reads, 1);
+    } finally {
+      for (final relay in relays) {
+        relay.close(force: true);
+      }
+      await proxy.close(force: true);
+      await source.close(force: true);
+    }
+  });
+
   test('a peer cannot substitute a different initial byte range', () async {
     final source = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     source.listen((r) async {

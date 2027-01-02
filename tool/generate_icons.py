@@ -25,7 +25,22 @@ def save_png(path: Path, size: int, *, rounded: bool = False, source=ICON) -> No
     image.resize((size, size), Image.Resampling.LANCZOS).save(path)
 
 
+def silhouette(source):
+    return source.convert("L").point(lambda v: max(0, min(255, (v - 40) * 6)))
+
+
+def save_menu_bar_icon(path: Path, mask) -> None:
+    """macOS template image: a flat silhouette whose alpha is the whole picture,
+    so the system tints it. 36px is the 18pt menu bar icon at Retina scale."""
+    # Trim the artwork's padding so the mark stands about 16pt tall.
+    mask = mask.crop((148, 142, 878, 872)).resize((36, 36), Image.Resampling.LANCZOS)
+    image = Image.new("RGBA", mask.size)
+    image.putalpha(mask)
+    image.save(path)
+
+
 save_png(ROOT / "assets/images/sentorr-icon.png", 1024)
+save_menu_bar_icon(ROOT / "assets/images/tray-template.png", silhouette(ICON))
 save_png(ROOT / "assets/images/tray.png", 64, rounded=True)
 
 light = Image.open(ROOT / "assets/branding/sentorr-icon-light-source.png").convert("RGB")

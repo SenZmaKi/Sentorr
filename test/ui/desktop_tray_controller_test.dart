@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
@@ -46,7 +47,14 @@ void main() {
         },
       );
       expect(calls.take(2), ['destroy', 'setIcon']);
-      expect(iconPath, endsWith('assets/images/tray-light.png'));
+      expect(
+        iconPath,
+        endsWith(
+          Platform.isMacOS
+              ? 'assets/images/tray-template.png'
+              : 'assets/images/tray-light.png',
+        ),
+      );
       expect(trayManager.hasListeners, true);
       final items = menu!['items'] as List;
       final checkItem = items.cast<Map>().firstWhere(

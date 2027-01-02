@@ -35,7 +35,7 @@ and subtle edge highlights. Grayscale only; no added elements, text or outer
 rounding. Matching light companion, not a redesign.
 
 `SentorrBrand` resolves assets centrally from the app theme. The navigation
-logo, desktop tray, running macOS Dock icon and Windows window/taskbar icon
+logo, Linux and Windows tray, running macOS Dock icon and Windows window/taskbar icon
 follow light/dark/system settings live. The macOS channel uses AppKit's
 `applicationIconImage`; Windows uses `window_manager.setIcon`. Linux's installed
 launcher retains the dark artwork. Finder, shortcuts and
@@ -53,6 +53,11 @@ which matches each icon's background, so Android 12+ shows no separate icon
 chip. The default `LaunchTheme` follows the phone's night mode; on Android 13+
 an explicit app theme persists `SplashLight`/`SplashDark` for the next launch
 via `setSplashScreenTheme`. Older versions follow the phone.
+
+The macOS menu bar uses `tray-template.png` instead: the mark's flat silhouette
+as a template image, which the system tints for light and dark menu bars. It
+does not follow the app theme. Nightly builds cut a bare crescent into it
+(`tool/release/nightly_branding.py`) because the usual badge blurs at 18pt.
 
 The generator includes both runtime variants (PNG for logo/tray/Dock and ICO
 for Windows), while preserving dark build-time platform assets.

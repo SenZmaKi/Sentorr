@@ -1,5 +1,6 @@
 """Apply a moon badge to existing artwork in an ephemeral nightly checkout."""
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 from PIL import Image, ImageChops, ImageDraw
@@ -43,11 +44,28 @@ def badge(image):
     return canvas.resize((1024, 1024), Image.Resampling.LANCZOS)
 
 
+def add_menu_bar_moon(mask):
+    """A bare crescent cut into the macOS menu bar silhouette: the badge's disc
+    and moon blur together at 18pt."""
+    size = 1024 * SCALE
+    x, y, radius, gap = (value * SCALE for value in (735, 730, 140, 45))
+    shadow = disc(size, (x + radius * 0.45, y - radius * 0.36), radius * 0.8)
+    moon = ImageChops.subtract(disc(size, (x, y), radius), shadow)
+    large = mask.resize((size, size), Image.Resampling.LANCZOS)
+    large = ImageChops.subtract(large, disc(size, (x, y), radius + gap))
+    return ImageChops.lighter(large, moon).resize((1024, 1024), Image.Resampling.LANCZOS)
+
+
+# The menu bar icon has its own moon, so start it from the unbadged artwork.
+plain = Image.open(ROOT / 'assets/branding/sentorr-icon-source.png').convert('RGB')
+plain = plain.resize((1024, 1024), Image.Resampling.LANCZOS)
 for name in ('sentorr-icon-source.png', 'sentorr-icon-light-source.png'):
     path = ROOT / 'assets/branding' / name
     source = Image.open(path).convert('RGB').resize((1024, 1024), Image.Resampling.LANCZOS)
     badge(source).save(path)
-subprocess.run([sys.executable, str(ROOT / 'tool/generate_icons.py')], check=True)
+icons = runpy.run_path(str(ROOT / 'tool/generate_icons.py'))
+icons['save_menu_bar_icon'](ROOT / 'assets/images/tray-template.png',
+                            add_menu_bar_moon(icons['silhouette'](plain)))
 
 for relative, old, new in (
     ('android/app/src/main/AndroidManifest.xml', 'android:label="Sentorr"', 'android:label="Sentorr Nightly"'),

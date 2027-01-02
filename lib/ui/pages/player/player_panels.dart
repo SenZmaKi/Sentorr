@@ -8,6 +8,7 @@ import 'panel_slot.dart';
 import 'player_actions.dart';
 import 'player_ui.dart';
 import 'queue_panel_placeholder.dart';
+import 'reviews_panel.dart';
 import 'settings_menu.dart';
 import 'torrents_panel.dart';
 
@@ -59,6 +60,14 @@ SlotPanel? openPlayerPanel({
         status: local.engine.streaming.status,
         onSwitch: (torrent, options) =>
             local.switchTorrent(torrent, options: options),
+        onClose: ui.closePanel,
+      ),
+    ),
+    PlayerPanel.reviews when session.current != null => (
+      width: PlayerMetrics.queueWidth,
+      child: ReviewsPanel(
+        key: ValueKey('reviews ${session.current!.id}'),
+        item: session.current!,
         onClose: ui.closePanel,
       ),
     ),

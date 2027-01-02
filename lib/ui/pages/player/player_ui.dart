@@ -8,7 +8,7 @@ import '../../shared/theme/theme.dart';
 import 'credits_countdown.dart';
 
 /// A floating panel over the video; one at a time.
-enum PlayerPanel { none, settings, queue, torrents }
+enum PlayerPanel { none, settings, queue, torrents, reviews }
 
 /// A page of player settings and the one it opens from, where Back leads.
 enum PlayerSettingsPage {

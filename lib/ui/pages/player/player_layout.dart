@@ -69,6 +69,14 @@ class PlayerLayout {
     PlayerShape.wide => PanelPlacement.docked,
   };
 
+  /// The share of an upright phone a bottom sheet leaves clear.
+  static const aboveSheet = 1 / 4;
+
+  /// Reviews are for reading while watching, so the picture moves up clear of
+  /// a sheet that would otherwise cover it.
+  bool liftsPicture(PlayerUi ui) =>
+      ui.panel == PlayerPanel.reviews && panels == PanelPlacement.bottomSheet;
+
   /// Sheets cover the bars' controls, so bars step aside while one is open.
   bool get barsYieldToPanels =>
       panels == PanelPlacement.bottomSheet ||

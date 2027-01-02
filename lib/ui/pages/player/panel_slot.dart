@@ -97,7 +97,7 @@ class PanelSlot extends StatelessWidget {
         right: 0,
         bottom: keyboard,
         // The top quarter stays picture, to tap away the sheet.
-        top: keyboard > 0 ? 0 : height / 4,
+        top: keyboard > 0 ? 0 : height * PlayerLayout.aboveSheet,
         child: SafeArea(
           top: false,
           minimum: const EdgeInsets.all(Space.s8),

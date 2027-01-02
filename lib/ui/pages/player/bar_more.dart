@@ -85,6 +85,11 @@ class BarMore extends StatelessWidget {
       icon: Icons.closed_caption_outlined,
       onPressed: actions.toggleSubtitles,
     ),
+    BarControl.reviews => MenuAction(
+      'Reviews',
+      icon: Icons.rate_review_outlined,
+      onPressed: () => ui.toggle(PlayerPanel.reviews),
+    ),
     BarControl.torrents => MenuAction(
       'Torrents',
       icon: Icons.swap_horiz_rounded,

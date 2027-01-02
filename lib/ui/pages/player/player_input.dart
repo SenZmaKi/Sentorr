@@ -9,7 +9,7 @@ import 'player_remote.dart';
 /// volume, m mute, f full screen, c captions, Shift+N/P next and previous,
 /// </> speed, ,/. a frame back or forward while paused, 0–9 jump to tenths,
 /// i mini player, Esc back. q toggles the episodes panel and ? lists the
-/// shortcuts. W fits, fills or stretches the picture, S opens settings,
+/// shortcuts, and E shows reviews. W fits, fills or stretches the picture, S opens settings,
 /// Shift+S saves a screenshot, O pops out, and Shift+X stops and closes
 /// playback.
 class PlayerShortcuts extends StatelessWidget {
@@ -126,6 +126,10 @@ class PlayerShortcuts extends StatelessWidget {
       LogicalKeyboardKey.keyW => run(() => a.local?.cyclePictureSize()),
       LogicalKeyboardKey.keyC => run(a.toggleSubtitles),
       LogicalKeyboardKey.keyQ => run(() => a.ui.toggle(PlayerPanel.queue)),
+      LogicalKeyboardKey.keyE => run(() {
+        // A television reads them on the title's page.
+        if (!a.ui.remote) a.ui.toggle(PlayerPanel.reviews);
+      }),
       LogicalKeyboardKey.keyD => run(() => a.local?.toggleStats()),
       LogicalKeyboardKey.keyT => run(() => a.local?.toggleTorrents()),
       LogicalKeyboardKey.keyI => run(a.minimize),

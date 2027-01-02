@@ -8,10 +8,13 @@ import '../../../player/session.dart';
 import '../../../player/stream/torrent_playback.dart';
 import '../../../player/subtitle_rendering.dart';
 import '../../../settings/notifier.dart';
+import '../../components/motion.dart';
+import '../../shared/theme/theme.dart';
 import 'captions_view.dart';
 import 'elsewhere_stage.dart';
 import 'picture_view.dart';
 import 'player_actions.dart';
+import 'player_layout.dart';
 import 'route_problem.dart';
 import 'player_value.dart';
 import 'stage_gestures.dart';
@@ -45,7 +48,8 @@ class PlayerPicture extends ConsumerWidget {
             picture: engine.picture,
             plain: !full,
           );
-    return Stack(
+    final layout = context.playerLayout;
+    final stack = Stack(
       fit: StackFit.expand,
       children: [
         if (full) StageGestures(actions: actions, child: video) else video,
@@ -58,12 +62,29 @@ class PlayerPicture extends ConsumerWidget {
                 : CaptionsView(
                     player: engine.player,
                     captions: engine.streaming.subtitles,
-                    lifted: full && ui.controlsVisible,
+                    lifted:
+                        full && ui.controlsVisible && !layout.liftsPicture(ui),
                     compact: !full,
                     style: style,
                   ),
           ),
       ],
+    );
+    return ListenableBuilder(
+      listenable: ui,
+      child: stack,
+      builder: (context, stack) => AnimatedPadding(
+        duration: reduceMotion(context) ? Duration.zero : Motion.panel,
+        curve: Motion.change,
+        padding: EdgeInsets.only(
+          bottom: full && layout.liftsPicture(ui)
+              ? MediaQuery.sizeOf(context).height *
+                    (1 - PlayerLayout.aboveSheet)
+              : 0,
+        ),
+        // Artwork behind it reaches past its edges, onto a panel's side.
+        child: ClipRect(child: stack),
+      ),
     );
   }
 }

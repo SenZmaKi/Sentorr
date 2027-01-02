@@ -12,6 +12,7 @@ enum BarControl {
   episodes,
   next,
   captions,
+  reviews,
   torrents,
   previous,
   popOut,

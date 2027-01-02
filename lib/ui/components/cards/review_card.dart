@@ -95,7 +95,7 @@ class ReviewCard extends StatelessWidget {
                       ),
                     ], color: c.foregroundSecondary),
                   const Spacer(),
-                  if (spoiler) const _SpoilerBadge(),
+                  if (spoiler) const SpoilerBadge(),
                 ],
               ),
             ),
@@ -153,8 +153,8 @@ class ReviewCard extends StatelessWidget {
 }
 
 /// Warns before the excerpt that the review reveals the plot.
-class _SpoilerBadge extends StatelessWidget {
-  const _SpoilerBadge();
+class SpoilerBadge extends StatelessWidget {
+  const SpoilerBadge({super.key});
 
   @override
   Widget build(BuildContext context) {

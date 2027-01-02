@@ -140,6 +140,7 @@ class BottomBar extends StatelessWidget {
         if (local != null && !layout.remote) BarControl.fullscreen,
         BarControl.settings,
         BarControl.captions,
+        if (!layout.remote) BarControl.reviews,
         if (local != null) BarControl.torrents,
         if (queue != null || resolving) BarControl.episodes,
         if (queue != null || resolving) BarControl.next,
@@ -243,6 +244,13 @@ class BottomBar extends StatelessWidget {
             ),
           ),
         if (has(BarControl.captions)) CaptionsControl(actions: actions),
+        if (has(BarControl.reviews))
+          PlayerControl(
+            icon: Icons.rate_review_outlined,
+            tooltip: 'Reviews (e)',
+            selected: ui.panel == PlayerPanel.reviews,
+            onPressed: () => ui.toggle(PlayerPanel.reviews),
+          ),
         if (has(BarControl.torrents))
           RemoteAnchor(
             RemoteSpot.torrents,

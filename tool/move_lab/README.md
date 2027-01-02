@@ -35,3 +35,24 @@ The build replaces this checkout's macOS debug build. Each run's data and logs
 stay in the printed folder under the app's container; delete it when done. The
 two are introduced through that folder, which only this entry point does, and
 are not announced to the network.
+
+## Against a real device
+
+`desktop.dart` is the same hidden, silent app on its own, told what to do over
+loopback, so a script can throw a real film to a TV or an emulator.
+
+```sh
+flutter build macos --debug -t tool/move_lab/desktop.dart --dart-define-from-file=dart_defines.local.json
+SENTORR_LAB_ROOT=<folder in the app's container> build/macos/Build/Products/Debug/Sentorr.app/Contents/MacOS/Sentorr
+curl '127.0.0.1:47800/state'
+```
+
+`/join?port=` and `/confirm` pair it with a device reached through `adb forward`;
+`/play?id=&title=&at=` plays, `/open` and `/to?to=tv` or `here` use the picker,
+and `/pause`, `/resume`, `/seek?at=`, `/next` and `/close` control what plays,
+here or there. Each answers with what both play. It is not announced to the
+network. An emulator reaches it through `adb reverse`, on the port `/state`
+names and on the one it knew before.
+
+How long an emulator takes to prepare says little: its H.264 decoder fails only
+after 3 s.

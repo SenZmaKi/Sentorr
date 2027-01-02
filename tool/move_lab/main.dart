@@ -6,11 +6,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:media_kit_video/media_kit_video.dart';
 import 'package:sentorr/app/bootstrap.dart';
 import 'package:sentorr/player/engine.dart';
-import 'package:sentorr/player/local_controls.dart';
-import 'package:sentorr/player/session.dart';
 import 'package:sentorr/settings/notifier.dart';
 import 'package:sentorr/sync/devices.dart';
 import 'package:sentorr/sync/link/link.dart';
@@ -28,6 +25,7 @@ import 'moves.dart';
 import 'options.dart';
 import 'outage_check.dart';
 import 'partial_source.dart';
+import 'playback_view.dart';
 import 'seed.dart';
 
 Future<void> main() async {
@@ -57,7 +55,7 @@ Future<void> main() async {
     runApp(
       UncontrolledProviderScope(
         container: container,
-        child: options.shown ? const SentorrApp() : const _Playback(),
+        child: options.shown ? const SentorrApp() : const LabPlayback(),
       ),
     );
     if (options.shown) {
@@ -193,24 +191,4 @@ Future<PairedDevice> _pair(
   final device = PairedDevice.fromJson(jsonDecode(await peer.readAsString()))!;
   await service.addPaired(device);
   return device;
-}
-
-/// The player's video without its page, whose animations a hidden window does
-/// not draw. Shown windows run the whole app.
-class _Playback extends ConsumerWidget {
-  const _Playback();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final open = ref.watch(playerSessionProvider.select((s) => s != null));
-    if (!open) return const SizedBox.shrink();
-    final engine = ref.watch(localControlsProvider).local!.engine;
-    return MaterialApp(
-      home: Video(
-        key: ObjectKey(engine),
-        controller: engine.video,
-        controls: NoVideoControls,
-      ),
-    );
-  }
 }

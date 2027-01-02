@@ -10,6 +10,7 @@ extension _TorrentPlaybackLifecycle on TorrentPlayback {
     _item = null;
     _start = null;
     _dropBackup();
+    _dropStandIn();
     await _release();
     if (!_stale(generation)) status.value = null;
   }

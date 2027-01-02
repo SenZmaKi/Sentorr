@@ -55,6 +55,30 @@ class PeerRecoveryPolicy {
   }
 }
 
+/// Notices that the device a video comes from has gone, which its buffer hides
+/// until it runs out.
+class PeerLoss {
+  PeerLoss({this.grace = const Duration(seconds: 8)});
+
+  /// Longer than a link takes to come back after a hiccup.
+  final Duration grace;
+  final _away = Stopwatch();
+  Object? _source;
+
+  /// Whether [source] has been out of touch for [grace], once told [linked].
+  bool check(Object source, {required bool linked}) {
+    if (linked || !identical(source, _source)) {
+      _source = source;
+      _away
+        ..stop()
+        ..reset();
+      if (linked) return false;
+    }
+    _away.start();
+    return _away.elapsed >= grace;
+  }
+}
+
 /// Detects a peer player that stays active/buffering without advancing. Paused
 /// playback, seeks, completions and source changes restart the grace period.
 class PeerStallWatchdog {

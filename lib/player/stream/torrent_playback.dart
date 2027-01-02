@@ -42,6 +42,7 @@ part 'torrent_playback_failures.dart';
 part 'torrent_playback_peer_recovery.dart';
 part 'torrent_playback_peer_subtitles.dart';
 part 'torrent_playback_sources.dart';
+part 'torrent_playback_stand_in.dart';
 
 final _log = Logger('sentorr.player.stream');
 
@@ -66,6 +67,7 @@ class TorrentPlayback {
     this.discover,
     this.peerRecoveryPolicy = const PeerRecoveryPolicy(),
     this.peerStallGrace = const Duration(seconds: 10),
+    Duration peerLossGrace = const Duration(seconds: 8),
     this.stopTimeout = const Duration(seconds: 5),
     ParkedStreams? parked,
     this.prepared,
@@ -77,6 +79,7 @@ class TorrentPlayback {
     saveSelection,
   }) : promptDelay = promptDelay ?? (() => switchDelay),
        parked = parked ?? ParkedStreams(),
+       _peerLoss = PeerLoss(grace: peerLossGrace),
        offline = offline ?? ((_) => null),
        cached = cached ?? ((_) async => null),
        _player = player,
@@ -196,6 +199,14 @@ class TorrentPlayback {
   late final PeerStallWatchdog _peerWatchdog;
   late final StreamSubscription<Duration> _peerPositions;
   late final StreamSubscription<bool> _peerEnds;
+  late final Timer _peerLinks;
+  final PeerLoss _peerLoss;
+
+  /// The device playback comes from is gone; its buffer still plays.
+  bool _peerGone = false;
+
+  /// What takes over from it, started ahead.
+  PendingStream? _peerStandIn;
   Duration get resumePosition =>
       _lastPosition ?? _start ?? _player.state.position;
 
@@ -280,6 +291,8 @@ class TorrentPlayback {
     _peerSeekTarget = null;
     _fallbackOrigin = null;
     _dropBackup();
+    _dropStandIn();
+    _peerGone = false;
     final generation = await _begin();
     if (generation == null) return;
     _item = item;
@@ -351,6 +364,8 @@ class TorrentPlayback {
     _peerWatchdog.dispose();
     unawaited(_peerPositions.cancel());
     unawaited(_peerEnds.cancel());
+    _peerLinks.cancel();
+    _dropStandIn();
     _generation++;
     _errors.dispose();
     _switchTimer?.cancel();

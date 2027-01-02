@@ -8,6 +8,7 @@ import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/player/models.dart';
 import 'package:sentorr/player/peer_recovery.dart';
 import 'package:sentorr/player/stream/offline_source.dart';
+import 'package:sentorr/player/stream/prepared_stream.dart';
 import 'package:sentorr/player/stream/torrent_playback.dart';
 import 'package:sentorr/torrents/models.dart';
 import 'package:sentorr/torrents/resolution_models.dart';
@@ -41,13 +42,27 @@ void main() {
   late Player player;
   late FakeStreamingEngine engine;
   late TorrentPlayback playback;
+  late PreparedStreams prepared;
   var searches = 0;
   setUp(() {
     searches = 0;
     native = FakePlayback();
     player = Player(platformPlayer: native);
     engine = FakeStreamingEngine();
+    Future<TorrentStreamConfig> config(_) async =>
+        TorrentStreamConfig(cacheDirectory: Directory.systemTemp.path);
+    prepared = PreparedStreams(
+      create: (item, candidate) => PendingStream(
+        item: item,
+        candidate: candidate,
+        engine: engine,
+        configFor: config,
+        fetchMetadata: (_, _) async => Uint8List.fromList([100, 101]),
+      ),
+    );
     playback = TorrentPlayback(
+      prepared: prepared,
+      peerLossGrace: const Duration(milliseconds: 500),
       player: player,
       engine: engine,
       peerRecoveryPolicy: const PeerRecoveryPolicy(
@@ -55,8 +70,7 @@ void main() {
         attemptTimeout: Duration(milliseconds: 30),
         delays: [Duration(milliseconds: 5)],
       ),
-      configFor: (_) async =>
-          TorrentStreamConfig(cacheDirectory: Directory.systemTemp.path),
+      configFor: config,
       fetchMetadata: (_, _) async => Uint8List.fromList([100, 101]),
       find: (_, _) async {
         searches++;
@@ -152,6 +166,59 @@ void main() {
     await until(() => engine.sources.isNotEmpty);
     await until(() => native.opened.length == 2);
     expect(native.opened.last.start, const Duration(seconds: 42));
+  });
+
+  test('once its device has gone, a torrent is ready before the video runs '
+      'out', () async {
+    var linked = true, asked = 0;
+    final peer = PeerFile(
+      Uri.parse('http://127.0.0.1/peer'),
+      'MacBook',
+      torrent: candidate,
+      fileIndex: 0,
+      linked: () => linked,
+      available: () async {
+        asked++;
+        return false;
+      },
+    );
+    await start(peer);
+    linked = false;
+    await until(() => engine.sources.isNotEmpty);
+    // It plays on from its buffer meanwhile.
+    expect(native.opened, hasLength(1));
+    expect(playback.peerFile, isNotNull);
+
+    native.state = native.state.copyWith(buffering: true);
+    await until(
+      () =>
+          native.opened.length == 2 &&
+          playback.status.value?.stage == StreamStage.streaming,
+    );
+    expect(native.opened.last.start, const Duration(seconds: 42));
+    expect(engine.sources, hasLength(1), reason: 'the one started ahead');
+    expect(asked, 0);
+  });
+
+  test('a device that comes back is played on from', () async {
+    var linked = true;
+    await start(
+      PeerFile(
+        Uri.parse('http://127.0.0.1/peer'),
+        'MacBook',
+        torrent: candidate,
+        fileIndex: 0,
+        linked: () => linked,
+      ),
+    );
+    linked = false;
+    await until(() => prepared.pending != null);
+    linked = true;
+    await until(() => prepared.pending == null);
+    native.state = native.state.copyWith(buffering: true);
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    expect(native.opened, hasLength(1));
+    expect(playback.peerFile, isNotNull);
   });
 
   test("a device's subtitles are listed, kept while reconnecting and "

@@ -34,6 +34,10 @@ extension _TorrentPlaybackPeerRecovery on TorrentPlayback {
       );
       unawaited(_recoverPeer());
     });
+    _peerLinks = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => _checkPeerLink(),
+    );
     _peerWatchdog = PeerStallWatchdog(
       grace: peerStallGrace,
       sample: () =>
@@ -96,6 +100,9 @@ extension _TorrentPlaybackPeerRecovery on TorrentPlayback {
     }
     final owner = Object();
     _peerRecovery = owner;
+    // Long enough out of touch that waiting for it again is only silence.
+    final gone = _peerGone;
+    _peerGone = false;
     final resume = resumePosition;
     var generation = await _begin();
     if (generation == null || !identical(_peerRecovery, owner)) return;
@@ -113,6 +120,7 @@ extension _TorrentPlaybackPeerRecovery on TorrentPlayback {
     waiting('Reconnecting to ${peer.deviceName}');
     try {
       final recovered =
+          !gone &&
           peer.available != null &&
           await peerRecoveryPolicy.run(
             current: current,
@@ -264,6 +272,7 @@ extension _TorrentPlaybackPeerRecovery on TorrentPlayback {
     } finally {
       if (identical(_peerRecovery, owner)) {
         _peerRecovery = null;
+        _dropStandIn();
         _peerWatchdog.reset();
       }
     }

@@ -184,6 +184,9 @@ class SyncService
   Future<void> setPairing(bool open) =>
       _discovery?.setPairing(open) ?? Future.value();
 
+  /// Whether the device [id] is in touch right now.
+  bool isLinked(String id) => _hub?.links[id]?.isOpen ?? false;
+
   /// Trusts [device] from now on and syncs with it, unless [valid] fails
   /// before it is saved. Whether it was paired.
   Future<bool> addPaired(PairedDevice device, {bool Function()? valid}) async {

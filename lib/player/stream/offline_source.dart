@@ -57,6 +57,7 @@ class PeerFile extends OfflineSource {
     this.captionTitle,
     this.captionsEnabled,
     this.available,
+    this.linked,
     this.subtitles,
     this.torrent,
     this.fileIndex,
@@ -71,6 +72,9 @@ class PeerFile extends OfflineSource {
 
   /// Re-probes the exact source using the latest discovered address.
   final Future<bool> Function()? available;
+
+  /// Whether the device is in touch right now, without asking it anything.
+  final bool Function()? linked;
 
   /// Fetches the subtitle files beside it on that device.
   final Future<List<PeerSubtitle>> Function()? subtitles;
@@ -101,6 +105,7 @@ class PeerFile extends OfflineSource {
     deviceName,
     buffered: buffered,
     available: available,
+    linked: linked,
     subtitles: subtitles,
     torrent: torrent,
     fileIndex: fileIndex,
@@ -117,6 +122,7 @@ class PeerFile extends OfflineSource {
         deviceName,
         buffered: buffered,
         available: available,
+        linked: linked,
         subtitles: subtitles,
         torrent: torrent,
         fileIndex: fileIndex,

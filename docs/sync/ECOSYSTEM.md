@@ -188,7 +188,8 @@ Failure rules:
   or 5 s pass with the link up and no session from it, the source resumes and
   takes the session back with an epoch above the one it gave.
 - The link drops after commit: the source stays paused and offers Play. A
-  pause is better than sound from two rooms.
+  pause is better than sound from two rooms. Linked again within 30 s, it
+  follows the target if that plays, and otherwise resumes by the rule above.
 - Two devices claim one session: the higher epoch wins and the other pauses.
 
 A target already playing is not warmed, since that needs a second decoder.

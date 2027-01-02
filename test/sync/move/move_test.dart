@@ -309,6 +309,31 @@ void main() {
     expect(devices.clashed, isFalse);
   });
 
+  for (final (after, resumes) in [(10, true), (40, false)]) {
+    testMove('the TV never got it: ${after}s later the phone '
+        '${resumes ? 'plays on' : 'stays paused'} once the link is back', (
+      devices,
+    ) async {
+      final MovingDevices(:phone, :tv) = devices;
+      // The phone stops, but the TV never hears that it did.
+      (phone.hub.links['tv']! as dynamic).drop = (LinkMessage m) =>
+          m is ResultMessage && m.data.containsKey('epoch');
+      unawaited(phone.move.choose(phone.to('tv')));
+      while (phone.plays) {
+        await devices.pass(const Duration(milliseconds: 10));
+      }
+      unawaited(phone.hub.links['tv']!.close());
+      await devices.pass(Duration(seconds: after));
+      expect(phone.plays, isFalse);
+      expect(tv.session, isNull);
+      devices.connect('phone', 'tv');
+      await devices.pass(const Duration(seconds: 6));
+      expect(phone.plays, resumes);
+      expect(tv.sounds, isFalse);
+      expect(devices.clashed, isFalse);
+    });
+  }
+
   testMove(
     'two at once: one gets it, and it plays in one place',
     names: const ['phone', 'tv', 'laptop'],

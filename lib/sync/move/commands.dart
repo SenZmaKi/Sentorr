@@ -76,6 +76,10 @@ abstract final class MoveTiming {
   /// the two are not measured from quite the same moment.
   static const resume = Duration(seconds: 5);
 
+  /// A link that comes back sooner settles which device goes on. Later, the
+  /// viewer has moved on, and only Play starts anything.
+  static const settle = Duration(seconds: 30);
+
   /// The furthest ahead playback goes on to meet the held picture.
   static const furthest = Duration(seconds: 4);
 }

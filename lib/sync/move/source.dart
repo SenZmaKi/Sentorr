@@ -121,18 +121,25 @@ class MoveSource {
       return const CommandReply.failed('That device could not stop it.');
     }
     _log.info('Stopped at $position for ${claim.by} to go on');
-    claim
-      ..timer = Timer(MoveTiming.resume, () {
-        claim.overdue = true;
-        _heard();
-      })
-      ..watchPlay(controls, () => _takeBack(claim));
-    _watchLink(claim);
+    _await(claim);
+    claim.watchPlay(controls, () => _takeBack(claim));
     return CommandReply.done({
       'positionMs': position.inMilliseconds,
       'epoch': claim.session.epoch + 1,
       'playing': claim.wanted,
     });
+  }
+
+  /// Gives the other device a moment to be heard playing.
+  void _await(_Claim claim) {
+    claim
+      ..overdue = false
+      ..lost = false
+      ..timer = Timer(MoveTiming.resume, () {
+        claim.overdue = true;
+        _heard();
+      });
+    _watchLink(claim);
   }
 
   /// Plays on until [at], where the other device holds its picture, unless
@@ -217,7 +224,7 @@ class MoveSource {
   }
 
   /// Out of touch, the other device may well play: a pause is better than
-  /// sound from two rooms.
+  /// sound from two rooms. Back soon, it says whether it does.
   void _watchLink(_Claim claim) {
     final link = _hub.links[claim.by];
     void lost() {
@@ -233,6 +240,14 @@ class MoveSource {
         '$name is out of reach',
         const MoveProblem('Playback is paused. Press Play to go on here.'),
       );
+      final since = _hub.now;
+      claim.back = _hub.opened.listen((link) {
+        if (link.deviceId != claim.by || !identical(_claim, claim)) return;
+        claim.back?.cancel().ignore();
+        if (_hub.now - since > MoveTiming.settle) return;
+        _log.info('$name is back; checking whether it has playback');
+        _await(claim);
+      });
     }
 
     if (link == null || !link.isOpen) return lost();
@@ -300,6 +315,7 @@ class _Claim {
   /// The link went before it was heard to play, so another may take it.
   bool lost = false;
   Timer? timer;
+  StreamSubscription<PeerLink>? back;
   VoidCallback? _unwatch;
 
   void watchPlay(PlaybackControls controls, VoidCallback onPlay) {
@@ -313,6 +329,7 @@ class _Claim {
 
   void end() {
     timer?.cancel();
+    back?.cancel().ignore();
     _unwatch?.call();
     _unwatch = null;
   }

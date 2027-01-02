@@ -15,6 +15,7 @@ import 'menu_rows.dart';
 import 'player_layout.dart';
 import 'player_ui.dart';
 import 'remote_prompt.dart';
+import 'remote_scope.dart';
 
 /// Over an intro, recap or credits, offers to jump past it, with the same
 /// buttons and surface as the Up next card that shares its corner. With
@@ -63,6 +64,7 @@ class _SkipButtonState extends State<SkipButton>
       _countdown.stop();
       _countdown.duration = widget.autoDelay ?? Duration.zero;
       _countdown.value = 0;
+      _handled = false;
     }
     if (old.paused != widget.paused || old.autoDelay != widget.autoDelay) {
       _run();
@@ -195,10 +197,11 @@ class SkipSlot extends ConsumerWidget {
                       position,
                       controls.duration.value,
                     );
+              final roll = credits == null ? null : end;
+              final handled = kind != null && ui.skipHandled(kind, to: roll);
               final offered = switch (kind) {
-                SegmentKind.intro ||
-                SegmentKind.recap => !ui.skipHandled(kind!),
-                // Credits can roll more than once, so each roll is offered.
+                SegmentKind.intro || SegmentKind.recap => !handled,
+                // Still offered by hand once handled, but not counted down.
                 SegmentKind.credits => end != null,
                 _ => false,
               };
@@ -208,12 +211,18 @@ class SkipSlot extends ConsumerWidget {
                   offered &&
                   (end == null || end - position > _minimum);
               final auto =
-                  show && kind == SegmentKind.intro && settings.autoSkipIntro;
+                  !handled &&
+                  switch (kind) {
+                    SegmentKind.intro => settings.autoSkipIntro,
+                    SegmentKind.recap => settings.autoSkipRecap,
+                    SegmentKind.credits => settings.autoSkipCredits,
+                    _ => false,
+                  };
               final id = show ? '${kind!.name}@${segment.start}' : null;
               return RemotePrompt(
                 id: id,
                 onDecline: () {
-                  if (kind != null) ui.handleSkip(kind);
+                  if (kind != null) ui.handleSkip(kind, to: roll);
                 },
                 child: AnimatedSwitcher(
                   duration: reduceMotion(context)
@@ -239,10 +248,17 @@ class SkipSlot extends ConsumerWidget {
                                 !segment.contains(controls.position.value)) {
                               return;
                             }
-                            ui.handleSkip(kind);
+                            ui.handleSkip(kind, to: roll);
                             if (end != null) controls.seek(end);
                           },
-                          onWatch: () => ui.handleSkip(kind),
+                          onWatch: () {
+                            // With a remote, focus must not come back to a
+                            // button that stays: Select would then skip.
+                            final offer = PlayerRemoteScope.maybeOf(context)
+                                ?.offer;
+                            if (offer != null) return offer.decline();
+                            ui.handleSkip(kind, to: roll);
+                          },
                         )
                       : const SizedBox.shrink(key: ValueKey('none')),
                 ),

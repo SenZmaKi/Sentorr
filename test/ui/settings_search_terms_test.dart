@@ -15,6 +15,8 @@ const _searches = {
   'autoplay': 'Play next episode automatically',
   'next episode': 'Play next episode automatically',
   'skip intro': 'Skip intros automatically',
+  'skip recap': 'Skip recaps automatically',
+  'skip outro': 'Skip credits automatically',
   'crop': 'Picture size',
   'black bars': 'Picture size',
   'gpu': 'Video decoder',
@@ -110,7 +112,7 @@ void main() {
     tester,
   ) async {
     await pumpSettings(tester, const Size(1440, 1000));
-    for (final query in ['1337x', 'skip recap', 'logs', 'zzzz']) {
+    for (final query in ['1337x', 'logs', 'zzzz']) {
       await tester.enterText(find.byType(TextField).first, query);
       await tester.pumpAndSettle();
       expect(_titles(tester), isEmpty, reason: query);

@@ -66,6 +66,8 @@ void main() {
         ],
         disabled: {SkipSource.introDb},
         autoSkipIntro: false,
+        autoSkipRecap: true,
+        autoSkipCredits: true,
         autoPlayNext: false,
         autoSkipDelaySeconds: 7,
       ),

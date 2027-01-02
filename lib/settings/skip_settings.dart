@@ -24,6 +24,8 @@ class SkipSettings {
     this.order = defaultOrder,
     this.disabled = const {},
     this.autoSkipIntro = true,
+    this.autoSkipRecap = false,
+    this.autoSkipCredits = false,
     this.autoPlayNext = true,
     this.autoSkipDelaySeconds = 3,
   });
@@ -46,6 +48,13 @@ class SkipSettings {
   /// Skip an intro after [autoSkipDelaySeconds] unless the viewer cancels.
   final bool autoSkipIntro;
 
+  /// The same for a recap of earlier episodes.
+  final bool autoSkipRecap;
+
+  /// The same for credits with more of the episode after them. Credits that
+  /// close it are [autoPlayNext]'s.
+  final bool autoSkipCredits;
+
   /// Start the next episode when the credits countdown ends.
   final bool autoPlayNext;
   final int autoSkipDelaySeconds;
@@ -56,18 +65,25 @@ class SkipSettings {
       if (!disabled.contains(s)) s,
   ];
 
+  /// Whether anything is skipped without being asked.
+  bool get autoSkips => autoSkipIntro || autoSkipRecap || autoSkipCredits;
+
   bool enabled(SkipSource source) => !disabled.contains(source);
 
   SkipSettings copyWith({
     List<SkipSource>? order,
     Set<SkipSource>? disabled,
     bool? autoSkipIntro,
+    bool? autoSkipRecap,
+    bool? autoSkipCredits,
     bool? autoPlayNext,
     int? autoSkipDelaySeconds,
   }) => SkipSettings(
     order: order ?? this.order,
     disabled: disabled ?? this.disabled,
     autoSkipIntro: autoSkipIntro ?? this.autoSkipIntro,
+    autoSkipRecap: autoSkipRecap ?? this.autoSkipRecap,
+    autoSkipCredits: autoSkipCredits ?? this.autoSkipCredits,
     autoPlayNext: autoPlayNext ?? this.autoPlayNext,
     autoSkipDelaySeconds: autoSkipDelaySeconds ?? this.autoSkipDelaySeconds,
   );
@@ -95,6 +111,8 @@ class SkipSettings {
       order: order,
       disabled: names(json['disabled']).toSet(),
       autoSkipIntro: jsonBool(json['autoSkipIntro'], true),
+      autoSkipRecap: jsonBool(json['autoSkipRecap'], false),
+      autoSkipCredits: jsonBool(json['autoSkipCredits'], false),
       autoPlayNext: jsonBool(json['autoPlayNext'], true),
       autoSkipDelaySeconds: jsonInt(
         json['autoSkipDelaySeconds'],
@@ -109,6 +127,8 @@ class SkipSettings {
     'order': [for (final s in order) s.name],
     'disabled': [for (final s in disabled) s.name],
     'autoSkipIntro': autoSkipIntro,
+    'autoSkipRecap': autoSkipRecap,
+    'autoSkipCredits': autoSkipCredits,
     'autoPlayNext': autoPlayNext,
     'autoSkipDelaySeconds': autoSkipDelaySeconds,
   };

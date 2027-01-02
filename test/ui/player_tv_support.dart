@@ -116,10 +116,14 @@ class TvPlayer {
   }
 
   /// Offers to skip an intro from [start] to [end].
-  Future<void> intro(int start, int end) async {
+  Future<void> intro(int start, int end) =>
+      segment(SegmentKind.intro, start, end);
+
+  /// Offers to skip a [kind] from [start] to [end].
+  Future<void> segment(SegmentKind kind, int start, int end) async {
     _detection.segments.value = EpisodeSegments({
-      SegmentKind.intro: Segment(
-        SegmentKind.intro,
+      kind: Segment(
+        kind,
         Duration(seconds: start),
         Duration(seconds: end),
         SkipSource.chapters,

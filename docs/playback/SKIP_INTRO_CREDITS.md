@@ -33,8 +33,10 @@ video take the end of the audio match when there is one.
 - The first episode of a season played with nothing cached has nothing to
   compare with, so its intro plays without a button. Its fingerprints are
   saved, and every later episode, in any order, is matched against them.
-- Auto-skip counts down on the button (default 3 s, paused with playback),
-  whichever source found the intro. The button is a pill on the same backdrop
+- Intros, recaps and credits with more of the episode after them each have an
+  auto-skip setting; only intros are on by default. Auto-skip counts down on
+  the button (default 3 s, paused with playback), whichever source found the
+  segment. The button is a pill on the same backdrop
   as the seek bar's time bubble (`controlSurface`).
 - Segments show on the seek bar as gaps in the track at their bounds, and the
   hover bubble names them ("Intro · 2:31").
@@ -53,7 +55,8 @@ video take the end of the audio match when there is one.
   end at least 15 s before the file does (`resumesAfterCredits`). What follows
   may be only a next-episode preview; it is played rather than guessed at.
 - An intro or recap is offered once per item: skipping or choosing to watch it
-  hides the button until the next item. Skip credits is offered on every roll.
+  hides the button until the next item. Skip credits is offered on every roll,
+  but a roll already skipped or chosen to watch does not count down again.
 
 ## Data and limits
 

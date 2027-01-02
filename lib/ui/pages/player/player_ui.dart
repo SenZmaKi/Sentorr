@@ -84,7 +84,7 @@ class PlayerUi extends ChangeNotifier {
   bool _hovering = false;
   bool _fullscreen = false;
   bool _upNextDismissed = false;
-  final _skipsHandled = <SegmentKind>{};
+  final _skipsHandled = <(SegmentKind, Duration?)>{};
   final credits = CreditsCountdown();
   PlayerPanel _panel = PlayerPanel.none;
   PlayerFeedback? _feedback;
@@ -101,8 +101,10 @@ class PlayerUi extends ChangeNotifier {
   /// The viewer waved away the near-end Up next card for this item.
   bool get upNextDismissed => _upNextDismissed;
 
-  /// This item's [kind] was skipped, or the viewer chose to watch it.
-  bool skipHandled(SegmentKind kind) => _skipsHandled.contains(kind);
+  /// This item's [kind] was skipped, or the viewer chose to watch it. Credits
+  /// can roll more than once, so each roll is told apart by where it leads [to].
+  bool skipHandled(SegmentKind kind, {Duration? to}) =>
+      _skipsHandled.contains((kind, to));
 
   /// With a remote, how long controls stay after the last press. Every press
   /// counts, and Back puts them away, so there is no need for longer.
@@ -229,8 +231,8 @@ class PlayerUi extends ChangeNotifier {
     notifyListeners();
   }
 
-  void handleSkip(SegmentKind kind) {
-    if (_skipsHandled.add(kind)) notifyListeners();
+  void handleSkip(SegmentKind kind, {Duration? to}) {
+    if (_skipsHandled.add((kind, to))) notifyListeners();
   }
 
   /// A new item starts: forget per-item choices.

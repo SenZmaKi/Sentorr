@@ -27,25 +27,38 @@ class SkipGroup extends ConsumerWidget {
       title: 'Intros and credits',
       keywords: 'skip',
       children: [
-        SettingsTile(
+        _autoSkip(
           icon: Icons.fast_forward_rounded,
           title: 'Skip intros automatically',
           subtitle: 'After a short countdown, unless you choose to watch',
           keywords: 'auto skip intro opening theme song',
-          trailing: SToggle(
-            value: s.autoSkipIntro,
-            semanticLabel: 'Skip intros automatically',
-            onChanged: (v) => edit((s) => s.copyWith(autoSkipIntro: v)),
-          ),
+          value: s.autoSkipIntro,
+          onChanged: (v) => edit((s) => s.copyWith(autoSkipIntro: v)),
+        ),
+        _autoSkip(
+          icon: Icons.history_rounded,
+          title: 'Skip recaps automatically',
+          subtitle: 'Scenes from earlier episodes, where their times are known',
+          keywords: 'auto skip recap previously on',
+          value: s.autoSkipRecap,
+          onChanged: (v) => edit((s) => s.copyWith(autoSkipRecap: v)),
+        ),
+        _autoSkip(
+          icon: Icons.movie_outlined,
+          title: 'Skip credits automatically',
+          subtitle: 'When more of the episode follows, such as a last scene',
+          keywords: 'auto skip credits outro ending post-credits scene',
+          value: s.autoSkipCredits,
+          onChanged: (v) => edit((s) => s.copyWith(autoSkipCredits: v)),
         ),
         SettingsTile(
           icon: Icons.timer_outlined,
           title: 'Skip countdown',
-          subtitle: 'How long the Skip intro button counts down',
-          disabledBecause: s.autoSkipIntro
+          subtitle: 'How long a skip button counts down',
+          disabledBecause: s.autoSkips
               ? null
-              : 'Intros are not skipped automatically',
-          keywords: 'auto skip intro delay seconds',
+              : 'Nothing is skipped automatically',
+          keywords: 'auto skip intro recap credits outro delay seconds',
           trailing: NumberField(
             value: s.autoSkipDelaySeconds,
             min: 1,
@@ -75,6 +88,21 @@ class SkipGroup extends ConsumerWidget {
       ],
     );
   }
+
+  SettingsTile _autoSkip({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required String keywords,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) => SettingsTile(
+    icon: icon,
+    title: title,
+    subtitle: subtitle,
+    keywords: keywords,
+    trailing: SToggle(value: value, semanticLabel: title, onChanged: onChanged),
+  );
 }
 
 IconData _icon(SkipSource source) => switch (source) {

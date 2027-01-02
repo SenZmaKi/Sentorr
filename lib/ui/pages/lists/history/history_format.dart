@@ -39,7 +39,7 @@ String episodesLabel(List<WatchEntry> entries) {
     for (final season in seasons)
       [
         episodeCode(season, null),
-        _ranges(bySeason[season]!..sort()),
+        _ranges(bySeason[season]!.toSet().toList()..sort()),
       ].where((part) => part.isNotEmpty).join(' '),
   ].join(', ');
 }

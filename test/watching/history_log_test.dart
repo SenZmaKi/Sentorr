@@ -51,7 +51,10 @@ void main() {
       await other.merge(history.snapshot);
       expect(ids(there), ['tt22', 'tt21']);
 
-      await history.removeItems(['tt21']);
+      await history.removeViewings([
+        for (final e in here.read(watchHistoryProvider))
+          if (e.id == 'tt21') e.viewingKey,
+      ]);
       expect(ids(here), ['tt22']);
       // The other device still has it, and must not bring it back.
       await history.merge(other.snapshot);
@@ -66,10 +69,91 @@ void main() {
       final here = _device(), there = _device();
       final history = here.read(watchHistoryProvider.notifier);
       await watch(here, 1);
-      await history.removeItems(['tt21']);
+      await history.removeViewings([
+        for (final e in here.read(watchHistoryProvider))
+          if (e.id == 'tt21') e.viewingKey,
+      ]);
       await watch(here, 1);
       await there.read(watchHistoryProvider.notifier).merge(history.snapshot);
       expect(ids(there), ['tt21']);
+    });
+  });
+
+  group('watching it again', () {
+    const end = Duration(minutes: 58);
+    Future<void> at(ProviderContainer c, Duration position) => c
+        .read(watchHistoryProvider.notifier)
+        .record(_episode(1), position: position, duration: _hour);
+    WatchEntry entry(ProviderContainer c) =>
+        c.read(watchHistoryProvider).single;
+    Future<void> sync(ProviderContainer from, ProviderContainer to) => to
+        .read(watchHistoryProvider.notifier)
+        .merge(
+          WatchBackup.decode(
+            WatchBackup.encode(
+              from.read(watchHistoryProvider.notifier).snapshot,
+            ),
+          ),
+        );
+    Future<ProviderContainer> twice() async {
+      final c = _device();
+      await at(c, const Duration(minutes: 5));
+      await at(c, end);
+      await at(c, const Duration(minutes: 1));
+      await at(c, const Duration(minutes: 20));
+      return c;
+    }
+
+    test('is a viewing of its own, and where it resumes', () async {
+      final c = await twice();
+      expect([for (final v in entry(c).viewings) v.seen], [false, true]);
+      expect([for (final v in entry(c).viewings) v.again], [true, false]);
+      expect(entry(c).position, const Duration(minutes: 20));
+    });
+
+    test('is not its last minutes, nor a moment of its start', () async {
+      final c = _device();
+      await at(c, const Duration(minutes: 5));
+      await at(c, end);
+      await at(c, const Duration(seconds: 10));
+      expect(entry(c).position, end);
+      await at(c, const Duration(minutes: 50));
+      expect(entry(c).viewings, hasLength(1));
+    });
+
+    test('is kept by every device, whoever watched it', () async {
+      final here = await twice(), there = _device();
+      await sync(here, there);
+      await at(there, end);
+      await at(there, const Duration(minutes: 3));
+      await at(here, const Duration(minutes: 30));
+      await sync(there, here);
+      await sync(here, there);
+      for (final c in [here, there]) {
+        expect(
+          [for (final v in entry(c).viewings) v.seen],
+          [false, true, true],
+        );
+      }
+    });
+
+    test('either viewing is removed without the other, for good', () async {
+      for (final i in [0, 1]) {
+        final here = await twice(), there = _device();
+        await sync(here, there);
+        final viewings = entry(here).viewings;
+        await here.read(watchHistoryProvider.notifier).removeViewings([
+          viewings[i].viewingKey,
+        ]);
+        await sync(there, here);
+        await sync(here, there);
+        for (final c in [here, there]) {
+          expect(
+            [for (final v in entry(c).viewings) v.viewingKey],
+            [viewings[1 - i].viewingKey],
+          );
+        }
+      }
     });
   });
 

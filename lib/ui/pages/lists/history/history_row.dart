@@ -82,8 +82,10 @@ class HistoryRow extends ConsumerWidget {
         if (selectable) 'Select $named' else named,
         if (run)
           unfolded ? 'fold' : 'show each'
-        else if (!latest.seen)
-          '${stampLabel(latest.remaining)} left',
+        else ...[
+          if (latest.again) 'watched again',
+          if (!latest.seen) '${stampLabel(latest.remaining)} left',
+        ],
         time,
       ].join(', '),
       builder: (context, s) => AnimatedContainer(
@@ -259,7 +261,12 @@ class _Words extends StatelessWidget {
             ],
           ),
         ],
-        if (time case final time?) MetaLine([MetaItem(time)]),
+        if (time != null || (!run && latest.again))
+          MetaLine([
+            if (!run && latest.again)
+              const MetaItem('Watched again', icon: Icons.repeat_rounded),
+            if (time case final time?) MetaItem(time),
+          ]),
       ],
     );
   }

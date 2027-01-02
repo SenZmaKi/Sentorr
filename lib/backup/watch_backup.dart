@@ -28,8 +28,8 @@ class WatchSnapshot {
   /// Newest first.
   final List<WatchEntry> entries;
 
-  /// When each movie or series (by [WatchEntry.key]), or one episode (by
-  /// [WatchEntry.id]), was last removed.
+  /// When each movie or series (by [WatchEntry.key]), or one viewing (by
+  /// [WatchEntry.viewingKey]), was last removed.
   final Map<String, DateTime> removals;
   final Map<String, int> removalRevisions;
 
@@ -42,9 +42,8 @@ class WatchSnapshot {
   /// what it removed.
   static const removalMemory = Duration(days: 90);
 
-  /// Both as one: each movie or episode keeps its most recently updated
-  /// record, and what either side removed
-  /// stays removed unless watched again since.
+  /// Both as one: each viewing of a movie or episode keeps its most recently
+  /// updated record, and what either side removed stays removed unless watched again since.
   WatchSnapshot merge(WatchSnapshot other) {
     final cutoff = DateTime.now().subtract(removalMemory);
     final removed = <String, DateTime>{};
@@ -68,10 +67,14 @@ class WatchSnapshot {
         }
       }
     }
-    final newest = <String, WatchEntry>{};
+    // Each viewing keeps its newest record, whichever side it came from.
+    final held = <String, Map<int, WatchEntry>>{};
     for (final e in [...entries, ...other.entries]) {
-      final held = newest[e.id];
-      if (held == null || compareWatch(e, held) > 0) newest[e.id] = e;
+      for (final v in e.viewings) {
+        final viewings = held[v.id] ??= {};
+        final known = viewings[v.since];
+        if (known == null || compareWatch(v, known) > 0) viewings[v.since] = v;
+      }
     }
     bool outlives(WatchEntry e, String id) {
       final at = removed[id];
@@ -80,8 +83,13 @@ class WatchSnapshot {
     }
 
     final kept = [
-      for (final e in newest.values)
-        if (outlives(e, e.key) && outlives(e, e.id)) e,
+      for (final viewings in held.values)
+        if ([
+              for (final v in viewings.values)
+                if (outlives(v, v.key) && outlives(v, v.viewingKey)) v,
+            ]
+            case final left when left.isNotEmpty)
+          WatchEntry.joined(left, compare: compareWatch),
     ]..sort((a, b) => compareWatch(b, a));
     return WatchSnapshot(kept, removed, revisions, {
       for (final key in {...hidden.keys, ...other.hidden.keys})

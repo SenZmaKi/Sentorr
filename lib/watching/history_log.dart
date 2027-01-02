@@ -4,8 +4,8 @@ import '../following/models.dart';
 import '../imdb/models.dart';
 import 'models.dart';
 
-/// The watch history as the viewer looks back on it: by when each movie and
-/// episode was last watched, rather than by what comes next.
+/// The watch history as the viewer looks back on it: every viewing of each
+/// movie and episode by when it was, rather than by what comes next.
 
 extension LoggedEntry on WatchEntry {
   ImdbTitle get show => series ?? title;
@@ -118,7 +118,8 @@ class HistoryRun {
   bool get single => entries.length == 1;
 
   /// Stays the same as more episodes join it.
-  late final String id = 'run/${day.toIso8601String()}/${entries.last.id}';
+  late final String id =
+      'run/${day.toIso8601String()}/${entries.last.viewingKey}';
 }
 
 /// What was watched on one [day], newest first.

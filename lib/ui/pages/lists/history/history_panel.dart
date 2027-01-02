@@ -53,19 +53,21 @@ class _HistoryPanelState extends ConsumerState<HistoryPanel> {
     for (final day in historyDays(entries))
       for (final (i, run) in day.runs.indexed) ...[
         _Line(
-          run.single ? run.latest.id : run.id,
+          run.single ? run.latest.viewingKey : run.id,
           run.entries,
           day: i == 0 ? day : null,
           run: run.single ? null : run,
         ),
         if (!run.single && _unfolded.contains(run.id))
-          for (final e in run.entries) _Line(e.id, [e], nested: true),
+          for (final e in run.entries) _Line(e.viewingKey, [e], nested: true),
       ],
   ];
 
   @override
   Widget build(BuildContext context) {
-    final all = ref.watch(watchHistoryProvider);
+    final all = [
+      for (final e in ref.watch(watchHistoryProvider)) ...e.viewings,
+    ];
     if (all.isEmpty) return const SliverToBoxAdapter(child: _Empty());
     final words = ref.watch(listFilterProvider);
     final filter = ref.watch(historyFilterProvider);

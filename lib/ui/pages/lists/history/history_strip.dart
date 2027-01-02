@@ -193,7 +193,7 @@ class _HistoryStripState extends State<HistoryStrip>
           ),
           const SizedBox(height: Space.s4),
           Text(
-            'Each block is a movie or episode, on the ${unit.name} you last '
+            'Each block is a movie or episode, on the ${unit.name} you '
             'watched it. Hollow was left partway. '
             '${remote ? 'Left and Right go along, Select shows' : 'Pick'} '
             '${remote ? 'only that ${unit.name}' : 'a ${unit.name} to see only that'}.',

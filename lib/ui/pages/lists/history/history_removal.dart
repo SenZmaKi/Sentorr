@@ -33,8 +33,8 @@ Future<bool> removeFromHistory(
     confirmLabel: 'Remove',
   );
   if (!ok) return false;
-  await container.read(watchHistoryProvider.notifier).removeItems([
-    for (final e in entries) e.id,
+  await container.read(watchHistoryProvider.notifier).removeViewings([
+    for (final e in entries) e.viewingKey,
   ]);
   return true;
 }

@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import '../shared/state_clock.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +10,7 @@ import '../settings/streaming_settings.dart';
 import '../following/models.dart';
 import '../backup/watch_backup.dart';
 import '../torrents/models.dart';
+import 'history_log.dart';
 import 'models.dart';
 import 'repository.dart';
 
@@ -63,21 +66,39 @@ class WatchHistoryNotifier extends Notifier<List<WatchEntry>> {
   }) {
     if (duration <= Duration.zero) return Future.value();
     final previous = _entries.where((e) => e.id == item.id).firstOrNull;
+    final now = DateTime.now();
+    final afresh =
+        previous == null || _rewatches(previous, position, duration, now);
     final entry = WatchEntry.of(
       item,
       position: position,
       duration: duration,
+      at: now,
       release: release ?? previous?.release,
       revision: _clock.next(),
+      since: afresh
+          ? max(now.millisecondsSinceEpoch, (previous?.since ?? 0) + 1)
+          : previous.since,
+      earlier: afresh ? previous?.viewings ?? const [] : previous.earlier,
     );
-    final known = previous != null;
-    // Skipping straight to the end of something never started is not
-    // watching it.
-    if (!known && (entry.finished || position < minimumWatched)) {
+    // Skipping straight to the end of something is not watching it.
+    if (afresh && (entry.finished || position < minimumWatched)) {
       return Future.value();
     }
     return _commit([entry, ..._without((e) => e.id == item.id)]);
   }
+
+  /// Whether playing at [position] is another viewing of what [previous] saw
+  /// through, not its last minutes: from the first half, or much later.
+  static bool _rewatches(
+    WatchEntry previous,
+    Duration position,
+    Duration duration,
+    DateTime now,
+  ) =>
+      previous.seen &&
+      (position < duration * .5 ||
+          now.difference(previous.updatedAt) > const Duration(hours: 6));
 
   /// Where [itemId] should resume; null to start from the beginning.
   Duration? resumePoint(
@@ -106,19 +127,28 @@ class WatchHistoryNotifier extends Notifier<List<WatchEntry>> {
     return _commit(_without((e) => e.key == key));
   }
 
-  /// Forgets single movies and episodes, by [WatchEntry.id]. Which episodes
-  /// of a series count as watched is kept apart and stays.
-  Future<void> removeItems(Iterable<String> ids) {
-    final gone = ids.toSet();
-    if (!_entries.any((e) => gone.contains(e.id))) return Future.value();
-    _log.info('Removing ${gone.length} items from watch history');
+  /// Forgets single viewings, by [WatchEntry.viewingKey]; an item's others
+  /// stay. Which episodes of a series count as watched is kept apart.
+  Future<void> removeViewings(Iterable<String> keys) {
+    final gone = keys.toSet();
+    _log.info('Removing ${gone.length} viewings from watch history');
     final now = DateTime.now();
     final revision = _clock.next();
-    for (final id in gone) {
-      _repository.removals[id] = now;
-      _repository.removalRevisions[id] = revision;
+    for (final key in gone) {
+      _repository.removals[key] = now;
+      _repository.removalRevisions[key] = revision;
     }
-    return _commit(_without((e) => gone.contains(e.id)));
+    return _commit(
+      [
+        for (final e in _entries)
+          if ([
+                for (final v in e.viewings)
+                  if (!gone.contains(v.viewingKey)) v,
+              ]
+              case final left when left.isNotEmpty)
+            WatchEntry.joined(left, compare: compareWatch),
+      ]..sort((a, b) => compareWatch(b, a)),
+    );
   }
 
   /// Everything a backup holds.

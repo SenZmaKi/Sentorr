@@ -101,8 +101,10 @@ List<String> _ids(ProviderContainer c) => [
   for (final e in c.read(watchHistoryProvider)) e.id,
 ];
 
-Finder _row(String title) =>
-    find.ancestor(of: find.text(title), matching: find.byType(HistoryRow));
+Finder _row(String title) => find.ancestor(
+  of: find.textContaining(title, findRichText: true),
+  matching: find.byType(HistoryRow),
+);
 
 void main() {
   testWidgets('a run unfolds, and one episode of it is removed', (
@@ -159,6 +161,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(_ids(container), isEmpty);
     expect(find.text('Nothing watched yet'), findsOneWidget);
+  });
+
+  testWidgets('each viewing has its own row and is removed alone', (
+    tester,
+  ) async {
+    final container = await _pump(tester, const Size(1440, 1000));
+    final history = container.read(watchHistoryProvider.notifier);
+    final movie = PlaybackItem(title: fakeTitle(1));
+    const length = Duration(hours: 2);
+    for (final minutes in [118, 40]) {
+      await history.record(
+        movie,
+        position: Duration(minutes: minutes),
+        duration: length,
+      );
+    }
+    await tester.pumpAndSettle();
+    expect(_row(fakeTitle(1).title), findsNWidgets(2));
+    await tester.tap(
+      find.descendant(
+        of: _row('Watched again'),
+        matching: find.byTooltip('Remove from history'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(_row(fakeTitle(1).title), findsOneWidget);
+    expect(_row('Watched again'), findsNothing);
   });
 
   testWidgets('fits a phone at twice the text size', (tester) async {

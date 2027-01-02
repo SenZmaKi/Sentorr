@@ -67,6 +67,24 @@ for app in (ROOT, ROOT / "tool/codec_lab"):
             save_png(android_res / f"mipmap-{density}/ic_launcher.png", size)
 
 
+def cut_out(image, background):
+    """The mark alone. Over [background] it looks just as it did; the launch
+    intro also slides a photo out from behind it."""
+    pixels = []
+    data = image.tobytes()
+    for pixel in zip(data[::3], data[1::3], data[2::3]):
+        distance = max(abs(c - b) for c, b in zip(pixel, background))
+        alpha = max(0.0, min(1.0, (distance - 4) / 45))
+        if alpha == 0:
+            pixels.append((*background, 0))
+            continue
+        pixels.append((*(max(0, min(255, round(b + (c - b) / alpha)))
+                         for c, b in zip(pixel, background)), round(alpha * 255)))
+    cut = Image.new("RGBA", image.size)
+    cut.putdata(pixels)
+    return cut
+
+
 def save_splash(res: Path, variant: str, source) -> None:
     """Android splash icon: the mark on its own background, fitted inside the
     circle Android 12+ masks to (2/3 of the 288dp icon). The launch intro takes
@@ -83,7 +101,7 @@ def save_splash(res: Path, variant: str, source) -> None:
         save_png(res / f"drawable-{density}/splash_icon_{variant}.png", int(288 * scale), source=canvas)
     intro = ROOT / "assets/images/intro"
     intro.mkdir(parents=True, exist_ok=True)
-    canvas.resize((864, 864), Image.Resampling.LANCZOS).save(
+    cut_out(canvas.resize((864, 864), Image.Resampling.LANCZOS), background).save(
         intro / f"mark-{variant}.webp", lossless=True, method=6)
     (intro / f"mark-{variant}.json").write_text(
         json.dumps({"side": side, "x": x - left, "y": y - top}) + "\n")

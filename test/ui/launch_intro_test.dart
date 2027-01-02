@@ -12,14 +12,16 @@ import 'package:sentorr/ui/components/launch_intro.dart';
 import '../support/tv.dart';
 
 void main() {
-  Future<LaunchIntroArt> art(WidgetTester tester) async =>
-      (await tester.runAsync(() => LaunchIntroArt.load(Brightness.dark)))!;
+  Future<LaunchIntroArt> art(WidgetTester tester, Brightness theme) async =>
+      (await tester.runAsync(() => LaunchIntroArt.load(theme)))!;
 
   Future<({FocusNode app, List<int> done, void Function() ready})> pump(
     WidgetTester tester, {
     required bool ready,
+    Brightness theme = Brightness.dark,
   }) async {
-    final mark = await art(tester), app = FocusNode(), done = <int>[];
+    final mark = await art(tester, theme), app = FocusNode(), done = <int>[];
+    final picture = GlobalKey();
     addTearDown(app.dispose);
     final readiness = ValueNotifier(ready);
     await tester.pumpWidget(
@@ -30,8 +32,20 @@ void main() {
           builder: (context, ready, _) => Stack(
             fit: StackFit.expand,
             children: [
-              Focus(focusNode: app, autofocus: true, child: const SizedBox()),
-              LaunchIntro(art: mark, ready: ready, onDone: () => done.add(1)),
+              RepaintBoundary(
+                key: picture,
+                child: Focus(
+                  focusNode: app,
+                  autofocus: true,
+                  child: const SizedBox(),
+                ),
+              ),
+              LaunchIntro(
+                art: mark,
+                app: picture,
+                ready: ready,
+                onDone: () => done.add(1),
+              ),
             ],
           ),
         ),
@@ -41,22 +55,24 @@ void main() {
     return (app: app, done: done, ready: () => readiness.value = true);
   }
 
-  testWidgets('plays, then gives way once', (tester) async {
-    final intro = await pump(tester, ready: true);
-    await tester.pump(LaunchIntro.beats ~/ 2);
-    expect(intro.done, isEmpty);
-    await tester.pumpAndSettle();
-    expect(intro.done, [1]);
-  });
+  for (final theme in Brightness.values) {
+    testWidgets('plays, then gives way once (${theme.name})', (tester) async {
+      final intro = await pump(tester, ready: true, theme: theme);
+      await tester.pump(LaunchIntro.opening ~/ 2);
+      expect(intro.done, isEmpty);
+      await tester.pumpAndSettle();
+      expect(intro.done, [1]);
+    });
 
-  testWidgets('holds on the mark until the app is ready', (tester) async {
-    final intro = await pump(tester, ready: false);
-    await tester.pump(const Duration(seconds: 5));
-    expect(intro.done, isEmpty);
-    intro.ready();
-    await tester.pumpAndSettle();
-    expect(intro.done, [1]);
-  });
+    testWidgets('holds until the app is ready (${theme.name})', (tester) async {
+      final intro = await pump(tester, ready: false, theme: theme);
+      await tester.pump(const Duration(seconds: 5));
+      expect(intro.done, isEmpty);
+      intro.ready();
+      await tester.pumpAndSettle();
+      expect(intro.done, [1]);
+    });
+  }
 
   testWidgets('any key skips it without reaching the app', (tester) async {
     final intro = await pump(tester, ready: true);

@@ -42,6 +42,9 @@ class _AppStartupState extends State<AppStartup> {
   /// Playing over the app as it loads; see [LaunchIntro].
   LaunchIntroArt? _intro;
 
+  /// What the intro takes its picture of the app from.
+  final _picture = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -151,10 +154,11 @@ class _AppStartupState extends State<AppStartup> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          _app(),
+          RepaintBoundary(key: _picture, child: _app()),
           if (intro != null)
             LaunchIntro(
               art: intro,
+              app: _picture,
               ready: _runtime != null,
               onDone: () => setState(() => _intro = null),
             ),

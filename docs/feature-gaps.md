@@ -39,8 +39,6 @@ as of 13 December 2026 and pending release.
 5. **Trakt, Simkl and Letterboxd:** import watch history and watchlists, and
    scrobble what you watch.
 7. **Upcoming episodes calendar** from the data in `lib/following/`.
-9. **Audio controls:** audio delay, loudness normalisation or night mode, and
-    stereo downmix.
 10. **Open in external player** (mpv, VLC, IINA) as a playback fallback.
 
 ## Lower or situational
@@ -52,3 +50,6 @@ as of 13 December 2026 and pending release.
 15. **Parental filter** using IMDb age ratings.
 16. **Video enhancement:** HDR tone mapping, mpv shaders such as Anime4K or FSR.
 17. **Bandwidth schedule:** alternate speed limits by time of day.
+18. Voice search and commands
+19. Torrenting all time stats
+20. Collect info for wrapped

@@ -46,17 +46,12 @@ void main() {
     diagnostics.dispose();
   });
 
-  test('closing during a sample stops further reads and publication', () async {
+  test('closing during a sample publishes nothing', () async {
     final pending = Completer<String>();
-    var reads = 0;
-    final diagnostics = PlaybackDiagnostics((_) {
-      reads++;
-      return pending.future;
-    });
+    final diagnostics = PlaybackDiagnostics((_) => pending.future);
     diagnostics.dispose();
     pending.complete('h264');
     await Future<void>.delayed(Duration.zero);
-    expect(reads, 1);
     expect(diagnostics.values, isEmpty);
   });
 

@@ -191,6 +191,9 @@ Failure rules:
   pause is better than sound from two rooms. Linked again within 30 s, it
   follows the target if that plays, and otherwise resumes by the rule above.
 - Two devices claim one session: the higher epoch wins and the other pauses.
+- The device that sends the video goes: after 5 s out of touch the target starts
+  its torrent beside the buffer that still plays, and goes on from it when that
+  runs out. Another device's copy is tried only while the torrent is not ready.
 
 A target already playing is not warmed, since that needs a second decoder.
 Throwing there replaces what it plays, after the new item is ready to open.

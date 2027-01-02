@@ -67,7 +67,7 @@ class TorrentPlayback {
     this.discover,
     this.peerRecoveryPolicy = const PeerRecoveryPolicy(),
     this.peerStallGrace = const Duration(seconds: 10),
-    Duration peerLossGrace = const Duration(seconds: 8),
+    Duration peerLossGrace = const Duration(seconds: 5),
     this.stopTimeout = const Duration(seconds: 5),
     ParkedStreams? parked,
     this.prepared,
@@ -207,6 +207,10 @@ class TorrentPlayback {
 
   /// What takes over from it, started ahead.
   PendingStream? _peerStandIn;
+  bool _standInReady = false;
+
+  /// Where the video was when its device was lost.
+  Duration _lostAt = Duration.zero;
   Duration get resumePosition =>
       _lastPosition ?? _start ?? _player.state.position;
 

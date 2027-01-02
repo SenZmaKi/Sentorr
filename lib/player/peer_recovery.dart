@@ -58,7 +58,7 @@ class PeerRecoveryPolicy {
 /// Notices that the device a video comes from has gone, which its buffer hides
 /// until it runs out.
 class PeerLoss {
-  PeerLoss({this.grace = const Duration(seconds: 8)});
+  PeerLoss({this.grace = const Duration(seconds: 5)});
 
   /// Longer than a link takes to come back after a hiccup.
   final Duration grace;

@@ -43,9 +43,13 @@ void main() {
   late FakeStreamingEngine engine;
   late TorrentPlayback playback;
   late PreparedStreams prepared;
+  PeerFile? other;
+  Future<Uint8List>? metadata;
   var searches = 0;
   setUp(() {
     searches = 0;
+    other = null;
+    metadata = null;
     native = FakePlayback();
     player = Player(platformPlayer: native);
     engine = FakeStreamingEngine();
@@ -57,11 +61,15 @@ void main() {
         candidate: candidate,
         engine: engine,
         configFor: config,
-        fetchMetadata: (_, _) async => Uint8List.fromList([100, 101]),
+        fetchMetadata: (_, _) =>
+            metadata ?? Future.value(Uint8List.fromList([100, 101])),
       ),
     );
     playback = TorrentPlayback(
       prepared: prepared,
+      offline: (_) => other,
+      peerLookup: (_, excluded) async =>
+          excluded.contains(other?.url) ? null : other,
       peerLossGrace: const Duration(milliseconds: 500),
       player: player,
       engine: engine,
@@ -198,6 +206,45 @@ void main() {
     expect(native.opened.last.start, const Duration(seconds: 42));
     expect(engine.sources, hasLength(1), reason: 'the one started ahead');
     expect(asked, 0);
+  });
+
+  test('another device that cannot keep up gives way to the torrent at '
+      'once', () async {
+    var linked = true;
+    final opening = Completer<Uint8List>();
+    metadata = opening.future;
+    other = PeerFile(
+      Uri.parse('http://127.0.0.1/other'),
+      'Phone',
+      torrent: candidate,
+      fileIndex: 0,
+      linked: () => true,
+      available: () async => true,
+    );
+    await start(
+      PeerFile(
+        Uri.parse('http://127.0.0.1/peer'),
+        'MacBook',
+        torrent: candidate,
+        fileIndex: 0,
+        linked: () => linked,
+      ),
+    );
+    linked = false;
+    await until(() => prepared.pending != null);
+    // It runs out before the torrent is ready.
+    native.state = native.state.copyWith(buffering: true);
+    await until(() => playback.peerFile?.deviceName == 'Phone');
+    expect(prepared.pending, isNotNull);
+
+    opening.complete(Uint8List.fromList([100, 101]));
+    await until(
+      () =>
+          playback.peerFile == null &&
+          playback.status.value?.stage == StreamStage.streaming,
+    );
+    expect(native.opened.last.start, const Duration(seconds: 42));
+    expect(engine.sources, hasLength(1));
   });
 
   test('a device that comes back is played on from', () async {

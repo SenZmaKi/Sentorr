@@ -101,9 +101,9 @@ extension _TorrentPlaybackPeerRecovery on TorrentPlayback {
     final owner = Object();
     _peerRecovery = owner;
     // Long enough out of touch that waiting for it again is only silence.
-    final gone = _peerGone;
+    final gone = _peerGone || _standsBy;
     _peerGone = false;
-    final resume = resumePosition;
+    final resume = _lostAt = resumePosition;
     var generation = await _begin();
     if (generation == null || !identical(_peerRecovery, owner)) return;
     bool current() => identical(_peerRecovery, owner) && !_stale(generation!);
@@ -174,7 +174,8 @@ extension _TorrentPlaybackPeerRecovery on TorrentPlayback {
       _failedPeers.add(peer.url);
       for (
         var candidate = 0;
-        candidate < 3 && peerLookup != null;
+        // What is ready beats opening another device's copy.
+        candidate < 3 && peerLookup != null && !_standInReady;
         candidate++
       ) {
         PeerFile? replacement;
@@ -272,7 +273,8 @@ extension _TorrentPlaybackPeerRecovery on TorrentPlayback {
     } finally {
       if (identical(_peerRecovery, owner)) {
         _peerRecovery = null;
-        _dropStandIn();
+        // Kept until another device that took over has shown it can.
+        if (_peerFile == null) _dropStandIn();
         _peerWatchdog.reset();
       }
     }

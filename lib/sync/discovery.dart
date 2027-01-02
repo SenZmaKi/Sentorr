@@ -107,29 +107,19 @@ class LocalDiscovery {
   void onEvent(BonsoirDiscoveryEvent event, [BonsoirDiscovery? discovery]) {
     if (_stopped) return;
     switch (event) {
+      // Android sends updates whole, and asking again makes it send another.
+      case BonsoirDiscoveryServiceUpdatedEvent(:final service)
+          when Platform.isAndroid &&
+              service.attributes['id'] != null &&
+              service.hostAddresses.isNotEmpty:
+        _resolved(service);
       case BonsoirDiscoveryServiceFoundEvent(:final service):
       case BonsoirDiscoveryServiceUpdatedEvent(:final service):
         if (discovery != null && service.attributes['id'] != identity.id) {
           service.resolve(discovery.serviceResolver);
         }
       case BonsoirDiscoveryServiceResolvedEvent(:final service):
-        final id = service.attributes['id'];
-        final host = _pickHost(service.hostAddresses);
-        if (id == null || id == identity.id || host == null) return;
-        _names[service.name] = id;
-        _current[id] = service.name;
-        _nearby[id] = NearbyDevice(
-          id: id,
-          name:
-              service.attributes['channel'] == 'nightly' &&
-                  !service.name.contains('Nightly')
-              ? '${service.name} (Nightly)'
-              : service.name,
-          address: (host: host, port: service.port),
-          pairing: service.attributes['pair'] == '1',
-        );
-        _log.fine('Found ${service.name} at $host:${service.port}');
-        onChanged?.call(nearby);
+        _resolved(service);
       case BonsoirDiscoveryServiceLostEvent(:final service):
         final id = _names.remove(service.name);
         if (id == null || _current[id] != service.name) return;
@@ -137,6 +127,26 @@ class LocalDiscovery {
         if (_nearby.remove(id) != null) onChanged?.call(nearby);
       default:
     }
+  }
+
+  void _resolved(BonsoirService service) {
+    final id = service.attributes['id'];
+    final host = _pickHost(service.hostAddresses);
+    if (id == null || id == identity.id || host == null) return;
+    _names[service.name] = id;
+    _current[id] = service.name;
+    _nearby[id] = NearbyDevice(
+      id: id,
+      name:
+          service.attributes['channel'] == 'nightly' &&
+              !service.name.contains('Nightly')
+          ? '${service.name} (Nightly)'
+          : service.name,
+      address: (host: host, port: service.port),
+      pairing: service.attributes['pair'] == '1',
+    );
+    _log.fine('Found ${service.name} at $host:${service.port}');
+    onChanged?.call(nearby);
   }
 
   /// An IPv4 address when there is one; a link-local v6 one needs a zone

@@ -29,6 +29,15 @@ extension _OutputVerification on VideoCompatibilityController {
   /// software (seen on macOS going from VideoToolbox to its copying mode).
   static const _settled = Duration(milliseconds: 700);
 
+  /// How long a stream may take to deliver what the first frame needs.
+  static const _patience = Duration(minutes: 2);
+
+  /// Whether mpv still seeks or loads, so a working output would show nothing
+  /// either. It leaves a video it cannot decode without waiting.
+  Future<bool> _starved(NativePlayer native) async =>
+      await native.getProperty('seeking') == 'yes' &&
+      await native.getProperty('vid') != 'no';
+
   /// Verify driver initialization for an already-open video. Merely setting
   /// an mpv option does not prove a native video output was established.
   Future<void> _verifyOutput(
@@ -38,7 +47,7 @@ extension _OutputVerification on VideoCompatibilityController {
     Media media,
   ) async {
     final epoch = _epoch;
-    final deadline = Stopwatch()..start();
+    final deadline = Stopwatch()..start(), waited = Stopwatch()..start();
     String vo = '', decoder = '';
     Duration? since;
     while (deadline.elapsed < const Duration(seconds: 5)) {
@@ -63,6 +72,9 @@ extension _OutputVerification on VideoCompatibilityController {
         }
       } else {
         since = null;
+        if (waited.elapsed < _patience && await _starved(native)) {
+          deadline.reset();
+        }
       }
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }

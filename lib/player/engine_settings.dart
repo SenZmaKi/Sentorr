@@ -23,6 +23,13 @@ import 'torrent_search.dart';
 
 final _log = Logger('sentorr.player');
 
+/// The streaming settings as they are, and once [ref] is gone as they last
+/// were: an engine is still closing then, and asks as its subtitles reset.
+StreamingSettings Function() settingsThroughClosing(Ref ref) {
+  var last = ref.read(settingsProvider).streaming;
+  return () => ref.mounted ? last = ref.read(settingsProvider).streaming : last;
+}
+
 /// The engine with the app's torrents, settings and caches behind it. One
 /// nobody watches yet plays with settings as [adjust] has them and changes
 /// none until [saves].
@@ -30,56 +37,60 @@ PlaybackEngine createPlaybackEngine(
   Ref ref, {
   StreamingSettings Function(StreamingSettings)? adjust,
   bool Function()? saves,
-}) => PlaybackEngine(
-  savePreferences: (change) {
-    if (saves?.call() == false) return;
-    unawaited(
-      ref
-          .read(settingsProvider.notifier)
-          .update(
-            (s) => s.copyWith(
-              streaming: s.streaming.copyWith(
-                playback: change(s.streaming.playback),
+}) {
+  final streaming = settingsThroughClosing(ref);
+  return PlaybackEngine(
+    savePreferences: (change) {
+      if (saves?.call() == false) return;
+      unawaited(
+        ref
+            .read(settingsProvider.notifier)
+            .update(
+              (s) => s.copyWith(
+                streaming: s.streaming.copyWith(
+                  playback: change(s.streaming.playback),
+                ),
               ),
-            ),
-          )
-          .catchError((Object error, StackTrace stack) {
-            _log.warning('Could not save playback preferences', error, stack);
-          }),
-    );
-  },
-  bufferSettings: () {
-    final settings = ref.read(settingsProvider).streaming;
-    return adjust?.call(settings) ?? settings;
-  },
-  lifecycle: ref.read(playerLifecycleProvider),
-  torrents: ref.read(torrentEngineProvider),
-  configFor: (release) => sessionConfigFor(ref, release),
-  find: (item, cancel) => ref.read(torrentSearchProvider)(item, cancel: cancel),
-  fetchMetadata: (release, cancel) => streamMetadataFor(ref, release, cancel),
-  offline: (item) => offlineSourceFor(ref, item),
-  cached: (item) => ref.read(cachedPlaybackProvider)(item),
-  peerLookup: ref.read(peerPlaybackProvider),
-  discover: (item, cancel, {search = true}) => ref
-      .read(mediaFinderProvider)
-      .resolvePlayback(item, cancel, search: search),
-  compromise: (torrent) {
-    final preferences = torrentPreferencesFor(
-      ref.read(settingsProvider).torrents,
-    );
-    final match = TorrentMatch.forCandidate(torrent, preferences);
-    return match.exact
-        ? null
-        : match.concerns.map((c) => c.describe(preferences)).join(' ');
-  },
-  promptDelay: () {
-    final torrents = ref.read(settingsProvider).torrents;
-    return torrents.countDownToPlay ? torrents.autoActionDelay : null;
-  },
-  parked: ref.read(parkedStreamsProvider),
-  prepared: ref.read(preparedStreamsProvider),
-  share: (stream) => _share(ref, stream),
-);
+            )
+            .catchError((Object error, StackTrace stack) {
+              _log.warning('Could not save playback preferences', error, stack);
+            }),
+      );
+    },
+    bufferSettings: () {
+      final settings = streaming();
+      return adjust?.call(settings) ?? settings;
+    },
+    lifecycle: ref.read(playerLifecycleProvider),
+    torrents: ref.read(torrentEngineProvider),
+    configFor: (release) => sessionConfigFor(ref, release),
+    find: (item, cancel) =>
+        ref.read(torrentSearchProvider)(item, cancel: cancel),
+    fetchMetadata: (release, cancel) => streamMetadataFor(ref, release, cancel),
+    offline: (item) => offlineSourceFor(ref, item),
+    cached: (item) => ref.read(cachedPlaybackProvider)(item),
+    peerLookup: ref.read(peerPlaybackProvider),
+    discover: (item, cancel, {search = true}) => ref
+        .read(mediaFinderProvider)
+        .resolvePlayback(item, cancel, search: search),
+    compromise: (torrent) {
+      final preferences = torrentPreferencesFor(
+        ref.read(settingsProvider).torrents,
+      );
+      final match = TorrentMatch.forCandidate(torrent, preferences);
+      return match.exact
+          ? null
+          : match.concerns.map((c) => c.describe(preferences)).join(' ');
+    },
+    promptDelay: () {
+      final torrents = ref.read(settingsProvider).torrents;
+      return torrents.countDownToPlay ? torrents.autoActionDelay : null;
+    },
+    parked: ref.read(parkedStreamsProvider),
+    prepared: ref.read(preparedStreamsProvider),
+    share: (stream) => _share(ref, stream),
+  );
+}
 
 /// Offers [stream] to other devices and remembers a cached or kept one, so
 /// it can play again without searching.

@@ -24,6 +24,7 @@ class TorrentOption extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.best = false,
+    this.dense = false,
     this.mark = OptionMark.none,
   });
 
@@ -35,6 +36,9 @@ class TorrentOption extends StatelessWidget {
 
   /// The candidate ranked first for the viewer's preferences.
   final bool best;
+
+  /// Tighter, as on a phone held upright.
+  final bool dense;
   final OptionMark mark;
 
   @override
@@ -44,7 +48,7 @@ class TorrentOption extends StatelessWidget {
     final traits = ReleaseTraits.of(r.name);
     final quality = QualityBand.of(r.resolution);
     final uploaded = r.uploadedAt;
-    final dense = context.screen.compact;
+    final dense = this.dense || context.screen.compact;
     return Interactive(
       onTap: onTap,
       selected: selected,

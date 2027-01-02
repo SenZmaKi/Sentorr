@@ -2,31 +2,33 @@ import 'package:flutter/material.dart';
 
 import '../../components/motion.dart';
 import '../../components/remote/remote.dart';
-import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import 'focus_current.dart';
 import 'player_dock.dart';
 import 'player_layout.dart';
+import 'side_panel.dart';
 
 /// One open player panel, with the width it would like.
 typedef SlotPanel = ({Widget child, double width});
 
-/// Where the open panel sits, by [PanelPlacement]: a card floating above
-/// the bar's trailing end, a full-height side sheet on a phone held
-/// sideways, or a full-width bottom sheet on one held upright. Wide
-/// players dock it beside the picture through [PlayerDock] instead. Panels get
-/// a bounded height and scroll within it; switching panels crossfades.
+/// Where the open panel lies over the picture, by [PanelPlacement]: settings
+/// as a card floating above the deck's trailing end, a [SidePanel], or a
+/// full-width bottom sheet on a phone held upright. Elsewhere [PlayerDock] sets
+/// it beside the picture instead. Panels get a bounded height and scroll within
+/// it; switching panels crossfades.
 class PanelSlot extends StatelessWidget {
   const PanelSlot({
     super.key,
     required this.panel,
-    required this.floatingBars,
+    required this.clearance,
     this.popup = false,
   });
 
   /// Null when no panel is open.
   final SlotPanel? panel;
-  final bool floatingBars;
+
+  /// What the deck beneath a floating panel takes.
+  final double clearance;
   final bool popup;
 
   @override
@@ -41,6 +43,7 @@ class PanelSlot extends StatelessWidget {
       PanelPlacement.floating => Alignment.bottomRight,
     };
     final panel = this.panel;
+    final side = placement == PanelPlacement.sideSheet;
     final content = LayoutBuilder(
       builder: (context, box) => AnimatedSwitcher(
         duration: duration,
@@ -49,12 +52,10 @@ class PanelSlot extends StatelessWidget {
         layoutBuilder: (current, previous) =>
             FocusCurrent(current, previous, alignment: alignment),
         transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation,
+          opacity: side ? kAlwaysCompleteAnimation : animation,
           child: SlideTransition(
             position: Tween(
-              begin: placement == PanelPlacement.sideSheet
-                  ? const Offset(0.02, 0)
-                  : const Offset(0, 0.02),
+              begin: side ? const Offset(1, 0) : const Offset(0, 0.02),
               end: Offset.zero,
             ).animate(animation),
             child: child,
@@ -66,7 +67,11 @@ class PanelSlot extends StatelessWidget {
                 key: panel.child.key,
                 child: SizedBox(
                   width: layout.panelWidth(panel.width, box.maxWidth),
-                  child: PageFocus(autofocus: true, child: panel.child),
+                  height: side ? box.maxHeight : null,
+                  child: PageFocus(
+                    autofocus: true,
+                    child: side ? SidePanel(child: panel.child) : panel.child,
+                  ),
                 ),
               ),
       ),
@@ -81,16 +86,12 @@ class PanelSlot extends StatelessWidget {
       PanelPlacement.floating => Positioned(
         left: Space.s16,
         right: Space.s16,
-        bottom: keyboard + layout.barClearance(floatingBars: floatingBars),
-        top: layout.topClearance(floatingBars: floatingBars),
+        bottom: keyboard + clearance,
+        top: Space.s16,
         child: SafeArea(child: content),
       ),
       PanelPlacement.sideSheet => Positioned.fill(
-        bottom: keyboard,
-        child: SafeArea(
-          minimum: context.clearOfEdges(Space.s8),
-          child: content,
-        ),
+        child: ClipRect(child: content),
       ),
       PanelPlacement.bottomSheet => Positioned(
         left: 0,

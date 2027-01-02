@@ -27,6 +27,7 @@ class GroupDownloadButton extends ConsumerWidget {
     required this.onPause,
     required this.onCancel,
     required this.onDelete,
+    this.iconOnly = false,
   });
 
   final GroupOffline group;
@@ -45,6 +46,9 @@ class GroupDownloadButton extends ConsumerWidget {
   final VoidCallback onDownload;
   final ValueChanged<bool> onPause;
   final VoidCallback onCancel;
+
+  /// Without words whatever the window, for a narrow place in a wide one.
+  final bool iconOnly;
 
   /// Deletes the group's downloads, finished ones included.
   final VoidCallback onDelete;
@@ -101,7 +105,7 @@ class GroupDownloadButton extends ConsumerWidget {
             s.downloaded > 0 ? '${s.downloaded} downloaded' : 'Download $noun',
             s.downloaded > 0 ? '$subject partly downloaded' : 'Download $name',
           );
-    Widget trigger(VoidCallback onTap) => context.screen.compact
+    Widget trigger(VoidCallback onTap) => iconOnly || context.screen.compact
         ? SIconButton(
             icon: Icons.download_for_offline_outlined,
             glyph: glyph,

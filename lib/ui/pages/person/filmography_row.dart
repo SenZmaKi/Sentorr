@@ -8,7 +8,7 @@ import '../../../lists/notifier.dart';
 import '../../../titles/airing.dart';
 import '../../components/cards/card_parts.dart';
 import '../../components/cards/title_poster.dart';
-import '../../components/elsewhere_button.dart';
+import '../../components/elsewhere_control.dart';
 import '../../components/hover_preview.dart';
 import '../../components/interactive.dart';
 import '../../components/surface.dart';

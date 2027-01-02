@@ -310,7 +310,7 @@ void main() {
     expect(played, 1);
   });
 
-  testWidgets('the volume slider takes the clock\'s room on a full bar', (
+  testWidgets('the volume slider opens only into room there is', (
     tester,
   ) async {
     final actions = _Actions();
@@ -319,32 +319,26 @@ void main() {
       _app(
         Align(
           alignment: Alignment.centerLeft,
-          child: VolumeControl(
-            volume: 50,
-            actions: actions,
-            spare: spare,
-            clockWidth: 120,
-            clock: const SizedBox(width: 120, child: Text('clock')),
-          ),
+          child: VolumeControl(volume: 50, actions: actions, spare: spare),
         ),
       ),
     );
+    double width() => tester.getSize(find.byType(VolumeControl)).width;
     await show(0);
-    final closed = tester.getSize(find.byType(VolumeControl)).width;
+    final closed = width();
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     await mouse.moveTo(
       tester.getTopLeft(find.byType(VolumeControl)) + const Offset(10, 10),
     );
     await tester.pumpAndSettle();
-    expect(find.text('clock'), findsNothing);
-    expect(
-      tester.getSize(find.byType(VolumeControl)).width,
-      lessThanOrEqualTo(closed),
-    );
-    await show(300);
-    await tester.pumpAndSettle();
-    expect(find.text('clock'), findsOneWidget);
+    expect(width(), closed);
+    for (final spare in [60.0, 300.0]) {
+      await show(spare);
+      await tester.pumpAndSettle();
+      expect(width(), greaterThan(closed));
+      expect(width(), lessThanOrEqualTo(closed + spare));
+    }
     await mouse.removePointer();
   });
 

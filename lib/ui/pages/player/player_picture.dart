@@ -64,6 +64,7 @@ class PlayerPicture extends ConsumerWidget {
                     captions: engine.streaming.subtitles,
                     lifted:
                         full && ui.controlsVisible && !layout.liftsPicture(ui),
+                    clearance: ui.deckExtent,
                     compact: !full,
                     style: style,
                   ),

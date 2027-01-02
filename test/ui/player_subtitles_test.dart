@@ -70,6 +70,7 @@ void main() {
               captions: captions,
               compact: compact,
               lifted: !compact,
+              clearance: 128,
             ),
           ),
         ),
@@ -176,6 +177,7 @@ void main() {
                     compact: true,
                     // Even retained full-player control state must not lift it.
                     lifted: true,
+                    clearance: 128,
                   ),
                 ),
               ),
@@ -220,6 +222,7 @@ void main() {
                 player: player,
                 captions: captions,
                 lifted: false,
+                clearance: 128,
               ),
             ),
           ),

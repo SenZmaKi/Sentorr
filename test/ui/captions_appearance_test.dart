@@ -60,6 +60,7 @@ void main() {
       player: player,
       captions: captions,
       lifted: lifted,
+      clearance: 128,
       compact: compact,
       style: style,
     );

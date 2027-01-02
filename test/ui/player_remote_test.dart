@@ -143,13 +143,8 @@ void main() {
       await press(tester, Remote.select); // Paused, they stay up.
       expect(player.playback.state.playing, isFalse);
       expect(find.byTooltip('Pop out (Shift+P)'), findsNothing);
-      // From Play: up to the seek bar and the top bar, and back.
+      // From Play: up to the seek bar, and back.
       await press(tester, Remote.up);
-      expect(player.onSeekBar, isTrue);
-      await press(tester, Remote.up);
-      expect(player.onSeekBar, isFalse);
-      expectFocusVisible();
-      await press(tester, Remote.down);
       expect(player.onSeekBar, isTrue);
       await press(tester, Remote.down);
       final seen = <String?>{};
@@ -169,6 +164,7 @@ void main() {
           contains('Next'),
           contains('Settings'),
           contains('orrent'),
+          allOf(contains('ownload'), contains('Details'), contains('Captions')),
         ),
       );
     });

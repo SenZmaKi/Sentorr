@@ -8,11 +8,11 @@ import '../../shared/theme/theme.dart';
 import 'menu_rows.dart';
 import 'player_actions.dart';
 import 'player_layout.dart';
+import 'side_panel.dart';
 import 'player_ui.dart';
 import 'settings/aspect_page.dart';
 import 'settings/audio_page.dart';
 import 'settings/deinterlacing_page.dart';
-import 'settings/more_page.dart';
 import 'settings/picture_page.dart';
 import 'settings/root_page.dart';
 import 'settings/settings_nav.dart';
@@ -86,20 +86,25 @@ class _SettingsMenuState extends State<SettingsMenu> {
         layout.settingsPopup(_ui) ||
         !_ui.remote && layout.panels == PanelPlacement.bottomSheet;
     return PlayerMenuSurface(
-      padding: EdgeInsets.all(dense ? Space.s12 : Space.s16),
+      padding: playerPanelPadding(context),
       child: Column(
         mainAxisSize: hugs ? MainAxisSize.min : MainAxisSize.max,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _header(),
-          SizedBox(height: dense ? Space.s8 : Space.s16),
+          SizedBox(height: dense ? Space.s4 : Space.s16),
           Flexible(
             fit: hugs ? FlexFit.loose : FlexFit.tight,
             // Each page's own scroll position and rows, so its first focus is
             // too.
             child: FocusScroll(
               key: ValueKey(_ui.settingsPage),
-              child: _content(),
+              child: Padding(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.paddingOf(context).bottom,
+                ),
+                child: _content(),
+              ),
             ),
           ),
         ],
@@ -119,6 +124,7 @@ class _SettingsMenuState extends State<SettingsMenu> {
       return SectionHeader(
         icon: Icons.settings_outlined,
         title: _page.title,
+        tile: !context.playerLayout.handheld,
         action: close,
       );
     }
@@ -171,7 +177,6 @@ class _SettingsMenuState extends State<SettingsMenu> {
       ),
       PlayerSettingsPage.speed => SpeedPage(actions: actions),
       PlayerSettingsPage.sleep => const SleepPage(),
-      PlayerSettingsPage.more => MorePage(actions: actions),
       // Nothing leads to these where the picture is not.
       PlayerSettingsPage.picture ||
       PlayerSettingsPage.aspect ||

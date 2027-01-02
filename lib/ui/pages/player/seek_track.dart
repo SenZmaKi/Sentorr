@@ -139,6 +139,7 @@ class SeekTimeBubble extends StatelessWidget {
     this.stale = false,
     required this.x,
     required this.width,
+    this.lift = 0,
   });
 
   final PreviewFrame? image;
@@ -146,7 +147,7 @@ class SeekTimeBubble extends StatelessWidget {
   /// [image] is of an earlier target, still up while this one's loads.
   final bool stale;
   final String label;
-  final double x, width;
+  final double x, width, lift;
 
   @override
   Widget build(BuildContext context) {
@@ -160,7 +161,7 @@ class SeekTimeBubble extends StatelessWidget {
     final radius = BorderRadius.circular(Radii.control);
     return Positioned(
       left: left,
-      bottom: Space.s24 + Space.s4,
+      bottom: Space.s24 + Space.s4 + lift,
       width: bubbleWidth,
       child: IgnorePointer(
         child: Column(

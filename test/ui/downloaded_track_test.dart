@@ -143,7 +143,7 @@ void main() {
   for (final colors in [PlayerColors.dark, PlayerColors.light]) {
     for (final flat in [false, true]) {
       testWidgets(
-        'track preserves downloaded gaps (${colors.floatingBars}, $flat)',
+        'track preserves downloaded gaps (${colors == PlayerColors.light}, $flat)',
         (tester) async {
           await tester.runAsync(() async {
             final recorder = ui.PictureRecorder();

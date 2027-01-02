@@ -18,10 +18,12 @@ class SeasonDownloadButton extends ConsumerWidget {
     super.key,
     required this.series,
     required this.season,
+    this.iconOnly = false,
   });
 
   final ImdbTitle series;
   final int season;
+  final bool iconOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -32,6 +34,7 @@ class SeasonDownloadButton extends ConsumerWidget {
       complete: ref.watch(
         _completeProvider((season: key, ended: allAired(series))),
       ),
+      iconOnly: iconOnly,
       noun: 'season',
       name: 'season $season',
       place: DownloadedSeason(series.id, season),

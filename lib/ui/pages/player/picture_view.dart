@@ -18,8 +18,13 @@ class PictureView extends StatelessWidget {
   final PlaybackPicture picture;
   final bool plain;
 
+  /// Stands in for the video where there is no decoder to draw one.
+  @visibleForTesting
+  static Widget? still;
+
   @override
   Widget build(BuildContext context) {
+    if (still case final still?) return still;
     // Fills whatever [PictureFrame] gives it. MediaKit's own aspect ratio
     // cannot be cleared again once set, and it has no zoom.
     final video = Video(

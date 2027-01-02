@@ -19,9 +19,10 @@ import 'group_watched_button.dart';
 /// What a season offers its episodes, for a collection's movies: planning
 /// those on no list yet, marking them all watched and downloading them.
 class CollectionActions extends ConsumerWidget {
-  const CollectionActions(this.collection, {super.key});
+  const CollectionActions(this.collection, {super.key, this.iconOnly = false});
 
   final MovieCollection collection;
+  final bool iconOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -71,6 +72,7 @@ class CollectionActions extends ConsumerWidget {
                 .map((id) => ref.watch(offlineStateProvider(id)))
                 .toList()
                 .every((s) => s is Downloaded),
+            iconOnly: iconOnly,
             noun: 'collection',
             name: 'this collection',
             place: DownloadedCollection(released),

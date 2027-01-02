@@ -7,7 +7,7 @@ import '../../../components/interactive.dart';
 import '../menu_rows.dart';
 import '../player_actions.dart';
 import '../player_ui.dart';
-import 'more_page.dart';
+import 'action_rows.dart';
 import 'settings_nav.dart';
 import 'track_state.dart';
 
@@ -66,14 +66,7 @@ class SettingsRootPage extends ConsumerWidget {
             initial: nav.starts(PlayerSettingsPage.sleep),
             onTap: () => nav.go(PlayerSettingsPage.sleep),
           ),
-        if (MorePage.offers(context, actions))
-          PlayerMenuRow(
-            icon: Icons.more_horiz_rounded,
-            label: 'More',
-            chevron: true,
-            initial: nav.starts(PlayerSettingsPage.more),
-            onTap: () => nav.go(PlayerSettingsPage.more),
-          ),
+        SettingsActionRows(actions: actions),
       ],
     ),
   );

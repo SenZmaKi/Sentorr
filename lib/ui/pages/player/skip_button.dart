@@ -173,13 +173,13 @@ class SkipSlot extends ConsumerWidget {
     final ui = PlayerUiScope.of(context);
     final detection = ref.watch(skipDetectionProvider);
     final settings = ref.watch(settingsProvider.select((s) => s.skip));
-    return Positioned(
+    return AnimatedPositioned(
+      duration: reduceMotion(context) ? Duration.zero : Motion.panel,
+      curve: Motion.change,
       right:
           context.clearOfEdges(Space.s24).right +
           MediaQuery.paddingOf(context).right,
-      bottom: context.playerLayout.barClearance(
-        floatingBars: context.player.floatingBars,
-      ),
+      bottom: context.offerClearance,
       child: ValueListenableBuilder(
         valueListenable: detection.segments,
         builder: (context, segments, _) => ValueListenableBuilder(

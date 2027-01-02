@@ -7,11 +7,12 @@ TorrentRelease release(
   int seeders = 50,
   int size = 1000000000,
   bool pack = false,
+  String name = 'Example Movie 2020',
 }) {
   final hash = id.toRadixString(16).padLeft(40, '0');
   return TorrentRelease(
     source: TorrentSourceId.pirateBay,
-    name: 'Example Movie 2020',
+    name: name,
     infoHash: hash,
     magnet: magnetFor(hash, 'Example Movie'),
     seeders: seeders,

@@ -29,7 +29,8 @@ abstract final class Remote {
 /// wrapped as the shell would ([PageFocus]); pass `page: false` for the
 /// whole `AppShell`, which does it for its pages.
 ///
-/// Pass either [overrides], or a [container] the test keeps.
+/// Pass either [overrides], or a [container] the test keeps. [size] and
+/// [input] stand in another device that shares what is under test.
 Future<void> pumpTv(
   WidgetTester tester,
   Widget child, {
@@ -38,16 +39,18 @@ Future<void> pumpTv(
   Brightness brightness = Brightness.dark,
   bool reduceMotion = false,
   bool page = true,
+  Size size = tvSize,
+  InputMode input = InputMode.remote,
 }) async {
-  tester.view.physicalSize = tvSize;
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final app = MaterialApp(
-    theme: buildSentorrTheme(brightness, input: InputMode.remote),
+    theme: buildSentorrTheme(brightness, input: input),
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
       child: AdaptiveScope(
-        input: InputMode.remote,
+        input: input,
         child: RemoteHost(child: child!),
       ),
     ),

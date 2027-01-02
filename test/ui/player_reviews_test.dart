@@ -209,9 +209,7 @@ void main() {
     tester,
   ) async {
     await open(tester, size: _phone, input: InputMode.touch);
-    await tester.tap(find.byTooltip('More'));
-    await settle(tester);
-    await tester.tap(find.text('Reviews'));
+    await tester.tap(find.byTooltip('Reviews'));
     await settle(tester);
     final stage = tester.getRect(find.byType(ElsewhereStage));
     final sheet = tester.getRect(find.byType(ReviewsPanel));

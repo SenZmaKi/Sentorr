@@ -68,6 +68,13 @@ Coming back up to a row lands on the tile, not on its links. Every link on a
 shelf's card is still one more press on the way down, so leave out those its
 held preview already offers.
 
+## The player
+
+Every input shares one arrangement, the deck (`lib/ui/pages/player/deck/`). From
+Play, Up goes to the timeline and Down opens the episodes. The heading has
+nothing to focus: closing is Back's. Panels are a sidebar the picture makes room
+for, and the controls step aside while one is open. To see it without a television, use `tool/player_preview/`.
+
 ## Sizing
 
 - Text scales by 1.15 through `MediaQuery`, so measure rows with

@@ -80,7 +80,17 @@ abstract final class PlayerMetrics {
   static const double icon = 24;
 
   /// Phone-sized players: lighter glyphs in the same touch targets.
-  static const double iconHandheld = 20;
+  static const double iconHandheld = 18;
+
+  /// Play in the deck, the one control found without looking.
+  static const double play = 64;
+  static const double iconPlay = 32;
+
+  /// The same as a finger sees them: lighter, for more of the picture between
+  /// them. What can be pressed keeps the height of [control].
+  static const double controlTouch = 42;
+  static const double playTouch = 56;
+  static const double iconPlayTouch = 28;
 
   /// Seek track at rest, and while hovered or dragged.
   static const double track = 4;

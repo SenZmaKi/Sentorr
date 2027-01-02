@@ -104,6 +104,8 @@ class TorrentSearchView extends StatelessWidget {
     this.current,
     this.failed = const {},
     this.onChosen,
+    this.condensed = false,
+    this.trailing,
   });
 
   final TorrentSearchController search;
@@ -118,6 +120,8 @@ class TorrentSearchView extends StatelessWidget {
   /// See [TorrentPicker].
   final String? playing, current;
   final Set<String> failed;
+  final bool condensed;
+  final Widget? trailing;
 
   void _search(String title) => unawaited(search.search(title));
 
@@ -196,6 +200,8 @@ class TorrentSearchView extends StatelessWidget {
     playing: playing,
     current: current,
     failed: failed,
+    condensed: condensed,
+    trailing: trailing,
     title: search.title,
     onSearch: _search,
   );

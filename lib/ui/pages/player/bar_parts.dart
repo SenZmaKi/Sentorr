@@ -1,81 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../player/playback_controls.dart';
-import '../../../settings/notifier.dart';
-
+import '../../../player/models.dart';
 import '../../components/motion.dart';
 import '../../components/player_control.dart';
-import '../../components/interactive.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 
-/// Elapsed or remaining over the runtime; pressing swaps the two.
-class Clock extends ConsumerWidget {
-  const Clock({required this.controls});
-
-  final PlaybackControls controls;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final remaining = ref.watch(
-      settingsProvider.select((s) => s.streaming.showRemainingTime),
-    );
-    final style = context.type.timecode.copyWith(
-      color: context.player.foreground,
-    );
-    return ValueListenableBuilder(
-      valueListenable: controls.duration,
-      builder: (context, duration, _) => ValueListenableBuilder(
-        valueListenable: controls.position,
-        builder: (context, position, _) {
-          final now = remaining
-              ? '−${clockLabel(duration - position)}'
-              : clockLabel(position);
-          return Tooltip(
-            message: remaining ? 'Show elapsed time' : 'Show time left',
-            child: Interactive(
-              onTap: () => ref
-                  .read(settingsProvider.notifier)
-                  .update(
-                    (s) => s.copyWith(
-                      streaming: s.streaming.copyWith(
-                        showRemainingTime: !s.streaming.showRemainingTime,
-                      ),
-                    ),
-                  )
-                  .ignore(),
-              semanticLabel: remaining ? 'Show elapsed time' : 'Show time left',
-              focusColor: context.player.focus,
-              builder: (context, _) => Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(text: now),
-                    TextSpan(
-                      text: ' / ${clockLabel(duration)}',
-                      style: TextStyle(
-                        color: context.player.foregroundSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-                style: style,
-                maxLines: 1,
-                overflow: TextOverflow.clip,
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
+/// "S1 E4 · Name" for episodes, the title for movies.
+String itemLabel(PlaybackItem item) => item.isEpisode
+    ? '${episodeCode(item.season, item.episode)} · ${item.name}'
+    : item.name;
 
 /// Morphs between play and pause rather than swapping glyphs.
 class PlayPauseGlyph extends StatefulWidget {
-  const PlayPauseGlyph({required this.playing});
+  const PlayPauseGlyph({required this.playing, this.color});
 
   final bool playing;
+  final Color? color;
 
   @override
   State<PlayPauseGlyph> createState() => PlayPauseGlyphState();
@@ -108,6 +49,6 @@ class PlayPauseGlyphState extends State<PlayPauseGlyph>
     icon: AnimatedIcons.play_pause,
     progress: CurvedAnimation(parent: _c, curve: Motion.change),
     size: PlayerIconSize.of(context),
-    color: context.player.foreground,
+    color: widget.color ?? context.player.foreground,
   );
 }

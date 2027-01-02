@@ -1,17 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../../../player/session.dart';
-import '../../components/devices/move_button.dart';
 import '../../components/motion.dart';
-import '../../components/surface.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
-import 'bottom_bar.dart';
 import 'bar_visibility.dart';
 import 'cancel_next.dart';
+import 'deck/deck_heading.dart';
+import 'deck/deck_scrim.dart';
+import 'deck/player_deck.dart';
 import 'player_actions.dart';
 import 'player_ui.dart';
-import 'top_bar.dart';
 import 'panel_slot.dart';
 import 'player_panels.dart';
 import 'player_layout.dart';
@@ -19,7 +18,7 @@ import 'skip_button.dart';
 import 'up_next_slot.dart';
 
 /// Everything drawn over the picture that comes and goes with activity:
-/// scrims, top and bottom bars, floating panels and the Up next card.
+/// the scrim, the heading, the deck, floating panels and the Up next card.
 class PlayerChrome extends StatelessWidget {
   const PlayerChrome({
     super.key,
@@ -52,42 +51,37 @@ class PlayerChrome extends StatelessWidget {
 
     final stack = Stack(
       children: [
-        Positioned(
-          left: 0,
-          right: 0,
-          top: 0,
-          child: fade(
-            _BarBackdrop(
-              top: true,
-              child: TopBar(
+        if (layout.hasBars) ...[
+          Positioned.fill(child: IgnorePointer(child: fade(const DeckScrim()))),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            child: fade(
+              DeckHeading(
                 item: session.current,
                 fallbackTitle: session.request.subject.title,
-                stream: actions.controls.status,
+                stream: local == null ? null : actions.controls.status,
                 onBack: actions.minimize,
-                onClose: local == null ? null : actions.close,
-                devicePicker: const MoveButton(
-                  inPlayer: true,
-                  padding: EdgeInsets.only(right: Space.s8),
-                ),
+                onClose: local == null || !layout.input.canHover
+                    ? null
+                    : actions.close,
               ),
             ),
           ),
-        ),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: fade(
-            _BarBackdrop(
-              top: false,
-              child: BottomBar(
-                actions: actions,
-                queue: queue,
-                resolving: session.resolving,
-              ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            // A phone's end screen needs the room, and has the controls that
+            // still mean something.
+            child: BarVisibility(
+              visible: visible && !(ended && layout.input.isTouch),
+              duration: duration,
+              child: PlayerDeck(session: session, actions: actions),
             ),
           ),
-        ),
+        ],
         // Yields to an open panel, which occupies the same corner.
         // Shown on every layout: skipping an intro matters on phones too.
         if (local != null && offers)
@@ -96,18 +90,18 @@ class PlayerChrome extends StatelessWidget {
           if (layout.showUpNextCard)
             UpNextSlot(session: session, actions: actions)
           else if (local != null)
-            Positioned(
+            AnimatedPositioned(
+              duration: duration,
+              curve: Motion.change,
               right:
                   context.clearOfEdges(Space.s24).right +
                   MediaQuery.paddingOf(context).right,
-              bottom: layout.barClearance(
-                floatingBars: context.player.floatingBars,
-              ),
+              bottom: context.offerClearance,
               child: CancelNext(controls: actions.controls),
             ),
         PanelSlot(
           popup: layout.settingsPopup(ui),
-          floatingBars: context.player.floatingBars,
+          clearance: ui.deckExtent + Space.s12,
           panel: openPlayerPanel(ui: ui, session: session, actions: actions),
         ),
       ],
@@ -118,60 +112,6 @@ class PlayerChrome extends StatelessWidget {
       skipTraversal: true,
       onFocusChange: (focused) => ui.barsFocused = focused,
       child: stack,
-    );
-  }
-}
-
-/// What a bar sits on. Dark: a fade over the picture, edge to edge. Light:
-/// a floating light surface inset from the edges, so dark controls stay
-/// legible over any picture.
-class _BarBackdrop extends StatelessWidget {
-  const _BarBackdrop({required this.top, required this.child});
-
-  final bool top;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.player;
-    final layout = context.playerLayout;
-    if (colors.floatingBars) {
-      return SafeArea(
-        top: top,
-        bottom: !top,
-        child: Padding(
-          padding: context.clearOfEdges(Space.s12),
-          child: DepthBox(
-            style: context.depth.of(SurfaceDepth.floating),
-            radius: Radii.panel,
-            border: Border.all(color: context.colors.borderStrong),
-            padding: EdgeInsets.only(top: top ? 0 : Space.s8),
-            child: child,
-          ),
-        ),
-      );
-    }
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: top ? Alignment.bottomCenter : Alignment.topCenter,
-          end: top ? Alignment.topCenter : Alignment.bottomCenter,
-          colors: top
-              ? [colors.scrim.withValues(alpha: 0), colors.scrim]
-              : colors.artworkFade,
-        ),
-      ),
-      child: SafeArea(
-        top: top,
-        bottom: !top,
-        child: Padding(
-          // Room for the fade to reach clear before the bar's content.
-          padding: top
-              ? EdgeInsets.only(bottom: layout.topFade)
-              : EdgeInsets.only(top: layout.bottomFade),
-          child: child,
-        ),
-      ),
     );
   }
 }

@@ -9,6 +9,7 @@ import 'package:sentorr/shared/persistence/window_state_repository.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../shared/application_identity.dart';
+import 'layout/device_preview.dart';
 
 bool get supportsWindowCustomization =>
     !kIsWeb && !Platform.isAndroid && !Platform.isIOS;
@@ -53,13 +54,18 @@ class WindowManager with WindowListener {
     // The tray controller enables close prevention only after it has created
     // a reachable tray icon and installed the close handler.
     await windowManager.setPreventClose(false);
+    final preview = DevicePreview.current;
+    // A preview's window is its device's, and leaves the usual one's alone.
+    if (preview != null) suspendBoundsSaving = true;
     final savedBounds = await stateRepository.load();
-    final restoredBounds = await _restorableBounds(savedBounds);
+    final restoredBounds = preview == null
+        ? await _restorableBounds(savedBounds)
+        : null;
     final windowOptions = WindowOptions(
       alwaysOnTop: preferences.alwaysOnTop,
       center: restoredBounds == null,
-      size: const Size(1100, 760),
-      minimumSize: minimumWindowSize,
+      size: preview?.size ?? const Size(1100, 760),
+      minimumSize: preview?.size ?? minimumWindowSize,
       title: ApplicationIdentity.name,
     );
     await windowManager.waitUntilReadyToShow(windowOptions);

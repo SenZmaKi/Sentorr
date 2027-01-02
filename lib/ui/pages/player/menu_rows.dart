@@ -5,9 +5,11 @@ import '../../components/remote/remote.dart';
 import '../../components/scrolling_text.dart';
 import '../../components/surface.dart';
 import '../../shared/theme/theme.dart';
+import 'side_panel.dart';
 
 /// The app's floating surface (as menus and preview cards use), so panels
-/// over the picture read as part of Sentorr rather than a separate skin.
+/// over the picture read as part of Sentorr rather than a separate skin. A
+/// [SidePanel] is that surface already.
 class PlayerMenuSurface extends StatelessWidget {
   const PlayerMenuSurface({
     super.key,
@@ -21,14 +23,16 @@ class PlayerMenuSurface extends StatelessWidget {
   final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) => DepthBox(
-    style: context.depth.of(SurfaceDepth.floating),
-    radius: Radii.card,
-    border: Border.all(color: context.colors.borderStrong),
-    width: width,
-    padding: padding,
-    child: child,
-  );
+  Widget build(BuildContext context) => SidePanel.holds(context)
+      ? Padding(padding: padding, child: child)
+      : DepthBox(
+          style: context.depth.of(SurfaceDepth.floating),
+          radius: Radii.card,
+          border: Border.all(color: context.colors.borderStrong),
+          width: width,
+          padding: padding,
+          child: child,
+        );
 }
 
 /// One menu row: optional leading glyph, a label, then a value and chevron

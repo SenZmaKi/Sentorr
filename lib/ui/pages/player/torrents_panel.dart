@@ -19,6 +19,7 @@ import '../../shared/theme/theme.dart';
 import '../torrent_picker/torrent_search_view.dart';
 import 'menu_rows.dart';
 import 'player_layout.dart';
+import 'side_panel.dart';
 
 /// The torrents found for what is playing, beside the picture, to switch
 /// to another. Marks the one streaming and any that failed. Searching under
@@ -89,12 +90,17 @@ class _TorrentsPanelState extends ConsumerState<TorrentsPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final dense = context.playerLayout.handheld;
-    final gap = dense ? Space.s8 : Space.s16;
+    final layout = context.playerLayout;
+    final dense = layout.handheld;
+    final close = SIconButton(
+      icon: Icons.close_rounded,
+      tooltip: 'Close (t)',
+      onPressed: widget.onClose,
+    );
     final filters = ref.watch(torrentFiltersProvider);
     // Sized by the player's panel slot.
     return PlayerMenuSurface(
-      padding: EdgeInsets.all(dense ? Space.s12 : Space.s16),
+      padding: playerPanelPadding(context),
       child: ListenableBuilder(
         listenable: Listenable.merge([widget.status, _search]),
         builder: (context, _) {
@@ -105,55 +111,81 @@ class _TorrentsPanelState extends ConsumerState<TorrentsPanel> {
               : null;
           final selected = _search.visible(filters, options);
           final count = options?.candidates.length;
+          final usable =
+              selected != null &&
+              selected.release.infoHash != playing?.release.infoHash;
+          final stream = Focus(
+            focusNode: _stream,
+            includeSemantics: false,
+            child: SButton.primary(
+              label: 'Stream this torrent',
+              icon: Icons.play_arrow_rounded,
+              onPressed: usable
+                  ? () => widget.onSwitch(selected, _search.found)
+                  : null,
+            ),
+          );
+          // The list's own controls head the panel, once there is a list.
+          final bare =
+              layout.panelsSkipHeadings &&
+              !_search.searching &&
+              _search.error == null &&
+              options?.candidates.isNotEmpty == true;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SectionHeader(
-                icon: Icons.swap_horiz_rounded,
-                title: 'Torrents',
-                subtitle: playing == null
-                    ? 'Choose what to stream from'
-                    : 'Switch without losing your place',
-                count: count == null ? null : '$count found',
-                action: SIconButton(
-                  icon: Icons.close_rounded,
-                  tooltip: 'Close (t)',
-                  onPressed: widget.onClose,
+              if (!bare) ...[
+                SectionHeader(
+                  icon: Icons.swap_horiz_rounded,
+                  title: 'Torrents',
+                  subtitle: playing == null
+                      ? 'Choose what to stream from'
+                      : 'Switch without losing your place',
+                  count: count == null ? null : '$count found',
+                  tile: !dense,
+                  action: close,
                 ),
-              ),
-              SizedBox(height: gap),
+                SizedBox(height: dense ? Space.s4 : Space.s16),
+              ],
               Expanded(
                 child: InitialFocus(
-                  child: TorrentSearchView(
-                    search: _search,
-                    options: options,
-                    playing: playing?.release.infoHash,
-                    failed: _search.found == null
-                        ? status?.failed ?? const {}
-                        : const {},
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeBottom: usable,
+                    child: TorrentSearchView(
+                      condensed: dense,
+                      trailing: bare ? close : null,
+                      search: _search,
+                      options: options,
+                      playing: playing?.release.infoHash,
+                      failed: _search.found == null
+                          ? status?.failed ?? const {}
+                          : const {},
+                    ),
                   ),
                 ),
               ),
-              SizedBox(height: gap),
-              DialogActions(
-                children: [
-                  SButton.ghost(label: 'Cancel', onPressed: widget.onClose),
-                  Focus(
-                    focusNode: _stream,
-                    includeSemantics: false,
-                    child: SButton.primary(
-                      label: 'Stream this torrent',
-                      icon: Icons.play_arrow_rounded,
-                      onPressed:
-                          selected == null ||
-                              selected.release.infoHash ==
-                                  playing?.release.infoHash
-                          ? null
-                          : () => widget.onSwitch(selected, _search.found),
-                    ),
+              // On a phone only once there is something to stream; the heading
+              // has the way out.
+              if (!dense) ...[
+                const SizedBox(height: Space.s16),
+                DialogActions(
+                  children: [
+                    SButton.ghost(label: 'Cancel', onPressed: widget.onClose),
+                    stream,
+                  ],
+                ),
+              ] else if (usable)
+                SafeArea(
+                  top: false,
+                  left: false,
+                  right: false,
+                  minimum: const EdgeInsets.only(bottom: Space.s8),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: Space.s8),
+                    child: stream,
                   ),
-                ],
-              ),
+                ),
             ],
           );
         },

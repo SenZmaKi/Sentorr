@@ -23,6 +23,7 @@ import 'github_star_prompt.dart';
 import 'notification_taps.dart';
 import 'remote/remote.dart';
 import 'video_test_offer.dart';
+import '../shared/layout/device_preview.dart';
 import '../../shared/android_tv.dart';
 import '../../shared/application_identity.dart';
 
@@ -47,7 +48,9 @@ class _SentorrAppState extends ConsumerState<SentorrApp> {
 
   @override
   Widget build(BuildContext context) {
-    final input = _isTv ? InputMode.remote : InputMode.platform;
+    final input =
+        DevicePreview.current?.input ??
+        (_isTv ? InputMode.remote : InputMode.platform);
     final home = VideoTestOffer(
       child: LaunchHost(
         child: DownloadReviewHost(

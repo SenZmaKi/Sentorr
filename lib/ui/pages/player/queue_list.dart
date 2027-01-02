@@ -6,11 +6,13 @@ import '../../../imdb/models.dart';
 import '../../../library/models.dart';
 import '../../../library/notifier.dart';
 import '../../../player/models.dart';
+import '../../../player/queue_builder.dart';
+import '../../../player/session.dart';
 import '../../../sync/elsewhere.dart';
 import '../../components/cards/card_parts.dart';
 import '../../components/cards/episode_row.dart';
 import '../../components/download_button.dart';
-import '../../components/elsewhere_button.dart';
+import '../../components/elsewhere_control.dart';
 import '../../components/title_artwork.dart';
 import '../../components/remote/remote.dart';
 import '../../components/title_link.dart';
@@ -27,6 +29,20 @@ String queueLabel(QueueKind? kind) => switch (kind) {
   QueueKind.collection => 'Collection',
   QueueKind.recommendations || null => 'Up next',
 };
+
+/// What [session]'s queue is called, also while it is still being put
+/// together: a series' will be episodes.
+String sessionQueueLabel(PlayerSession session) => queueLabel(
+  session.queue?.kind ??
+      (session.request is PlayEpisode ||
+              session.request.subject.canHaveEpisodes == true
+          ? QueueKind.episodes
+          : null),
+);
+
+IconData queueIcon(String label) => label == queueLabel(null)
+    ? Icons.playlist_play_rounded
+    : Icons.video_library_outlined;
 
 /// Whether [item] would play from a paired device's copy. Picking it then
 /// goes through the launch, which offers streaming instead, rather than

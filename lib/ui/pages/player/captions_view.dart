@@ -20,6 +20,7 @@ class CaptionsView extends StatelessWidget {
     required this.player,
     required this.captions,
     required this.lifted,
+    required this.clearance,
     this.compact = false,
     this.style = const SubtitleStyle(),
   });
@@ -29,6 +30,9 @@ class CaptionsView extends StatelessWidget {
 
   /// Controls are showing; captions clear the bottom bar.
   final bool lifted;
+
+  /// How much of the bottom those take.
+  final double clearance;
 
   /// Mini and pop-out players have no bottom control bar to clear.
   final bool compact;
@@ -59,7 +63,7 @@ class CaptionsView extends StatelessWidget {
     // without crowding it on short phone screens.
     final resting = (height * 0.08).clamp(Space.s16, Space.s48) + raised;
     // Captions already above the controls stay where they are.
-    return lifted ? max(128.0 + context.overscan.bottom, resting) : resting;
+    return lifted ? max(clearance, resting) : resting;
   }
 
   Widget _overlay(BuildContext context) => IgnorePointer(

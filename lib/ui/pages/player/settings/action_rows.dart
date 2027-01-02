@@ -6,15 +6,11 @@ import '../menu_rows.dart';
 import '../player_actions.dart';
 import '../screenshot_action.dart';
 
-/// Things to do rather than settings to choose.
-class MorePage extends StatelessWidget {
-  const MorePage({super.key, required this.actions});
+/// Things to do rather than settings to choose, after those.
+class SettingsActionRows extends StatelessWidget {
+  const SettingsActionRows({super.key, required this.actions});
 
   final PlayerActions actions;
-
-  /// Whether there would be anything on it.
-  static bool offers(BuildContext context, PlayerActions actions) =>
-      actions.local != null || context.input == InputMode.pointer;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -28,7 +24,6 @@ class MorePage extends StatelessWidget {
         PlayerMenuRow(
           icon: Icons.analytics_outlined,
           label: shortcutLabel(context, 'Stats for nerds (D)'),
-          initial: true,
           onTap: () {
             local.toggleStats();
             actions.ui.closePanel();

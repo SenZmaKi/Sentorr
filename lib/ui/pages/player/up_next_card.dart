@@ -7,7 +7,7 @@ import '../../components/hover_preview.dart';
 import '../../components/title_artwork.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
-import 'bottom_bar.dart';
+import 'bar_parts.dart';
 import 'item_preview.dart';
 import 'menu_rows.dart';
 

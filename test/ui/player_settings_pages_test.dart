@@ -6,6 +6,7 @@ import 'package:sentorr/player/playback_controls.dart';
 import 'package:sentorr/settings/models.dart';
 import 'package:sentorr/app/services.dart';
 import 'package:sentorr/ui/pages/player/panel_slot.dart';
+import 'package:sentorr/ui/pages/player/player_dock.dart';
 import 'package:sentorr/ui/pages/player/player_actions.dart';
 import 'package:sentorr/ui/pages/player/player_layout.dart';
 import 'package:sentorr/ui/pages/player/player_ui.dart';
@@ -127,21 +128,24 @@ Future<_Open> _pump(
               return PlayerLayoutScope(
                 child: ListenableBuilder(
                   listenable: ui,
-                  builder: (context, _) => Stack(
-                    children: [
-                      PanelSlot(
-                        floatingBars: false,
-                        popup: context.playerLayout.settingsPopup(ui),
-                        panel: (
-                          width: PlayerMetrics.menuWidth,
-                          child: SettingsMenu(
-                            key: const ValueKey('settings'),
-                            actions: actions,
-                          ),
-                        ),
+                  builder: (context, _) {
+                    final popup = context.playerLayout.settingsPopup(ui);
+                    final panel = (
+                      width: PlayerMetrics.menuWidth,
+                      child: SettingsMenu(
+                        key: const ValueKey('settings'),
+                        actions: actions,
                       ),
-                    ],
-                  ),
+                    );
+                    return PlayerDock(
+                      panel: popup ? null : panel,
+                      child: Stack(
+                        children: [
+                          PanelSlot(clearance: 96, popup: popup, panel: panel),
+                        ],
+                      ),
+                    );
+                  },
                 ),
               );
             },

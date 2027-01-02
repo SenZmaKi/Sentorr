@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../sync/places.dart';
 import '../../../sync/session/device_info.dart';
 import '../../shared/theme/theme.dart';
-import '../artwork_frame.dart';
 import '../buttons.dart';
 import '../device_icon.dart';
 import '../player_control.dart';
@@ -32,8 +31,9 @@ class DeviceButton extends ConsumerStatefulWidget {
   final VoidCallback? onOpened;
   final ValueChanged<PlaybackPlace?>? onClosed;
 
-  /// Drawn as the player's top bar draws its buttons.
+  /// Drawn as the player draws its controls.
   final bool inPlayer;
+
   final EdgeInsetsGeometry padding;
 
   @override
@@ -105,7 +105,7 @@ class _DeviceButtonState extends ConsumerState<DeviceButton> {
               Positioned.fill(
                 child: _Badge(
                   failed: target == null,
-                  overPicture: widget.inPlayer && !context.player.floatingBars,
+                  overPicture: widget.inPlayer,
                 ),
               ),
           ],
@@ -116,12 +116,9 @@ class _DeviceButtonState extends ConsumerState<DeviceButton> {
 
   Widget _button(BuildContext context, DeviceKind? kind, String label) {
     final icon = deviceIcon(kind);
-    if (!widget.inPlayer) {
-      return SIconButton(icon: icon, tooltip: label, onPressed: _open);
-    }
-    return context.player.floatingBars
+    return widget.inPlayer
         ? PlayerControl(icon: icon, tooltip: label, onPressed: _open)
-        : OverlayIconButton(icon: icon, tooltip: label, onPressed: _open);
+        : SIconButton(icon: icon, tooltip: label, onPressed: _open);
   }
 }
 

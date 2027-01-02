@@ -25,8 +25,7 @@ enum PlayerSettingsPage {
   subtitles(root, 'Subtitles'),
   subtitleOptions(subtitles, 'Subtitle options'),
   speed(root, 'Playback speed'),
-  sleep(root, 'Sleep timer'),
-  more(root, 'More');
+  sleep(root, 'Sleep timer');
 
   const PlayerSettingsPage(this.parent, this.title);
 
@@ -88,6 +87,15 @@ class PlayerUi extends ChangeNotifier {
   final credits = CreditsCountdown();
   PlayerPanel _panel = PlayerPanel.none;
   PlayerFeedback? _feedback;
+
+  /// Space the deck takes from the bottom edge, as it last measured.
+  double get deckExtent => _deckExtent;
+  double _deckExtent = 200;
+  set deckExtent(double value) {
+    if ((value - _deckExtent).abs() < 1) return;
+    _deckExtent = value;
+    notifyListeners();
+  }
 
   /// Chrome is pinned while paused, pointed at, or a panel is open.
   bool get controlsVisible =>

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../../components/player_control.dart';
@@ -8,10 +10,11 @@ import 'player_ui.dart';
 /// The shapes the full player takes, from its own size (it is the window
 /// when full) and the input mode:
 /// - [compact]: a phone held upright; panels rise as bottom sheets.
-/// - [short]: a phone on its side or a squat window; chrome slims and
-///   panels become full-height side sheets.
-/// - [regular]: tablets and desktop windows; panels float over the corner.
-/// - [wide]: large monitors (≥ 1440); panels dock beside the picture.
+/// - [short]: a phone on its side or a squat window; chrome slims.
+/// - [regular]: tablets and desktop windows.
+/// - [wide]: large monitors (≥ 1440).
+///
+/// From [compact] up panels are sidebars.
 enum PlayerShape { compact, short, regular, wide }
 
 /// Where an open panel (settings, episodes, torrents) sits.
@@ -19,14 +22,15 @@ enum PanelPlacement {
   /// Full width along the bottom edge, up to most of the height.
   bottomSheet,
 
-  /// Full height along the trailing edge.
+  /// Full height along the trailing edge, over the picture, where the two would
+  /// not fit side by side.
   sideSheet,
 
   /// A floating card above the bar's trailing end.
   floating,
 
   /// Full height beside the picture, which shrinks to make room, so the
-  /// panel never covers what is playing. Wide players only.
+  /// panel never covers what is playing.
   docked,
 }
 
@@ -59,15 +63,23 @@ class PlayerLayout {
 
   bool get remote => input == InputMode.remote;
 
-  /// A television has no picture to point at beside a panel, and needs the
-  /// height: every panel there is a sheet at the side.
+  /// Growing out of its docked card the player is at first too narrow for its
+  /// heading and deck. A pointer's deck holds a volume control too, as far
+  /// from Play as Details is.
+  bool get hasBars => size.size.width >= (input.canHover ? 336 : 300);
+
+  /// Under no width for the deck's transport and its groups side by side, they
+  /// stack.
+  bool get stacked => compact;
+
   PanelPlacement get panels => switch (shape) {
-    _ when remote => PanelPlacement.sideSheet,
     PlayerShape.compact => PanelPlacement.bottomSheet,
-    PlayerShape.short => PanelPlacement.sideSheet,
-    PlayerShape.regular => PanelPlacement.floating,
-    PlayerShape.wide => PanelPlacement.docked,
+    _ when size.size.width < _besideLeast => PanelPlacement.sideSheet,
+    _ => PanelPlacement.docked,
   };
+
+  /// Half of it is still a phone's width for the picture.
+  static const _besideLeast = 720.0;
 
   /// The share of an upright phone a bottom sheet leaves clear.
   static const aboveSheet = 1 / 4;
@@ -77,30 +89,27 @@ class PlayerLayout {
   bool liftsPicture(PlayerUi ui) =>
       ui.panel == PlayerPanel.reviews && panels == PanelPlacement.bottomSheet;
 
-  /// Sheets cover the bars' controls, so bars step aside while one is open.
+  /// Sheets cover the bars' controls, so bars step aside while one is open, as
+  /// they do where half a phone's screen has no room for them.
   bool get barsYieldToPanels =>
+      remote ||
+      handheld ||
       panels == PanelPlacement.bottomSheet ||
       panels == PanelPlacement.sideSheet;
 
-  /// Settings float as a small card above the bar. A phone has no height to
-  /// spare for the bars as well, so there they are a sheet like any panel.
-  bool settingsPopup(PlayerUi ui) => ui.settingsPopup && !handheld;
+  /// On a phone's side a panel's own controls take the place of its heading:
+  /// what was just asked for needs no name, and its rows need the height.
+  bool get panelsSkipHeadings => short;
+
+  /// A pointer's settings float as a small card above the deck, given the
+  /// height; elsewhere they are a sheet like any panel.
+  bool settingsPopup(PlayerUi ui) =>
+      ui.settingsPopup && !handheld && input == InputMode.pointer;
 
   /// Glyph size in the player's controls; their targets stay 48.
   double get icon => handheld ? PlayerMetrics.iconHandheld : PlayerMetrics.icon;
 
-  /// Horizontal inset of the bottom bar's content.
-  double get barInset => handheld ? Space.s8 : Space.s16;
-
-  /// Room for the bars' scrim to fade to clear before their content; short
-  /// windows keep it slim so the picture keeps the height.
-  double get topFade => short ? Space.s16 : Space.s48;
-  double get bottomFade => short ? Space.s24 : Space.s64;
-
-  /// The bar uses a hover slider; touch devices use player settings.
-  bool get showVolume => input.canHover;
-
-  /// The live torrent's stats in the top bar: on a phone held upright they
+  /// The live torrent's stats in the heading: on a phone held upright they
   /// sit under the title, which needs the width; elsewhere they trail it,
   /// in the short form below expanded.
   bool get stackedStats => compact;
@@ -110,20 +119,9 @@ class PlayerLayout {
   /// have no corner to spare, and the end screen offers next instead.
   bool get showUpNextCard => !handheld;
 
-  /// Space the bottom bar occupies; floating panels and cards sit above.
-  double barClearance({required bool floatingBars}) =>
-      (floatingBars ? 124 : 96) -
-      (short ? Space.s40 : 0) +
-      // The bar itself clears a television's edge.
-      (remote ? size.size.height * TenFoot.overscan : 0);
-
-  /// Space a floating top bar occupies.
-  double topClearance({required bool floatingBars}) =>
-      floatingBars ? 100 : Space.s16;
-
   /// A panel's width in a slot [available] wide. Sheets along the bottom
-  /// take the full width; side sheets and floating cards keep [preferred],
-  /// side sheets leaving at least a third of the picture visible.
+  /// take the full width; the others keep [preferred], side sheets leaving at
+  /// least a third of the picture visible.
   double panelWidth(double preferred, double available) => switch (panels) {
     PanelPlacement.bottomSheet => available,
     PanelPlacement.sideSheet => preferred.clamp(0, available * 2 / 3),
@@ -136,10 +134,13 @@ class PlayerLayout {
       other is PlayerLayout &&
       other.size == size &&
       other.input == input &&
-      other.shape == shape;
+      other.shape == shape &&
+      // Sizes are equal by class, which these do not follow.
+      other.panels == panels &&
+      other.hasBars == hasBars;
 
   @override
-  int get hashCode => Object.hash(size, input, shape);
+  int get hashCode => Object.hash(size, input, shape, panels, hasBars);
 }
 
 /// Hands the player's [PlayerLayout] to its chrome, derived from the
@@ -176,6 +177,20 @@ class _Scope extends InheritedWidget {
 
 extension PlayerLayoutContext on BuildContext {
   PlayerLayout get playerLayout => PlayerLayoutScope.of(this);
+
+  /// How far up what is offered over the picture sits: above the deck, and down
+  /// at the edge while that is away. A pointer's stays put, as its hover
+  /// preview would move with it.
+  double get offerClearance {
+    final ui = PlayerUiScope.of(this);
+    final edge = math.max(
+      clearOfEdges(Space.s24).bottom,
+      MediaQuery.paddingOf(this).bottom + Space.s16,
+    );
+    return ui.controlsVisible || input == InputMode.pointer
+        ? math.max(edge, ui.deckExtent + Space.s12)
+        : edge;
+  }
 }
 
 /// Which corner the docked player snaps to.

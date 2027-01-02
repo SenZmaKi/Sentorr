@@ -10,7 +10,7 @@ import '../../components/cards/episode_row.dart';
 import '../../components/cards/title_poster.dart';
 import '../../components/collection_actions.dart';
 import '../../components/download_button.dart';
-import '../../components/elsewhere_button.dart';
+import '../../components/elsewhere_control.dart';
 import '../../components/section_header.dart';
 import '../../components/selection/selection.dart';
 import '../../components/selection/selection_item.dart';

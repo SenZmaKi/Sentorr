@@ -9,6 +9,7 @@ import '../../components/section_header.dart';
 import '../../shared/theme/theme.dart';
 import 'menu_rows.dart';
 import 'player_layout.dart';
+import 'side_panel.dart';
 
 /// Occupies the normal panel slot before a queue is available.
 class QueuePanelPlaceholder extends StatelessWidget {
@@ -27,31 +28,42 @@ class QueuePanelPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dense = context.playerLayout.handheld;
+    final bare = episodes && !failed && context.playerLayout.panelsSkipHeadings;
+    final close = SIconButton(
+      icon: Icons.close_rounded,
+      tooltip: 'Close (q)',
+      onPressed: onClose,
+    );
     return PlayerMenuSurface(
-      padding: EdgeInsets.all(dense ? Space.s12 : Space.s16),
+      padding: playerPanelPadding(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionHeader(
-            icon: episodes
-                ? Icons.video_library_outlined
-                : Icons.playlist_play_rounded,
-            title: episodes ? 'Episodes' : 'Up next',
-            subtitle: title,
-            action: SIconButton(
-              icon: Icons.close_rounded,
-              tooltip: 'Close (q)',
-              onPressed: onClose,
+          if (bare)
+            Row(
+              children: [
+                const Expanded(child: SeasonChipsLoading()),
+                close,
+              ],
+            )
+          else
+            SectionHeader(
+              icon: episodes
+                  ? Icons.video_library_outlined
+                  : Icons.playlist_play_rounded,
+              title: episodes ? 'Episodes' : 'Up next',
+              subtitle: title,
+              tile: !dense,
+              action: close,
             ),
-          ),
-          if (episodes) ...[
-            SizedBox(height: dense ? Space.s8 : Space.s16),
+          if (episodes && !bare) ...[
+            SizedBox(height: dense ? 0 : Space.s16),
             if (failed)
               SizedBox(height: context.density.control + Space.s8)
             else
               const SeasonChipsLoading(),
           ],
-          SizedBox(height: dense ? Space.s8 : Space.s12),
+          SizedBox(height: dense ? Space.s4 : Space.s12),
           Expanded(
             child: failed
                 ? Align(

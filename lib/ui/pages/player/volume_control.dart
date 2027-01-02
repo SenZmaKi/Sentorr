@@ -14,35 +14,39 @@ class VolumeControl extends StatefulWidget {
     super.key,
     required this.volume,
     required this.actions,
-    required this.clock,
-    required this.clockWidth,
-    this.spare = double.infinity,
+    required this.spare,
   });
 
   /// 0–200%.
   final double volume;
   final PlayerActions actions;
 
-  /// The control after the slider. It steps aside for the slider when the
-  /// bar has less than the slider's width to [spare], so nothing else does.
-  final Widget clock;
-  final double clockWidth, spare;
+  /// Room for the slider beside the button. Short of any, scrolling and the
+  /// arrow keys still set the level.
+  final double spare;
+
+  /// The [spare] that gives the slider its full length.
+  static const slider = 96.0;
 
   @override
   State<VolumeControl> createState() => _VolumeControlState();
 }
 
 class _VolumeControlState extends State<VolumeControl> {
-  static const _full = 88.0;
+  static const _full = VolumeControl.slider - Space.s8;
 
-  bool get _roomy => widget.spare >= _full + Space.s8;
-  double get _width => _roomy
-      ? _full
-      : (widget.spare + widget.clockWidth - Space.s8).clamp(0, _full);
+  /// Too short to aim at is none at all.
+  static const _least = 40.0;
+
+  double get _width {
+    final room = widget.spare - Space.s8;
+    return room < _least ? 0 : room.clamp(_least, _full);
+  }
+
   bool _hovered = false;
   bool _focused = false;
 
-  bool get _open => _hovered || _focused;
+  bool get _open => _width > 0 && (_hovered || _focused);
 
   void _set(double localX) => widget.actions.setVolume(
     (localX / _width).clamp(0.0, 1.0) * PlaybackPreferences.maxVolume,
@@ -51,10 +55,8 @@ class _VolumeControlState extends State<VolumeControl> {
 
   @override
   Widget build(BuildContext context) {
-    final duration = reduceMotion(context) || !_roomy
-        ? Duration.zero
-        : Motion.panel;
-    final control = MouseRegion(
+    final duration = reduceMotion(context) ? Duration.zero : Motion.panel;
+    return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: Listener(
@@ -120,14 +122,6 @@ class _VolumeControlState extends State<VolumeControl> {
           ),
         ),
       ),
-    );
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        control,
-        const SizedBox(width: Space.s8),
-        if (_roomy || !_open) widget.clock,
-      ],
     );
   }
 }

@@ -36,16 +36,14 @@ class UpNextSlot extends ConsumerWidget {
     final next = session.queue?.next;
     final controls = actions.controls;
     final sleep = controls.local == null ? null : ref.watch(sleepTimerProvider);
-    // Fixed above the bar whether or not it shows: a card that moves with
-    // the chrome would drag its hover preview along.
-    return Positioned(
+    return AnimatedPositioned(
+      duration: reduceMotion(context) ? Duration.zero : Motion.panel,
+      curve: Motion.change,
       // Clear of a landscape phone's cut-out on that side.
       right:
           context.clearOfEdges(Space.s24).right +
           MediaQuery.paddingOf(context).right,
-      bottom: context.playerLayout.barClearance(
-        floatingBars: context.player.floatingBars,
-      ),
+      bottom: context.offerClearance,
       child: ValueListenableBuilder(
         valueListenable: controls.duration,
         builder: (context, total, _) => ValueListenableBuilder(

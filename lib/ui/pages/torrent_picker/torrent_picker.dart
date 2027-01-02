@@ -7,6 +7,7 @@ import '../../components/buttons.dart';
 import '../../components/inputs.dart';
 import '../../components/remote/remote.dart';
 import '../../shared/theme/theme.dart';
+import 'condensed_picker_bar.dart';
 import 'picker_filters.dart';
 import 'picker_toolbar.dart';
 import 'torrent_option.dart';
@@ -25,6 +26,8 @@ class TorrentPicker extends ConsumerStatefulWidget {
     this.failed = const {},
     this.title,
     this.onSearch,
+    this.condensed = false,
+    this.trailing,
   });
 
   /// Best first, as the resolver ranked them.
@@ -42,6 +45,11 @@ class TorrentPicker extends ConsumerStatefulWidget {
   /// With [onSearch], a field to search again under another title.
   final TextEditingController? title;
   final ValueChanged<String>? onSearch;
+
+  /// Searching, sorting and filtering share one line, for a phone beside the
+  /// picture. [trailing] ends it, e.g. the way out.
+  final bool condensed;
+  final Widget? trailing;
 
   @override
   ConsumerState<TorrentPicker> createState() => _TorrentPickerState();
@@ -69,26 +77,40 @@ class _TorrentPickerState extends ConsumerState<TorrentPicker> {
     final all = widget.candidates;
     final shown = filters.apply(all);
     final best = all.firstOrNull;
-    final header = [
-      if (widget.onSearch case final search?) ...[
-        STextField(
-          controller: widget.title,
-          prefixIcon: Icons.search,
-          hint: 'Search under another title',
-          semanticLabel: 'Title to search for',
-          textInputAction: TextInputAction.search,
-          onSubmitted: search,
-        ),
-        const SizedBox(height: Space.s12),
-      ],
-      PickerToolbar(
-        filters: filters,
-        filtersOpen: _filtersOpen,
-        onToggleFilters: () => setState(() => _filtersOpen = !_filtersOpen),
-        onChanged: setFilters,
-      ),
-      const SizedBox(height: Space.s12),
-    ];
+    void toggleFilters() => setState(() => _filtersOpen = !_filtersOpen);
+    final header = widget.condensed
+        ? [
+            CondensedPickerBar(
+              title: widget.title,
+              onSearch: widget.onSearch,
+              filters: filters,
+              filtersOpen: _filtersOpen,
+              onToggleFilters: toggleFilters,
+              onChanged: setFilters,
+              trailing: widget.trailing,
+            ),
+            const SizedBox(height: Space.s4),
+          ]
+        : [
+            if (widget.onSearch case final search?) ...[
+              STextField(
+                controller: widget.title,
+                prefixIcon: Icons.search,
+                hint: 'Search under another title',
+                semanticLabel: 'Title to search for',
+                textInputAction: TextInputAction.search,
+                onSubmitted: search,
+              ),
+              const SizedBox(height: Space.s12),
+            ],
+            PickerToolbar(
+              filters: filters,
+              filtersOpen: _filtersOpen,
+              onToggleFilters: toggleFilters,
+              onChanged: setFilters,
+            ),
+            const SizedBox(height: Space.s12),
+          ];
     final list = <Widget>[
       if (_filtersOpen) ...[
         PickerFilters(filters: filters, candidates: all, onChanged: setFilters),
@@ -99,15 +121,17 @@ class _TorrentPickerState extends ConsumerState<TorrentPicker> {
         ActiveFilterChips(filters: filters, onChanged: setFilters),
         const SizedBox(height: Space.s8),
       ],
-      Padding(
-        padding: const EdgeInsets.only(bottom: Space.s8),
-        child: Text(
-          shown.length == all.length
-              ? '${all.length} ${all.length == 1 ? 'torrent' : 'torrents'}'
-              : '${shown.length} of ${all.length} torrents',
-          style: context.type.bodySmall.copyWith(color: c.foregroundMuted),
+      // A phone's rows say enough until some are left out.
+      if (!widget.condensed || shown.length != all.length)
+        Padding(
+          padding: const EdgeInsets.only(bottom: Space.s8),
+          child: Text(
+            shown.length == all.length
+                ? '${all.length} ${all.length == 1 ? 'torrent' : 'torrents'}'
+                : '${shown.length} of ${all.length} torrents',
+            style: context.type.bodySmall.copyWith(color: c.foregroundMuted),
+          ),
         ),
-      ),
       if (shown.isEmpty)
         _NoneShown(onClear: () => setFilters(filters.cleared()))
       else
@@ -119,14 +143,17 @@ class _TorrentPickerState extends ConsumerState<TorrentPicker> {
             id: _hashOf(candidate),
             child: InitialFocus(
               enabled: _hashOf(candidate) == _start,
-              child: TorrentOption(
-                candidate: candidate,
-                best: identical(candidate, best),
-                selected: identical(candidate, widget.selected),
-                mark: _mark(candidate),
-                onTap: _mark(candidate) == OptionMark.current
-                    ? null
-                    : () => widget.onSelected(candidate),
+              child: Builder(
+                builder: (row) => TorrentOption(
+                  candidate: candidate,
+                  best: identical(candidate, best),
+                  dense: widget.condensed,
+                  selected: identical(candidate, widget.selected),
+                  mark: _mark(candidate),
+                  onTap: _mark(candidate) == OptionMark.current
+                      ? null
+                      : () => _choose(candidate, row),
+                ),
               ),
             ),
           ),
@@ -136,9 +163,14 @@ class _TorrentPickerState extends ConsumerState<TorrentPicker> {
     // host (a phone on its side) they scroll away with it so the list
     // gets the height.
     final style = context.focusStyle;
-    final padding = EdgeInsets.all(style.lifts ? style.reach : 0);
+    final padding =
+        EdgeInsets.all(style.lifts ? style.reach : 0) +
+        EdgeInsets.only(
+          bottom: widget.condensed ? MediaQuery.paddingOf(context).bottom : 0,
+        );
     final picker = LayoutBuilder(
-      builder: (context, box) => box.maxHeight < _pinnedHeaderMin
+      builder: (context, box) =>
+          !widget.condensed && box.maxHeight < _pinnedHeaderMin
           ? ListView(
               shrinkWrap: true,
               padding: padding,
@@ -160,6 +192,19 @@ class _TorrentPickerState extends ConsumerState<TorrentPicker> {
             ),
     );
     return FocusGroup.column(itemCount: shown.length, child: picker);
+  }
+
+  void _choose(TorrentCandidate candidate, BuildContext row) {
+    widget.onSelected(candidate);
+    if (!widget.condensed) return;
+    // What uses the choice may appear beneath the list, over this row.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!row.mounted) return;
+      Scrollable.ensureVisible(
+        row,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
   }
 
   /// Below this height a pinned header would leave the list a sliver.

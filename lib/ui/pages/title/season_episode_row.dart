@@ -14,7 +14,7 @@ import '../../components/cards/card_parts.dart';
 import '../../components/cards/episode_row.dart';
 import '../../components/cards/title_preview.dart';
 import '../../components/download_button.dart';
-import '../../components/elsewhere_button.dart';
+import '../../components/elsewhere_control.dart';
 import '../../components/title_artwork.dart';
 import '../../shared/early_search.dart';
 import '../../shared/layout/adaptive.dart';

@@ -8,6 +8,7 @@ import '../../components/text_link.dart';
 import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import '../title/review_dialog.dart';
+import 'player_layout.dart';
 
 /// One review in a list of them, as a comment under a video: who wrote it,
 /// what they said and how it was taken. A long one is cut short until the
@@ -22,22 +23,27 @@ class ReviewPost extends StatefulWidget {
   State<ReviewPost> createState() => _ReviewPostState();
 }
 
+EdgeInsets _padding(BuildContext context) => EdgeInsets.symmetric(
+  vertical: context.playerLayout.handheld ? Space.s12 : Space.s16,
+);
+
 /// Holds a post's place while the reviews load.
 class ReviewPostSkeleton extends StatelessWidget {
   const ReviewPostSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: Space.s16),
+    padding: _padding(context),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: Space.s12,
       children: [
-        const Skeleton(
-          width: ControlHeights.standard,
-          height: ControlHeights.standard,
-          radius: Radii.full,
-        ),
+        if (!context.playerLayout.handheld)
+          const Skeleton(
+            width: ControlHeights.standard,
+            height: ControlHeights.standard,
+            radius: Radii.full,
+          ),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -88,12 +94,13 @@ class _ReviewPostState extends State<ReviewPost>
   Widget build(BuildContext context) {
     super.build(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: Space.s16),
+      padding: _padding(context),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: Space.s12,
         children: [
-          _Initial(widget.review.author),
+          // The byline names them already; a phone's width is for the words.
+          if (!context.playerLayout.handheld) _Initial(widget.review.author),
           Expanded(child: _words(context)),
         ],
       ),

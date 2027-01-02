@@ -319,13 +319,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('wide players dock panels; desktop windows float them', () {
+  test('panels are sidebars wherever the picture keeps enough room', () {
     PanelPlacement at(String name) =>
         PlayerLayout(_named(name).size, InputMode.pointer).panels;
     expect(at('desktop'), PanelPlacement.docked);
     expect(at('ultrawide'), PanelPlacement.docked);
-    expect(at('laptop'), PanelPlacement.floating);
-    expect(at('very short'), isNot(PanelPlacement.docked));
+    expect(at('laptop'), PanelPlacement.docked);
+    expect(
+      PlayerLayout(const Size(640, 480), InputMode.pointer).panels,
+      PanelPlacement.sideSheet,
+    );
   });
 
   for (final name in ['desktop', 'laptop']) {
@@ -349,12 +352,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       final width = tester.getSize(find.byKey(picture)).width;
-      expect(
-        width,
-        name == 'desktop'
-            ? viewport.size.width - 460 - 16
-            : viewport.size.width,
-      );
+      expect(width, viewport.size.width - 460);
     });
   }
 

@@ -15,7 +15,7 @@ import '../../components/chips.dart';
 import '../../components/season_chips_loading.dart';
 import '../../components/skeleton.dart';
 import '../../components/download_button.dart';
-import '../../components/elsewhere_button.dart';
+import '../../components/elsewhere_control.dart';
 import '../../components/remote/remote.dart';
 import '../../components/title_link.dart';
 import '../title/season_download_button.dart';
@@ -28,6 +28,7 @@ import '../../shared/title_format.dart';
 import 'menu_rows.dart';
 import 'panel_list.dart';
 import 'player_layout.dart';
+import 'side_panel.dart';
 import 'queue_list.dart';
 
 /// The title page's Episodes section, brought beside the picture: section
@@ -102,99 +103,118 @@ class _EpisodesPanelState extends ConsumerState<EpisodesPanel> {
               (e) => airDate(e.releaseDate) != null && !isUpcoming(e),
             ) ==
             true;
+    final close = SIconButton(
+      icon: Icons.close_rounded,
+      tooltip: 'Close (q)',
+      onPressed: widget.onClose,
+    );
+    final bare = episodes && context.playerLayout.panelsSkipHeadings;
+    final seasonRow = Row(
+      children: [
+        Expanded(
+          child: seasonsLoading
+              ? const SeasonChipsLoading()
+              : SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: EdgeInsets.all(
+                    context.focusStyle.lifts
+                        ? context.focusStyle.reach
+                        : dense
+                        ? Space.s2
+                        : Space.s4,
+                  ),
+                  child: Row(
+                    spacing: dense ? Space.s4 : Space.s8,
+                    children: [
+                      for (final n in seasons)
+                        SChip(
+                          label: 'Season $n',
+                          selected: n == season,
+                          onTap: () => setState(() => _season = n),
+                        ),
+                    ],
+                  ),
+                ),
+        ),
+        if (downloadable)
+          SeasonDownloadButton(series: series, season: season, iconOnly: dense)
+        else
+          SizedBox.square(
+            dimension: context.density.iconButton,
+            child: seasonsLoading || state?.loading == true
+                ? const Padding(
+                    padding: EdgeInsets.all(Space.s8),
+                    child: Skeleton(),
+                  )
+                : null,
+          ),
+        if (bare) close,
+      ],
+    );
     // Sized by the player's panel slot.
     return PlayerMenuSurface(
-      padding: EdgeInsets.all(dense ? Space.s12 : Space.s16),
+      padding: playerPanelPadding(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionHeader(
-            icon: episodes || collection != null
-                ? Icons.video_library_outlined
-                : Icons.playlist_play_rounded,
-            title: queueLabel(widget.queue.kind),
-            subtitle: episodes
-                ? series!.title
-                : collection?.name ?? 'Keeps playing after this',
-            subtitleLink: episodes && series != null
-                ? TitleLink(
-                    title: series,
-                    season: season,
-                    beforeOpen: widget.onBrowse,
-                    preview: widget.elsewhere == null,
-                    child: Text(
-                      series.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.type.bodySmall.copyWith(
-                        color: context.colors.foregroundMuted,
-                      ),
-                    ),
-                  )
-                : null,
-            count: episodes
-                ? (state?.total == null ? null : '${state!.total} in S$season')
-                : collection != null
-                ? '${collection.titles.length} movies'
-                : '${widget.queue.items.length - 1} queued',
-            action: SIconButton(
-              icon: Icons.close_rounded,
-              tooltip: 'Close (q)',
-              onPressed: widget.onClose,
-            ),
-          ),
-          if (episodes) ...[
-            SizedBox(height: dense ? Space.s8 : Space.s16),
-            Row(
-              children: [
-                Expanded(
-                  child: seasonsLoading
-                      ? const SeasonChipsLoading()
-                      : SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          padding: EdgeInsets.all(
-                            context.focusStyle.lifts
-                                ? context.focusStyle.reach
-                                : dense
-                                ? Space.s2
-                                : Space.s4,
-                          ),
-                          child: Row(
-                            spacing: dense ? Space.s4 : Space.s8,
-                            children: [
-                              for (final n in seasons)
-                                SChip(
-                                  label: 'Season $n',
-                                  selected: n == season,
-                                  onTap: () => setState(() => _season = n),
-                                ),
-                            ],
-                          ),
+          if (bare)
+            seasonRow
+          else
+            SectionHeader(
+              icon: episodes || collection != null
+                  ? Icons.video_library_outlined
+                  : Icons.playlist_play_rounded,
+              title: queueLabel(widget.queue.kind),
+              subtitle: episodes
+                  ? series!.title
+                  : collection?.name ?? 'Keeps playing after this',
+              subtitleLink: episodes && series != null
+                  ? TitleLink(
+                      title: series,
+                      season: season,
+                      beforeOpen: widget.onBrowse,
+                      preview: widget.elsewhere == null,
+                      child: Text(
+                        series.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.type.bodySmall.copyWith(
+                          color: context.colors.foregroundMuted,
                         ),
-                ),
-                if (downloadable)
-                  SeasonDownloadButton(series: series, season: season)
-                else
-                  SizedBox.square(
-                    dimension: context.density.iconButton,
-                    child: seasonsLoading || state?.loading == true
-                        ? const Padding(
-                            padding: EdgeInsets.all(Space.s8),
-                            child: Skeleton(),
-                          )
-                        : null,
-                  ),
-              ],
+                      ),
+                    )
+                  : null,
+              count: episodes
+                  ? (state?.total == null
+                        ? null
+                        : '${state!.total} in S$season')
+                  : collection != null
+                  ? (dense ? null : '${collection.titles.length} movies')
+                  : '${widget.queue.items.length - 1} queued',
+              tile: !dense,
+              // In one line with its actions on a phone.
+              action: collection != null && dense
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CollectionActions(collection, iconOnly: true),
+                        close,
+                      ],
+                    )
+                  : close,
             ),
+          if (episodes && !bare) ...[
+            SizedBox(height: dense ? 0 : Space.s16),
+            seasonRow,
           ],
-          if (collection != null) ...[
-            SizedBox(height: dense ? Space.s8 : Space.s16),
+          if (collection != null && !dense) ...[
+            const SizedBox(height: Space.s16),
             Align(
               alignment: Alignment.centerRight,
               child: CollectionActions(collection),
             ),
           ],
-          SizedBox(height: dense ? Space.s8 : Space.s12),
+          SizedBox(height: dense ? Space.s4 : Space.s12),
           Expanded(
             child: episodes && state != null
                 ? _seasonList(series!, season!, state)

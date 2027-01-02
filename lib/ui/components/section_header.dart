@@ -15,6 +15,7 @@ class SectionHeader extends StatelessWidget {
     this.subtitleLink,
     this.count,
     this.action,
+    this.tile = true,
   });
 
   final IconData icon;
@@ -30,26 +31,31 @@ class SectionHeader extends StatelessWidget {
   /// Trailing control for the row, e.g. a toggle.
   final Widget? action;
 
+  /// Off where the width and quiet matter more than the icon.
+  final bool tile;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     // A phone's tile steps down so the heading, not the icon, leads.
     final compact = context.screen.compact;
-    final tile = compact ? Space.s32 : ControlHeights.standard;
+    final side = compact ? Space.s32 : ControlHeights.standard;
     return Row(
       children: [
-        DepthBox(
-          style: context.depth.of(SurfaceDepth.raised),
-          radius: Radii.control,
-          width: tile,
-          height: tile,
-          child: Icon(
-            icon,
-            size: compact ? IconSizes.metadata : IconSizes.control,
-            color: c.foreground,
+        if (tile) ...[
+          DepthBox(
+            style: context.depth.of(SurfaceDepth.raised),
+            radius: Radii.control,
+            width: side,
+            height: side,
+            child: Icon(
+              icon,
+              size: compact ? IconSizes.metadata : IconSizes.control,
+              color: c.foreground,
+            ),
           ),
-        ),
-        const SizedBox(width: Space.s12),
+          const SizedBox(width: Space.s12),
+        ],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

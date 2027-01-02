@@ -19,12 +19,23 @@ class PlayerControl extends StatelessWidget {
     this.child,
     this.showTooltip = true,
     this.detail,
-    this.size = PlayerMetrics.control,
+    this.size,
+    this.fill,
+    this.ink,
   });
 
-  /// Diameter of the target; cramped surfaces like the docked card go
-  /// smaller. The icon follows [PlayerIconSize], at most half of it.
-  final double size;
+  /// A resting face and the glyph on it, for a control that stands alone
+  /// over the picture; clear otherwise.
+  final Color? fill, ink;
+
+  /// Diameter of the control, [sizeOf] unless given; cramped surfaces like the
+  /// docked card go smaller. The icon follows [PlayerIconSize], at most half of
+  /// it.
+  final double? size;
+
+  static double sizeOf(BuildContext context) => context.input.isTouch
+      ? PlayerMetrics.controlTouch
+      : PlayerMetrics.control;
 
   /// Off when a richer hover card already explains the control.
   final bool showTooltip;
@@ -48,9 +59,11 @@ class PlayerControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = shortcutLabel(context, tooltip);
+    final size = this.size ?? sizeOf(context);
+    final height = this.size == null ? PlayerMetrics.control : size;
     // Touch draws the press wash at the icon button face inside the
     // full target, as elsewhere in the app; a pointer's hover fills it.
-    final face = context.input.isTouch
+    final face = context.input.isTouch && fill == null
         ? math.min(size, context.density.iconFace)
         : size;
     final control = Interactive(
@@ -59,8 +72,9 @@ class PlayerControl extends StatelessWidget {
       selected: selected,
       borderRadius: Radii.full,
       focusColor: context.player.focus,
-      builder: (context, s) => SizedBox.square(
-        dimension: size,
+      builder: (context, s) => SizedBox(
+        width: size,
+        height: height,
         child: Stack(
           alignment: Alignment.center,
           children: [
@@ -69,26 +83,36 @@ class PlayerControl extends StatelessWidget {
               curve: Motion.change,
               width: face,
               height: face,
-              decoration: BoxDecoration(
+              foregroundDecoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: s.pressed
+                // A light face takes its wash from the glyph on it.
+                color: ink != null
+                    ? ink!.withValues(
+                        alpha: s.pressed
+                            ? 0.24
+                            : s.hovered
+                            ? 0.12
+                            : 0,
+                      )
+                    : s.pressed
                     ? context.player.statePressed
                     : s.hovered
                     ? context.player.stateHover
                     : context.player.stateHover.clear,
               ),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: fill),
             ),
             IconTheme(
               data: IconThemeData(
                 size: math.min(PlayerIconSize.of(context), size / 2),
                 color: s.enabled
-                    ? context.player.foreground
+                    ? ink ?? context.player.foreground
                     : context.player.inactiveTrack,
               ),
               child: child ?? Icon(icon),
             ),
             Positioned(
-              bottom: 9 * size / PlayerMetrics.control,
+              bottom: (height - size) / 2 + 9 * size / PlayerMetrics.control,
               child: AnimatedContainer(
                 duration: Motion.hover,
                 curve: Motion.change,

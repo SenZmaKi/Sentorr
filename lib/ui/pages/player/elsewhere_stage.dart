@@ -13,7 +13,7 @@ import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import 'elsewhere_volume.dart';
 import 'player_actions.dart';
-import 'player_layout.dart';
+import 'player_ui.dart';
 
 /// Where the picture would be, for playback on another device: the item's
 /// artwork, the device it plays on and the way to stop it there. Docked, only
@@ -73,14 +73,13 @@ class ElsewhereStage extends StatelessWidget {
 
   /// The bars stay up, and grow with the viewer's text.
   static EdgeInsets _clearOfBars(BuildContext context) {
-    final layout = context.playerLayout, floating = context.player.floatingBars;
     final text = MediaQuery.textScalerOf(context).scale(Space.s48);
     final edge = math.max(Space.s24, context.overscan.top);
     return EdgeInsets.fromLTRB(
       Space.s24,
-      edge + text + (floating ? Space.s24 : 0),
+      edge + text,
       Space.s24,
-      layout.barClearance(floatingBars: floating),
+      PlayerUiScope.of(context).deckExtent,
     );
   }
 

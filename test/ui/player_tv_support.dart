@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/imdb/models.dart';
 import 'package:sentorr/player/engine.dart';
@@ -18,6 +19,7 @@ import 'package:sentorr/ui/pages/player/player_host.dart';
 import 'package:sentorr/ui/pages/player/player_ui.dart';
 import 'package:sentorr/ui/components/buttons.dart';
 import 'package:sentorr/ui/components/remote/remote.dart';
+import 'package:sentorr/ui/shared/layout/adaptive.dart';
 import 'package:sentorr/ui/shared/player_view.dart';
 import 'package:sentorr/torrents/resolution_models.dart';
 
@@ -166,35 +168,44 @@ class TvPlayer {
     AppSettings settings = const AppSettings(),
     Widget app = const _App(),
     Brightness brightness = Brightness.dark,
+    Size size = tvSize,
+    InputMode input = InputMode.remote,
+    List<PlaybackItem>? queue,
+    FakeImdbRepository? imdb,
+    List<Override> overrides = const [],
   }) async {
     container = ProviderContainer(
       overrides: [
+        ...overrides,
         ...watchListsOverrides(),
         ...followedSeriesOverrides(),
         ...syncOverrides(),
         ...libraryOverrides(),
         ...watchHistoryOverrides(),
         imdbRepositoryProvider.overrideWithValue(
-          FakeImdbRepository(
-            trending: [ImdbTitle(id: 'tt1', title: 'Show', typeId: 'tvSeries')],
-            seasons: {
-              'tt1': [1, 2],
-            },
-            episodes: {
-              for (final season in [1, 2])
-                'tt1/$season': [
-                  for (var i = 1; i <= 3; i++)
-                    ImdbEpisode(
-                      title: ImdbTitle(
-                        id: 'tt${season}0$i',
-                        title: 'Episode ${season == 1 ? '' : '$season.'}$i',
-                      ),
-                      seasonNumber: season,
-                      episodeNumber: i,
-                    ),
+          imdb ??
+              FakeImdbRepository(
+                trending: [
+                  ImdbTitle(id: 'tt1', title: 'Show', typeId: 'tvSeries'),
                 ],
-            },
-          ),
+                seasons: {
+                  'tt1': [1, 2],
+                },
+                episodes: {
+                  for (final season in [1, 2])
+                    'tt1/$season': [
+                      for (var i = 1; i <= 3; i++)
+                        ImdbEpisode(
+                          title: ImdbTitle(
+                            id: 'tt${season}0$i',
+                            title: 'Episode ${season == 1 ? '' : '$season.'}$i',
+                          ),
+                          seasonNumber: season,
+                          episodeNumber: i,
+                        ),
+                    ],
+                },
+              ),
         ),
         initialSettingsProvider.overrideWithValue(settings),
         settingsRepositoryProvider.overrideWithValue(_MemorySettings()),
@@ -215,13 +226,15 @@ class TvPlayer {
       container: container,
       brightness: brightness,
       page: false,
+      size: size,
+      input: input,
     );
-    final all = episodes(items);
+    final all = queue ?? episodes(items);
     (engine.streaming as TvStreaming).item = all[index];
     container
         .read(playerSessionProvider.notifier)
         .play(
-          PlayTitle(all.first.series!),
+          PlayTitle(all.first.series ?? all.first.title),
           queue: PlayQueue(items: all, index: index, kind: kind),
         );
     await settleTv(tester);

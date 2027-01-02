@@ -3,8 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sentorr/ui/pages/player/player_layout.dart';
 import 'package:sentorr/ui/pages/player/player_ui.dart';
-import 'package:sentorr/ui/pages/player/top_bar.dart';
+import 'package:sentorr/ui/pages/player/deck/deck_heading.dart';
 import 'package:sentorr/player/stream/stream_status.dart';
+import 'package:sentorr/sync/places.dart';
+import 'package:sentorr/ui/shared/layout/adaptive.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
 
 void main() {
@@ -19,13 +21,16 @@ void main() {
         var closed = 0, docked = 0;
         await tester.pumpWidget(
           ProviderScope(
+            overrides: [playbackPlacesProvider.overrideWith((_) => [])],
             child: MaterialApp(
               theme: buildSentorrTheme(brightness),
+              builder: (context, child) =>
+                  AdaptiveScope(input: InputMode.pointer, child: child!),
               home: PlayerLayoutScope(
                 child: PlayerUiScope(
                   ui: ui,
                   child: Scaffold(
-                    body: TopBar(
+                    body: DeckHeading(
                       item: null,
                       fallbackTitle: 'Movie',
                       stream: stream,

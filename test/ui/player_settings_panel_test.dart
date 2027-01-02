@@ -6,6 +6,7 @@ import 'package:sentorr/ui/pages/player/local_actions.dart';
 import 'package:sentorr/ui/pages/player/player_actions.dart';
 import 'package:sentorr/ui/pages/player/player_ui.dart';
 import 'package:sentorr/ui/pages/player/settings_menu.dart';
+import 'package:sentorr/ui/shared/layout/adaptive.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
 
 import 'package:sentorr/ui/pages/player/panel_slot.dart';
@@ -40,6 +41,8 @@ void main() {
         ProviderScope(
           child: MaterialApp(
             theme: buildSentorrTheme(Brightness.dark),
+            builder: (context, child) =>
+                AdaptiveScope(input: InputMode.pointer, child: child!),
             home: PlayerLayoutScope(
               child: ListenableBuilder(
                 listenable: ui,
@@ -49,7 +52,7 @@ void main() {
                     children: [
                       const Positioned.fill(child: SizedBox(key: picture)),
                       PanelSlot(
-                        floatingBars: false,
+                        clearance: 96,
                         popup: ui.settingsPopup,
                         panel: panel(),
                       ),
@@ -74,13 +77,10 @@ void main() {
         ),
       );
       expect(rect.width, 320);
-      expect(
-        tester.getSize(find.byKey(picture)).width,
-        size.width >= 1440 ? size.width - 336 : size.width,
-      );
-      expect(rect.top, 16);
-      expect(rect.bottom, size.height - (size.width >= 1440 ? 16 : 96));
-      await tester.tap(find.text('Audio'));
+      expect(tester.getSize(find.byKey(picture)).width, size.width - 320);
+      expect(rect.top, 0);
+      expect(rect.bottom, size.height);
+      await tester.tap(find.text('Audio (A)'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Volume'));
       await tester.pumpAndSettle();
@@ -92,7 +92,7 @@ void main() {
       expect(actions.volume, 100);
       ui.openSettings(PlayerSettingsPage.root);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Playback speed'));
+      await tester.tap(find.textContaining('Playback speed'));
       await tester.pumpAndSettle();
       expect(find.text('0.25×'), findsOneWidget);
       ui.openSettings(PlayerSettingsPage.sleep);

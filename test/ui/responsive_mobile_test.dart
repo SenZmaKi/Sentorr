@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,8 +19,9 @@ import 'package:sentorr/ui/pages/home/featured_hero.dart';
 import 'package:sentorr/ui/pages/home/home_page.dart';
 import 'package:sentorr/ui/pages/launch/launch_dialog.dart';
 import 'package:sentorr/ui/pages/launch/launch_host.dart';
-import 'package:sentorr/ui/pages/player/bar_fit.dart';
+import 'package:sentorr/ui/pages/player/deck/deck_fit.dart';
 import 'package:sentorr/ui/pages/player/panel_slot.dart';
+import 'package:sentorr/ui/pages/player/player_dock.dart';
 import 'package:sentorr/ui/pages/player/player_layout.dart';
 import 'package:sentorr/ui/pages/search/search_filter_sheet.dart';
 import 'package:sentorr/ui/pages/search/search_page.dart';
@@ -489,36 +492,21 @@ void main() {
       );
       expect(
         PlayerLayout(_named('phone landscape').size, InputMode.touch).panels,
-        PanelPlacement.sideSheet,
+        PanelPlacement.docked,
       );
     });
 
-    test('every bar control stays reachable at every viewport', () {
-      final all = BarControl.values.toSet();
-      for (final v in viewports) {
-        final layout = PlayerLayout(v.size, v.input);
-        final width = v.size.width - 2 * layout.barInset;
-        // Play, a long clock and a speed badge: the most the bar holds.
-        const crowded = PlayerMetrics.control + Space.s8 + 160 + 56;
-        // Play and an under-an-hour clock.
-        const usual = PlayerMetrics.control + Space.s8 + 110;
+    test('every optional control is shown or under More', () {
+      final all = DeckOption.values.toSet();
+      for (var width = 150.0; width < 900; width += 25) {
+        final fit = fitDeck(width: width, fixed: 3, available: all);
+        expect({...fit.shown, ...fit.overflow}, all, reason: '$width');
+        final controls = 3 + fit.shown.length + (fit.overflow.isEmpty ? 0 : 1);
         expect(
-          fitBar(available: all, width: width, fixed: usual).shown,
-          containsAll({BarControl.rotate, BarControl.fullscreen}),
-          reason: v.name,
+          controls * PlayerMetrics.control,
+          lessThanOrEqualTo(math.max(width, 4 * PlayerMetrics.control)),
+          reason: '$width overflows',
         );
-        const fixed = crowded;
-        final fit = fitBar(available: all, width: width, fixed: fixed);
-        expect(
-          {...fit.shown, ...fit.overflow},
-          all,
-          reason: '${v.name}: a control was dropped',
-        );
-        final used =
-            fixed +
-            fit.shown.fold<double>(0, (s, c) => s + c.extent) +
-            (fit.overflow.isEmpty ? 0 : PlayerMetrics.control);
-        expect(used, lessThanOrEqualTo(width), reason: '${v.name} overflows');
       }
     });
 
@@ -562,27 +550,30 @@ void main() {
             home: withInput(
               viewport,
               PlayerLayoutScope(
-                child: Stack(
-                  children: [
-                    PanelSlot(
-                      floatingBars: false,
-                      panel: (
-                        width: PlayerMetrics.menuWidth,
-                        child: SingleChildScrollView(
-                          key: const ValueKey('panel'),
-                          child: Column(
-                            children: [
-                              for (var i = 0; i < 12; i++)
-                                SizedBox(
-                                  height: ControlHeights.standard,
-                                  child: Text('Row $i'),
-                                ),
-                            ],
-                          ),
+                child: Builder(
+                  builder: (context) {
+                    final panel = (
+                      width: PlayerMetrics.menuWidth,
+                      child: SingleChildScrollView(
+                        key: const ValueKey('panel'),
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < 12; i++)
+                              SizedBox(
+                                height: ControlHeights.standard,
+                                child: Text('Row $i'),
+                              ),
+                          ],
                         ),
                       ),
-                    ),
-                  ],
+                    );
+                    return PlayerDock(
+                      panel: panel,
+                      child: Stack(
+                        children: [PanelSlot(clearance: 96, panel: panel)],
+                      ),
+                    );
+                  },
                 ),
               ),
             ),

@@ -110,9 +110,10 @@ class ImageOverlayContext extends StatelessWidget {
     input: InputMode.remote,
   );
 
+  static ThemeData themeOf(BuildContext context) =>
+      context.input == InputMode.remote ? _tenFoot : _near;
+
   @override
-  Widget build(BuildContext context) => Theme(
-    data: context.input == InputMode.remote ? _tenFoot : _near,
-    child: child,
-  );
+  Widget build(BuildContext context) =>
+      Theme(data: themeOf(context), child: child);
 }

@@ -14,6 +14,7 @@ import '../../components/shelf_more.dart';
 import '../../shared/theme/theme.dart';
 import 'menu_rows.dart';
 import 'player_layout.dart';
+import 'side_panel.dart';
 import 'review_post.dart';
 
 /// What viewers made of what is playing, read beside it. An episode has
@@ -55,51 +56,66 @@ class _ReviewsPanelState extends ConsumerState<ReviewsPanel> {
     final spoilers = ref.watch(showSpoilersProvider(id));
     final reviews = _watch(id, spoilers: spoilers);
     final paged = reviews.value;
-    final dense = context.playerLayout.handheld;
+    final layout = context.playerLayout;
+    final dense = layout.handheld, bare = layout.panelsSkipHeadings;
+    final close = SIconButton(
+      icon: Icons.close_rounded,
+      tooltip: 'Close (e)',
+      onPressed: widget.onClose,
+    );
+    final chips = [
+      if (item.isEpisode) ...[
+        SChip(
+          label: 'This episode',
+          selected: !ofShow,
+          onTap: () => setState(() => _show = false),
+        ),
+        SChip(
+          label: 'Whole show',
+          selected: ofShow,
+          onTap: () => setState(() => _show = true),
+        ),
+      ],
+      SChip(
+        label: bare ? 'Spoilers' : 'Show spoilers',
+        semanticLabel: 'Show spoilers',
+        selected: spoilers,
+        onTap: () => ref.read(showSpoilersProvider(id).notifier).set(!spoilers),
+      ),
+    ];
     // Sized by the player's panel slot.
     return PlayerMenuSurface(
-      padding: EdgeInsets.all(dense ? Space.s12 : Space.s16),
+      padding: playerPanelPadding(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionHeader(
-            icon: Icons.rate_review_outlined,
-            title: 'Reviews',
-            subtitle: ofShow ? item.series!.title : item.name,
-            count: paged == null || paged.items.isEmpty
-                ? null
-                : paged.countLabel,
-            action: SIconButton(
-              icon: Icons.close_rounded,
-              tooltip: 'Close (e)',
-              onPressed: widget.onClose,
-            ),
-          ),
-          SizedBox(height: dense ? Space.s8 : Space.s12),
-          Wrap(
-            spacing: Space.s8,
-            children: [
-              if (item.isEpisode) ...[
-                SChip(
-                  label: 'This episode',
-                  selected: !ofShow,
-                  onTap: () => setState(() => _show = false),
+          if (bare)
+            Row(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(spacing: Space.s8, children: chips),
+                  ),
                 ),
-                SChip(
-                  label: 'Whole show',
-                  selected: ofShow,
-                  onTap: () => setState(() => _show = true),
-                ),
+                close,
               ],
-              SChip(
-                label: 'Show spoilers',
-                selected: spoilers,
-                onTap: () =>
-                    ref.read(showSpoilersProvider(id).notifier).set(!spoilers),
-              ),
-            ],
-          ),
-          const SizedBox(height: Space.s4),
+            )
+          else ...[
+            SectionHeader(
+              icon: Icons.rate_review_outlined,
+              title: 'Reviews',
+              subtitle: ofShow ? item.series!.title : item.name,
+              count: paged == null || paged.items.isEmpty
+                  ? null
+                  : paged.countLabel,
+              tile: !dense,
+              action: close,
+            ),
+            SizedBox(height: dense ? 0 : Space.s12),
+            Wrap(spacing: Space.s8, children: chips),
+            const SizedBox(height: Space.s4),
+          ],
           Expanded(
             child: _list(context, (id: id, spoilers: spoilers), reviews),
           ),

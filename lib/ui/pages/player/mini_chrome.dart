@@ -9,7 +9,7 @@ import '../../components/player_control.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/pop_out_window.dart';
 import '../../shared/theme/theme.dart';
-import 'bottom_bar.dart';
+import 'bar_parts.dart';
 import 'elsewhere_stage.dart';
 import 'player_actions.dart';
 import 'seek_track.dart';

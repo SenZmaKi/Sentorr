@@ -28,7 +28,11 @@ class SeekBar extends StatefulWidget {
     this.seeking,
     this.scrub,
     this.focusNode,
+    this.lift = 0,
   });
+
+  /// How much higher than usual the preview floats, clear of what is above.
+  final double lift;
 
   final PreviewController? previews;
 
@@ -282,6 +286,7 @@ class _SeekBarState extends State<SeekBar> with SingleTickerProviderStateMixin {
                               label: _bubbleLabel(preview),
                               x: preview * width,
                               width: width,
+                              lift: widget.lift,
                             )
                           else
                             ValueListenableBuilder(
@@ -292,6 +297,7 @@ class _SeekBarState extends State<SeekBar> with SingleTickerProviderStateMixin {
                                 label: _bubbleLabel(preview),
                                 x: preview * width,
                                 width: width,
+                                lift: widget.lift,
                               ),
                             ),
                       ],

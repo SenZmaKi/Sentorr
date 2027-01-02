@@ -148,6 +148,8 @@ void main() {
       expect(actions.done, ['play']);
       actions.ui.toggle(PlayerPanel.settings);
       await tester.tapAt(const Offset(100, 300));
+      await tester.pump(const Duration(milliseconds: 400));
+      // Beside an open panel it only closes that.
       expect(actions.ui.panel, PlayerPanel.none);
       expect(actions.done, ['play']);
       await tester.pump(

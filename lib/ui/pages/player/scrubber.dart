@@ -11,7 +11,10 @@ import 'skip_segments.dart';
 
 /// The seek bar with downloaded spans, previews and detected chapters.
 class Scrubber extends ConsumerWidget {
-  const Scrubber({required this.actions, required this.ui});
+  const Scrubber({required this.actions, required this.ui, this.lift = 0});
+
+  /// As [SeekBar.lift].
+  final double lift;
 
   final PlayerActions actions;
   final PlayerUi ui;
@@ -24,7 +27,7 @@ class Scrubber extends ConsumerWidget {
   };
 
   /// Detected segments as named stretches of the timeline.
-  static List<SeekChapter> _chapters(
+  static List<SeekChapter> chapters(
     EpisodeSegments segments,
     Duration duration,
   ) {
@@ -59,7 +62,8 @@ class Scrubber extends ConsumerWidget {
               position: position,
               duration: duration,
               downloaded: downloaded,
-              chapters: _chapters(found, duration),
+              chapters: Scrubber.chapters(found, duration),
+              lift: lift,
               onSeek: controls.seek,
               seeking: () => controls.buffering.value,
               onScrubbing: (on) => ui.hovering = on,

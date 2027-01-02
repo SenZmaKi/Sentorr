@@ -3,6 +3,7 @@ import 'package:anitomy_dart/anitomy_dart.dart';
 import '../diagnostics.dart';
 import '../models.dart';
 import '../parsing.dart';
+import '../release_elements.dart';
 import 'episode_mapping.dart';
 import 'numbering.dart';
 import 'profiles.dart';
@@ -82,9 +83,7 @@ class AnimeTorrentQuery {
   TorrentRejection? rejection(String name) => check(name).rejection;
 
   AnimeReleaseCheck check(String name) {
-    final parser = Anitomy()..options.parseEpisodeTitle = false;
-    parser.parse(name);
-    final elements = parser.elements;
+    final elements = releaseElements(name);
     AnimeReleaseCheck reject(TorrentRejection reason) =>
         AnimeReleaseCheck(rejection: reason);
     if (elements

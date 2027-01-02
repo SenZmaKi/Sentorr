@@ -1,6 +1,7 @@
 import 'package:anitomy_dart/anitomy_dart.dart';
 import 'package:path/path.dart' as p;
 
+import '../release_elements.dart';
 import 'profiles.dart';
 
 bool isProfiledAnimeEpisode(String? seriesId, int? season) =>
@@ -20,9 +21,7 @@ bool isAnimeExtra(String path) {
     ).hasMatch(part)) {
       return true;
     }
-    final parser = Anitomy()..options.parseEpisodeTitle = false;
-    parser.parse(part);
-    if (parser.elements
+    if (releaseElements(part)
         .getAll(ElementCategory.animeType)
         .any((type) => type.toLowerCase() != 'tv')) {
       return true;

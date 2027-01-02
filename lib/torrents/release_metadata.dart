@@ -1,5 +1,7 @@
 import 'package:anitomy_dart/anitomy_dart.dart';
 
+import 'release_elements.dart';
+
 /// Anitomy owns episode extraction; Sentorr adapts two unsupported scene forms.
 class ReleaseMetadata {
   ReleaseMetadata._(this.seasons, this.episodes);
@@ -17,10 +19,9 @@ class ReleaseMetadata {
       RegExp(r'\bs(\d{1,2})\b', caseSensitive: false),
       (m) => 'Season ${m[1]}',
     );
-    final parser = Anitomy()..options.parseEpisodeTitle = false;
-    parser.parse(filename);
+    final elements = releaseElements(filename);
     List<int> numbers(ElementCategory category) => List.unmodifiable(
-      parser.elements.getAll(category).map(int.tryParse).whereType<int>(),
+      elements.getAll(category).map(int.tryParse).whereType<int>(),
     );
     return ReleaseMetadata._(
       numbers(ElementCategory.animeSeason),

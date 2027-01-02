@@ -36,6 +36,15 @@ void main() {
       expect(subtitleFiles(files, video, movie).map((s) => s.index), [1, 2]);
     },
   );
+  test('subtitles named only for their language are kept', () {
+    final video = f(0, 'Movie/Movie.mkv');
+    final files = [
+      video,
+      f(1, 'Movie/Subs/English (SDH).srt'),
+      f(2, 'Movie/Subs/2 [Eng].srt'),
+    ];
+    expect(subtitleFiles(files, video, movie).map((s) => s.index), [1, 2]);
+  });
   test(
     'episode packs keep only subtitles for the selected episode and season',
     () {

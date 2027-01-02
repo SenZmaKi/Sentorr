@@ -65,9 +65,10 @@ abstract interface class SubtitleRoutes {
   Future<Map<String, dynamic>?> subtitles(PairedDevice device, String itemId);
 }
 
-/// Hears that a paired device ended the pairing, so both sides forget it.
+/// Hears that a paired device ended the pairing, so both sides forget it, or
+/// with [household] that this device was removed from all of them.
 abstract interface class UnpairRoutes {
-  Future<void> unpairedBy(PairedDevice device);
+  Future<void> unpairedBy(PairedDevice device, {required bool household});
 }
 
 /// Takes over [request] as the live connection with a paired device.

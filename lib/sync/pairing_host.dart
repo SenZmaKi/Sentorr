@@ -13,14 +13,27 @@ class _Joiner {
   bool confirming = false;
 }
 
-/// Ids and names a device would send; anything longer is not one.
-const _maxIdLength = 128, _maxNameLength = 200;
-bool _validLabel(Object? value, int max) =>
-    value is String && value.trim().isNotEmpty && value.length <= max;
-
 /// The host's side of pairing, called by the server.
 mixin _PairingHost on Notifier<PairingState> {
   _Joiner? _joiner;
+
+  /// Whether the viewer could answer a device that asks to pair without
+  /// pairing being open here. Set by what would show the question.
+  bool Function()? canAsk;
+
+  /// The pairing under way was asked for by the other device.
+  bool _asked = false;
+
+  /// Asked for and turned down or abandoned in a row.
+  int _unwanted = 0;
+
+  /// Anyone on the network can ask, so not for ever.
+  static const _patience = 3;
+
+  bool get _askable =>
+      state is PairingIdle &&
+      _unwanted < _patience &&
+      (canAsk?.call() ?? false);
   abstract Timer? _stepTimer;
   int get _session;
   DeviceIdentity get _me;
@@ -30,7 +43,7 @@ mixin _PairingHost on Notifier<PairingState> {
 
   /// Whether the server should read a [step] body at all.
   bool accepts(String step) => switch (step) {
-    'start' => state is PairingOpen && _joiner == null,
+    'start' => _joiner == null && (state is PairingOpen || _askable),
     'reveal' => _joiner != null,
     // Answered even when over, so the joiner learns it was not accepted.
     'confirm' => true,
@@ -64,7 +77,8 @@ mixin _PairingHost on Notifier<PairingState> {
     Map<String, dynamic> body, {
     DeviceAddress? from,
   }) async {
-    if (state is! PairingOpen || _joiner != null) {
+    final asked = state is! PairingOpen;
+    if (_joiner != null || asked && !_askable) {
       throw const SyncRefusal('Not open for pairing');
     }
     final id = body['id'], name = body['name'];
@@ -73,8 +87,8 @@ mixin _PairingHost on Notifier<PairingState> {
         name is! String ||
         pem is! String ||
         commitment is! String ||
-        !_validLabel(id, _maxIdLength) ||
-        !_validLabel(name, _maxNameLength) ||
+        !validDeviceId(id) ||
+        !validDeviceName(name) ||
         commitment.length > 128 ||
         id == _me.id) {
       throw const SyncRefusal('Bad request', status: 400);
@@ -83,7 +97,8 @@ mixin _PairingHost on Notifier<PairingState> {
       _log.info('Refused pairing from $name ($id): unreadable certificate');
       throw const SyncRefusal('Bad certificate', status: 400);
     }
-    _log.info('$name ($id) is pairing');
+    _asked = asked;
+    _log.info('$name ($id) ${asked ? 'asks to pair' : 'is pairing'}');
     final joiner = _joiner = _Joiner(
       id,
       name,

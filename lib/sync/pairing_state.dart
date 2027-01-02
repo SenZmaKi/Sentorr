@@ -1,3 +1,5 @@
+import 'models.dart';
+
 sealed class PairingState {
   const PairingState();
 }
@@ -28,8 +30,9 @@ class PairingCompare extends PairingState {
 }
 
 class PairingDone extends PairingState {
-  const PairingDone(this.peerName);
+  const PairingDone(this.peerName, {this.device});
   final String peerName;
+  final PairedDevice? device;
 }
 
 class PairingFailed extends PairingState {

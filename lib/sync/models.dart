@@ -4,6 +4,11 @@ import 'identity.dart';
 /// Where a device listens; v6 hosts are kept bare, as [Uri] wants them.
 typedef DeviceAddress = ({String host, int port});
 
+/// Ids and names a device would send; anything longer is not one.
+bool validDeviceId(String id) => id.trim().isNotEmpty && id.length <= 128;
+bool validDeviceName(String name) =>
+    name.trim().isNotEmpty && name.length <= 200;
+
 /// A device the viewer paired with. Its connections must present
 /// [certificatePem]; nothing else about it is trusted.
 class PairedDevice {
@@ -15,6 +20,7 @@ class PairedDevice {
     this.address,
     this.syncedAt,
     this.kind,
+    this.stamp = 0,
   });
 
   final String id, name, certificatePem;
@@ -30,6 +36,9 @@ class PairedDevice {
   /// has.
   final DeviceKind? kind;
 
+  /// When it was last added to the household, by any member.
+  final int stamp;
+
   String get fingerprint => fingerprintOfPem(certificatePem);
 
   PairedDevice copyWith({
@@ -37,6 +46,7 @@ class PairedDevice {
     DeviceAddress? address,
     DateTime? syncedAt,
     DeviceKind? kind,
+    int? stamp,
   }) => PairedDevice(
     id: id,
     name: name ?? this.name,
@@ -45,6 +55,7 @@ class PairedDevice {
     address: address ?? this.address,
     syncedAt: syncedAt ?? this.syncedAt,
     kind: kind ?? this.kind,
+    stamp: stamp ?? this.stamp,
   );
 
   Map<String, dynamic> toJson() => {
@@ -55,6 +66,7 @@ class PairedDevice {
     if (address case final a?) 'address': {'host': a.host, 'port': a.port},
     if (syncedAt case final s?) 'syncedAt': s.toUtc().toIso8601String(),
     if (kind case final k?) 'kind': k.name,
+    'stamp': stamp,
   };
 
   /// Null when [json] is not a device, so one bad record is skipped.
@@ -83,6 +95,7 @@ class PairedDevice {
         syncedAt: DateTime.tryParse(json['syncedAt'] as String? ?? '')
             ?.toLocal(),
         kind: DeviceKind.parse(json['kind']),
+        stamp: json['stamp'] as int? ?? 0,
       );
     }
     return null;

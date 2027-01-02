@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:sentorr/shared/persistence/json_file_store.dart';
 import 'package:sentorr/sync/devices.dart';
+import 'package:sentorr/sync/household.dart';
 import 'package:sentorr/sync/identity.dart';
 import 'package:sentorr/sync/models.dart';
 import 'package:sentorr/sync/payload.dart';
@@ -16,8 +17,9 @@ class MemoryDevices extends DevicesRepository {
   @override
   Future<void> save(
     DeviceIdentity identity,
-    List<PairedDevice> devices,
-  ) async {}
+    List<PairedDevice> devices, [
+    Household household = const Household(),
+  ]) async {}
 }
 
 /// Generated once: making a certificate takes a moment.

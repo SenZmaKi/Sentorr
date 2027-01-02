@@ -10,6 +10,8 @@ import 'client.dart';
 import 'devices.dart';
 import 'discovery.dart';
 import 'file_version.dart';
+import 'household_sync.dart';
+import 'naming.dart';
 import 'identity.dart';
 import 'link/hub.dart';
 import 'link/link.dart';
@@ -76,6 +78,12 @@ class SyncService
     (id) => _ref.read(sharedStreamsProvider)[id],
     restore: (id, hash) => _ref.read(cachedStreamRestoreProvider)(id, hash),
   );
+  late final _household = HouseholdSync(
+    _ref,
+    server: server,
+    client: client,
+    tell: (route) => endPairing(route, household: true),
+  );
   LocalDiscovery? _discovery;
   SocketHub? _hub;
   StreamSubscription<PeerLink>? _links;
@@ -121,6 +129,8 @@ class SyncService
     _ref.read(moveTargetProvider);
     _ref.read(thisDeviceProvider);
     _ref.read(fieldHostProvider);
+    _ref.read(namingProvider);
+    _listeners.addAll(_household.start());
     _ref.read(linkLayerProvider);
     // Kept from the start, so one that leaves early keeps its icon.
     _listeners.add(
@@ -217,23 +227,24 @@ class SyncService
     return true;
   }
 
-  /// Stops syncing with [id], and tells it to do the same.
+  /// Removes [id] from the household: no member syncs with it any more.
   Future<void> unpair(String id) async {
     final route = _ref.read(peersProvider.notifier).route(id);
     final removal = _drop(id);
-    if (route != null) unawaited(endPairing(route));
+    if (route != null) unawaited(endPairing(route, household: true));
     await removal;
   }
 
   /// Tells the device at [route] it is no longer paired. Best effort: one
-  /// that is away learns when it is next refused.
-  Future<void> endPairing(PeerRoute route) async {
+  /// that is away learns when it is next refused. With [household], by any
+  /// member; otherwise a pairing that one of the two gave up on.
+  Future<void> endPairing(PeerRoute route, {bool household = false}) async {
     try {
       await client.call(
         route.address,
         route.fingerprint,
         '/v1/unpair',
-        body: const {},
+        body: {'household': household},
         timeout: const Duration(seconds: 5),
       );
     } catch (error) {
@@ -242,9 +253,13 @@ class SyncService
   }
 
   @override
-  Future<void> unpairedBy(PairedDevice device) {
-    _log.info('${device.name} (${device.id}) unpaired this device');
-    return _drop(device.id);
+  Future<void> unpairedBy(PairedDevice device, {required bool household}) {
+    _log.info(
+      '${device.name} (${device.id}) unpaired this device'
+      '${household ? ' from all of them' : ''}',
+    );
+    if (!household) return _drop(device.id);
+    return _household.leave();
   }
 
   /// Refuses [id]'s certificate from now on, including while the change is

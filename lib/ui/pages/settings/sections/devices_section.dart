@@ -68,8 +68,8 @@ class DevicesSection extends ConsumerWidget {
         SettingsGroup(
           title: 'Paired devices',
           description:
-              'Paired devices on the same network share watch progress and '
-              'lists, and stream each other’s downloads',
+              'Pair a device once and all of these know it. They share watch '
+              'progress and lists, and stream each other’s downloads',
           keywords: 'sync pair stream devices network',
           children: [
             if (devices.paired.isEmpty)
@@ -141,8 +141,8 @@ class _DeviceTile extends ConsumerWidget implements SettingsSearchable {
                 context,
                 title: 'Unpair ${device.name}?',
                 message:
-                    'They stop syncing and streaming to each other. What '
-                    'already synced stays on both.',
+                    'It stops syncing and streaming with all your devices. '
+                    'What already synced stays on it.',
                 confirmLabel: 'Unpair',
               );
               if (sure) {

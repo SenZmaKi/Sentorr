@@ -7,6 +7,7 @@ import '../shared/player_view.dart';
 import '../shared/search_focus.dart';
 import '../shared/title_route.dart';
 import 'back_gesture.dart';
+import 'devices/nearby_host.dart';
 import 'focus_return.dart';
 import 'motion.dart';
 import 'bottom_nav.dart';
@@ -148,7 +149,9 @@ class AppShell extends ConsumerWidget {
       enabled: !canPop && !playing,
       child: PreviewHintHost(
         enabled: !playing,
-        child: TypingBarHost(child: content),
+        child: TypingBarHost(
+          child: NearbyHost(enabled: !playing, child: content),
+        ),
       ),
     );
     final shell = PopScope(

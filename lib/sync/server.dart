@@ -116,7 +116,11 @@ class SyncServer {
         if (handler is! UnpairRoutes) {
           throw const SyncRefusal('Unknown', status: HttpStatus.notFound);
         }
-        await (handler as UnpairRoutes).unpairedBy(device);
+        final body = await readJsonBody(request);
+        await (handler as UnpairRoutes).unpairedBy(
+          device,
+          household: body['household'] == true,
+        );
         return await sendJson(request, const {});
       }
       routes.seen(device, requestOrigin(request));

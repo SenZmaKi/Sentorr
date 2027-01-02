@@ -70,13 +70,23 @@ Measured between two physical devices on home Wi-Fi, 95th percentile.
 
 ### Household
 
-Pair a device with any member and all members trust it. The roster is a set of
-signed additions and removals, using each device's existing P-256 key, merged
-like other state. A removal applies at once on devices in reach. One that is
-away trusts the removed device until it next hears from a member; this cannot
-be avoided without a server.
+Pair a device with any member and all members trust it. Each device shares its
+roster, additions and removals with when each happened, as the live topic
+`household`; the latest wins, and a removal wins a tie. It is not signed: any
+member may add or remove any other, so the link's certificate is proof enough.
+A removal applies at once on devices in reach. One that is away trusts the
+removed device until it next hears from a member; this cannot be avoided
+without a server. A removed device that is told drops everyone.
 
-Until slice 3, pairing stays per pair.
+**Built** ahead of slice 3 in `lib/sync/household.dart` and
+`household_sync.dart`. Pairs made before merge into one household when they
+next connect, with no need to pair again.
+
+A new device on the network is offered where there is a keyboard or touch
+("Living room TV is nearby · Add"), and asks the other to show its code without
+opening Settings there. It asks only while Sentorr is in sight with no full
+player, and after three turned down in a row only once pairing is opened by
+hand. Both viewers still confirm the code.
 
 ### Link
 

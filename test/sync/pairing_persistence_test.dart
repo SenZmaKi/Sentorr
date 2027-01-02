@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sentorr/sync/client.dart';
 import 'package:sentorr/sync/devices.dart';
+import 'package:sentorr/sync/household.dart';
 import 'package:sentorr/sync/identity.dart';
 import 'package:sentorr/sync/models.dart';
 import 'package:sentorr/sync/pairing.dart';
@@ -14,7 +15,11 @@ import '../support/fake_sync.dart';
 
 class FailDevices extends MemoryDevices {
   @override
-  Future<void> save(DeviceIdentity identity, List<PairedDevice> devices) async {
+  Future<void> save(
+    DeviceIdentity identity,
+    List<PairedDevice> devices, [
+    Household household = const Household(),
+  ]) async {
     throw const FileSystemException('injected pairing save failure');
   }
 }

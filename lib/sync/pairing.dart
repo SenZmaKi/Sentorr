@@ -35,6 +35,9 @@ class PairingNotifier extends Notifier<PairingState> with _PairingHost {
   /// How long a joiner may take between the steps before the host moves on.
   static const step = Duration(seconds: 30);
 
+  /// What pairs is on screen, so a device that asks needs nothing more.
+  bool attended = false;
+
   Timer? _openTimer;
   @override
   Timer? _stepTimer;
@@ -64,6 +67,7 @@ class PairingNotifier extends Notifier<PairingState> with _PairingHost {
   /// Lets one other device pair with this one for [window].
   void open() {
     _reset();
+    _unwanted = 0;
     final closesAt = _closesAt = DateTime.now().add(window);
     state = PairingOpen(closesAt);
     _openTimer = Timer(window, () {
@@ -97,6 +101,10 @@ class PairingNotifier extends Notifier<PairingState> with _PairingHost {
 
   void _reset() {
     _session++;
+    if (_asked) {
+      _asked = false;
+      _unwanted++;
+    }
     _openTimer?.cancel();
     _stepTimer?.cancel();
     if (_joiner?.decision.isCompleted == false) {
@@ -157,8 +165,8 @@ class PairingNotifier extends Notifier<PairingState> with _PairingHost {
           id is! String ||
           hostName is! String ||
           hostNonce is! String ||
-          !_validLabel(id, _maxIdLength) ||
-          !_validLabel(hostName, _maxNameLength) ||
+          !validDeviceId(id) ||
+          !validDeviceName(hostName) ||
           id == me.id ||
           !isCertificatePem(pem) ||
           fingerprintOfPem(pem) != start.fingerprint) {
@@ -185,12 +193,12 @@ class PairingNotifier extends Notifier<PairingState> with _PairingHost {
   /// What went wrong, as the viewer should read it.
   String _explain(Object error, String device) => switch (error) {
     TimeoutException() =>
-      "$device didn't respond. Check that it has "
-          'Pair a device open and is on the same network.',
+      "$device didn't respond. Check that Sentorr is open on it and that "
+          'it is on the same network.',
     SyncRefusal(message: 'Not open for pairing') ||
     PeerException(message: 'Not open for pairing') =>
-      '$device isn’t ready. Open Settings → Sync & backup → Pair a device '
-          'on it, then try again.',
+      '$device can’t pair right now. Stop what plays on it, or open '
+          'Settings → Sync & backup → Pair a device there, then try again.',
     _ => peerProblem(error),
   };
 
@@ -267,9 +275,11 @@ class PairingNotifier extends Notifier<PairingState> with _PairingHost {
       _log.info('Pairing with ${device.name} ended before it was saved');
       return false;
     }
+    _asked = false;
+    _unwanted = 0;
     _reset();
     _announce(false);
-    state = PairingDone(device.name);
+    state = PairingDone(device.name, device: device);
     return true;
   }
 }

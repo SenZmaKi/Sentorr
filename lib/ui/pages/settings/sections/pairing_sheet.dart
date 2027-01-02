@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import '../../../../sync/devices.dart';
 import '../../../../shared/errors/error_reports.dart';
 import '../../../../sync/local_networks.dart';
 import '../../../../sync/models.dart';
+import '../../../../sync/naming.dart';
 import '../../../../sync/pairing.dart';
 import '../../../../sync/server.dart';
 import '../../../../sync/service.dart';
@@ -18,22 +20,33 @@ import '../../../components/remote/remote.dart';
 import '../../../shared/layout/adaptive.dart';
 import '../../../shared/theme/theme.dart';
 import '../../../components/device_icon.dart';
+import 'name_tv.dart';
 
 /// Pairs this device with another: wait for one, or join one, then both
-/// viewers confirm the same six digits.
-Future<void> showPairingSheet(BuildContext context, WidgetRef ref) async {
+/// viewers confirm the same six digits. With [join] it goes straight to that
+/// device; [asked] is for one that started pairing with this device.
+Future<void> showPairingSheet(
+  BuildContext context,
+  WidgetRef ref, {
+  NearbyDevice? join,
+  bool asked = false,
+}) async {
+  final pairing = ref.read(pairingProvider.notifier)..attended = true;
   await showAdaptiveSheet<void>(
     context,
     maxWidth: 480,
-    builder: (_) => const _PairingSheet(),
+    builder: (_) => _PairingSheet(join: join, asked: asked),
   );
-  final pairing = ref.read(pairingProvider.notifier);
+  pairing.attended = false;
   // Closing the sheet cancels a pairing still in progress.
   if (ref.read(pairingProvider) is! PairingIdle) pairing.close();
 }
 
 class _PairingSheet extends ConsumerStatefulWidget {
-  const _PairingSheet();
+  const _PairingSheet({this.join, this.asked = false});
+
+  final NearbyDevice? join;
+  final bool asked;
 
   @override
   ConsumerState<_PairingSheet> createState() => _PairingSheetState();
@@ -54,8 +67,14 @@ class _PairingSheetState extends ConsumerState<_PairingSheet> {
 
   void _reopen() {
     if (!mounted || ModalRoute.of(context)?.isActive != true) return;
-    if (ref.read(pairingProvider) is PairingIdle) {
-      ref.read(pairingProvider.notifier).open();
+    if (ref.read(pairingProvider) is! PairingIdle) return;
+    final pairing = ref.read(pairingProvider.notifier);
+    if (widget.asked) {
+      Navigator.pop(context);
+    } else if (widget.join case final device?) {
+      unawaited(pairing.join(device.address, name: device.name));
+    } else {
+      pairing.open();
     }
   }
 
@@ -70,8 +89,13 @@ class _PairingSheetState extends ConsumerState<_PairingSheet> {
     });
     final closing = ModalRoute.of(context)?.isActive == false;
     final state = ref.watch(pairingProvider);
-    if (closing && _shown != null) return _shown!;
-    return _shown = _content(context, state);
+    // One that asked and gave up leaves nothing to choose from.
+    final over = widget.asked && state is PairingIdle;
+    if ((closing || over) && _shown != null) return _shown!;
+    return _shown = _content(context, switch (widget.join) {
+      final device? when state is PairingIdle => PairingConnecting(device.name),
+      _ => state,
+    });
   }
 
   Widget _content(BuildContext context, PairingState state) {
@@ -103,7 +127,8 @@ class _PairingSheetState extends ConsumerState<_PairingSheet> {
             _heading(context, 'Does $peerName show this code?'),
             _text(
               context,
-              'Pair only if both devices show the same six digits.',
+              'Pair only if both devices show the same six digits. All your '
+              'paired devices will trust it too.',
             ),
             const SizedBox(height: Space.s24),
             Text(
@@ -135,30 +160,41 @@ class _PairingSheetState extends ConsumerState<_PairingSheet> {
               ),
             ]),
           ],
-          PairingDone(:final peerName) => [
+          PairingDone(:final peerName, :final device) => [
             _heading(context, 'Paired with $peerName'),
             _text(
               context,
-              'Your watch history and lists now sync between them, '
-              'and each can stream the other’s downloads on this network.',
+              'Watch history and lists now sync between all your devices, '
+              'and each can stream the others’ downloads on this network.',
             ),
-            _actions([
-              InitialFocus(
-                child: SButton.primary(label: 'Done', onPressed: done),
-              ),
-            ]),
+            if (device != null && isUnnamedTv(device.name)) ...[
+              const SizedBox(height: Space.s16),
+              NameTv(device, onDone: done),
+              _actions([SButton.ghost(label: 'Not now', onPressed: done)]),
+            ] else
+              _actions([
+                InitialFocus(
+                  child: SButton.primary(label: 'Done', onPressed: done),
+                ),
+              ]),
           ],
           PairingFailed(:final message) => [
             _heading(context, "Couldn't pair"),
             _text(context, message),
             _actions([
-              SButton.ghost(label: 'Close', onPressed: done),
-              InitialFocus(
-                child: SButton.primary(
-                  label: 'Try again',
-                  onPressed: pairing.close,
+              if (widget.asked)
+                InitialFocus(
+                  child: SButton.ghost(label: 'Close', onPressed: done),
+                )
+              else ...[
+                SButton.ghost(label: 'Close', onPressed: done),
+                InitialFocus(
+                  child: SButton.primary(
+                    label: 'Try again',
+                    onPressed: pairing.close,
+                  ),
                 ),
-              ),
+              ],
             ]),
           ],
         },
@@ -179,7 +215,7 @@ class _PairingSheetState extends ConsumerState<_PairingSheet> {
       _heading(context, 'Pair a device'),
       _text(
         context,
-        'Open this screen on your other device too, then '
+        'Open Sentorr on your other device too, then '
         '${context.input == InputMode.remote ? 'choose' : 'tap'} it below. '
         'Both must be on the same network. This device shows up there as '
         '$name.',

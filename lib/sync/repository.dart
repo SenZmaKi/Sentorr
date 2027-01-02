@@ -1,6 +1,7 @@
 import 'package:logging/logging.dart';
 
 import '../shared/persistence/json_file_store.dart';
+import 'household.dart';
 import 'identity.dart';
 import 'models.dart';
 
@@ -12,7 +13,10 @@ class DevicesRepository {
   final JsonFileStore store;
 
   /// The saved identity, or a new one saved now.
-  Future<({DeviceIdentity identity, List<PairedDevice> devices})> load() async {
+  Future<
+    ({DeviceIdentity identity, List<PairedDevice> devices, Household household})
+  >
+  load() async {
     final json = await store.read();
     var saved = DeviceIdentity.fromJson(json?['identity']);
     if (saved != null && !_loads(saved)) {
@@ -36,8 +40,9 @@ class DevicesRepository {
     }
     final identity =
         saved ?? DeviceIdentity.generate(await defaultDeviceName());
-    if (saved == null) await save(identity, paired);
-    return (identity: identity, devices: paired);
+    final household = Household.fromJson(json?['household']);
+    if (saved == null) await save(identity, paired, household);
+    return (identity: identity, devices: paired, household: household);
   }
 
   static bool _loads(DeviceIdentity identity) {
@@ -50,10 +55,14 @@ class DevicesRepository {
     }
   }
 
-  Future<void> save(DeviceIdentity identity, List<PairedDevice> devices) =>
-      store.write({
-        'version': 1,
-        'identity': identity.toJson(),
-        'devices': [for (final d in devices) d.toJson()],
-      });
+  Future<void> save(
+    DeviceIdentity identity,
+    List<PairedDevice> devices, [
+    Household household = const Household(),
+  ]) => store.write({
+    'version': 1,
+    'identity': identity.toJson(),
+    'devices': [for (final d in devices) d.toJson()],
+    'household': household.toJson(),
+  });
 }

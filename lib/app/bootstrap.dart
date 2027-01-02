@@ -238,7 +238,11 @@ class AppRuntime with WidgetsBindingObserver {
           libraryRepositoryProvider.overrideWithValue(library),
           initialLibraryProvider.overrideWithValue(downloaded),
           devicesRepositoryProvider.overrideWithValue(devices),
-          initialDevicesProvider.overrideWithValue(paired),
+          initialDevicesProvider.overrideWithValue((
+            identity: paired.identity,
+            devices: paired.devices,
+          )),
+          initialHouseholdProvider.overrideWithValue(paired.household),
           cachedStreamRestoreProvider.overrideWith(
             (ref) =>
                 (id, hash) => openCachedStream(ref, id, hash),

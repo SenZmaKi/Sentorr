@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 
 import '../shared/android_tv.dart';
 import '../shared/application_identity.dart';
+import 'naming.dart';
 
 /// This device as its paired devices know it: a stable id, a name for
 /// people, and the TLS certificate its connections are pinned to.
@@ -90,7 +91,9 @@ class DeviceIdentity {
 /// What this device calls itself until the viewer renames it.
 Future<String> defaultDeviceName() async {
   if (Platform.isAndroid) {
-    final name = await androidDeviceName() ?? 'Android device';
+    final said = await androidDeviceName();
+    final tv = isAndroidTv || await detectAndroidTv();
+    final name = tv ? tvName(said) : said ?? 'Android device';
     return ApplicationIdentity.nightly ? '$name (Nightly)' : name;
   }
   if (Platform.isIOS) return 'iPhone';

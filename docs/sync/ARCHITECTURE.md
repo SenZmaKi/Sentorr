@@ -90,7 +90,8 @@ loss marks a peer offline; a changed/reappearing address triggers a fresh sync.
 Pairing uses numeric comparison, as in Bluetooth, so neither device needs a
 camera or a keyboard.
 
-1. The host opens pairing for 5 minutes and announces `pair=1`.
+1. The host opens pairing for 5 minutes and announces `pair=1`, or is asked by
+   the joiner while it can show the question (see ECOSYSTEM.md, Household).
 2. The joiner sends its id, name, certificate and `sha256(nonce)`.
 3. The host answers with its own id, name, certificate and nonce. The joiner
    checks that the certificate in the answer is the one TLS presented.
@@ -124,11 +125,12 @@ progress is undone rather than trusted.
   immediately cuts it off. The removal takes effect in memory before it is saved, and
   an edit saving meanwhile cannot bring the device back. Paired records whose
   certificate no longer loads are skipped on startup.
-- Unpairing also sends `POST /v1/unpair`, so the other device drops the
-  pairing too. It is best effort: a build without the route answers 404, and a
+- Unpairing removes the device from the whole household. It also sends
+  `POST /v1/unpair` with `household`, so the other device drops everyone. It is best effort: a build without the route answers 404, and a
   device that was away is refused with 403 on its next sync and shows that it
   is no longer paired. No format version changes. A joiner that closed pairing
-  just as the host accepted sends the same request.
+  just as the host accepted sends the same request without `household`, which
+  ends only that pairing.
 - Requests that time out are aborted, so a late write never reaches the
   peer, and JSON replies are capped (32 MiB; 64 KiB for hello and pairing).
   Exchanges with a revision outside 0..2^53 are refused before merging.

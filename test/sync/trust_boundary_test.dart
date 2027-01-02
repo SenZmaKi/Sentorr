@@ -11,6 +11,7 @@ import 'package:sentorr/sync/client.dart';
 import 'package:sentorr/sync/compatibility.dart';
 import 'package:sentorr/sync/devices.dart';
 import 'package:sentorr/sync/exchange.dart';
+import 'package:sentorr/sync/household.dart';
 import 'package:sentorr/sync/identity.dart';
 import 'package:sentorr/sync/models.dart';
 import 'package:sentorr/sync/pairing.dart';
@@ -31,7 +32,11 @@ class _GatedDevices extends MemoryDevices {
   List<String> saved = [];
 
   @override
-  Future<void> save(DeviceIdentity identity, List<PairedDevice> devices) async {
+  Future<void> save(
+    DeviceIdentity identity,
+    List<PairedDevice> devices, [
+    Household household = const Household(),
+  ]) async {
     entered.add(null);
     if (gate case final g?) await g.future;
     saved = [for (final d in devices) d.id];

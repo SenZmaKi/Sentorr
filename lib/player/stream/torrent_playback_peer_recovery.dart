@@ -75,7 +75,23 @@ extension _TorrentPlaybackPeerRecovery on TorrentPlayback {
     );
     _peerFile = peer;
     if (_pinnedSource) {
-      _fail(_generation, currentItem, null, const _Unplayable(), null);
+      final generation = _generation;
+      final reachable = await (peer.available?.call() ?? Future.value(true))
+          .timeout(const Duration(seconds: 3))
+          .onError((_, _) => false);
+      if (_stale(generation)) return;
+      _fail(
+        generation,
+        currentItem,
+        null,
+        reachable
+            ? const _Unplayable()
+            : _Problem(
+                "Couldn't get the video from ${peer.deviceName}. Check that "
+                'both devices are on the same network.',
+              ),
+        null,
+      );
       return;
     }
     final owner = Object();

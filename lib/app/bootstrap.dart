@@ -52,6 +52,7 @@ import '../player/engine.dart';
 import '../player/recovery.dart';
 import '../player/media_session/media_controls.dart';
 import '../player/session.dart';
+import '../player/system_fonts.dart';
 import '../player/queue_builder.dart';
 import '../imdb/models.dart';
 import '../torrents/resolution_models.dart';
@@ -161,6 +162,7 @@ class AppRuntime with WidgetsBindingObserver {
     final clock = Stopwatch()..start();
     final paths = await AppPaths.initialize(rootDirectory: rootDirectory);
     await configureFileLogging(paths.logsDirectory);
+    await shareSystemFonts(paths.directory('cache/fonts'));
     log.info(
       'Starting on ${Platform.operatingSystem} '
       '${Platform.operatingSystemVersion}, data in ${paths.rootDirectory.path}',

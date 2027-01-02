@@ -9,6 +9,7 @@ import 'package:sentorr/player/sound.dart';
 import 'package:sentorr/player/stream/audio_tracks.dart';
 import 'package:sentorr/player/stream/subtitles.dart';
 import 'package:sentorr/player/stream/torrent_playback.dart';
+import 'package:sentorr/player/subtitle_rendering.dart';
 import 'package:sentorr/player/track_delay.dart';
 import 'package:sentorr/settings/sound_settings.dart';
 
@@ -29,6 +30,12 @@ class _Engine implements PlaybackEngine {
   late final picture = PlaybackPicture(streaming.status, titleId: () => null);
   @override
   late final sound = PlaybackSound(player, const SoundSettings(), null);
+  @override
+  late final subtitleRendering = SubtitleRendering(
+    player,
+    streaming.subtitles,
+    direct: () => false,
+  );
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

@@ -114,7 +114,11 @@ class _VideoCompatibilityMenuState
         )
         .normalized();
     final fallback = engine.usingVideoFallback;
-    final current = fallback ? engine.currentVideoCompatibility : chosen;
+    // GPU taken for one video's subtitles is not saved, but is in use.
+    final inUse = engine.currentVideoCompatibility;
+    final unsaved =
+        chosen.resolve().isDirect && !inUse.resolve().isDirect && !_applying;
+    final current = fallback || unsaved ? inUse : chosen;
     final renderers = VideoCompatibility.renderers();
     // A remote's focus would be lost from a row going dead under it.
     final locked = _applying && context.input != InputMode.remote;

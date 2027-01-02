@@ -83,6 +83,7 @@ class _NerdStatsState extends ConsumerState<NerdStats> {
     playback: widget.engine.state,
     status: widget.engine.streaming.status.value,
     captions: widget.engine.streaming.subtitles,
+    captionOutput: widget.engine.subtitleRendering.output,
     title: widget.title,
     itemId: widget.engine.streaming.item?.id,
     viewport: _viewport,

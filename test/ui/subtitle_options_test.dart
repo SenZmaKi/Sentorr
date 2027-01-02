@@ -2,11 +2,14 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:media_kit/media_kit.dart';
 import 'package:sentorr/player/session.dart';
 import 'package:sentorr/player/stream/subtitle_store.dart';
 import 'package:sentorr/settings/notifier.dart';
 import 'package:sentorr/settings/subtitle_style.dart';
+import 'package:sentorr/settings/video_compatibility.dart';
 import 'package:sentorr/ui/pages/player/captions_view.dart';
 import 'package:sentorr/ui/pages/player/player_ui.dart';
 import 'package:sentorr/ui/pages/player/subtitle_picker.dart';
@@ -91,6 +94,62 @@ void main() {
     expect(style(), const SubtitleStyle());
     expect(find.text('Reset appearance'), findsNothing);
     expectFocusVisible();
+  });
+
+  /// Chooses an embedded track of [codec].
+  void choose(TvPlayer player, String codec) {
+    final track = SubtitleTrack('2', null, 'eng', codec: codec);
+    final playback = player.playback;
+    playback.state = playback.state.copyWith(tracks: Tracks(subtitle: [track]));
+    player.engine.streaming.subtitles
+      ..opened()
+      ..chooseTrack(track);
+  }
+
+  playerTest('picture subtitles offer only what reaches them', (
+    tester,
+    player,
+  ) async {
+    await player.openAndWatch();
+    choose(player, 'hdmv_pgs_subtitle');
+    player.ui.openSettings(PlayerSettingsPage.subtitleOptions);
+    await settleTv(tester);
+    expect(find.byType(CaptionsView), findsNothing);
+    expect(find.text('Size'), findsOneWidget);
+    expect(find.text('Position'), findsOneWidget);
+    expect(find.text('Background'), findsNothing);
+    expect(find.text('Renderer'), findsNothing);
+    choose(player, 'ass');
+    await settleTv(tester);
+    expect(find.text('Background'), findsNothing);
+    expect(find.text('Auto (Native)'), findsOneWidget);
+  });
+
+  playerTest('Direct surface offers GPU for picture subtitles', (
+    tester,
+    player,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      await player.openAndWatch();
+      await player.engine.updateVideoCompatibility(
+        const VideoCompatibility(renderer: VideoRendererMode.directSurface),
+      );
+      choose(player, 'hdmv_pgs_subtitle');
+      player.ui.openSettings(PlayerSettingsPage.subtitles);
+      await settleTv(tester);
+      await expectRemoteReachesAll(tester);
+      await tester.tap(find.text('Use GPU for this video'));
+      await settleTv(tester);
+      expect(
+        player.engine.currentVideoCompatibility.renderer,
+        VideoRendererMode.gpu,
+      );
+      expect(find.text('Use GPU for this video'), findsNothing);
+      expectFocusVisible();
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   playerTest('a television does not offer to load a file', (

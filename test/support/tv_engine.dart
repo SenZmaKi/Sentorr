@@ -13,6 +13,7 @@ import 'package:sentorr/player/playback_intent.dart';
 import 'package:sentorr/player/preview/controller.dart';
 import 'package:sentorr/player/stream/torrent_playback.dart';
 import 'package:sentorr/player/sound.dart';
+import 'package:sentorr/player/subtitle_rendering.dart';
 import 'package:sentorr/player/track_delay.dart';
 import 'package:sentorr/player/volume.dart';
 import 'package:sentorr/settings/file_delays.dart';
@@ -115,6 +116,12 @@ class TvEngine implements PlaybackEngine {
   @override
   late final sound = PlaybackSound(player, const SoundSettings(), null);
   @override
+  late final subtitleRendering = SubtitleRendering(
+    player,
+    streaming.subtitles,
+    direct: () => currentVideoCompatibility.resolve().isDirect,
+  );
+  @override
   final buffering = PlaybackBuffering();
   @override
   final events = PlaybackEvents();
@@ -125,6 +132,12 @@ class TvEngine implements PlaybackEngine {
   @override
   VideoCompatibility currentVideoCompatibility = const VideoCompatibility()
       .normalized();
+  @override
+  Future<void> updateVideoCompatibility(VideoCompatibility config) async {
+    currentVideoCompatibility = config;
+    subtitleRendering.update();
+  }
+
   @override
   VideoCompatibility preferredVideoCompatibility(VideoFormat? format) =>
       const VideoCompatibility().normalized();
@@ -157,6 +170,7 @@ class TvEngine implements PlaybackEngine {
     delay.dispose();
     picture.dispose();
     sound.dispose();
+    subtitleRendering.dispose().ignore();
     streaming.dispose();
     previews.dispose();
   }

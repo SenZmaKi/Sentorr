@@ -4,6 +4,7 @@ import '../settings/streaming_settings.dart';
 import '../settings/playback_preferences.dart';
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
@@ -29,6 +30,7 @@ import 'sound.dart';
 import 'stream/offline_source.dart';
 import 'stream/parked_stream.dart';
 import 'stream/torrent_playback.dart';
+import 'subtitle_rendering.dart';
 import 'track_delay.dart';
 import 'video_compatibility.dart';
 import 'volume.dart';
@@ -59,8 +61,13 @@ class PlaybackEngine {
     StreamingSettings Function()? bufferSettings,
     this.savePreferences,
   }) : player = Player(
-         configuration: const PlayerConfiguration(
+         configuration: PlayerConfiguration(
            title: ApplicationIdentity.name,
+           // Only to give libass the app's font, before Android's own.
+           // SubtitleRendering decides what it draws.
+           libass: Platform.isAndroid,
+           libassAndroidFont: 'assets/fonts/Inter-Regular.ttf',
+           libassAndroidFontName: 'Inter',
            bufferSize: 128 * 1024 * 1024,
            // Warnings too, for the playback event log.
            logLevel: MPVLogLevel.warn,
@@ -97,6 +104,17 @@ class PlaybackEngine {
         await _preferencesReady;
         await _videoPipeline.ready;
       },
+    );
+    subtitleRendering = SubtitleRendering(
+      player,
+      streaming.subtitles,
+      direct: () =>
+          _compatibility?.isDirect ??
+          _initialVideoCompatibility.resolve().isDirect,
+      renderer: () =>
+          bufferSettings?.call().subtitleRenderer ?? SubtitleRenderer.auto,
+      style: () =>
+          bufferSettings?.call().subtitleStyle ?? const SubtitleStyle(),
     );
     intent = PlaybackIntent(player, streaming);
     final preferences =
@@ -175,6 +193,9 @@ class PlaybackEngine {
   late final TrackDelay delay;
   late final PlaybackPicture picture;
   late final PlaybackSound sound;
+
+  /// Who draws the subtitles, the app or mpv.
+  late final SubtitleRendering subtitleRendering;
   late final StreamingSettings Function()? _settings;
   late final VideoCompatibility _initialVideoCompatibility;
   VideoCompatibilityController? _compatibility;
@@ -186,6 +207,7 @@ class PlaybackEngine {
         preferred: preferredVideoCompatibility,
         releaseName: () => streaming.status.value?.torrent?.release.name,
         deinterlacing: () => picture.deinterlacing,
+        onConfigured: () => subtitleRendering.update(),
       );
   VideoController get video => _videoPipeline.video;
 
@@ -291,6 +313,7 @@ class PlaybackEngine {
     }
     sound.follow(now.sound).ignore();
     picture.sync(now.picture);
+    subtitleRendering.update();
   }
 
   /// Opens [item] again after a failure, from the torrent it last used.
@@ -365,6 +388,7 @@ class PlaybackEngine {
     delay.dispose,
     picture.dispose,
     sound.dispose,
+    subtitleRendering.dispose,
     streaming.dispose,
     () => _restartReady,
     player.dispose,

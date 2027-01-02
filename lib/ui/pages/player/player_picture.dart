@@ -6,6 +6,7 @@ import '../../../player/models.dart';
 import '../../../player/queue_builder.dart';
 import '../../../player/session.dart';
 import '../../../player/stream/torrent_playback.dart';
+import '../../../player/subtitle_rendering.dart';
 import '../../../settings/notifier.dart';
 import 'captions_view.dart';
 import 'elsewhere_stage.dart';
@@ -50,14 +51,17 @@ class PlayerPicture extends ConsumerWidget {
         if (full) StageGestures(actions: actions, child: video) else video,
         if (engine != null)
           ListenableBuilder(
-            listenable: ui,
-            builder: (context, _) => CaptionsView(
-              player: engine.player,
-              captions: engine.streaming.subtitles,
-              lifted: full && ui.controlsVisible,
-              compact: !full,
-              style: style,
-            ),
+            listenable: Listenable.merge([ui, engine.subtitleRendering]),
+            builder: (context, _) =>
+                engine.subtitleRendering.output != SubtitleOutput.app
+                ? const SizedBox.shrink()
+                : CaptionsView(
+                    player: engine.player,
+                    captions: engine.streaming.subtitles,
+                    lifted: full && ui.controlsVisible,
+                    compact: !full,
+                    style: style,
+                  ),
           ),
       ],
     );

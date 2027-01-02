@@ -5,6 +5,7 @@ import 'package:sentorr/player/picture.dart';
 import 'package:sentorr/player/playback_events.dart';
 import 'package:sentorr/player/preview/controller.dart';
 import 'package:sentorr/player/sound.dart';
+import 'package:sentorr/player/subtitle_rendering.dart';
 import 'package:sentorr/player/track_delay.dart';
 import 'package:sentorr/player/volume.dart';
 import 'package:sentorr/settings/models.dart';
@@ -30,6 +31,8 @@ class PageEngine extends WarmTestEngine {
   PlaybackPicture get picture => _page.picture;
   @override
   PlaybackSound get sound => _page.sound;
+  @override
+  SubtitleRendering get subtitleRendering => _page.subtitleRendering;
   @override
   PlaybackBuffering get buffering => _page.buffering;
   @override

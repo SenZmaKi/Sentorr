@@ -12,8 +12,13 @@ void main() {
     );
     final saved = const StreamingSettings()
         .copyWith(subtitleStyle: style)
-        .copyWith(captionsEnabled: true);
-    expect(StreamingSettings.fromJson(saved.toJson()).subtitleStyle, style);
+        .copyWith(
+          captionsEnabled: true,
+          subtitleRenderer: SubtitleRenderer.native,
+        );
+    final read = StreamingSettings.fromJson(saved.toJson());
+    expect(read.subtitleStyle, style);
+    expect(read.subtitleRenderer, SubtitleRenderer.native);
   });
 
   test('malformed and out-of-range values fall back one by one', () {

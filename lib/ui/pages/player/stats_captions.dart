@@ -1,16 +1,18 @@
 import 'package:media_kit/media_kit.dart';
 
 import '../../../player/stream/subtitles.dart';
+import '../../../player/subtitle_rendering.dart';
 import 'stats_readout.dart';
 
 /// Whether captions are chosen, which track, and whether a line is actually
 /// reaching the screen. Cue text itself stays out of recordings.
 class CaptionStats {
-  CaptionStats(this._c, this._d, this._lines);
+  CaptionStats(this._c, this._d, this._lines, this._output);
 
   final PlaybackSubtitles _c;
   final NativeReadout _d;
   final List<String> _lines;
+  final SubtitleOutput _output;
 
   SubtitleTrack? get _embedded => _c.embeddedTrack;
   SubtitleDownload? get _file => _embedded == null ? _c.selected : null;
@@ -27,7 +29,9 @@ class CaptionStats {
   };
 
   bool get _lineOnScreen =>
-      _c.visible && _lines.any((l) => l.trim().isNotEmpty);
+      _c.visible &&
+      _output != SubtitleOutput.unavailable &&
+      _lines.any((l) => l.trim().isNotEmpty);
 
   StatsSection get section => (
     title: 'Captions',
@@ -36,7 +40,7 @@ class CaptionStats {
         'Captions',
         !_c.enabled
             ? 'Off'
-            : _c.visible
+            : _c.visible && _output != SubtitleOutput.unavailable
             ? 'On · showing'
             : 'On · not showing',
       ),
@@ -46,6 +50,7 @@ class CaptionStats {
         'Format / language',
         '${_d['current-tracks/sub/codec']} / ${_d['current-tracks/sub/lang']}',
       ),
+      ('Drawn by', _output.label),
       ('Delay (s)', _d['sub-delay']),
       ('Line on screen', yesNo(_lineOnScreen)),
       (
@@ -59,6 +64,7 @@ class CaptionStats {
     'captionsEnabled': _c.enabled,
     'captionsVisible': _c.visible,
     'captionLineOnScreen': _lineOnScreen,
+    'captionOutput': _output.name,
     'captionSource': _source,
     'captionTrack': _track,
     if (_file case final f?) ...{

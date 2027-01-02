@@ -43,7 +43,7 @@ class SubtitleDownload {
 
 /// Captions intent outlives an item's download. Native commands are serialized
 /// so a late attachment cannot override Off or a newer selection. Off hides
-/// the Flutter overlay without deselecting and flushing mpv's packet cache.
+/// them without deselecting and flushing mpv's packet cache.
 class PlaybackSubtitles extends ChangeNotifier with _LoadedSubtitles {
   PlaybackSubtitles(
     this.player, {
@@ -69,6 +69,9 @@ class PlaybackSubtitles extends ChangeNotifier with _LoadedSubtitles {
   final String? Function()? itemId;
   late final StreamSubscription<Tracks> _tracks;
   final Player player;
+
+  /// Whether the video output can show a track; all of them without it.
+  bool Function(SubtitleTrack track)? drawable;
   @override
   List<SubtitleDownload> files = const [];
   bool enabled;
@@ -90,6 +93,18 @@ class PlaybackSubtitles extends ChangeNotifier with _LoadedSubtitles {
       (selected?.ready == true
           ? SubtitleTrack.uri(selected!.path!, title: selected!.label)
           : null);
+
+  /// The chosen track as the file describes it, shown or not.
+  SubtitleTrack? get track {
+    final desired = _desired;
+    if (desired == null || desired.uri || desired.data) return desired;
+    return player.state.tracks.subtitle
+            .where((t) => t.id == desired.id)
+            .firstOrNull ??
+        desired;
+  }
+
+  bool _canDraw(SubtitleTrack track) => drawable?.call(track) ?? true;
   static String _key(SubtitleTrack track) => '${track.uri}:${track.id}';
 
   /// Hide stale text while another track or a pending download is selected.
@@ -373,9 +388,10 @@ class PlaybackSubtitles extends ChangeNotifier with _LoadedSubtitles {
         ? _language
         : trackLanguage(preferredLanguage?.call() ?? '', null);
     if (language != null) {
-      final match = embedded
+      final matches = embedded
           .where((t) => trackLanguage(t.title, t.language) == language)
-          .firstOrNull;
+          .toList();
+      final match = matches.where(_canDraw).firstOrNull;
       if (match != null) {
         _embedded = match;
         selectedFile = null;
@@ -389,10 +405,19 @@ class PlaybackSubtitles extends ChangeNotifier with _LoadedSubtitles {
         selectedFile = sidecar.file.index;
         return;
       }
+      // Better the right language, which the viewer can make room for.
+      if (matches.isNotEmpty) {
+        _embedded = matches.first;
+        selectedFile = null;
+        return;
+      }
     }
     if (selectedFile == null && _embedded == null) {
-      _embedded = embedded.firstOrNull;
-      if (_embedded == null) selectedFile = files.firstOrNull?.file.index;
+      _embedded = embedded.where(_canDraw).firstOrNull;
+      if (_embedded == null) {
+        selectedFile = files.firstOrNull?.file.index;
+        if (selectedFile == null) _embedded = embedded.firstOrNull;
+      }
     }
   }
 

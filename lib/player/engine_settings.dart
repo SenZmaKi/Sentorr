@@ -126,6 +126,12 @@ void followPlaybackSettings(Ref ref, PlaybackEngine engine) {
   );
   ref.listen(
     settingsProvider.select(
+      (s) => (s.streaming.subtitleStyle, s.streaming.subtitleRenderer),
+    ),
+    (_, _) => engine.subtitleRendering.update(),
+  );
+  ref.listen(
+    settingsProvider.select(
       (s) => (
         s.streaming.playbackResumeBufferSeconds,
         s.streaming.playerForwardBufferMiB,

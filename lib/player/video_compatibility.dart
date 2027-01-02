@@ -34,8 +34,9 @@ class VideoCompatibilityController {
     this.preferred,
     this.releaseName,
     this.deinterlacing,
+    this.onConfigured,
   }) : _selected = initial.normalized() {
-    final native = _configured = _selected.resolve();
+    final native = _output = _selected.resolve();
     video = VideoController(
       player,
       configuration: VideoControllerConfiguration(
@@ -61,10 +62,19 @@ class VideoCompatibilityController {
 
   /// The viewer's choice, left to mpv's own default without it.
   final Deinterlacing Function()? deinterlacing;
+
+  /// Called whenever the output or decoder in use may have changed.
+  final void Function()? onConfigured;
   late final VideoController video;
   late final Future<void> ready;
   VideoCompatibility _selected;
-  late VideoNativeConfiguration _configured;
+  late VideoNativeConfiguration _output;
+  VideoNativeConfiguration get _configured => _output;
+  set _configured(VideoNativeConfiguration value) {
+    _output = value;
+    onConfigured?.call();
+  }
+
   AndroidVideoController? _android;
   String? _defaultHwdec;
   String _detachedTrack = 'auto';
@@ -82,6 +92,9 @@ class VideoCompatibilityController {
   bool _awaitingSurface = false;
 
   VideoCompatibility get selected => _selected;
+
+  /// Whether the output in use is one mpv can draw nothing on.
+  bool get isDirect => _output.isDirect;
 
   /// The open video's format, null when unknown or not one with its own choice.
   VideoFormat? get format => _format;
@@ -117,6 +130,11 @@ class VideoCompatibilityController {
     }
     final native = player.platform;
     if (native is NativePlayer) _deinterlace(native, _configured);
+    // MediaKit has just turned Android's fonts off, for want of the
+    // configuration [shareSystemFonts] gives them.
+    if (_android != null && native is NativePlayer) {
+      await native.setProperty('sub-font-provider', 'auto');
+    }
     if (preferred != null && native is NativePlayer) {
       _preload = VideoPreloadHook(
         native,

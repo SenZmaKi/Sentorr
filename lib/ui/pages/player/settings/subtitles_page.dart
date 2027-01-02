@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../shared/layout/adaptive.dart';
 import '../load_subtitle_row.dart';
 import '../menu_rows.dart';
+import '../picture_subtitles_notice.dart';
 import '../player_actions.dart';
 import '../player_ui.dart';
 import 'settings_nav.dart';
@@ -51,6 +52,8 @@ class SubtitlesPage extends StatelessWidget {
             if (actions.local case final local?
                 when context.input != InputMode.remote)
               LoadSubtitleRow(actions: local),
+            if (actions.local case final local? when captions.enabled)
+              PictureSubtitlesNotice(actions: local),
             const PlayerMenuHeading('Track'),
             choice(
               'Off',

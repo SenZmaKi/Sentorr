@@ -11,6 +11,7 @@ import '../../../player/session.dart';
 import '../../../player/sound.dart';
 import '../../../player/stream/subtitle_store.dart';
 import '../../../settings/picture_settings.dart';
+import '../../../settings/video_compatibility.dart';
 import '../../../torrents/resolution_models.dart';
 import '../../shared/picture_in_picture.dart';
 import 'player_screenshot.dart';
@@ -65,6 +66,27 @@ class LocalPlayerActions {
   void stepFrame({required bool forward}) {
     if (engine.state.playing) return;
     unawaited(engine.stepFrame(forward: forward));
+  }
+
+  /// Plays the open video through the GPU, which can show picture subtitles.
+  /// Not remembered: the next video goes back to the viewer's choice.
+  Future<void> useGpuForSubtitles() async {
+    try {
+      await engine.updateVideoCompatibility(
+        engine.currentVideoCompatibility.copyWith(
+          renderer: VideoRendererMode.gpu,
+        ),
+      );
+    } on Object catch (error, stack) {
+      _log.warning('Could not use GPU for subtitles', error, stack);
+      ui.closePanel();
+      ui.flash(
+        PlayerFeedback(
+          Icons.error_outline_rounded,
+          label: 'Couldn’t switch to GPU',
+        ),
+      );
+    }
   }
 
   late final _subtitlePicker = SubtitlePicker(

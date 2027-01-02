@@ -10,6 +10,17 @@ enum SubtitleBackground {
   final String label;
 }
 
+/// Who draws subtitles. Auto leaves plain text to the app, and what carries
+/// its own look to mpv.
+enum SubtitleRenderer {
+  auto('Auto'),
+  app('App'),
+  native('Native');
+
+  const SubtitleRenderer(this.label);
+  final String label;
+}
+
 /// How subtitles look on this device, whatever draws them. The defaults are
 /// the app's own look; each value maps to one of mpv's: [scale] to
 /// `sub-scale`, [position] to `sub-pos` and [background] to

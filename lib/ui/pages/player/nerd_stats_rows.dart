@@ -6,6 +6,7 @@ import 'package:media_kit/media_kit.dart';
 import '../../../player/diagnostics.dart';
 import '../../../player/stream/stream_status.dart';
 import '../../../player/stream/subtitles.dart';
+import '../../../player/subtitle_rendering.dart';
 import 'stats_captions.dart';
 import 'stats_network.dart';
 import 'stats_readout.dart';
@@ -19,6 +20,7 @@ class NerdStatsSnapshot {
     required PlayerState playback,
     required StreamStatus? status,
     required PlaybackSubtitles captions,
+    SubtitleOutput captionOutput = SubtitleOutput.app,
     this.previews = const {},
     this.skip = const {},
     required this.title,
@@ -37,6 +39,7 @@ class NerdStatsSnapshot {
          captions,
          NativeReadout(diagnostics.values),
          playback.subtitle,
+         captionOutput,
        );
 
   final Map<String, Object?> previews;

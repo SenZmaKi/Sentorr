@@ -97,7 +97,7 @@ class SubtitlesGroup extends StatelessWidget {
         SettingsTile(
           icon: Icons.subtitles_outlined,
           title: 'Subtitle background',
-          subtitle: 'What keeps the text legible over the picture',
+          subtitle: 'What keeps plain text legible over the picture',
           keywords: 'captions box outline shadow appearance style color colour',
           below: Padding(
             padding: const EdgeInsets.only(top: Space.s4),
@@ -109,6 +109,21 @@ class SubtitlesGroup extends StatelessWidget {
             labelOf: (background) => background.label,
             semanticLabel: 'Subtitle background',
             onChanged: (b) => change((p) => p.copyWith(background: b)),
+          ),
+        ),
+        SettingsTile(
+          icon: Icons.brush_outlined,
+          title: 'Subtitle renderer',
+          subtitle:
+              'Auto keeps the look of styled subtitles (ASS) and draws plain '
+              'text in the app. Direct surface always uses the app',
+          keywords: 'captions native mpv libass flutter ass ssa pgs draw',
+          trailing: ChoiceField<SubtitleRenderer>(
+            value: s.subtitleRenderer,
+            options: SubtitleRenderer.values,
+            labelOf: (renderer) => renderer.label,
+            semanticLabel: 'Subtitle renderer',
+            onChanged: (r) => edit((s) => s.copyWith(subtitleRenderer: r)),
           ),
         ),
       ],

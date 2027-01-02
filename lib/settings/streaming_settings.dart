@@ -27,6 +27,7 @@ class StreamingSettings {
     this.captionsEnabled = false,
     this.subtitleLanguage = '',
     this.subtitleStyle = const SubtitleStyle(),
+    this.subtitleRenderer = SubtitleRenderer.auto,
     this.audioLanguage = '',
     this.showRemainingTime = false,
     this.downloadAheadMinutes = 10,
@@ -86,6 +87,9 @@ class StreamingSettings {
   /// How captions look on this screen; never handed to another device.
   final SubtitleStyle subtitleStyle;
 
+  /// What draws captions on this device, where the video output allows it.
+  final SubtitleRenderer subtitleRenderer;
+
   /// Preferred audio language; empty keeps the file default.
   final String audioLanguage;
 
@@ -128,6 +132,7 @@ class StreamingSettings {
     bool? captionsEnabled,
     String? subtitleLanguage,
     SubtitleStyle? subtitleStyle,
+    SubtitleRenderer? subtitleRenderer,
     String? audioLanguage,
     bool? showRemainingTime,
     int? downloadAheadMinutes,
@@ -150,6 +155,7 @@ class StreamingSettings {
     captionsEnabled: captionsEnabled ?? this.captionsEnabled,
     subtitleLanguage: subtitleLanguage ?? this.subtitleLanguage,
     subtitleStyle: subtitleStyle ?? this.subtitleStyle,
+    subtitleRenderer: subtitleRenderer ?? this.subtitleRenderer,
     audioLanguage: audioLanguage ?? this.audioLanguage,
     showRemainingTime: showRemainingTime ?? this.showRemainingTime,
     downloadAheadMinutes: downloadAheadMinutes ?? this.downloadAheadMinutes,
@@ -188,6 +194,11 @@ class StreamingSettings {
           ? (json['subtitleLanguage'] as String).trim()
           : '',
       subtitleStyle: SubtitleStyle.fromJson(json['subtitleStyle']),
+      subtitleRenderer: jsonEnum(
+        SubtitleRenderer.values,
+        json['subtitleRenderer'],
+        d.subtitleRenderer,
+      ),
       audioLanguage: json['audioLanguage'] is String
           ? (json['audioLanguage'] as String).trim()
           : '',
@@ -248,6 +259,7 @@ class StreamingSettings {
     'captionsEnabled': captionsEnabled,
     'subtitleLanguage': subtitleLanguage,
     'subtitleStyle': subtitleStyle.toJson(),
+    'subtitleRenderer': subtitleRenderer.name,
     'audioLanguage': audioLanguage,
     'showRemainingTime': showRemainingTime,
     'downloadAheadMinutes': downloadAheadMinutes,

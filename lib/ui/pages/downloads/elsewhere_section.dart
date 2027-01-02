@@ -7,6 +7,7 @@ import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import 'download_destination.dart';
 import 'elsewhere_row.dart';
+import '../../components/device_icon.dart';
 
 /// What paired devices hold that this one does not, under each device's
 /// name: their downloads under way on Ongoing, finished ones on Complete.
@@ -101,7 +102,7 @@ class _DeviceHeader extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            Icons.devices_rounded,
+            deviceIcon(device.kind),
             size: IconSizes.control,
             color: c.foregroundSecondary,
           ),

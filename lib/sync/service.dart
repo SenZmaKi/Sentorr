@@ -126,7 +126,7 @@ class SyncService
     _listeners.add(
       _ref.container.listen<Map<String, DeviceInfo>>(
         heardDevicesProvider,
-        (_, heard) => _rename(heard),
+        (_, heard) => _describe(heard),
       ),
     );
     _links = hub.opened.listen((link) {
@@ -139,6 +139,7 @@ class SyncService
     final discovery = _discovery = LocalDiscovery(
       identity: _identity,
       port: server.port,
+      kind: _ref.read(deviceKindProvider),
       onChanged: _onNearby,
     );
     _listeners.add(
@@ -154,15 +155,17 @@ class SyncService
   }
 
   /// Keeps the names paired devices go by now, for when they are away.
-  void _rename(Map<String, DeviceInfo> heard) {
+  void _describe(Map<String, DeviceInfo> heard) {
     if (_closing || !_ref.mounted) return;
     for (final MapEntry(key: id, value: info) in heard.entries) {
-      if (_ref.read(devicesProvider).byId(id)?.name == info.name) continue;
+      final saved = _ref.read(devicesProvider).byId(id);
+      if (saved?.name == info.name && saved?.kind == info.kind) continue;
       _ref
           .read(devicesProvider.notifier)
-          .update(id, (d) => d.copyWith(name: info.name))
+          .update(id, (d) => d.copyWith(name: info.name, kind: info.kind))
           .catchError(
-            (Object error) => _log.warning('Could not save a new name', error),
+            (Object error) =>
+                _log.warning('Could not save what a device is', error),
           );
     }
   }

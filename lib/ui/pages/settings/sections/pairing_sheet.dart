@@ -17,6 +17,7 @@ import '../../../components/inputs.dart';
 import '../../../components/remote/remote.dart';
 import '../../../shared/layout/adaptive.dart';
 import '../../../shared/theme/theme.dart';
+import '../../../components/device_icon.dart';
 
 /// Pairs this device with another: wait for one, or join one, then both
 /// viewers confirm the same six digits.
@@ -210,7 +211,7 @@ class _PairingSheetState extends ConsumerState<_PairingSheet> {
                   padding: const EdgeInsets.only(bottom: Space.s8),
                   child: SButton(
                     label: d.name,
-                    icon: Icons.devices_rounded,
+                    icon: deviceIcon(d.kind),
                     onPressed: () => ref
                         .read(pairingProvider.notifier)
                         .join(d.address, name: d.name),

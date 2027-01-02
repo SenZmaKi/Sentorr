@@ -176,6 +176,7 @@ mixin _PairingHost on Notifier<PairingState> {
         PairedDevice(
           id: joiner.id,
           name: joiner.name,
+          kind: ref.read(nearbyDevicesProvider)[joiner.id]?.kind,
           certificatePem: joiner.certificatePem,
           pairedAt: DateTime.now(),
           address: from,

@@ -13,6 +13,7 @@ import 'buttons.dart';
 import 'download_menu.dart';
 import 'elsewhere_button.dart';
 import 'menu.dart';
+import 'device_icon.dart';
 
 /// Downloads [item] for offline viewing and shows how far along it is:
 /// a ring fills as it downloads, then a check. Once started, pressing it
@@ -110,7 +111,12 @@ class _Look {
         'Preparing',
         'Finding a torrent to download',
       ),
-      Downloading(:final progress, :final status, :final from) =>
+      Downloading(
+        :final progress,
+        :final status,
+        :final from,
+        :final fromKind,
+      ) =>
         switch (status) {
           OfflineProgress.preparing => const _Look(
             DownloadRing(),
@@ -133,7 +139,7 @@ class _Look {
             'Paused · ${percent(progress)}',
           ),
           OfflineProgress.copying => _Look(
-            DownloadRing(value: progress, glyph: Icons.devices_rounded),
+            DownloadRing(value: progress, glyph: deviceIcon(fromKind)),
             'Copying ${percent(progress)}',
             'Copying from $from · ${percent(progress)}',
           ),

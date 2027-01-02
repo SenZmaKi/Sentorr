@@ -14,6 +14,7 @@ import '../settings_search.dart';
 import '../settings_validation.dart';
 import '../text_setting_field.dart';
 import 'pairing_sheet.dart';
+import '../../../components/device_icon.dart';
 
 /// "Online · 12 downloads to stream · 2 downloading", "Synced Yesterday"
 /// or why it could not be reached.
@@ -110,7 +111,7 @@ class _DeviceTile extends ConsumerWidget implements SettingsSearchable {
   Widget build(BuildContext context, WidgetRef ref) {
     final syncing = peer?.syncing == true;
     return SettingsTile(
-      icon: Icons.devices_rounded,
+      icon: deviceIcon(device.kind),
       title: device.name,
       subtitle: _statusLine(device, peer),
       below: peer?.online == true || peer?.error == null

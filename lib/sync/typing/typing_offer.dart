@@ -42,7 +42,7 @@ final typingOfferProvider = Provider.autoDispose<TypingOffer?>((ref) {
         info?.name ??
         ref.read(devicesProvider).byId(id)?.name ??
         'your other device',
-    kind: info?.kind,
+    kind: info?.kind ?? ref.read(devicesProvider).byId(id)?.kind,
     field: field,
   );
 });

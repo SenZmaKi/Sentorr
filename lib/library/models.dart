@@ -8,6 +8,7 @@ import '../player/models.dart';
 import '../torrents/anime/episode_mapping.dart';
 import '../torrents/models.dart';
 import '../watching/title_codec.dart';
+import '../sync/device_kind.dart';
 
 final _log = Logger('sentorr.library.models');
 
@@ -295,6 +296,7 @@ class Downloading extends OfflineState {
     required this.progress,
     required this.status,
     this.from,
+    this.fromKind,
     this.detail,
   });
   final LibraryEntry entry;
@@ -303,6 +305,7 @@ class Downloading extends OfflineState {
 
   /// The paired device a [OfflineProgress.copying] file comes from.
   final String? from;
+  final DeviceKind? fromKind;
 
   /// Why it waits, or what it does besides fetching.
   final DownloadDetail? detail;

@@ -12,6 +12,7 @@ import '../../shared/theme/theme.dart';
 import '../../shared/title_format.dart';
 import 'row_frame.dart';
 import 'transfer_stats.dart';
+import '../../components/device_icon.dart';
 
 /// An item on a paired device and not on this one, as a Downloads row. It
 /// plays on tap, from that device once finished there; a finished one can
@@ -69,7 +70,7 @@ class ElsewhereRow extends ConsumerWidget {
   static RowStatus _status(Elsewhere e) {
     final on = e.device, percent = '${(e.progress * 100).floor()}%';
     return switch (e.download?.transfer) {
-      null => (Icons.devices_rounded, 'Downloaded on $on', RowTone.success),
+      null => (deviceIcon(e.kind), 'Downloaded on $on', RowTone.success),
       PeerTransfer.queued => (
         Icons.schedule_rounded,
         'Queued on $on',
@@ -86,7 +87,7 @@ class ElsewhereRow extends ConsumerWidget {
         RowTone.info,
       ),
       PeerTransfer.copying => (
-        Icons.devices_rounded,
+        deviceIcon(e.kind),
         'Copying to $on $percent',
         RowTone.info,
       ),

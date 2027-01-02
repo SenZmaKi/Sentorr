@@ -139,8 +139,8 @@ void main() {
         ...libraryOverrides(),
         downloadsProvider.overrideWith((ref) => Stream.value(const [])),
         elsewhereProvider.overrideWithValue([
-          (id: 'desk', name: 'Desk', items: [at('Desk', 1)]),
-          (id: 'laptop', name: 'Laptop', items: [at('Laptop', 1)]),
+          (id: 'desk', name: 'Desk', kind: null, items: [at('Desk', 1)]),
+          (id: 'laptop', name: 'Laptop', kind: null, items: [at('Laptop', 1)]),
         ]),
       ],
     );

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../player/models.dart';
+import 'device_kind.dart';
 import 'devices.dart';
 import 'payload.dart';
 import 'peers.dart';
@@ -8,18 +9,27 @@ import 'peers.dart';
 /// A movie or episode on a reachable paired device: finished there, so it
 /// streams or copies from it, or still on its way.
 class Elsewhere {
-  Elsewhere.finished(this.deviceId, this.device, PeerMedia this.media)
-    : item = media.item,
-      download = null;
+  Elsewhere.finished(
+    this.deviceId,
+    this.device,
+    PeerMedia this.media, {
+    this.kind,
+  }) : item = media.item,
+       download = null;
 
-  Elsewhere.coming(this.deviceId, this.device, PeerDownload this.download)
-    : item = download.item,
-      media = null;
+  Elsewhere.coming(
+    this.deviceId,
+    this.device,
+    PeerDownload this.download, {
+    this.kind,
+  }) : item = download.item,
+       media = null;
 
   final String deviceId;
 
   /// The device's name.
   final String device;
+  final DeviceKind? kind;
   final PlaybackItem item;
 
   /// Its finished file; null while [download] runs.
@@ -43,6 +53,7 @@ class Elsewhere {
       other is Elsewhere &&
       other.deviceId == deviceId &&
       other.device == device &&
+      other.kind == kind &&
       other.item.id == item.id &&
       other.download?.transfer == download?.transfer &&
       other._percent == _percent &&
@@ -52,6 +63,7 @@ class Elsewhere {
   int get hashCode => Object.hash(
     deviceId,
     device,
+    kind,
     item.id,
     download?.transfer,
     _percent,
@@ -67,7 +79,12 @@ class Elsewhere {
 
 /// One reachable paired device and what it holds: finished items first,
 /// then those on their way.
-typedef DeviceHoldings = ({String id, String name, List<Elsewhere> items});
+typedef DeviceHoldings = ({
+  String id,
+  String name,
+  DeviceKind? kind,
+  List<Elsewhere> items,
+});
 
 /// What each reachable paired device holds, in the order playback prefers
 /// them.
@@ -80,11 +97,13 @@ final elsewhereProvider = Provider<List<DeviceHoldings>>((ref) {
         (
           id: id,
           name: device.name,
+          kind: device.kind,
           items: [
-            for (final m in peer.media) Elsewhere.finished(id, device.name, m),
+            for (final m in peer.media)
+              Elsewhere.finished(id, device.name, m, kind: device.kind),
             for (final d in peer.downloads)
               if (!peer.media.any((m) => m.id == d.id))
-                Elsewhere.coming(id, device.name, d),
+                Elsewhere.coming(id, device.name, d, kind: device.kind),
           ],
         ),
   ];

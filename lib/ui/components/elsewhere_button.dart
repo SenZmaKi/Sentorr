@@ -12,6 +12,7 @@ import '../shared/theme/theme.dart';
 import 'cards/card_parts.dart';
 import 'download_button.dart';
 import 'menu.dart';
+import 'device_icon.dart';
 
 /// A [DownloadButton] for an item not on this device but on a paired one:
 /// a devices glyph once it is downloaded there, a quieter ring while it
@@ -43,7 +44,7 @@ class ElsewhereButton extends ConsumerWidget {
     final (glyph, label, tooltip) = switch (e.download?.transfer) {
       null => (
         Icon(
-          Icons.devices_rounded,
+          deviceIcon(e.kind),
           size: IconSizes.control,
           color: c.foregroundSecondary,
         ),
@@ -57,7 +58,7 @@ class ElsewhereButton extends ConsumerWidget {
       final transfer => (
         DownloadRing(
           value: e.progress,
-          glyph: Icons.devices_rounded,
+          glyph: deviceIcon(e.kind),
           remote: true,
         ),
         'On ${e.device} $percent',
@@ -88,7 +89,7 @@ class ElsewhereButton extends ConsumerWidget {
             ),
           MenuAction(
             'Copy here from ${e.device}',
-            icon: Icons.devices_rounded,
+            icon: deviceIcon(e.kind),
             onPressed: () => ref.copyHere(e),
           ),
         ] else
@@ -120,6 +121,6 @@ MetaItem? elsewhereFact(WidgetRef ref, String id) {
     e.finished
         ? 'On ${e.device}'
         : 'On ${e.device} · ${(e.progress * 100).floor()}%',
-    icon: Icons.devices_rounded,
+    icon: deviceIcon(e.kind),
   );
 }

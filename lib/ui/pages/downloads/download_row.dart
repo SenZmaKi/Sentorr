@@ -23,6 +23,7 @@ import '../../shared/verify_download.dart';
 import 'row_frame.dart';
 import 'transfer_facts.dart';
 import 'transfer_stats.dart';
+import '../../components/device_icon.dart';
 
 /// Torrents more than one download is fetching from.
 final _sharedTorrentsProvider = Provider<Set<String>>(
@@ -249,7 +250,7 @@ class DownloadRow extends ConsumerWidget {
         if (ref.watch(elsewhereOfProvider(entry.id)) case final held?
             when held.finished)
           SIconButton(
-            icon: Icons.devices_rounded,
+            icon: deviceIcon(held.kind),
             tooltip: 'Copy here from ${held.device}',
             onPressed: () => ref.copyHere(held),
           ),

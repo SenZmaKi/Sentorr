@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../downloads/download_detail.dart';
+import '../sync/device_kind.dart';
 import 'models.dart';
 
 /// Items being prepared for download: torrent found, file being chosen.
@@ -32,6 +33,7 @@ class CopyProgress {
   const CopyProgress(
     this.entry, {
     required this.from,
+    this.fromKind,
     this.progress = 0,
     this.held,
   });
@@ -39,6 +41,7 @@ class CopyProgress {
 
   /// The device's name.
   final String from;
+  final DeviceKind? fromKind;
 
   /// 0–1; 0 also while waiting for earlier copies.
   final double progress;
@@ -51,6 +54,7 @@ class CopyProgress {
     progress: progress,
     status: OfflineProgress.copying,
     from: from,
+    fromKind: fromKind,
     detail: held,
   );
 }

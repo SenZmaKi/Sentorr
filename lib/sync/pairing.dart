@@ -237,6 +237,7 @@ class PairingNotifier extends Notifier<PairingState> with _PairingHost {
         PairedDevice(
           id: host.id,
           name: host.name,
+          kind: ref.read(nearbyDevicesProvider)[host.id]?.kind,
           certificatePem: host.pem,
           pairedAt: DateTime.now(),
           address: host.address,

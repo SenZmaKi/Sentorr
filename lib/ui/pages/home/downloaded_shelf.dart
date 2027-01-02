@@ -16,6 +16,7 @@ import 'async_shelf.dart';
 import 'home_layout.dart';
 import 'tv/billboard_info.dart';
 import 'tv/item_preview.dart';
+import '../../components/device_icon.dart';
 
 /// Finished downloads, shown while offline: everything here plays.
 class DownloadedShelf extends ConsumerWidget {
@@ -73,12 +74,12 @@ class NearbyShelf extends ConsumerWidget {
     idOf: (e) => e.item.id,
     infoOf: (e, _) => BillboardInfo.item(
       e.item,
-      facts: [MetaItem('On ${e.device}', icon: Icons.devices_rounded)],
+      facts: [MetaItem('On ${e.device}', icon: deviceIcon(e.kind))],
     ),
     cardBuilder: (context, e, _) => _card(
       context,
       e.item,
-      MetaItem(e.device, icon: Icons.devices_rounded),
+      MetaItem(e.device, icon: deviceIcon(e.kind)),
       onTap: () => ref.playItem(e.item),
     ),
   );

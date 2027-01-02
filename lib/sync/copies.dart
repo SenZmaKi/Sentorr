@@ -254,6 +254,7 @@ class PeerCopies {
         CopyProgress(
           job.entry,
           from: job.copy.deviceName,
+          fromKind: _ref.read(devicesProvider).byId(job.copy.deviceId)?.kind,
           progress: job.progress,
           held: job.parked ? _holdOn(job) : null,
         ),

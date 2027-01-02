@@ -1,3 +1,4 @@
+import 'device_kind.dart';
 import 'identity.dart';
 
 /// Where a device listens; v6 hosts are kept bare, as [Uri] wants them.
@@ -13,6 +14,7 @@ class PairedDevice {
     required this.pairedAt,
     this.address,
     this.syncedAt,
+    this.kind,
   });
 
   final String id, name, certificatePem;
@@ -24,12 +26,17 @@ class PairedDevice {
   /// When the two last matched.
   final DateTime? syncedAt;
 
+  /// As it last said, kept so its icon stays while it is away. Null until it
+  /// has.
+  final DeviceKind? kind;
+
   String get fingerprint => fingerprintOfPem(certificatePem);
 
   PairedDevice copyWith({
     String? name,
     DeviceAddress? address,
     DateTime? syncedAt,
+    DeviceKind? kind,
   }) => PairedDevice(
     id: id,
     name: name ?? this.name,
@@ -37,6 +44,7 @@ class PairedDevice {
     pairedAt: pairedAt,
     address: address ?? this.address,
     syncedAt: syncedAt ?? this.syncedAt,
+    kind: kind ?? this.kind,
   );
 
   Map<String, dynamic> toJson() => {
@@ -46,6 +54,7 @@ class PairedDevice {
     'pairedAt': pairedAt.toUtc().toIso8601String(),
     if (address case final a?) 'address': {'host': a.host, 'port': a.port},
     if (syncedAt case final s?) 'syncedAt': s.toUtc().toIso8601String(),
+    if (kind case final k?) 'kind': k.name,
   };
 
   /// Null when [json] is not a device, so one bad record is skipped.
@@ -73,6 +82,7 @@ class PairedDevice {
         address: address,
         syncedAt: DateTime.tryParse(json['syncedAt'] as String? ?? '')
             ?.toLocal(),
+        kind: DeviceKind.parse(json['kind']),
       );
     }
     return null;
@@ -86,6 +96,7 @@ class NearbyDevice {
     required this.name,
     required this.address,
     required this.pairing,
+    this.kind,
   });
 
   final String id, name;
@@ -93,4 +104,7 @@ class NearbyDevice {
 
   /// Open for pairing right now.
   final bool pairing;
+
+  /// Null when it does not say.
+  final DeviceKind? kind;
 }

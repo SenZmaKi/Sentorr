@@ -203,7 +203,7 @@ class LinkedPlayer extends Notifier<LinkedPlayback?> {
           heard.info?.name ??
           ref.read(devicesProvider).byId(id)?.name ??
           'another device',
-      kind: heard.info?.kind,
+      kind: heard.info?.kind ?? ref.read(devicesProvider).byId(id)?.kind,
     ),
     session: heard.session!,
     asked: asked,

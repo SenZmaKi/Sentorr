@@ -105,6 +105,7 @@ class DownloadsPage extends ConsumerWidget {
         (
           id: d.id,
           name: d.name,
+          kind: d.kind,
           items: [
             for (final e in d.items)
               if (e.finished == finished && !here.contains(e.item.id)) e,

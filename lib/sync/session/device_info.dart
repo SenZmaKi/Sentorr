@@ -1,7 +1,7 @@
+import '../device_kind.dart';
 import '../live/topic.dart';
 
-/// What a device is, for its icon.
-enum DeviceKind { phone, tablet, tv, computer }
+export '../device_kind.dart';
 
 /// What each device says about itself while linked.
 final deviceInfoTopic = LiveTopic<DeviceInfo>(
@@ -11,9 +11,7 @@ final deviceInfoTopic = LiveTopic<DeviceInfo>(
     {'name': final String name} => DeviceInfo(
       name: name,
       // A kind this build does not know still has a name.
-      kind:
-          DeviceKind.values.where((k) => k.name == json['kind']).firstOrNull ??
-          DeviceKind.computer,
+      kind: DeviceKind.parse(json['kind']) ?? DeviceKind.computer,
     ),
     _ => null,
   },

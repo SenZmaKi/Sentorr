@@ -5,6 +5,7 @@ import '../../../library/models.dart';
 import '../../components/cards/card_parts.dart';
 import '../../shared/title_format.dart';
 import 'row_frame.dart';
+import '../../components/device_icon.dart';
 
 /// Why a download waits, in the words of its row; null when [detail] is not
 /// a reason to wait.
@@ -19,7 +20,13 @@ String? waitLabel(DownloadDetail? detail) => switch (detail) {
 
 /// Each state's icon, words and tone.
 RowStatus rowStatus(OfflineState state, DownloadItem? d) => switch (state) {
-  Downloading(:final status, :final progress, :final from, :final detail) =>
+  Downloading(
+    :final status,
+    :final progress,
+    :final from,
+    :final fromKind,
+    :final detail,
+  ) =>
     switch (status) {
       OfflineProgress.preparing => (
         Icons.hourglass_empty_rounded,
@@ -57,7 +64,7 @@ RowStatus rowStatus(OfflineState state, DownloadItem? d) => switch (state) {
       OfflineProgress.copying => switch (waitLabel(detail)) {
         final wait? => (Icons.schedule_rounded, wait, RowTone.neutral),
         null => (
-          Icons.devices_rounded,
+          deviceIcon(fromKind),
           'Copying from $from ${(progress * 100).floor()}%',
           RowTone.info,
         ),

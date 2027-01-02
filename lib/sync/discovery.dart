@@ -7,6 +7,7 @@ import 'package:bonsoir/bonsoir.dart';
 import 'package:logging/logging.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
+import 'device_kind.dart';
 import 'identity.dart';
 import 'models.dart';
 import '../shared/application_identity.dart';
@@ -19,9 +20,17 @@ const _type = '_sentorr._tcp';
 /// network. Failures are logged, never thrown: devices can still be
 /// reached by address.
 class LocalDiscovery {
-  LocalDiscovery({required this.identity, required this.port, this.onChanged});
+  LocalDiscovery({
+    required this.identity,
+    required this.port,
+    required this.kind,
+    this.onChanged,
+  });
   DeviceIdentity identity;
   final int port;
+
+  /// Asked at each announcement.
+  final DeviceKind Function() kind;
 
   /// The devices found changed.
   final void Function(Map<String, NearbyDevice> nearby)? onChanged;
@@ -91,6 +100,7 @@ class LocalDiscovery {
           attributes: {
             'id': identity.id,
             'v': '1',
+            'kind': kind().name,
             'channel': ApplicationIdentity.channel,
             if (_pairing) 'pair': '1',
           },
@@ -144,6 +154,7 @@ class LocalDiscovery {
           : service.name,
       address: (host: host, port: service.port),
       pairing: service.attributes['pair'] == '1',
+      kind: DeviceKind.parse(service.attributes['kind']),
     );
     _log.fine('Found ${service.name} at $host:${service.port}');
     onChanged?.call(nearby);

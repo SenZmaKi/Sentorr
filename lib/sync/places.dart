@@ -59,7 +59,7 @@ final playbackPlacesProvider = Provider.autoDispose<List<PlaybackPlace>>((ref) {
       PlaybackPlace(
         id: device.id,
         name: heard[device.id]?.name ?? device.name,
-        kind: heard[device.id]?.kind,
+        kind: heard[device.id]?.kind ?? device.kind,
         inReach: links.containsKey(device.id),
         canPlay:
             links[device.id]?.capabilities.contains(LinkCapability.play) ??

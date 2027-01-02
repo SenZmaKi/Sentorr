@@ -49,7 +49,12 @@ class SyncServer {
       return _bind(0);
     });
     _log.info('Listening on port $port');
-    _server!.listen((r) => unawaited(_handle(r)));
+    _server!.listen(
+      (r) => unawaited(_handle(r)),
+      // A connection that broke before it was taken, e.g. while the app was
+      // frozen. The server itself goes on.
+      onError: (Object error) => _log.info('A connection failed: $error'),
+    );
   }
 
   /// Lets [certificatePem]'s holder complete the TLS handshake. Whether it

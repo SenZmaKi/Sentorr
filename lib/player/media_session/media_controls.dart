@@ -210,7 +210,7 @@ class MediaControls {
   Future<void> _act(MediaSessionAction action) async {
     if (action is MediaSessionScreenOn) {
       if (_follower?.linked != null) {
-        _ref.read(socketHubProvider).wake('the screen is on', probably: true);
+        _ref.read(socketHubProvider).wake('the screen is on');
       }
       return;
     }

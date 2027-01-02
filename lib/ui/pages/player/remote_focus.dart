@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../components/remote/focus_targets.dart';
+import 'bar_visibility.dart';
 
 /// Controls of the bar that focus is sent to by name.
 enum RemoteSpot { play, episodes, settings, torrents }
@@ -69,6 +70,32 @@ class RemoteFocus {
         : null;
   }
 
+  /// Where the control last focused was. The bars are rebuilt as they show, so
+  /// it is known by its place.
+  Rect? _left;
+
+  /// The control the bars were left on, or what now stands closest to it.
+  FocusNode? get lastUsed {
+    final left = _left;
+    return left == null
+        ? null
+        : closestTo(
+            left,
+            picture.traversalDescendants.where(
+              (n) => _isButton(n) && isFocusTarget(n),
+            ),
+          );
+  }
+
+  /// Starts over from Play, as for another video.
+  void forget() => _left = null;
+
+  /// Whether [node] is a control of the bars, other than the seek bar, which
+  /// the bare picture already stands in for.
+  bool _isButton(FocusNode node) =>
+      node != seekBar &&
+      node.context?.findAncestorWidgetOfExactType<BarVisibility>() != null;
+
   /// Focuses [target] once it is there, as controls just called up are a
   /// frame or two later. The latest call wins.
   void to(FocusNode? Function() target) {
@@ -100,6 +127,10 @@ class RemoteFocus {
     final primary = FocusManager.instance.primaryFocus;
     if (_holds(primary)) {
       _away = true;
+      if (_isButton(primary!)) {
+        final place = focusRect(primary);
+        if (!place.isEmpty) _left = place;
+      }
     } else if (primary == picture) {
       _away = false;
     }

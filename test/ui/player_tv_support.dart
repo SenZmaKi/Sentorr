@@ -155,6 +155,7 @@ class TvPlayer {
   Future<void> open({
     int items = 3,
     int index = 0,
+    QueueKind kind = QueueKind.episodes,
     StreamStage stage = StreamStage.streaming,
     Duration duration = const Duration(hours: 1),
     Duration position = const Duration(minutes: 10),
@@ -217,7 +218,7 @@ class TvPlayer {
         .read(playerSessionProvider.notifier)
         .play(
           PlayTitle(all.first.series!),
-          queue: PlayQueue(items: all, index: index, kind: QueueKind.episodes),
+          queue: PlayQueue(items: all, index: index, kind: kind),
         );
     await settleTv(tester);
     playback.emitPlaying(true);

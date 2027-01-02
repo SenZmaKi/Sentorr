@@ -57,9 +57,7 @@ class SideNav extends StatelessWidget {
                 child: Stack(
                   children: [
                     AnimatedPositioned(
-                      duration: reduceMotion(context)
-                          ? Duration.zero
-                          : Motion.reveal,
+                      duration: pillGlide(context),
                       curve: Motion.change,
                       top: current.index * (item.height + _gap),
                       left: 0,

@@ -42,6 +42,9 @@ class SentorrFocusStyle {
   /// room before they clip.
   double get reach => gap + ring + maxGrowth;
 
+  /// Between the rows of a sidebar, so the ring of one stays off the next.
+  double get rowGap => lifts ? Space.s8 : Space.s4;
+
   /// The scale for a control of [size], wholly focused at [t] = 1.
   double scaleFor(Size size, double t) {
     final longest = size.longestSide;

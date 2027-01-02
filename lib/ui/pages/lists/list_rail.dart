@@ -24,12 +24,10 @@ class ListRail extends ConsumerWidget {
   static const _divider = Space.s8 * 2 + 1;
 
   /// Where [s] sits in the column below, for the pill to glide to.
-  static double _top(ListsSection s, double item) {
-    final step = item + Space.s4;
+  static double _top(ListsSection s, double item, double gap) {
+    final step = item + gap;
     final lists = ListsSection.values.where((s) => s.status != null).length;
-    return s.status != null
-        ? s.index * step
-        : lists * step + _divider + Space.s4;
+    return s.status != null ? s.index * step : lists * step + _divider + gap;
   }
 
   @override
@@ -39,6 +37,7 @@ class ListRail extends ConsumerWidget {
     final height = context.input == InputMode.remote
         ? context.density.control
         : 40.0;
+    final gap = context.focusStyle.rowGap;
     Widget item(ListsSection s) => FocusItem(
       index: s.index,
       child: InitialFocus(
@@ -53,7 +52,7 @@ class ListRail extends ConsumerWidget {
       ),
     );
     final column = Column(
-      spacing: Space.s4,
+      spacing: gap,
       children: [
         for (final s in ListsSection.values)
           if (s.status != null) item(s),
@@ -71,9 +70,9 @@ class ListRail extends ConsumerWidget {
     return Stack(
       children: [
         AnimatedPositioned(
-          duration: reduceMotion(context) ? Duration.zero : Motion.reveal,
+          duration: pillGlide(context),
           curve: Motion.change,
-          top: _top(current, height),
+          top: _top(current, height, gap),
           left: 0,
           right: 0,
           height: height,

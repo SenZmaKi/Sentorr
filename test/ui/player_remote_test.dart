@@ -1,6 +1,9 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sentorr/player/models.dart';
 import 'package:sentorr/player/session.dart';
+import 'package:sentorr/shared/android_tv.dart';
 import 'package:sentorr/ui/pages/player/player_ui.dart';
 import 'package:sentorr/ui/shared/player_view.dart';
 
@@ -184,6 +187,67 @@ void main() {
       await player.wait(const Duration(seconds: 6));
       expect(player.ui.controlsVisible, isFalse);
       expect(player.onPicture, isTrue);
+    });
+
+    playerTest('they come back where they were left', (tester, player) async {
+      await player.openAndWatch();
+      await press(tester, Remote.down);
+      for (var i = 0; i < 10; i++) {
+        if (focusedLabel()?.contains('orrents') ?? false) break;
+        await press(tester, Remote.right);
+      }
+      expect(focusedLabel(), contains('orrents'));
+      await player.watch();
+      await press(tester, Remote.down);
+      expect(focusedLabel(), contains('orrents'));
+      // Select acts on the picture, so its answer is Play.
+      await player.watch();
+      await press(tester, Remote.select);
+      expect(focusedLabel(), contains('Play'));
+      await press(tester, Remote.select);
+      // Another video starts over.
+      await tester.sendKeyEvent(LogicalKeyboardKey.mediaTrackNext);
+      await settleTv(tester);
+      await player.watch();
+      await press(tester, Remote.down);
+      expect(focusedLabel(), contains('Pause'));
+    });
+
+    playerTest('further Down does not open what is only recommended', (
+      tester,
+      player,
+    ) async {
+      await player.open(kind: QueueKind.recommendations);
+      await player.watch();
+      await press(tester, Remote.down, times: 2);
+      expect(player.ui.panel, PlayerPanel.none);
+      expect(focusedLabel(), contains('Pause'));
+    });
+
+    playerTest('leaving the app stops the sound until the viewer is back', (
+      tester,
+      player,
+    ) async {
+      isAndroidTv = true;
+      addTearDown(() => isAndroidTv = false);
+      await player.openAndWatch();
+      void become(List<AppLifecycleState> states) =>
+          states.forEach(tester.binding.handleAppLifecycleStateChanged);
+      become([
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]);
+      await tester.pump();
+      await tester.pump();
+      expect(player.playback.state.playing, isFalse);
+      become([
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]);
+      await settleTv(tester);
+      expect(player.playback.state.playing, isTrue);
     });
 
     playerTest('further Down opens the episodes on the one playing', (

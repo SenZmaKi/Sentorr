@@ -10,8 +10,9 @@ import 'list_rail.dart';
 
 /// The rail of lists beside the chosen one's [section], as a TV remote sees
 /// them. Right from the rail goes to where the list was left, or its first
-/// title; Left from the list's edge goes to the list chosen. Neither needs
-/// anything level across the gap, and Up and Down stay on their side. Other inputs are untouched.
+/// title; Left from the list's edge goes to the list chosen, and from there to
+/// the app's navigation. None needs anything level across the gap, and Up and
+/// Down stay on their side. Other inputs are untouched.
 class ListPanes extends StatefulWidget {
   const ListPanes({
     super.key,
@@ -87,6 +88,8 @@ class _ListPanesState extends State<ListPanes> {
       if (!(_sectionGroup.currentState?.enter() ?? false)) _enterTitles();
       return KeyEventResult.handled;
     }
+    // On to the app's navigation.
+    if (direction == TraversalDirection.left) return KeyEventResult.ignored;
     return _stopAtEnd(_rail, direction);
   }
 

@@ -34,7 +34,7 @@ class SettingsNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gap = sidebar ? Space.s4 : Space.s8;
+    final gap = sidebar ? context.focusStyle.rowGap : Space.s8;
     SettingsArea? area;
     final children = <Widget>[];
     double lineHeight(TextStyle style) {
@@ -100,7 +100,7 @@ class SettingsNav extends StatelessWidget {
       child: Stack(
         children: [
           AnimatedPositioned(
-            duration: reduceMotion(context) ? Duration.zero : Motion.reveal,
+            duration: pillGlide(context),
             curve: Motion.change,
             top: selectedTop ?? 0,
             left: 0,
@@ -109,7 +109,7 @@ class SettingsNav extends StatelessWidget {
             child: IgnorePointer(
               child: AnimatedOpacity(
                 opacity: selectedTop == null ? 0 : 1,
-                duration: reduceMotion(context) ? Duration.zero : Motion.reveal,
+                duration: pillGlide(context),
                 child: DepthBox(
                   style: context.depth.of(SurfaceDepth.raised),
                   radius: Radii.control,

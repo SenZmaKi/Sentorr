@@ -89,7 +89,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
   /// Pop-out is for watching while elsewhere, so it plays on, as does what
   /// the viewer started from the lock screen.
   bool get _pauseOnFocusLoss =>
-      ref.read(settingsProvider).streaming.pauseOnFocusLoss &&
+      ref.read(settingsProvider).streaming.pausesWhenAway &&
       ref.read(playerViewProvider) != PlayerView.popOut &&
       controls.local?.engine.intent.outside != true;
 
@@ -142,7 +142,9 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
     if (!mounted) return;
     setState(() => _session = now ?? _session);
     if (now?.current?.id != before?.current?.id && now?.current != null) {
-      _remote?.scrub.reset();
+      _remote
+        ?..scrub.reset()
+        ..focus.forget();
       itemChanged();
     }
     _syncCovered();

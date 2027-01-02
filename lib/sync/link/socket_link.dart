@@ -120,7 +120,12 @@ class SocketLink implements PeerLink {
       );
       return;
     }
-    _socket.addUtf8Text(bytes);
+    try {
+      _socket.addUtf8Text(bytes);
+    } on StateError {
+      // It broke a moment ago, and its stream is about to end and say so.
+      _log.fine('Could not write to ${device.name}: the link just broke');
+    }
   }
 
   @override

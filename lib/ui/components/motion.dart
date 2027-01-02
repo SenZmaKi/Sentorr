@@ -1,10 +1,18 @@
 import 'package:flutter/material.dart';
 
+import '../shared/layout/adaptive.dart';
 import '../shared/theme/theme.dart';
 
 /// Whether the platform asked to remove nonessential animation.
 bool reduceMotion(BuildContext context) =>
     MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+/// How long a selection pill takes to glide to another item. With a remote it
+/// is there at once, as the focus ring is: one trailing the other looks broken.
+Duration pillGlide(BuildContext context) =>
+    reduceMotion(context) || context.input == InputMode.remote
+    ? Duration.zero
+    : Motion.reveal;
 
 /// Fades content up into place once, when first built. [delay] staggers
 /// siblings; it runs inside one controller so no timers outlive the widget.

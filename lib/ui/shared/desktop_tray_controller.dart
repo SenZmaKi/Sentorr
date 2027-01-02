@@ -41,7 +41,7 @@ class DesktopTrayController with TrayListener {
       await trayManager.destroy();
       if (_disposed) return;
       trayManager.addListener(this);
-      await trayManager.setIcon(_iconAsset(initialIcon));
+      await _setIcon(initialIcon);
       if (_disposed) {
         await trayManager.destroy();
         return;
@@ -149,15 +149,21 @@ class DesktopTrayController with TrayListener {
     await menuBarMode.invokeMethod<bool>('setEnabled', {'enabled': enabled});
   }
 
-  // The 0.5.x Windows plugin loads ICO files; reuse the existing themed icons.
-  String _iconAsset(String asset) => Platform.isWindows
-      ? 'assets/images/window-${asset.contains('light') ? 'light' : 'dark'}.ico'
-      : asset;
+  /// The macOS menu bar tints a template image to suit itself, whatever the app
+  /// theme. The 0.5.x Windows plugin loads ICO files; reuse the themed icons.
+  Future<void> _setIcon(String asset) => trayManager.setIcon(
+    Platform.isMacOS
+        ? 'assets/images/tray-template.png'
+        : Platform.isWindows
+        ? 'assets/images/window-${asset.contains('light') ? 'light' : 'dark'}.ico'
+        : asset,
+    isTemplate: Platform.isMacOS,
+  );
 
   Future<void> updateIcon(String asset) =>
       _iconChange = _iconChange.catchError((Object _) {}).then((_) async {
         if (_initialized && !_disposed) {
-          await trayManager.setIcon(_iconAsset(asset));
+          await _setIcon(asset);
         }
       });
 

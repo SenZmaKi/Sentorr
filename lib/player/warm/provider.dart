@@ -70,7 +70,7 @@ bool outOfSight(Ref ref) {
   final state = ref.read(AppLifecycleNotifier.provider);
   return _background(state) ||
       (state != AppLifecycleState.resumed &&
-          ref.read(settingsProvider).streaming.pauseOnFocusLoss);
+          ref.read(settingsProvider).streaming.pausesWhenAway);
 }
 
 /// A few seconds of the largest films.

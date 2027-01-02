@@ -116,9 +116,12 @@ class BottomBar extends StatelessWidget {
     final next = queue?.next;
     final controls = actions.controls, local = actions.local;
     final badge = rate == 1 ? null : rateLabel(rate);
+    // What focus draws around the chip stays off the clock before it.
+    final chipGap = layout.remote ? Space.s12 : 0.0;
     final around =
         PlayerMetrics.control +
         Space.s8 +
+        chipGap +
         (badge == null ? 0 : _badgeWidth(context, badge));
     // Large text on a phone: the clock shrinks before it takes the room of
     // Play, one more control and what opens the rest.
@@ -205,8 +208,9 @@ class BottomBar extends StatelessWidget {
         ],
         Expanded(
           child: has(BarControl.episodes)
-              ? Align(
+              ? Container(
                   alignment: Alignment.centerLeft,
+                  padding: EdgeInsets.only(left: chipGap),
                   child: RemoteAnchor(
                     RemoteSpot.episodes,
                     child: queue == null

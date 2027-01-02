@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../player/models.dart';
 import 'player_actions.dart';
 import 'player_ui.dart';
 import 'remote_focus.dart';
@@ -181,7 +182,7 @@ class PlayerRemote {
     if (onPicture ||
         onOffer ||
         (down && _inPassing && focus.seekBar.hasFocus)) {
-      if (!repeat) showControls();
+      if (!repeat) showControls(resume: true);
       return KeyEventResult.handled;
     }
     if (down && focus.buttons.hasFocus) {
@@ -191,7 +192,11 @@ class PlayerRemote {
     return KeyEventResult.ignored;
   }
 
-  bool get _hasEpisodes => focus.at(RemoteSpot.episodes) != null;
+  /// Whether Down leads on from the buttons, to a season or a collection. What
+  /// is merely recommended after a film opens only from its own button.
+  bool get _hasEpisodes =>
+      focus.at(RemoteSpot.episodes) != null &&
+      actions.controls.session.value?.queue?.kind != QueueKind.recommendations;
 
   /// Moves along the timeline, which shows with where that would lead.
   void scrubBy(int direction, {bool repeat = false}) {
@@ -209,11 +214,14 @@ class PlayerRemote {
     focus.to(() => focus.seekBar);
   }
 
-  /// Calls up the controls with one of them focused.
-  void showControls() {
+  /// Calls up the controls with Play focused, or with [resume] the one they
+  /// were left on.
+  void showControls({bool resume = false}) {
     _inPassing = false;
     ui.wake();
-    focus.to(() => focus.at(RemoteSpot.play));
+    focus.to(
+      () => (resume ? focus.lastUsed : null) ?? focus.at(RemoteSpot.play),
+    );
   }
 
   /// Closes the panel something was picked from, to watch it.

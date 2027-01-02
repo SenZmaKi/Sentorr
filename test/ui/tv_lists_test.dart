@@ -31,6 +31,7 @@ Future<ProviderContainer> _pump(
   List<ImdbTitle> watching = const [],
   bool resume = false,
   FakeImdbRepository? imdb,
+  bool shell = false,
 }) async {
   final now = DateTime.now();
   ListEntry entry(ImdbTitle t, WatchStatus status) =>
@@ -66,11 +67,18 @@ Future<ProviderContainer> _pump(
   // The room the shell leaves a page.
   await pumpTv(
     tester,
-    const Padding(
-      padding: EdgeInsets.fromLTRB(120, 8, 24, 8),
-      child: ListsPage(),
-    ),
+    shell
+        ? AppShell(
+            pages: const {AppDestination.lists: ListsPage()},
+            titlePage: (_) => const SizedBox(),
+            personPage: (_) => const SizedBox(),
+          )
+        : const Padding(
+            padding: EdgeInsets.fromLTRB(120, 8, 24, 8),
+            child: ListsPage(),
+          ),
     container: container,
+    page: !shell,
   );
   return container;
 }
@@ -115,6 +123,18 @@ void main() {
     }
     await press(tester, Remote.select);
     expect(container.read(appDestinationProvider), AppDestination.search);
+  });
+
+  testWidgets('Left from the lists goes on to the navigation', (tester) async {
+    final container = await _pump(tester, shell: true);
+    container.read(appDestinationProvider.notifier).go(AppDestination.lists);
+    await settleTv(tester);
+    await _goTo(tester, Remote.down, _planned);
+    await press(tester, Remote.left);
+    expect(focusedLabel(), 'Lists');
+    expect(container.read(appDestinationProvider), AppDestination.lists);
+    await press(tester, Remote.right);
+    expect(focusedLabel(), startsWith(_planned));
   });
 
   testWidgets('every list is walked and its titles reached', (tester) async {

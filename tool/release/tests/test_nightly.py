@@ -55,7 +55,8 @@ class NightlyReleaseTests(unittest.TestCase):
             launcher_mask = branding['disc'](1024, (512, 512), 511)
             from PIL import ImageChops
             self.assertIsNone(ImageChops.subtract(badge_mask, launcher_mask).getbbox())
-            for asset in ('assets/images/tray-dark.png', 'assets/images/dock-light.png',
+            for asset in ('assets/images/tray-dark.png', 'assets/images/tray-template.png',
+                          'assets/images/dock-light.png',
                           'assets/images/window-dark.ico', 'windows/runner/resources/app_icon.ico',
                           'android/app/src/main/res/mipmap-mdpi/ic_launcher.png',
                           'macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_1024.png'):
@@ -70,6 +71,7 @@ class NightlyReleaseTests(unittest.TestCase):
             for asset in (*BANNERS, 'assets/images/sentorr-icon.png',
                           'assets/images/sentorr-icon-light.png',
                           'assets/images/intro/mark-dark.webp',
+                          'assets/images/tray-template.png',
                           'linux/packaging/com.sentorr.sentorr.png',
                           RES + 'drawable-xhdpi/splash_icon_dark.png',
                           RES + 'drawable-mdpi/ic_notification.png',

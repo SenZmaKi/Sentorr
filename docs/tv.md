@@ -51,6 +51,7 @@ e.g. one of two panes, and returns to the last used; `HeroActions` is one.
 
 Elsewhere, Up and Down go to the next line of controls, and Left and Right to
 what is level or in another pane. Left with nothing there goes to the rail.
+A page that handles keys itself must let that press through.
 `FocusNode.focusInDirection` follows the same rules.
 
 ## Controls on controls
@@ -75,6 +76,9 @@ held preview already offers.
 - The shell and a page's usual gutter keep it clear of overscan. Anything
   outside the shell, such as the player, pads by `context.overscan` or
   `context.clearOfEdges(inset)`; backgrounds and artwork may run through.
+- Leave that much between a control and what is beside it. Rows of a sidebar are
+  `context.focusStyle.rowGap` apart.
+- A selection pill takes `pillGlide(context)` to move, so it lands with the ring.
 - `HeroFrame` is at most 60% of the window unless its content is taller. Keep
   the copy short enough that the next row shows.
 - A focused control draws `context.focusStyle.reach` outside its bounds. A

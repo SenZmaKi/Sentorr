@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../player/playback_speed.dart';
 import '../../../../settings/models.dart';
 import '../../../components/toggle.dart';
+import '../../../shared/layout/adaptive.dart';
 import '../limit_field.dart';
 import '../settings_controls.dart';
 import '../settings_group.dart';
@@ -58,19 +59,21 @@ class PlaybackGroup extends StatelessWidget {
             ),
           ),
         ),
-        SettingsTile(
-          icon: Icons.pause_circle_outline_rounded,
-          title: 'Pause when leaving the app',
-          subtitle: 'Resumes when you return. Pop-out playback keeps playing',
-          keywords:
-              'focus background alt tab resume pip picture in picture '
-              'popout minimize',
-          trailing: SToggle(
-            value: s.pauseOnFocusLoss,
-            semanticLabel: 'Pause when leaving the app',
-            onChanged: (v) => edit((s) => s.copyWith(pauseOnFocusLoss: v)),
+        // A television always does.
+        if (context.input != InputMode.remote)
+          SettingsTile(
+            icon: Icons.pause_circle_outline_rounded,
+            title: 'Pause when leaving the app',
+            subtitle: 'Resumes when you return. Pop-out playback keeps playing',
+            keywords:
+                'focus background alt tab resume pip picture in picture '
+                'popout minimize',
+            trailing: SToggle(
+              value: s.pauseOnFocusLoss,
+              semanticLabel: 'Pause when leaving the app',
+              onChanged: (v) => edit((s) => s.copyWith(pauseOnFocusLoss: v)),
+            ),
           ),
-        ),
       ],
     );
   }

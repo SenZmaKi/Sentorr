@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math';
 
+import '../shared/android_tv.dart';
 import 'json.dart';
 import 'playback_preferences.dart';
 import 'subtitle_style.dart';
@@ -51,6 +52,10 @@ class StreamingSettings {
 
   /// The compatibility test was offered, or run, on this installation.
   final bool videoTestOffered;
+
+  /// A television always pauses: pressing Home there is leaving, and nothing
+  /// outside the app could stop the sound.
+  bool get pausesWhenAway => pauseOnFocusLoss || isAndroidTv;
 
   VideoCompatibility videoCompatibilityFor(VideoFormat? format) =>
       videoFormats[format] ?? videoCompatibility;

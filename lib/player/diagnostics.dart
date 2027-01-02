@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 
+import 'property_reader.dart';
+
 /// Samples only while diagnostics are visible. Missing native properties are
 /// explicit, because backend support varies across devices.
 class PlaybackDiagnostics extends ChangeNotifier {
-  PlaybackDiagnostics(this.read, {this.source, this.engine}) {
+  PlaybackDiagnostics(this.read, {this.source, this.engine, this.onClose}) {
     unawaited(sample());
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => sample());
   }
@@ -15,14 +17,18 @@ class PlaybackDiagnostics extends ChangeNotifier {
     Player player, {
     Object? Function()? source,
     Future<Map<String, Object?>?> Function()? engine,
-  }) => PlaybackDiagnostics(
-    (property) async {
-      final native = player.platform;
-      return native is NativePlayer ? native.getProperty(property) : '';
-    },
-    source: source,
-    engine: engine,
-  );
+  }) {
+    final native = player.platform;
+    final reader = native is NativePlayer ? PropertyReader(native) : null;
+    return PlaybackDiagnostics(
+      (property) async => await reader?.read(property) ?? '',
+      source: source,
+      engine: engine,
+      onClose: reader?.dispose,
+    );
+  }
+
+  final VoidCallback? onClose;
 
   /// The torrent engine's detail, sampled on the same tick; see
   /// `TorrentStreamSession.diagnose`.
@@ -112,24 +118,19 @@ class PlaybackDiagnostics extends ChangeNotifier {
     _busy = true;
     final next = <String, String>{};
     try {
-      for (final key in properties) {
-        if (_closed) return;
-        try {
-          final value = await read(key);
-          if (identity != source?.call()) return;
-          final count = int.tryParse(value);
-          if (source != null &&
-              count != null &&
-              (key == 'decoder-frame-drop-count' ||
-                  key == 'frame-drop-count')) {
-            final start = _counterStarts.putIfAbsent(key, () => count);
-            if (count < start) _counterStarts[key] = 0;
-            next[key] = '${count - _counterStarts[key]!}';
-          } else {
-            next[key] = value.isEmpty ? 'Unavailable' : value;
-          }
-        } catch (_) {
-          next[key] = 'Unavailable';
+      final read = await Future.wait(properties.map(_read));
+      if (_closed || identity != source?.call()) return;
+      for (final (i, key) in properties.indexed) {
+        final value = read[i];
+        final count = int.tryParse(value);
+        if (source != null &&
+            count != null &&
+            (key == 'decoder-frame-drop-count' || key == 'frame-drop-count')) {
+          final start = _counterStarts.putIfAbsent(key, () => count);
+          if (count < start) _counterStarts[key] = 0;
+          next[key] = '${count - _counterStarts[key]!}';
+        } else {
+          next[key] = value.isEmpty ? 'Unavailable' : value;
         }
       }
       Map<String, Object?>? torrent;
@@ -149,10 +150,19 @@ class PlaybackDiagnostics extends ChangeNotifier {
     }
   }
 
+  Future<String> _read(String key) async {
+    try {
+      return await read(key);
+    } catch (_) {
+      return '';
+    }
+  }
+
   @override
   void dispose() {
     _closed = true;
     _timer.cancel();
+    onClose?.call();
     super.dispose();
   }
 }

@@ -7,8 +7,8 @@ import '../../../lists/notifier.dart';
 import '../../components/navigation.dart';
 import '../../shared/title_icons.dart';
 
-/// What the Lists page shows: one of the lists, or the new-episode
-/// switches for the series being watched.
+/// What the Lists page shows: one of the lists, everything watched by day, or
+/// the new-episode switches for the series being watched.
 enum ListsSection {
   watching(WatchStatus.watching),
   rewatching(WatchStatus.rewatching),
@@ -16,19 +16,27 @@ enum ListsSection {
   paused(WatchStatus.paused),
   dropped(WatchStatus.dropped),
   completed(WatchStatus.completed),
+  history(null),
   newEpisodes(null);
 
   const ListsSection(this.status);
 
-  /// Null for [newEpisodes].
+  /// Null for [history] and [newEpisodes], which are not lists.
   final WatchStatus? status;
 
   static ListsSection of(WatchStatus status) =>
       values.firstWhere((s) => s.status == status);
 
-  String get label => status?.label ?? 'New episodes';
-  IconData get icon =>
-      status == null ? Icons.notifications_outlined : statusIcon(status!);
+  String get label => switch (this) {
+    history => 'History',
+    newEpisodes => 'New episodes',
+    _ => status!.label,
+  };
+  IconData get icon => switch (this) {
+    history => Icons.history_rounded,
+    newEpisodes => Icons.notifications_outlined,
+    _ => statusIcon(status!),
+  };
 }
 
 /// The section the viewer is looking at; kept while they browse elsewhere.
@@ -45,7 +53,7 @@ class ListsSectionNotifier extends Notifier<ListsSection> {
 }
 
 /// How many titles each section holds; New episodes counts the series listed
-/// there with something new.
+/// there with something new. History only grows, so it goes uncounted.
 final sectionCountsProvider = Provider<Map<ListsSection, int>>((ref) {
   final counts = {for (final s in ListsSection.values) s: 0};
   for (final e in ref.watch(watchListsProvider)) {

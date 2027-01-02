@@ -16,6 +16,9 @@ const _months = [
   'Dec',
 ];
 
+/// "Sep" for 9.
+String shortMonth(int month) => _months[month - 1];
+
 String kindLabel(ImdbTitle t) => switch (t.typeId) {
   'movie' => 'Movie',
   'tvSeries' => 'Series',

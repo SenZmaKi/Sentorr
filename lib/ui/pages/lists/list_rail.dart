@@ -9,8 +9,8 @@ import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import 'list_sections.dart';
 
-/// The lists down a narrow column, like a library, then New episodes
-/// apart from them since it configures rather than lists. One raised pill
+/// The lists down a narrow column, like a library, then History and New
+/// episodes apart from them, since nothing is filed there. One raised pill
 /// glides between items to mark the selection.
 class ListRail extends ConsumerWidget {
   const ListRail({super.key, this.group});
@@ -25,9 +25,8 @@ class ListRail extends ConsumerWidget {
 
   /// Where [s] sits in the column below, for the pill to glide to.
   static double _top(ListsSection s, double item, double gap) {
-    final step = item + gap;
-    final lists = ListsSection.values.where((s) => s.status != null).length;
-    return s.status != null ? s.index * step : lists * step + _divider + gap;
+    final apart = s.status == null ? _divider + gap : 0;
+    return s.index * (item + gap) + apart;
   }
 
   @override
@@ -64,7 +63,8 @@ class ListRail extends ConsumerWidget {
             color: context.colors.borderSubtle,
           ),
         ),
-        item(ListsSection.newEpisodes),
+        for (final s in ListsSection.values)
+          if (s.status == null) item(s),
       ],
     );
     return Stack(

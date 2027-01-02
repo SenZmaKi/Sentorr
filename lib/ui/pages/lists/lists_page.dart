@@ -5,10 +5,12 @@ import '../../../lists/models.dart';
 import '../../../lists/notifier.dart';
 import '../../components/content_column.dart';
 import '../../components/motion.dart';
+import '../../components/selection/selection_host.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import '../home/home_layout.dart';
 import '../home/continue_shelf.dart';
+import 'history/history_panel.dart';
 import 'list_filter.dart';
 import 'list_grid.dart';
 import 'list_panes.dart';
@@ -110,6 +112,16 @@ class _Section extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final section = ref.watch(listsSectionProvider);
+    final scroll = CustomScrollView(
+      // Each section returns to where it was left.
+      key: PageStorageKey(section),
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.only(top: padding.top, bottom: padding.bottom),
+          sliver: _SectionBody(section, side: padding.left),
+        ),
+      ],
+    );
     return AnimatedSwitcher(
       duration: reduceMotion(context) ? Duration.zero : Motion.panel,
       switchInCurve: Motion.enter,
@@ -130,41 +142,36 @@ class _Section extends ConsumerWidget {
       // Each visit to a section is fresh, so its entrance plays again.
       child: RevealMemory(
         key: ValueKey(section),
-        child: CustomScrollView(
-          // Each section returns to where it was left.
-          key: PageStorageKey(section),
-          slivers: [
-            SliverPadding(
-              padding: EdgeInsets.only(
-                top: padding.top,
-                bottom: padding.bottom,
-              ),
-              sliver: _SectionBody(section.status, side: padding.left),
-            ),
-          ],
-        ),
+        child: section == ListsSection.history
+            ? SelectionHost(child: scroll)
+            : scroll,
       ),
     );
   }
 }
 
 class _SectionBody extends ConsumerWidget {
-  const _SectionBody(this.status, {required this.side});
+  const _SectionBody(this.section, {required this.side});
 
-  /// Null for New episodes.
-  final WatchStatus? status;
+  final ListsSection section;
   final double side;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final status = this.status;
+    final status = section.status;
     SliverPadding inset(Widget sliver) => SliverPadding(
       padding: EdgeInsets.symmetric(horizontal: side),
       sliver: sliver,
     );
     // The row's own gutter keeps it from clipping its first tile.
     final gutter = context.input == InputMode.remote ? side : 0.0;
-    if (status == null) return inset(const NewEpisodesPanel());
+    if (status == null) {
+      return inset(
+        section == ListsSection.history
+            ? const HistoryPanel()
+            : const NewEpisodesPanel(),
+      );
+    }
     final entries = [
       for (final e in ref.watch(watchListsProvider))
         if (e.status == status) e,

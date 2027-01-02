@@ -130,12 +130,12 @@ class _ListPanesState extends State<ListPanes> {
     return next != null || _unbuilt(focused, direction);
   }
 
-  /// Whether [node]'s row or grid goes on that way, perhaps with tiles that
+  /// Whether [node]'s row, column or grid goes on that way, perhaps with tiles that
   /// are not built.
   bool _unbuilt(FocusNode node, TraversalDirection direction) {
     final group = FocusGroupState.maybeOf(node.context!);
     final at = group?.itemOf(node)?.widget.index;
-    if (group == null || at == null || !group.keepsSideways) return false;
+    if (group == null || at == null) return false;
     final columns = group.columns;
     if (group.axis == Axis.horizontal) {
       return direction == TraversalDirection.left && at > 0;

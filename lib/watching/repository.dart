@@ -16,7 +16,7 @@ class WatchHistoryRepository {
   Map<String, DateTime> caughtUpAt = {};
   static const caughtUpExpiry = Duration(days: 7);
 
-  /// When each movie or series was removed, saved with the entries so a
+  /// When each movie, series or episode was removed, saved with the entries so a
   /// backup can carry the removals; filled by [load], kept by the notifier.
   Map<String, DateTime> removals = {};
   Map<String, int> removalRevisions = {};

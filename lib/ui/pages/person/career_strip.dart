@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../imdb/models.dart';
 import '../../components/buttons.dart';
-import '../../components/interactive.dart';
+import '../../components/strip_scrubber.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import 'career_painter.dart';
@@ -120,7 +119,7 @@ class _CareerStripState extends State<CareerStrip> {
           ],
         );
         if (remote) {
-          return _Scrubber(
+          return StripScrubber(
             label: label,
             onStep: (by) => _step(dots, by),
             onLeave: () {
@@ -175,51 +174,6 @@ class _CareerStripState extends State<CareerStrip> {
     }
     return best;
   }
-}
-
-/// The strip as one stop for a TV remote: Left and Right go along it until
-/// its ends, and Select opens what is picked.
-class _Scrubber extends StatelessWidget {
-  const _Scrubber({
-    required this.label,
-    required this.onStep,
-    required this.onLeave,
-    required this.onOpen,
-    required this.child,
-  });
-
-  final String label;
-
-  /// Picks the credit so many along; false when there is none.
-  final bool Function(int by) onStep;
-  final VoidCallback onLeave;
-  final VoidCallback onOpen;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Focus(
-    canRequestFocus: false,
-    skipTraversal: true,
-    includeSemantics: false,
-    // The latest is picked on arrival, so what Select does is in view.
-    onFocusChange: (focused) => focused ? onStep(0) : onLeave(),
-    onKeyEvent: (_, e) {
-      if (e is KeyUpEvent) return KeyEventResult.ignored;
-      final by = switch (e.logicalKey) {
-        LogicalKeyboardKey.arrowLeft => -1,
-        LogicalKeyboardKey.arrowRight => 1,
-        _ => 0,
-      };
-      return by != 0 && onStep(by)
-          ? KeyEventResult.handled
-          : KeyEventResult.ignored;
-    },
-    child: Interactive(
-      semanticLabel: label,
-      onTap: onOpen,
-      builder: (context, _) => child,
-    ),
-  );
 }
 
 ImdbFilmCredit? _peak(List<ImdbFilmCredit> credits) {

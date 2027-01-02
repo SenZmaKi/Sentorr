@@ -13,7 +13,8 @@ as of 13 December 2026 and pending release.
   stepping, screenshots, YouTube-style shortcuts, stats for nerds.
 - **Windows:** picture-in-picture, pop-out and mini player.
 - **Tracks:** audio and subtitle choice from inside the torrent.
-- **Library:** lists, following series with release alerts, auto and smart
+- **Library:** lists, a watch history by day with entries you can remove,
+  following series with release alerts, auto and smart
   downloads, search filters.
 - **Devices and network:** device sync and moving playback between devices, VPN interface binding with
   a proxy, Google Drive backup.
@@ -38,7 +39,6 @@ as of 13 December 2026 and pending release.
 5. **Trakt, Simkl and Letterboxd:** import watch history and watchlists, and
    scrobble what you watch.
 7. **Upcoming episodes calendar** from the data in `lib/following/`.
-8. **Watch history page** with entries you can remove.
 9. **Audio controls:** audio delay, loudness normalisation or night mode, and
     stereo downmix.
 10. **Open in external player** (mpv, VLC, IINA) as a playback fallback.

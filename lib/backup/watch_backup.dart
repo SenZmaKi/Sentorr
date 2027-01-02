@@ -28,7 +28,8 @@ class WatchSnapshot {
   /// Newest first.
   final List<WatchEntry> entries;
 
-  /// When each movie or series (by [WatchEntry.key]) was last removed.
+  /// When each movie or series (by [WatchEntry.key]), or one episode (by
+  /// [WatchEntry.id]), was last removed.
   final Map<String, DateTime> removals;
   final Map<String, int> removalRevisions;
 
@@ -72,12 +73,16 @@ class WatchSnapshot {
       final held = newest[e.id];
       if (held == null || compareWatch(e, held) > 0) newest[e.id] = e;
     }
-    final kept = newest.values.where((e) {
-      final at = removed[e.key];
+    bool outlives(WatchEntry e, String id) {
+      final at = removed[id];
       return at == null ||
-          compareRevision(e.revision, e.updatedAt, revisions[e.key] ?? 0, at) >
-              0;
-    }).toList()..sort((a, b) => compareWatch(b, a));
+          compareRevision(e.revision, e.updatedAt, revisions[id] ?? 0, at) > 0;
+    }
+
+    final kept = [
+      for (final e in newest.values)
+        if (outlives(e, e.key) && outlives(e, e.id)) e,
+    ]..sort((a, b) => compareWatch(b, a));
     return WatchSnapshot(kept, removed, revisions, {
       for (final key in {...hidden.keys, ...other.hidden.keys})
         key: max(hidden[key] ?? 0, other.hidden[key] ?? 0),

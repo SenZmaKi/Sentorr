@@ -9,6 +9,7 @@ import '../../../watching/models.dart';
 import '../../../imdb/models.dart';
 import '../../../lists/models.dart';
 import '../../../lists/notifier.dart';
+import '../../components/app_shell.dart';
 import '../../components/buttons.dart';
 import '../../components/cards/card_parts.dart';
 import '../../components/confirm_dialog.dart';
@@ -22,6 +23,7 @@ import '../../shared/title_icons.dart';
 import '../../shared/title_route.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/play_route.dart';
+import '../lists/list_sections.dart';
 import 'async_shelf.dart';
 import 'home_layout.dart';
 import 'continue_pending_card.dart';
@@ -111,7 +113,12 @@ class ContinueWatchingShelf extends ConsumerWidget {
       spec: HomeLayout.of(context).resume,
       gutter: gutter,
       top: top,
-      action: editable ? _ClearShelf(rows) : null,
+      // A remote going up to this row is after its tiles, not the header.
+      action: editable
+          ? _ClearShelf(rows)
+          : remote
+          ? null
+          : const _OpenHistory(),
       onRetry: () => ref.invalidate(continueRowsProvider),
       idOf: (row) => row.title.id,
       infoOf: (row, _) => switch (row.entry) {
@@ -208,6 +215,20 @@ class ContinueWatchingShelf extends ConsumerWidget {
       },
     );
   }
+}
+
+/// From what is under way to everything watched.
+class _OpenHistory extends ConsumerWidget {
+  const _OpenHistory();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => SButton.ghost(
+    label: 'History',
+    onPressed: () {
+      ref.read(listsSectionProvider.notifier).pick(ListsSection.history);
+      ref.read(appDestinationProvider.notifier).go(AppDestination.lists);
+    },
+  );
 }
 
 /// Takes everything off the shelf once confirmed; an icon on phones, where

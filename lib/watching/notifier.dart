@@ -106,6 +106,21 @@ class WatchHistoryNotifier extends Notifier<List<WatchEntry>> {
     return _commit(_without((e) => e.key == key));
   }
 
+  /// Forgets single movies and episodes, by [WatchEntry.id]. Which episodes
+  /// of a series count as watched is kept apart and stays.
+  Future<void> removeItems(Iterable<String> ids) {
+    final gone = ids.toSet();
+    if (!_entries.any((e) => gone.contains(e.id))) return Future.value();
+    _log.info('Removing ${gone.length} items from watch history');
+    final now = DateTime.now();
+    final revision = _clock.next();
+    for (final id in gone) {
+      _repository.removals[id] = now;
+      _repository.removalRevisions[id] = revision;
+    }
+    return _commit(_without((e) => gone.contains(e.id)));
+  }
+
   /// Everything a backup holds.
   WatchSnapshot get snapshot => WatchSnapshot(
     _entries,

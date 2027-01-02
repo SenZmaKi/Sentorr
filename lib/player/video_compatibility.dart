@@ -78,6 +78,9 @@ class VideoCompatibilityController {
   Future<void> _commands = Future.value();
   bool _closed = false, _switching = false, _uncertain = false;
 
+  /// The first surface is on its way and its video waits to be bound to it.
+  bool _awaitingSurface = false;
+
   VideoCompatibility get selected => _selected;
 
   /// The open video's format, null when unknown or not one with its own choice.
@@ -122,7 +125,9 @@ class VideoCompatibilityController {
     }
   }
 
-  Future<void> apply(VideoCompatibility configuration) {
+  /// Plays with [configuration], or goes back to the one before if that fails.
+  /// Without [restore] it stays, as when the one before cannot play the video.
+  Future<void> apply(VideoCompatibility configuration, {bool restore = true}) {
     final next = configuration.normalized();
     final operation = _commands.then((_) async {
       if (_closed) throw StateError('The video player is closed');
@@ -133,7 +138,7 @@ class VideoCompatibilityController {
       if (native is! NativePlayer) {
         throw UnsupportedError('Video compatibility requires a native player');
       }
-      await _apply(native, next);
+      await _apply(native, next, restore: restore);
     });
     _commands = operation.then<void>(
       (_) {},
@@ -172,7 +177,11 @@ class VideoCompatibilityController {
           );
   }
 
-  Future<void> _apply(NativePlayer native, VideoCompatibility next) async {
+  Future<void> _apply(
+    NativePlayer native,
+    VideoCompatibility next, {
+    required bool restore,
+  }) async {
     final previous = _selected;
     final old = previous.resolve(), target = next.resolve();
     final oldHwdec = await _hwdec(old), newHwdec = await _hwdec(target);
@@ -185,7 +194,7 @@ class VideoCompatibilityController {
     final reinitialize = rendererChanged || _uncertain;
     _switching = true;
     try {
-      if (rendererChanged && _currentMedia != null) await _surfaceReady();
+      if (rendererChanged && _currentMedia != null) await _surfaceReady(native);
       _log.info('Applying video output ${target.vo}, decoder $newHwdec');
       final media = await _locked(
         () => _change(
@@ -201,12 +210,17 @@ class VideoCompatibilityController {
       _uncertain = _fallback = false;
     } catch (error, stack) {
       _log.warning(
-        'Could not apply video configuration; restoring ${previous.label}',
+        'Could not apply video configuration; '
+        '${restore ? 'restoring ${previous.label}' : 'keeping ${next.label}'}',
         error,
         stack,
       );
       _uncertain = true;
-      if (!_closed) {
+      if (!restore) {
+        // A surface that comes late still gets it.
+        _configured = target;
+        _selected = next;
+      } else if (!_closed) {
         try {
           // A refused decoder usually leaves mpv showing video in software.
           // Put its setting back without interrupting that picture; rebuild
@@ -248,8 +262,9 @@ class VideoCompatibilityController {
 
   /// Android makes the surface once the size of the video is known, which can
   /// be a moment after its decoder is. Not under the lock the surface needs.
-  Future<void> _surfaceReady() async {
+  Future<void> _surfaceReady(NativePlayer native) async {
     final wid = _android!.wid;
+    await _requestSurface(native);
     final clock = Stopwatch()..start();
     while (!_closed &&
         (wid.value ?? 0) == 0 &&
@@ -336,6 +351,7 @@ class VideoCompatibilityController {
   }
 
   void _surfaceChanged() {
+    if (_awaitingSurface) return;
     final surface = _android;
     final native = player.platform;
     if (_closed || surface == null || native is! NativePlayer) return;

@@ -12,11 +12,14 @@ extension _FormatConfiguration on VideoCompatibilityController {
       final next = preferred!(format).normalized();
       final target = next.resolve();
       final hwdec = await _hwdec(target);
+      final surfaced = await _surfaceAhead(native);
+      var bound = false;
       await _locked(() async {
         if (_closed || native.disposed || expired()) return;
         _format = format;
         _fallback = false;
-        _prepare(native, target, hwdec);
+        _prepare(native, target, hwdec, surfaced: surfaced);
+        bound = true;
         if (next != _selected) {
           _log.info(
             'Using ${next.label} for ${format?.label ?? 'this video format'}',
@@ -25,6 +28,8 @@ extension _FormatConfiguration on VideoCompatibilityController {
         _selected = next;
         _uncertain = false;
       });
+      // Too late to go in before the decoder, so as any other surface.
+      if (surfaced && !bound) _surfaceChanged();
       unawaited(
         _follow(native, _epoch).catchError((Object error, StackTrace stack) {
           _log.warning('Could not check the video output', error, stack);
@@ -41,14 +46,15 @@ extension _FormatConfiguration on VideoCompatibilityController {
   void _prepare(
     NativePlayer native,
     VideoNativeConfiguration target,
-    String hwdec,
-  ) {
+    String hwdec, {
+    required bool surfaced,
+  }) {
     final rendererChanged =
         _android != null && (_configured.vo != target.vo || _uncertain);
     _configured = target;
     _deinterlace(native, target);
     _set(native, 'hwdec', hwdec);
-    if (rendererChanged) {
+    if (rendererChanged || surfaced) {
       _detachedTrack = 'auto';
       _set(native, 'vo', 'null');
       _bindSurface(native, target.vo, resetTrack: true);
@@ -56,19 +62,27 @@ extension _FormatConfiguration on VideoCompatibilityController {
   }
 
   Future<VideoFormat?> _readFormat(NativePlayer native) async {
+    final track = await _videoTrack(native);
+    if (track == null) return null;
+    Future<String> read(String name) =>
+        native.getProperty('track-list/$track/$name');
+    return VideoFormat.of(
+      await read('codec'),
+      profile: await read('codec-profile'),
+      releaseName: releaseName?.call(),
+    );
+  }
+
+  /// Where the file's first real video track is in mpv's list.
+  Future<int?> _videoTrack(NativePlayer native) async {
     final count =
         int.tryParse(await native.getProperty('track-list/count')) ?? 0;
     for (var i = 0; i < count; i++) {
       Future<String> read(String name) =>
           native.getProperty('track-list/$i/$name');
-      if (await read('type') != 'video' || await read('albumart') == 'yes') {
-        continue;
+      if (await read('type') == 'video' && await read('albumart') != 'yes') {
+        return i;
       }
-      return VideoFormat.of(
-        await read('codec'),
-        profile: await read('codec-profile'),
-        releaseName: releaseName?.call(),
-      );
     }
     return null;
   }
@@ -119,8 +133,14 @@ extension _FormatConfiguration on VideoCompatibilityController {
           '${format?.label ?? 'this video'} '
           '(decoder: ${decoder.isEmpty ? 'none' : decoder}); using GPU for it',
         );
-        await apply(const VideoCompatibility(renderer: VideoRendererMode.gpu));
-        if (current()) _fallback = true;
+        try {
+          await apply(
+            const VideoCompatibility(renderer: VideoRendererMode.gpu),
+            restore: false,
+          );
+        } finally {
+          if (current()) _fallback = true;
+        }
         return;
       }
       if (_android == null) return;

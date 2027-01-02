@@ -90,9 +90,11 @@ Future<void> _do(ProviderContainer container, Uri uri) async {
       break;
     case '/join':
       await container.read(pairingProvider.notifier).join((
-        host: '127.0.0.1',
+        host: ask['host'] ?? '127.0.0.1',
         port: int.parse(ask['port']!),
       ));
+    case '/pair':
+      container.read(pairingProvider.notifier).open();
     case '/confirm':
       await container.read(pairingProvider.notifier).decide(true);
     case '/play':
@@ -156,6 +158,7 @@ Map<String, Object?> _state(ProviderContainer container) {
             'stage': engine?.streaming.status.value?.stage.name,
             'playing': engine?.state.playing,
             'positionMs': engine?.state.position.inMilliseconds,
+            'volume': engine?.state.volume,
             'peer': engine?.streaming.peerFile?.deviceName,
           },
     'there': there == null

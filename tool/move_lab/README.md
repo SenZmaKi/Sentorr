@@ -47,7 +47,7 @@ SENTORR_LAB_ROOT=<folder in the app's container> build/macos/Build/Products/Debu
 curl '127.0.0.1:47800/state'
 ```
 
-`/join?port=` and `/confirm` pair it with a device reached through `adb forward`;
+`/join?host=&port=` or `/pair`, then `/confirm`, pair it with another device;
 `/play?id=&title=&at=` plays, `/open` and `/to?to=tv` or `here` use the picker,
 and `/pause`, `/resume`, `/seek?at=`, `/next` and `/close` control what plays,
 here or there. Each answers with what both play. It is not announced to the

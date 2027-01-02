@@ -30,6 +30,7 @@ object MediaSessionHost {
     private var state: MediaState? = null
     private var session: PlayerMediaSession? = null
     private var service: MediaPlaybackService? = null
+    private var awake: RemoteAwake? = null
 
     /// What Dart was last told about the service; null before the first news.
     private var reportedHeld: Boolean? = null
@@ -114,6 +115,8 @@ object MediaSessionHost {
         state = next
         if (call.hasArgument("artwork")) artwork.load(call.argument("artwork"))
         if (session == null) session = PlayerMediaSession(context, ::send)
+        if (awake == null) awake = RemoteAwake(context)
+        awake?.hold(next.device != null)
         render(promote = resumed)
         if (service == null) start()
     }
@@ -143,6 +146,7 @@ object MediaSessionHost {
         if (state == null) return
         state = null
         reportedHeld = null
+        awake?.hold(false)
         artwork.clear()
         session?.release()
         session = null

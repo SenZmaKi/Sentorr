@@ -15,12 +15,15 @@
 #define AppPublisher "Sentorr"
 #define AppUrl "https://github.com/SenZmaKi/Sentorr"
 #define AppExeName "sentorr.exe"
-#define AppDataDir "{userappdata}\\com.sentorr.sentorr\\Sentorr\\SentorrData"
+; CompanyName\ProductName from windows/runner/Runner.rc, then dataDirectory from
+; lib/shared/application_identity.dart.
+#define AppDataDir "{userappdata}\com.sentorr\Sentorr\SentorrData"
 
 #if AppArchitecture == "arm64"
   #define AllowedArchitectures "arm64"
 #elif AppArchitecture == "x64"
-  #define AllowedArchitectures "x64compatible and not arm64"
+  ; Includes ARM PCs that run x64 apps through emulation.
+  #define AllowedArchitectures "x64compatible"
 #else
   #error Unsupported AppArchitecture. Expected x64 or arm64.
 #endif
@@ -113,8 +116,8 @@ begin
   else
     RemoveAppData :=
       MsgBox(
-        'Also remove Sentorr settings, tracked anime, login sessions, cache, and logs?' + #13#10 + #13#10 +
-        'Downloaded anime will not be removed.',
+        'Also remove {#AppName} settings, watch history, lists, sign-ins, cache and logs?' + #13#10 + #13#10 +
+        'Downloaded movies and episodes will not be removed.',
         mbConfirmation,
         MB_YESNO or MB_DEFBUTTON2
       ) = IDYES;
@@ -127,7 +130,7 @@ begin
   begin
     if not DelTree(ExpandConstant('{#AppDataDir}'), True, True, True) then
       MsgBox(
-        'Some Sentorr application data could not be removed.',
+        'Some {#AppName} data could not be removed.',
         mbError,
         MB_OK
       );

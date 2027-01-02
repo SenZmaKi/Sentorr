@@ -39,3 +39,4 @@ __pycache__/
 
 # Local build-time secrets (see AGENTS.md)
 dart_defines.local.json
+dart_defines.release.json

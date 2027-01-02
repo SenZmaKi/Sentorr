@@ -11,7 +11,7 @@ if [ ! -x "$nightly_python" ]; then
   python3 -m venv "$source_root/.dart_tool/nightly-python"
 fi
 if ! "$nightly_python" -c 'import PIL' 2>/dev/null; then
-  "$nightly_python" -m pip install 'Pillow>=10,<13'
+  "$nightly_python" -m pip install -r tool/release/requirements.txt
 fi
 
 mkdir -p "$nightly_root/tool/release"

@@ -6,7 +6,9 @@ on:
       - website/**
       - source-directory/**
       - update-manifest/**
-      - tool/release/**
+      - tool/release/build_pages.py
+      - tool/release/published_feeds.py
+      - .github/actions/build-pages/**
       - .github/workflows/deploy-source-directory.yml
   workflow_dispatch:
 permissions:
@@ -22,34 +24,11 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    env:
+      SOURCE_DIRECTORY_PRIVATE_KEY: ${{ secrets.SOURCE_DIRECTORY_PRIVATE_KEY }}
+      UPDATE_MANIFEST_PRIVATE_KEY: ${{ secrets.UPDATE_MANIFEST_PRIVATE_KEY }}
     steps:
       - uses: actions/checkout@v7
-      - uses: dart-lang/setup-dart@v1
-        with:
-          sdk: stable
-      - run: dart pub get
-        working-directory: source-directory/signer
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: website/package-lock.json
-      - name: Build website
-        working-directory: website
-        run: |
-          npm ci
-          npm run check
-          npm run build
-          mkdir -p ../site
-          cp -R dist/. ../site/
-      - name: Preserve published feeds and sign configuration
-        env:
-          SOURCE_DIRECTORY_PRIVATE_KEY: ${{ secrets.SOURCE_DIRECTORY_PRIVATE_KEY }}
-          UPDATE_MANIFEST_PRIVATE_KEY: ${{ secrets.UPDATE_MANIFEST_PRIVATE_KEY }}
-        run: python tool/release/deploy_configuration.py
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: site
+      - uses: ./.github/actions/build-pages
       - id: deployment
         uses: actions/deploy-pages@v5

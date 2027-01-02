@@ -6,10 +6,10 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def replace(relative, before, after):
     path = ROOT / relative
-    text = path.read_text()
-    if before not in text:
-        raise ValueError(f'{relative}: expected identity marker not found: {before}')
-    path.write_text(text.replace(before, after))
+    text = path.read_text(encoding='utf-8')
+    if before not in text or after in text:
+        raise ValueError(f'{relative}: not an unbranded checkout; expected {before}')
+    path.write_text(text.replace(before, after), encoding='utf-8')
 
 
 replace('android/app/build.gradle.kts', 'applicationId = "com.sentorr.sentorr"',
@@ -37,5 +37,13 @@ for field in ('FileDescription', 'ProductName'):
 replace('windows/runner/main.cpp', 'L"Sentorr"', 'L"Sentorr Nightly"')
 replace('linux/runner/my_application.cc', '"Sentorr"', '"Sentorr Nightly"')
 replace('scripts/setup.iss',
-        r'"{userappdata}\\com.sentorr.sentorr\\Sentorr\\SentorrData"',
-        r'"{userappdata}\\com.sentorr.sentorr.nightly\\Sentorr Nightly\\SentorrNightlyData"')
+        r'"{userappdata}\com.sentorr\Sentorr\SentorrData"',
+        r'"{userappdata}\com.sentorr.sentorr.nightly\Sentorr Nightly\SentorrNightlyData"')
+
+# The displayed name. Product and executable paths stay, as packaging uses them.
+replace(manifest, 'android:label="Sentorr"', 'android:label="Sentorr Nightly"')
+replace('linux/com.sentorr.sentorr.desktop', 'Name=Sentorr', 'Name=Sentorr Nightly')
+replace('scripts/setup.iss', '#define AppName "Sentorr"', '#define AppName "Sentorr Nightly"')
+replace('macos/Runner/Info.plist',
+        '<key>CFBundleName</key>\n\t<string>$(PRODUCT_NAME)</string>',
+        '<key>CFBundleName</key>\n\t<string>Sentorr Nightly</string>')

@@ -17,166 +17,78 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  changes:
-    name: Check for unreleased nightly commits
-    runs-on: ubuntu-latest
-    outputs:
-      release: ${{ steps.check.outputs.release }}
-    steps:
-      - name: Compare with latest published nightly
-        id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
-            echo "release=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          latest_tag="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
-            jq -r '[.[][] | select(.draft == false) | select(.tag_name | contains("-nightly."))] | sort_by(.published_at) | last | .tag_name // empty')"
-          if [[ -z "$latest_tag" ]]; then
-            echo "No published nightly exists; creating the first one."
-            echo "release=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          encoded_tag="$(jq -rn --arg tag "$latest_tag" '$tag | @uri')"
-          released_sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/$encoded_tag" --jq .sha)"
-          if [[ "$released_sha" == "$GITHUB_SHA" ]]; then
-            echo "Commit $GITHUB_SHA is already published as $latest_tag; skipping nightly."
-            echo "release=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "Commit $GITHUB_SHA differs from $latest_tag ($released_sha); releasing nightly."
-            echo "release=true" >> "$GITHUB_OUTPUT"
-          fi
-
-  quality:
-    needs: changes
-    if: needs.changes.outputs.release == 'true'
-    uses: ./.github/workflows/ci.yml
   prepare:
-    needs: quality
-    name: Validate release version
+    name: Choose version and channel
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.version.outputs.version }}
-      build_number: ${{ steps.version.outputs.build_number }}
-      tag: ${{ steps.version.outputs.tag }}
-      prerelease: ${{ steps.version.outputs.prerelease }}
-      channel: ${{ steps.version.outputs.channel }}
+      release: ${{ steps.metadata.outputs.release }}
+      version: ${{ steps.metadata.outputs.version }}
+      build_number: ${{ steps.metadata.outputs.build_number }}
+      tag: ${{ steps.metadata.outputs.tag }}
+      channel: ${{ steps.metadata.outputs.channel }}
+      prerelease: ${{ steps.metadata.outputs.prerelease }}
+      app_name: ${{ steps.metadata.outputs.app_name }}
+      appcast_name: ${{ steps.metadata.outputs.appcast_name }}
+      feed_url: ${{ steps.metadata.outputs.feed_url }}
+      previous_tag: ${{ steps.metadata.outputs.previous_tag }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+      - name: Derive release metadata
+        id: metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tool/release/metadata.py
 
-      - name: Match tag to pubspec version
-        id: version
-        shell: bash
-        run: |
-          set -euo pipefail
-          package_version="$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml)"
-          version="${package_version%%+*}"
-          build_number="${package_version##*+}"
-          expected_tag="v${version}"
-
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
-            echo "pubspec version must be a stable or prerelease SemVer version" >&2
-            exit 64
-          fi
-          if [[ ! "$build_number" =~ ^[1-9][0-9]*$ ]]; then
-            echo "pubspec build number must be a positive integer" >&2
-            exit 64
-          fi
-          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_NAME" != "$expected_tag" ]]; then
-            echo "Tag $GITHUB_REF_NAME does not match pubspec version $version" >&2
-            exit 64
-          fi
-
-          prerelease=false
-          channel=stable
-          if [[ "$version" == *-* ]]; then
-            prerelease=true
-            channel=prerelease
-          fi
-
-          if [[ "$GITHUB_EVENT_NAME" != "push" ]]; then
-            version="${version%%-*}-nightly.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
-            build_number="$(date +%s)"
-            expected_tag="v${version}"
-            prerelease=true
-            channel=nightly
-          fi
-
-          {
-            echo "version=$version"
-            echo "build_number=$build_number"
-            echo "tag=$expected_tag"
-            echo "prerelease=$prerelease"
-            echo "channel=$channel"
-          } >> "$GITHUB_OUTPUT"
+  # Platform builds skip analysis and tests: this ran them on the same commit.
+  quality:
+    needs: prepare
+    if: needs.prepare.outputs.release == 'true'
+    uses: ./.github/workflows/ci.yml
 
   build-macos:
     name: Build universal macOS app
-    needs: prepare
+    needs: [prepare, quality]
     runs-on: macos-26
     timeout-minutes: 90
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
       BUILD_NUMBER: ${{ needs.prepare.outputs.build_number }}
       RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
-      APP_NAME: ${{ needs.prepare.outputs.channel == 'nightly' && 'Sentorr Nightly' || 'Sentorr' }}
+      APP_NAME: ${{ needs.prepare.outputs.app_name }}
       ZIP_NAME: Sentorr-macos-universal.zip
       DMG_NAME: Sentorr-macos-universal.dmg
-      APPCAST_NAME: ${{ needs.prepare.outputs.channel == 'nightly' && 'appcast-nightly.xml' || needs.prepare.outputs.prerelease == 'true' && 'appcast-prerelease.xml' || 'appcast.xml' }}
+      APPCAST_NAME: ${{ needs.prepare.outputs.appcast_name }}
+      FEED_URL: ${{ needs.prepare.outputs.feed_url }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - name: Set up app
+        uses: ./.github/actions/setup-app
         with:
-          channel: stable
-          flutter-version: 3.47.2
-          cache: true
+          channel: ${{ needs.prepare.outputs.channel }}
 
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-      - name: Apply nightly branding
-        if: needs.prepare.outputs.channel == 'nightly'
-        run: |
-          python -m pip install Pillow
-          python tool/release/nightly_branding.py
-
-      - name: Install Flutter dependencies
-        run: flutter pub get
-
-      - name: Analyze Flutter code
-        run: flutter analyze
-
-      - name: Configure and verify Sparkle feed
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ "${{ needs.prepare.outputs.prerelease }}" == "true" ]]; then
-            expected_feed="https://senzmaki.github.io/Sentorr/${APPCAST_NAME}"
-            /usr/libexec/PlistBuddy -c "Set :SUFeedURL $expected_feed" macos/Runner/Info.plist
-          else
-            expected_feed="https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/${APPCAST_NAME}"
-          fi
-          actual_feed="$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' macos/Runner/Info.plist)"
-          test "$actual_feed" = "$expected_feed"
+      - name: Point Sparkle at this channel's feed
+        run: /usr/libexec/PlistBuddy -c "Set :SUFeedURL $FEED_URL" macos/Runner/Info.plist
 
       - name: Test macOS signing and packaging
-        run: python3 -m unittest discover -s tool/release/tests -p test_macos_signing.py
+        run: python -m unittest discover -s tool/release/tests -p test_macos_signing.py
 
       - name: Import macOS signing certificate
         env:
           MACOS_CODESIGN_CERTIFICATE_BASE64: ${{ secrets.MACOS_CODESIGN_CERTIFICATE_BASE64 }}
           MACOS_CODESIGN_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CODESIGN_CERTIFICATE_PASSWORD }}
         run: sh macos/scripts/import_signing_certificate.sh
+
+      - name: Write build settings
+        env: &build-settings
+          UPDATE_CHANNEL: ${{ needs.prepare.outputs.channel }}
+          GOOGLE_DRIVE_CLIENT_ID: ${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}
+          GOOGLE_DRIVE_CLIENT_SECRET: ${{ secrets.GOOGLE_DRIVE_CLIENT_SECRET }}
+          DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
+          TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
+        run: python tool/release/dart_defines.py dart_defines.release.json
 
       - name: Build release app
         shell: bash
@@ -186,11 +98,7 @@ jobs:
             --release \
             --build-name "$VERSION" \
             --build-number "$BUILD_NUMBER" \
-            --dart-define "GOOGLE_DRIVE_CLIENT_ID=${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}" \
-            --dart-define "GOOGLE_DRIVE_CLIENT_SECRET=${{ secrets.GOOGLE_DRIVE_CLIENT_SECRET }}" \
-            --dart-define "DISCORD_CLIENT_ID=${{ secrets.DISCORD_CLIENT_ID }}" \
-            --dart-define "TMDB_READ_ACCESS_TOKEN=${{ secrets.TMDB_READ_ACCESS_TOKEN }}" \
-            --dart-define "UPDATE_CHANNEL=${{ needs.prepare.outputs.channel }}"
+            --dart-define-from-file=dart_defines.release.json
 
       - name: Verify and package macOS app
         shell: bash
@@ -244,12 +152,6 @@ jobs:
           descriptor="$RUNNER_TEMP/macos-release.json"
           empty_manifest="$RUNNER_TEMP/empty-update-manifest.json"
           zip_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/${ZIP_NAME}"
-          if [[ "${{ needs.prepare.outputs.prerelease }}" == "true" ]]; then
-            appcast_url="https://senzmaki.github.io/Sentorr/${APPCAST_NAME}"
-          else
-            appcast_url="https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/${APPCAST_NAME}"
-          fi
-
           jq -n \
             --arg version "$VERSION" \
             --argjson build "$BUILD_NUMBER" \
@@ -277,38 +179,34 @@ jobs:
             --release "$descriptor" \
             --manifest "$empty_manifest" \
             --appcast "$repository_root/$release_dir/$APPCAST_NAME" \
-            --appcast-link "$appcast_url"
+            --appcast-link "$FEED_URL"
 
           cd "$repository_root/$release_dir"
-          shasum -a 256 "$ZIP_NAME" "$DMG_NAME" "$APPCAST_NAME" > SHA256SUMS.txt
+          for file in "$ZIP_NAME" "$DMG_NAME"; do
+            shasum -a 256 "$file" > "$file.sha256"
+          done
 
       - name: Upload macOS release assets
         uses: actions/upload-artifact@v7
         with:
           name: release-macos
-          path: |
-            build/release/macos/Sentorr-macos-universal.zip
-            build/release/macos/Sentorr-macos-universal.dmg
-            build/release/macos/${{ env.APPCAST_NAME }}
-            build/release/macos/SHA256SUMS.txt
+          path: build/release/macos/
           if-no-files-found: error
           retention-days: 7
 
   build-linux:
     name: Build ${{ matrix.display_architecture }} Linux AppImage
-    needs: prepare
+    needs: [prepare, quality]
     strategy:
       fail-fast: false
       matrix:
         include:
           - runner: ubuntu-24.04
             display_architecture: x86_64
-            flutter_from_source: false
             flutter_architecture: x64
             appimage_architecture: x86_64
           - runner: ubuntu-24.04-arm
             display_architecture: aarch64
-            flutter_from_source: true
             flutter_architecture: arm64
             appimage_architecture: aarch64
     runs-on: ${{ matrix.runner }}
@@ -332,35 +230,18 @@ jobs:
           apt-get install --yes --no-install-recommends \
             ca-certificates curl git jq unzip xz-utils python3-venv build-essential clang ninja-build file
           python3 -m venv /opt/build-tools
-          /opt/build-tools/bin/pip install cmake==3.31.6 Pillow
+          /opt/build-tools/bin/pip install cmake==3.31.6
           echo /opt/build-tools/bin >> "$GITHUB_PATH"
           test "$(getconf GNU_LIBC_VERSION)" = 'glibc 2.35'
 
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Set up Flutter
-        if: ${{ !matrix.flutter_from_source }}
-        uses: subosito/flutter-action@v2
+      - name: Set up app
+        uses: ./.github/actions/setup-app
         with:
-          channel: stable
-          flutter-version: 3.47.2
-          cache: true
-
-      - name: Set up Flutter from source
-        if: ${{ matrix.flutter_from_source }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          flutter_root="$RUNNER_TEMP/flutter"
-          git clone --depth 1 --branch 3.47.2 https://github.com/flutter/flutter.git "$flutter_root"
-          echo "$flutter_root/bin" >> "$GITHUB_PATH"
-          "$flutter_root/bin/flutter" --version
-
-      - name: Trust cached Flutter SDK in container
-        run: |
-          flutter_sdk="$(dirname "$(dirname "$(command -v flutter)")")"
-          git config --global --add safe.directory "$flutter_sdk"
+          channel: ${{ needs.prepare.outputs.channel }}
+          setup-python: 'false'
 
       - name: Install Linux build dependencies
         shell: bash
@@ -372,16 +253,9 @@ jobs:
             libayatana-appindicator3-dev libgtk-3-dev libsecret-1-dev pkg-config \
             libasound2 libpulse0 libxss1 libxpresent1 libva2 libva-x11-2 libva-drm2 libvdpau1
 
-      - name: Apply nightly branding
-        if: needs.prepare.outputs.channel == 'nightly'
-        run: |
-          python3 tool/release/nightly_branding.py
-
-      - name: Install Flutter dependencies
-        run: flutter pub get
-
-      - name: Analyze Flutter code
-        run: flutter analyze
+      - name: Write build settings
+        env: *build-settings
+        run: python tool/release/dart_defines.py dart_defines.release.json
 
       - name: Build Linux release bundle
         shell: bash
@@ -390,11 +264,7 @@ jobs:
           flutter build linux --release \
             --build-name "$VERSION" \
             --build-number "$BUILD_NUMBER" \
-            --dart-define "GOOGLE_DRIVE_CLIENT_ID=${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}" \
-            --dart-define "GOOGLE_DRIVE_CLIENT_SECRET=${{ secrets.GOOGLE_DRIVE_CLIENT_SECRET }}" \
-            --dart-define "DISCORD_CLIENT_ID=${{ secrets.DISCORD_CLIENT_ID }}" \
-            --dart-define "TMDB_READ_ACCESS_TOKEN=${{ secrets.TMDB_READ_ACCESS_TOKEN }}" \
-            --dart-define "UPDATE_CHANNEL=${{ needs.prepare.outputs.channel }}"
+            --dart-define-from-file=dart_defines.release.json
 
       - name: Package AppImage
         shell: bash
@@ -468,13 +338,12 @@ jobs:
 
   build-android:
     name: Build signed Android APKs
-    needs: prepare
+    needs: [prepare, quality]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
       BUILD_NUMBER: ${{ needs.prepare.outputs.build_number }}
-      UPDATE_CHANNEL: ${{ needs.prepare.outputs.channel }}
       SENTORR_ANDROID_KEYSTORE_BASE64: ${{ secrets.SENTORR_ANDROID_KEYSTORE_BASE64 }}
       SENTORR_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SENTORR_ANDROID_KEYSTORE_PASSWORD }}
       SENTORR_ANDROID_KEY_ALIAS: ${{ secrets.SENTORR_ANDROID_KEY_ALIAS }}
@@ -483,27 +352,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - name: Set up app
+        uses: ./.github/actions/setup-app
         with:
-          channel: stable
-          flutter-version: 3.47.2
-          cache: true
-
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-      - name: Apply nightly branding
-        if: needs.prepare.outputs.channel == 'nightly'
-        run: |
-          python -m pip install Pillow
-          python tool/release/nightly_branding.py
-
-      - name: Install Flutter dependencies
-        run: flutter pub get
-
-      - name: Analyze Flutter code
-        run: flutter analyze
+          channel: ${{ needs.prepare.outputs.channel }}
 
       - name: Materialize release keystore
         shell: bash
@@ -524,6 +376,10 @@ jobs:
           test -s "$keystore_path"
           echo "SENTORR_ANDROID_KEYSTORE_PATH=$keystore_path" >> "$GITHUB_ENV"
 
+      - name: Write build settings
+        env: *build-settings
+        run: python tool/release/dart_defines.py dart_defines.release.json
+
       - name: Build ABI-specific release APKs
         shell: bash
         run: |
@@ -531,11 +387,7 @@ jobs:
           flutter build apk --release --split-per-abi \
             --build-name "$VERSION" \
             --build-number "$BUILD_NUMBER" \
-            --dart-define "GOOGLE_DRIVE_CLIENT_ID=${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}" \
-            --dart-define "GOOGLE_DRIVE_CLIENT_SECRET=${{ secrets.GOOGLE_DRIVE_CLIENT_SECRET }}" \
-            --dart-define "DISCORD_CLIENT_ID=${{ secrets.DISCORD_CLIENT_ID }}" \
-            --dart-define "TMDB_READ_ACCESS_TOKEN=${{ secrets.TMDB_READ_ACCESS_TOKEN }}" \
-            --dart-define "UPDATE_CHANNEL=$UPDATE_CHANNEL"
+            --dart-define-from-file=dart_defines.release.json
 
       - name: Verify and package APKs
         shell: bash
@@ -568,7 +420,7 @@ jobs:
 
   build-windows:
     name: Build Windows ${{ matrix.architecture }} installer
-    needs: prepare
+    needs: [prepare, quality]
     strategy:
       fail-fast: false
       matrix:
@@ -594,32 +446,19 @@ jobs:
         shell: pwsh
         run: git config --global core.longpaths true
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - name: Set up app
+        uses: ./.github/actions/setup-app
         with:
-          channel: stable
-          flutter-version: 3.47.2
-          cache: true
+          channel: ${{ needs.prepare.outputs.channel }}
 
       - name: Set up MSVC developer environment
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: ${{ matrix.architecture == 'arm64' && 'arm64' || 'amd64' }}
 
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-      - name: Apply nightly branding
-        if: needs.prepare.outputs.channel == 'nightly'
-        run: |
-          python -m pip install Pillow
-          python tool/release/nightly_branding.py
-
-      - name: Install Flutter dependencies
-        run: flutter pub get
-
-      - name: Analyze Flutter code
-        run: flutter analyze
+      - name: Write build settings
+        env: *build-settings
+        run: python tool/release/dart_defines.py dart_defines.release.json
 
       - name: Build Windows release bundle
         shell: pwsh
@@ -628,11 +467,7 @@ jobs:
           flutter build windows --release `
             --build-name $env:VERSION `
             --build-number $env:BUILD_NUMBER `
-            --dart-define "GOOGLE_DRIVE_CLIENT_ID=${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}" `
-            --dart-define "GOOGLE_DRIVE_CLIENT_SECRET=${{ secrets.GOOGLE_DRIVE_CLIENT_SECRET }}" `
-            --dart-define "DISCORD_CLIENT_ID=${{ secrets.DISCORD_CLIENT_ID }}" `
-            --dart-define "TMDB_READ_ACCESS_TOKEN=${{ secrets.TMDB_READ_ACCESS_TOKEN }}" `
-            --dart-define "UPDATE_CHANNEL=$env:UPDATE_CHANNEL"
+            --dart-define-from-file=dart_defines.release.json
 
           $bundle = "build\windows\$env:ARCHITECTURE\runner\Release"
           if (-not (Test-Path -LiteralPath "$bundle\sentorr.exe")) {
@@ -736,21 +571,20 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  stage-release:
-    name: Stage draft GitHub release
+  publish:
+    name: Publish GitHub release
     needs: [prepare, build-android, build-linux, build-macos, build-windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
       RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+      PREVIOUS_TAG: ${{ needs.prepare.outputs.previous_tag }}
       VERSION: ${{ needs.prepare.outputs.version }}
       IS_PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-
       - name: Download release assets
         uses: actions/download-artifact@v8
         with:
@@ -758,42 +592,50 @@ jobs:
           path: release-assets
           merge-multiple: true
 
+      # A draft until every asset is up, so nobody meets half a release.
       - name: Create complete draft release
         shell: bash
         run: |
           set -euo pipefail
-          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            is_draft="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"
+          if is_draft="$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft 2>/dev/null)"; then
             if [[ "$is_draft" != "true" ]]; then
               echo "Published release $RELEASE_TAG already exists; refusing to overwrite it" >&2
               exit 1
             fi
           else
-            release_flags=()
-            if [[ "$IS_PRERELEASE" == "true" ]]; then
-              release_flags+=(--prerelease)
-            fi
+            release_flags=(--prerelease="$IS_PRERELEASE")
             if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
               release_flags+=(--verify-tag)
             else
               release_flags+=(--target "$GITHUB_SHA")
             fi
+            # Changes since this channel's last release. Left to itself GitHub
+            # would compare the first stable with the nightly before it.
+            if [[ -n "$PREVIOUS_TAG" ]]; then
+              release_flags+=(--generate-notes --notes-start-tag "$PREVIOUS_TAG")
+            fi
             gh release create "$RELEASE_TAG" \
-              --repo "$GITHUB_REPOSITORY" \
               --draft \
               "${release_flags[@]}" \
-              --generate-notes \
               --title "Sentorr $VERSION" \
-              --notes "Includes Android APKs, Linux x86_64/aarch64 AppImages, unsigned Windows x64/ARM64 installers, and a self-signed macOS universal build. Windows SmartScreen and macOS Gatekeeper may require a manual override."
+              --notes "Includes Android APKs, Linux x86_64/aarch64 AppImages, an unsigned Windows x64 installer (ARM PCs run it through emulation), and a self-signed macOS universal build. Windows SmartScreen and macOS Gatekeeper may require a manual override."
           fi
+          gh release upload "$RELEASE_TAG" release-assets/* --clobber
 
-          gh release upload "$RELEASE_TAG" release-assets/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --clobber
+      - name: Publish completed release
+        shell: bash
+        run: |
+          set -euo pipefail
+          latest=true
+          if [[ "$IS_PRERELEASE" == "true" ]]; then latest=false; fi
+          gh release edit "$RELEASE_TAG" --draft=false --prerelease="$IS_PRERELEASE" --latest="$latest"
+          echo "Published [Sentorr $VERSION]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$RELEASE_TAG)." >> "$GITHUB_STEP_SUMMARY"
 
+  # After publishing: a feed must only offer files that can be downloaded. If
+  # this fails, rerun it alone; the next nightly skips an unchanged commit.
   deploy-update-feed:
     name: Deploy signed update feeds
-    needs: [prepare, stage-release]
+    needs: [prepare, publish]
     runs-on: ubuntu-latest
     concurrency:
       group: pages
@@ -810,197 +652,20 @@ jobs:
       BUILD_NUMBER: ${{ needs.prepare.outputs.build_number }}
       RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
       RELEASE_CHANNEL: ${{ needs.prepare.outputs.channel }}
-      APPCAST_NAME: ${{ needs.prepare.outputs.channel == 'nightly' && 'appcast-nightly.xml' || needs.prepare.outputs.prerelease == 'true' && 'appcast-prerelease.xml' || 'appcast.xml' }}
+      RELEASE_ASSETS: release-assets
+      SOURCE_DIRECTORY_PRIVATE_KEY: ${{ secrets.SOURCE_DIRECTORY_PRIVATE_KEY }}
+      UPDATE_MANIFEST_PRIVATE_KEY: ${{ secrets.UPDATE_MANIFEST_PRIVATE_KEY }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
-
-      - name: Set up Dart
-        uses: dart-lang/setup-dart@v1
-        with:
-          sdk: stable
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: website/package-lock.json
-
       - name: Download release assets
         uses: actions/download-artifact@v8
         with:
           pattern: release-*
           path: release-assets
           merge-multiple: true
-
-      - name: Build combined update manifest
-        shell: bash
-        run: |
-          set -euo pipefail
-          descriptor="$RUNNER_TEMP/release.json"
-          manifest="$RUNNER_TEMP/update-manifest.payload.json"
-          signed_manifest="$RUNNER_TEMP/current-update-manifest.json"
-
-          cd source-directory/signer
-          dart pub get
-          cd "$GITHUB_WORKSPACE"
-          status="$(curl --silent --show-error --location --retry 4 \
-            --output "$signed_manifest" --write-out '%{http_code}' \
-            https://senzmaki.github.io/Sentorr/update-manifest.json)"
-          if [[ "$status" == 404 ]]; then
-            cp update-manifest/update_manifest.payload.json "$manifest"
-          elif [[ "$status" == 200 ]]; then
-          (
-            cd source-directory/signer
-            dart run bin/verify.dart \
-              --input "$signed_manifest" \
-              --output "$manifest" \
-              --public-key "$(cat "$GITHUB_WORKSPACE/update-manifest/public-key.txt")"
-          )
-          else
-            echo "Cannot fetch existing feed: HTTP $status" >&2
-            exit 1
-          fi
-
-          artifacts='[]'
-
-          for architecture in arm arm64 x64; do
-            apk_name="Sentorr-${VERSION}-${architecture}.apk"
-            asset="${GITHUB_WORKSPACE}/release-assets/${apk_name}"
-            test -f "$asset"
-            (cd "$(dirname "$asset")" && sha256sum --check "${apk_name}.sha256")
-            artifacts="$(jq \
-              --arg platform android \
-              --arg architecture "$architecture" \
-              --arg path "$asset" \
-              --arg url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/${apk_name}" \
-              '. + [{platform: $platform, architecture: $architecture, localPath: $path, url: $url}]' \
-              <<<"$artifacts")"
-          done
-
-          for mapping in 'x86_64:x64' 'aarch64:arm64'; do
-            appimage_architecture="${mapping%%:*}"
-            manifest_architecture="${mapping##*:}"
-            appimage_name="Sentorr-${VERSION}-${appimage_architecture}.AppImage"
-            asset="${GITHUB_WORKSPACE}/release-assets/${appimage_name}"
-            test -f "$asset"
-            (
-              cd "$(dirname "$asset")"
-              sha256sum --check "${appimage_name}.sha256"
-            )
-            artifacts="$(jq \
-              --arg platform linux \
-              --arg architecture "$manifest_architecture" \
-              --arg path "$asset" \
-              --arg url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/${appimage_name}" \
-              '. + [{platform: $platform, architecture: $architecture, localPath: $path, url: $url}]' \
-              <<<"$artifacts")"
-          done
-
-          for architecture in x64; do
-            installer_name="Sentorr-windows-${architecture}-setup.exe"
-            asset="${GITHUB_WORKSPACE}/release-assets/${installer_name}"
-            test -f "$asset"
-            (cd "$(dirname "$asset")" && sha256sum --check "${installer_name}.sha256")
-            artifacts="$(jq \
-              --arg platform windows \
-              --arg architecture "$architecture" \
-              --arg path "$asset" \
-              --arg url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/${installer_name}" \
-              '. + [{platform: $platform, architecture: $architecture, localPath: $path, url: $url}]' \
-              <<<"$artifacts")"
-          done
-
-          jq -n \
-            --arg version "$VERSION" \
-            --argjson build "$BUILD_NUMBER" \
-            --arg notes "Sentorr $VERSION" \
-            --arg channel "$RELEASE_CHANNEL" \
-            --argjson artifacts "$artifacts" \
-            '{version: $version, build: $build, channel: $channel, mandatory: false, notes: $notes, artifacts: $artifacts}' \
-            > "$descriptor"
-          cd source-directory/signer
-          dart run bin/build_update_feeds.dart \
-            --release "$descriptor" \
-            --manifest "$manifest" \
-            --appcast "$RUNNER_TEMP/unused-appcast.xml"
-
-      - name: Build Pages content
-        shell: bash
-        env:
-          SOURCE_DIRECTORY_PRIVATE_KEY: ${{ secrets.SOURCE_DIRECTORY_PRIVATE_KEY }}
-          UPDATE_MANIFEST_PRIVATE_KEY: ${{ secrets.UPDATE_MANIFEST_PRIVATE_KEY }}
-        run: |
-          set -euo pipefail
-          npm ci --prefix website
-          npm run --prefix website check
-          npm run --prefix website build
-          mkdir -p site
-          cp -R website/dist/. site/
-          touch site/.nojekyll
-          python tool/release/preserve_appcast.py site "$RELEASE_CHANNEL"
-          cp "release-assets/$APPCAST_NAME" "site/$APPCAST_NAME"
-          if [[ "$RELEASE_CHANNEL" == "stable" ]]; then
-            cp "release-assets/$APPCAST_NAME" site/appcast-prerelease.xml
-          fi
-          cd source-directory/signer
-          dart run bin/sign.dart \
-            --input ../source_directory.payload.json \
-            --output ../../site/source-directory.json
-          dart run bin/sign.dart \
-            --input "$RUNNER_TEMP/update-manifest.payload.json" \
-            --output ../../site/update-manifest.json \
-            --private-key-environment UPDATE_MANIFEST_PRIVATE_KEY
-
-      - name: Configure Pages
-        uses: actions/configure-pages@v6
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: site
-
+      - name: Build Pages
+        uses: ./.github/actions/build-pages
       - name: Deploy signed update feeds
         id: deployment
         uses: actions/deploy-pages@v5
-
-  publish:
-    name: Publish GitHub release
-    needs: [prepare, deploy-update-feed]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
-      VERSION: ${{ needs.prepare.outputs.version }}
-      IS_PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
-    steps:
-      - name: Publish completed release
-        shell: bash
-        run: |
-          set -euo pipefail
-          is_draft="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"
-          test "$is_draft" = "true"
-          if [[ "$IS_PRERELEASE" == "true" ]]; then
-            gh release edit "$RELEASE_TAG" \
-              --repo "$GITHUB_REPOSITORY" \
-              --draft=false \
-              --prerelease \
-              --latest=false
-          else
-            gh release edit "$RELEASE_TAG" \
-              --repo "$GITHUB_REPOSITORY" \
-              --draft=false \
-              --latest
-          fi
-
-      - name: Add workflow summary
-        shell: bash
-        run: |
-          {
-            echo "## Sentorr $VERSION"
-            echo
-            echo "Published $RELEASE_TAG with Android APKs, Linux x86_64/aarch64 AppImages, Windows x64/ARM64 installers, the macOS universal build, signed update feeds, and checksums."
-          } >> "$GITHUB_STEP_SUMMARY"

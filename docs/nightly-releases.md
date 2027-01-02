@@ -1,13 +1,28 @@
 # Nightly releases
 
-The Release workflow builds the default branch daily at 00:00 UTC (03:00 in
-Nairobi). **Run workflow** also builds a nightly from the selected branch.
-Stable and other prerelease builds continue to start from version tags.
+The Release workflow builds the default branch daily at 02:57 UTC (05:57 in
+Nairobi), when GitHub gets to it, unless the newest nightly already has that
+commit. **Run workflow** also builds a nightly from the selected branch.
+
+To release stable, set `version` in `pubspec.yaml` and push the matching
+`v<version>` tag. A suffix such as `-beta.1` makes it a prerelease instead.
+`tool/release/metadata.py` decides the channel, version, names and feed for
+every job. Build numbers are always the time of the release, so updates install
+without raising pubspec's `+N`, which releases ignore.
+
+Order: metadata, CI checks, platform builds, publish on GitHub, then deploy the
+update feeds. Feeds come last so they never offer a file that isn't there yet.
+If only that job fails, rerun it: the next nightly skips an unchanged commit.
+
+Shared steps live in `.github/actions/`: `setup-app` (the Flutter version for
+every workflow, and nightly branding) and `build-pages` (website and signed
+feeds, through `tool/release/build_pages.py`). A release fails if a build secret
+is missing. The signed manifest keeps the last five releases per channel.
 
 Nightlies reuse the existing platform matrix, native libraries, signing secrets,
 checksums and quality checks. Each run publishes an immutable prerelease tagged
 `v<base version>-nightly.<run number>.<attempt>` and is never GitHub's latest
-stable release. The build number is the Unix timestamp at preparation time.
+stable release.
 
 The CI checkout gets a crescent badge on launcher, splash, tray, Dock and window
 icons in both themes. Launcher/display names read **Sentorr Nightly**. The
@@ -39,7 +54,7 @@ Windows remains unsigned; macOS is self-signed (see [signing keys](signing-keys.
 
 The download page has in-page Stable/Nightly tabs. The selected tab is kept in
 `?channel=stable` or `?channel=nightly` without reloading; a bare `/download`
-(or an unknown channel) is rewritten to `?channel=stable`. Both tabs query
+(or an unknown channel) opens Nightly until the first stable release. Both tabs query
 GitHub for published release assets, preserving processor selection when
 switching channels. Failed lookups leave downloads disabled and direct visitors
 to the release list. Without JavaScript, stable links and a nightly-release link
@@ -57,8 +72,10 @@ native files, assets or dependencies. Stable source artwork and native identity
 remain untouched.
 
 Local validation: `npm run check` and `npm run build` in `website/`,
-`flutter test test/updates`, and Python with Pillow:
-`python -m unittest discover -s tool/release/tests`.
+`flutter test test/updates`, and the release tests, which CI also runs:
+`python -m unittest discover -s tool/release/tests` after
+`pip install -r tool/release/requirements.txt`. They fail when a committed icon
+no longer matches the artwork; `python tool/generate_icons.py` fixes that.
 
 Download asset/channel regressions: `node --experimental-strip-types --test
 website/test/release-channel.test.mjs`.

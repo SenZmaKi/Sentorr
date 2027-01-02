@@ -56,6 +56,9 @@ def add_menu_bar_moon(mask):
     return ImageChops.lighter(large, moon).resize((1024, 1024), Image.Resampling.LANCZOS)
 
 
+# First, as it refuses an already branded checkout, which would get a second moon.
+subprocess.run([sys.executable, str(ROOT / 'tool/release/nightly_identity.py')], check=True)
+
 # The menu bar icon has its own moon, so start it from the unbadged artwork.
 plain = Image.open(ROOT / 'assets/branding/sentorr-icon-source.png').convert('RGB')
 plain = plain.resize((1024, 1024), Image.Resampling.LANCZOS)
@@ -84,19 +87,3 @@ for relative, name, muted in (
     font = ImageFont.truetype(str(ROOT / 'assets/fonts/Inter-Medium.ttf'), 32)
     ImageDraw.Draw(banner).text((276, 210), 'Nightly', font=font, fill=muted)
     banner.save(path)
-
-for relative, old, new in (
-    ('android/app/src/main/AndroidManifest.xml', 'android:label="Sentorr"', 'android:label="Sentorr Nightly"'),
-    ('linux/com.sentorr.sentorr.desktop', 'Name=Sentorr', 'Name=Sentorr Nightly'),
-    ('scripts/setup.iss', '#define AppName "Sentorr"', '#define AppName "Sentorr Nightly"'),
-):
-    path = ROOT / relative
-    path.write_text(path.read_text().replace(old, new))
-# Keep the product/executable paths used by packaging; change the displayed name.
-path = ROOT / 'macos/Runner/Info.plist'
-text = path.read_text()
-text = text.replace('<key>CFBundleName</key>\n\t<string>$(PRODUCT_NAME)</string>',
-                    '<key>CFBundleName</key>\n\t<string>Sentorr Nightly</string>')
-path.write_text(text)
-
-subprocess.run([sys.executable, str(ROOT / 'tool/release/nightly_identity.py')], check=True)

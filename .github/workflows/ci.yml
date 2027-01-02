@@ -29,15 +29,8 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: 3.47.2
-          channel: stable
-          cache: true
-
-      - name: Install dependencies
-        run: flutter pub get
+      - name: Set up app
+        uses: ./.github/actions/setup-app
       - name: Install signing tool dependencies
         working-directory: source-directory/signer
         run: dart pub get
@@ -67,12 +60,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: 3.47.2
-          channel: stable
-          cache: true
+      - name: Set up app
+        uses: ./.github/actions/setup-app
       - name: Install engine dependencies
         working-directory: packages/torrent_stream
         run: dart pub get
@@ -80,17 +69,39 @@ jobs:
         working-directory: packages/torrent_stream
         run: dart test --concurrency=1
 
+  release-tooling:
+    name: Release tooling
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Test branding, icons and release scripts
+        run: |
+          python -m pip install --requirement tool/release/requirements.txt
+          python -m unittest discover -s tool/release/tests
+      - name: Test download page lookups
+        run: node --experimental-strip-types --test website/test/release-channel.test.mjs
+
   quality:
     name: Format, analyze, and test
     if: always()
-    needs: [app-quality, torrent-engine]
+    needs: [app-quality, torrent-engine, release-tooling]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Require app quality and torrent engine
+      - name: Require every check
         env:
           APP_RESULT: ${{ needs.app-quality.result }}
           ENGINE_RESULT: ${{ needs.torrent-engine.result }}
+          RELEASE_RESULT: ${{ needs.release-tooling.result }}
         run: |
           test "$APP_RESULT" = success
           test "$ENGINE_RESULT" = success
+          test "$RELEASE_RESULT" = success

@@ -20,13 +20,7 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: 3.47.2
-          channel: stable
-          cache: true
-      - name: Install dependencies
-        run: flutter pub get
+      - name: Set up app
+        uses: ./.github/actions/setup-app
       - name: Probe live torrent providers
         run: dart run tool/torrent_sources/probe.dart

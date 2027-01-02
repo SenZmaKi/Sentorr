@@ -5,6 +5,10 @@ import 'package:cryptography/cryptography.dart';
 
 const _privateKeyEnvironment = 'SPARKLE_PRIVATE_KEY';
 
+/// Clients only ever take the newest release of a channel, and every check
+/// downloads the whole manifest. The rest are spares for pulling a bad one.
+const _releasesPerChannel = 5;
+
 Future<void> main(List<String> arguments) async {
   final descriptorPath = _requiredArgument(arguments, '--release');
   final manifestPath = _requiredArgument(arguments, '--manifest');
@@ -82,9 +86,16 @@ Future<void> main(List<String> arguments) async {
       );
   releases.add(release);
   releases.sort((a, b) => (a['build'] as int).compareTo(b['build'] as int));
+  final kept = <Object?, int>{};
+  final recent = [
+    for (final entry in releases.reversed)
+      if ((kept[entry['channel']] = (kept[entry['channel']] ?? 0) + 1) <=
+          _releasesPerChannel)
+        entry,
+  ].reversed.toList();
   final now = DateTime.now().toUtc();
   await File(manifestPath).writeAsString(
-    '${const JsonEncoder.withIndent('  ').convert({'schemaVersion': 1, 'generatedAt': now.toIso8601String(), 'expiresAt': DateTime.utc(now.year + 1, now.month, now.day).toIso8601String(), 'releases': releases})}\n',
+    '${const JsonEncoder.withIndent('  ').convert({'schemaVersion': 1, 'generatedAt': now.toIso8601String(), 'expiresAt': DateTime.utc(now.year + 1, now.month, now.day).toIso8601String(), 'releases': recent})}\n',
   );
 
   if (macArtifact != null) {

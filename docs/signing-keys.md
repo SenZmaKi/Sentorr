@@ -23,7 +23,7 @@ file are in `My Drive/Sentorr/android-keychain/`, mode 600. Actions secrets are
 `SENTORR_ANDROID_KEY_PASSWORD`, and `SENTORR_ANDROID_KEY_ALIAS`. Each has a
 Keychain recovery entry named `com.senzmaki.sentorr.signing.` followed by the
 lowercase secret name. All copies were read back and compared during setup.
-Keep the certificate stable and increase the pubspec build number for upgrades.
+Keep the certificate stable; the release workflow raises the build number.
 Debug-signed installations need to be removed before installing this release
 identity; their certificate cannot be replaced by an in-place Android upgrade.
 

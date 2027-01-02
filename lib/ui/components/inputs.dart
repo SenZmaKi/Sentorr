@@ -6,6 +6,7 @@ import '../shared/theme/theme.dart';
 import 'field_keys.dart';
 import 'focus_frame.dart';
 import 'surface.dart';
+import 'typing/field_sharing.dart';
 
 /// Raised text input with a focus border and inline error text. A TV remote
 /// passes over it like a button: Select starts typing ([FieldKeys]).
@@ -143,33 +144,40 @@ class _STextFieldState extends State<STextField> {
                     child: Semantics(
                       label: widget.semanticLabel,
                       textField: true,
-                      child: FieldKeys(
+                      child: FieldSharing(
                         focusNode: _focus,
-                        builder: (context, keys) => TextField(
-                          controller: widget.controller,
-                          readOnly: keys.readOnly,
-                          onTap: keys.onTap,
-                          onEditingComplete: keys.onEditingComplete,
+                        label: widget.semanticLabel ?? widget.hint ?? '',
+                        obscured: widget.obscureText,
+                        keyboard: widget.keyboardType,
+                        action: widget.textInputAction,
+                        child: FieldKeys(
                           focusNode: _focus,
-                          // Its handles are for a finger.
-                          enableInteractiveSelection:
-                              context.input != InputMode.remote,
-                          style: textStyle,
-                          textAlign: widget.textAlign,
-                          cursorColor: c.foreground,
-                          cursorWidth: 1.5,
-                          onChanged: widget.onChanged,
-                          onSubmitted: widget.onSubmitted,
-                          keyboardType: widget.keyboardType,
-                          inputFormatters: widget.inputFormatters,
-                          textInputAction: widget.textInputAction,
-                          obscureText: widget.obscureText,
-                          onTapOutside: widget.onTapOutside,
-                          autocorrect: widget.autocorrect,
-                          decoration: InputDecoration.collapsed(
-                            hintText: widget.hint,
-                            hintStyle: textStyle.copyWith(
-                              color: c.foregroundMuted,
+                          builder: (context, keys) => TextField(
+                            controller: widget.controller,
+                            readOnly: keys.readOnly,
+                            onTap: keys.onTap,
+                            onEditingComplete: keys.onEditingComplete,
+                            focusNode: _focus,
+                            // Its handles are for a finger.
+                            enableInteractiveSelection:
+                                context.input != InputMode.remote,
+                            style: textStyle,
+                            textAlign: widget.textAlign,
+                            cursorColor: c.foreground,
+                            cursorWidth: 1.5,
+                            onChanged: widget.onChanged,
+                            onSubmitted: widget.onSubmitted,
+                            keyboardType: widget.keyboardType,
+                            inputFormatters: widget.inputFormatters,
+                            textInputAction: widget.textInputAction,
+                            obscureText: widget.obscureText,
+                            onTapOutside: widget.onTapOutside,
+                            autocorrect: widget.autocorrect,
+                            decoration: InputDecoration.collapsed(
+                              hintText: widget.hint,
+                              hintStyle: textStyle.copyWith(
+                                color: c.foregroundMuted,
+                              ),
                             ),
                           ),
                         ),

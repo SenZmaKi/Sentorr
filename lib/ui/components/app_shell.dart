@@ -18,6 +18,7 @@ import 'side_nav.dart';
 import 'inert.dart';
 import 'selection/selection.dart';
 import 'surface.dart';
+import 'typing/typing_bar.dart';
 import '../shared/layout/adaptive.dart';
 
 enum AppDestination {
@@ -145,7 +146,10 @@ class AppShell extends ConsumerWidget {
     // same pop as Android's Back, so the PopScope below decides for all.
     final body = BackGesture(
       enabled: !canPop && !playing,
-      child: PreviewHintHost(enabled: !playing, child: content),
+      child: PreviewHintHost(
+        enabled: !playing,
+        child: TypingBarHost(child: content),
+      ),
     );
     final shell = PopScope(
       canPop: canPop,

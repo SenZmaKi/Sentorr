@@ -3,6 +3,22 @@ import 'package:flutter/services.dart';
 
 import '../shared/layout/adaptive.dart';
 
+/// The text field's own state beneath [context], if it is there.
+EditableTextState? editableTextIn(BuildContext context) {
+  EditableTextState? found;
+  void visit(Element element) {
+    if (found != null) return;
+    if (element case StatefulElement(state: final EditableTextState state)) {
+      found = state;
+    } else {
+      element.visitChildren(visit);
+    }
+  }
+
+  context.visitChildElements(visit);
+  return found;
+}
+
 /// How a text field behaves under [FieldKeys] just now.
 typedef FieldState = ({
   bool readOnly,
@@ -31,20 +47,7 @@ class _FieldKeysState extends State<FieldKeys> {
     if (_typing != typing && mounted) setState(() => _typing = typing);
   }
 
-  EditableTextState? get _editable {
-    EditableTextState? found;
-    void visit(Element element) {
-      if (found != null) return;
-      if (element case StatefulElement(state: final EditableTextState state)) {
-        found = state;
-      } else {
-        element.visitChildren(visit);
-      }
-    }
-
-    context.visitChildElements(visit);
-    return found;
-  }
+  EditableTextState? get _editable => editableTextIn(context);
 
   KeyEventResult _key(FocusNode _, KeyEvent event) {
     final node = widget.focusNode;

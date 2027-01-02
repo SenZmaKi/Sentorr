@@ -327,6 +327,13 @@ volume buttons stop working once the phone freezes the app.
 focused TV text field is a live topic, and the phone in use offers to type.
 Done when both work from a cold app start.
 
+**Keyboard built, not yet run between two real devices.** `lib/sync/typing/`:
+on a TV the field with focus is the live topic `field`. Another device with
+Sentorr on screen offers to type into it, and only a press opens its keyboard.
+`field.type` and `field.submit` carry the whole text, so a repeat is harmless,
+and wait for a link that dropped. The TV takes it as from its own keyboard. A
+password field says only that it is one.
+
 ### Before slice 2
 
 Use it for a week on a real phone and TV. Run each moment and record times

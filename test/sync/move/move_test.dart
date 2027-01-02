@@ -50,6 +50,13 @@ bool Function(LinkMessage) _drops(String command) =>
     (m) => m is CommandMessage && m.name == command;
 
 void main() {
+  // What failed on purpose would otherwise wait for another file's toasts.
+  tearDown(() async {
+    final reports = ErrorReports.stream.listen((_) {});
+    await pumpEventQueue();
+    await reports.cancel();
+  });
+
   testMove('a film goes to the TV in one tap, and the phone shows it there', (
     devices,
   ) async {

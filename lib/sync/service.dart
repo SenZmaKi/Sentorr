@@ -26,6 +26,7 @@ import 'server.dart';
 import 'session/device_info.dart';
 import 'session/session_host.dart';
 import 'session/this_device.dart';
+import 'typing/field_host.dart';
 import 'shared_library.dart';
 import 'shared_streams.dart';
 import 'buffered_media.dart';
@@ -119,6 +120,7 @@ class SyncService
     _ref.read(moveSourceProvider);
     _ref.read(moveTargetProvider);
     _ref.read(thisDeviceProvider);
+    _ref.read(fieldHostProvider);
     _ref.read(linkLayerProvider);
     // Kept from the start, so one that leaves early keeps its icon.
     _listeners.add(

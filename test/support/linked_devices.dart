@@ -9,9 +9,13 @@ import 'memory_links.dart';
 /// A phone and a TV with everything above the link, on a clock the test
 /// moves.
 class LinkedDevices {
-  /// [onPhone] adds to what the phone's providers are overridden with.
-  LinkedDevices(this._tester, {List<Override> onPhone = const []})
-    : phone = LinkedDevice('phone', onPhone) {
+  /// [onPhone] and [onTv] add to what their providers are overridden with.
+  LinkedDevices(
+    this._tester, {
+    List<Override> onPhone = const [],
+    List<Override> onTv = const [],
+  }) : phone = LinkedDevice('phone', onPhone),
+       tv = LinkedDevice('tv', onTv) {
     for (final device in [phone, tv]) {
       device.container.read(linkLayerProvider);
     }
@@ -19,7 +23,7 @@ class LinkedDevices {
 
   final WidgetTester _tester;
   final LinkedDevice phone;
-  final tv = LinkedDevice('tv');
+  final LinkedDevice tv;
 
   /// Both ends of a new link: the phone's, then the TV's.
   (MemoryLink, MemoryLink) connect() => connectHubs(phone.hub, tv.hub);
@@ -56,10 +60,11 @@ void testLinked(
   String name,
   Future<void> Function(LinkedDevices devices) run, {
   List<Override> onPhone = const [],
+  List<Override> onTv = const [],
 }) {
   // For its fake timers only.
   testWidgets(name, (tester) async {
-    final devices = LinkedDevices(tester, onPhone: onPhone);
+    final devices = LinkedDevices(tester, onPhone: onPhone, onTv: onTv);
     await run(devices);
     // Here, so a timer left behind fails the test.
     devices.dispose();

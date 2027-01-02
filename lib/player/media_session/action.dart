@@ -14,6 +14,7 @@ sealed class MediaSessionAction {
           Duration(milliseconds: position),
         ),
         ('volume', final int level) => MediaSessionVolume(level.toDouble()),
+        ('screenOn', _) => const MediaSessionScreenOn(),
         ('dismissed', _) => const MediaSessionDismissed(),
         _ => null,
       };
@@ -50,6 +51,12 @@ class MediaSessionSeek extends MediaSessionAction {
 class MediaSessionVolume extends MediaSessionAction {
   const MediaSessionVolume(this.level);
   final double level;
+}
+
+/// The screen lit up while the controls show. The system may have frozen the
+/// app until now, and a press is likely to follow.
+class MediaSessionScreenOn extends MediaSessionAction {
+  const MediaSessionScreenOn();
 }
 
 /// The app was swiped away, which has already ended the session. Playback

@@ -12,6 +12,7 @@ class LatestCommand {
     this.name, {
     this.expires = CommandSender.defaultExpiry,
     this.interval = const Duration(milliseconds: 100),
+    this.waits = false,
   });
 
   final CommandSender _sender;
@@ -19,6 +20,9 @@ class LatestCommand {
   final String name;
   final Duration expires;
   final Duration interval;
+
+  /// See [CommandSender.send].
+  final bool waits;
 
   late final _throttle = Throttle(interval, _sendNext);
   _Next? _next;
@@ -48,6 +52,7 @@ class LatestCommand {
       arguments: next.arguments,
       epoch: next.epoch,
       expires: expires,
+      waits: waits,
     );
     next.result.complete(sent.result);
     return true;

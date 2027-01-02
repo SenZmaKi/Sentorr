@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../../shared/android_tv.dart';
+import '../../shared/app_lifecycle.dart';
 import '../../shared/errors/error_reports.dart';
 import '../../sync/commands/sender.dart';
 import '../../sync/devices.dart';
@@ -55,6 +57,11 @@ class LinkedPlayer extends Notifier<LinkedPlayback?> {
   /// How long the last known session stays when its link drops: enough for a
   /// router's hiccup, not for a device that left.
   static const patience = Duration(seconds: 15);
+
+  /// [patience] while the app is out of sight: a phone in a pocket loses its
+  /// link more often, and nobody is shown that it did.
+  static const patienceUnseen = Duration(minutes: 2);
+  static const _tick = Duration(seconds: 1);
 
   Timer? _waiting;
 
@@ -135,11 +142,21 @@ class LinkedPlayer extends Notifier<LinkedPlayback?> {
       session: now.session,
       asked: now.asked,
     );
-    _waiting = Timer(patience, () {
+    // Counted, since some phones freeze the app while locked: that time says
+    // nothing about the other device.
+    var waited = Duration.zero;
+    _waiting = Timer.periodic(_tick, (_) {
+      waited += _tick;
+      if (waited < (_seen ? patience : patienceUnseen)) return;
       _log.info('${now.device.name} did not come back; no longer showing it');
       _show(_choose(ref.read(_heardProvider)));
     });
   }
+
+  bool get _seen => switch (ref.read(AppLifecycleNotifier.provider)) {
+    AppLifecycleState.resumed || AppLifecycleState.inactive => true,
+    _ => false,
+  };
 
   /// Who has the session shown: it may have moved, and of two that claim it
   /// the higher epoch does.

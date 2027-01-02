@@ -27,6 +27,9 @@ class CommandSender implements LinkHandler {
   static const defaultExpiry = Duration(seconds: 5);
   static const _retry = Duration(seconds: 1);
 
+  /// A link that says nothing for this long to a command is replaced.
+  static const _silence = Duration(seconds: 2);
+
   final Duration Function() _now;
   final _links = <String, PeerLink>{};
 
@@ -34,19 +37,22 @@ class CommandSender implements LinkHandler {
   final _waiting = <String, SentCommand>{};
 
   /// Never throws for what happens on the way; see [CommandResult.status].
-  /// Within [expires] it survives a lost answer and a replaced link.
+  /// Within [expires] it survives a lost answer and a replaced link, and with
+  /// [waits] also starts without one.
   Future<CommandResult> send(
     String deviceId,
     String name, {
     Map<String, dynamic> arguments = const {},
     int? epoch,
     Duration expires = defaultExpiry,
+    bool waits = false,
   }) => begin(
     deviceId,
     name,
     arguments: arguments,
     epoch: epoch,
     expires: expires,
+    waits: waits,
   ).result;
 
   /// [send], for a caller that may want to give up on it.
@@ -56,6 +62,7 @@ class CommandSender implements LinkHandler {
     Map<String, dynamic> arguments = const {},
     int? epoch,
     Duration expires = defaultExpiry,
+    bool waits = false,
   }) {
     final command = SentCommand._(
       this,
@@ -67,7 +74,7 @@ class CommandSender implements LinkHandler {
       epoch: epoch,
       deadline: _now() + expires,
     );
-    if (!_links.containsKey(deviceId)) {
+    if (!waits && !_links.containsKey(deviceId)) {
       command._finish(
         const CommandResult(
           CommandStatus.unreachable,
@@ -97,7 +104,7 @@ class CommandSender implements LinkHandler {
     // Set first: a transport may answer before send returns.
     command._timer = Timer(left < _retry ? left : _retry, () {
       // Silence may mean the link is dead, and only a new one would help.
-      unawaited(_links[command.deviceId]?.check());
+      unawaited(_links[command.deviceId]?.check(within: _silence));
       _transmit(command);
     });
     _links[command.deviceId]?.send(

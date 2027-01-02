@@ -94,11 +94,12 @@ class SocketHub implements LinkHub {
   }
 
   /// Links may have died unnoticed: checks each, and dials the missing now.
-  void wake(String why) {
+  /// [probably] when they likely have, so as not to wait long for one.
+  void wake(String why, {bool probably = false}) {
     if (!_running || _closing) return;
     _log.fine('Checking links: $why');
     for (final link in [..._links.values]) {
-      unawaited(link.check(within: _recheck));
+      unawaited(link.check(within: probably ? _probe : _recheck));
     }
     for (final redialer in _redialers.values) {
       redialer.now(restart: true);

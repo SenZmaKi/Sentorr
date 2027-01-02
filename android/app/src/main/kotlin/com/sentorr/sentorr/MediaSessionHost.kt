@@ -1,8 +1,10 @@
 package com.sentorr.sentorr
 
 import android.app.Activity
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
@@ -30,6 +32,11 @@ object MediaSessionHost {
     private var state: MediaState? = null
     private var session: PlayerMediaSession? = null
     private var service: MediaPlaybackService? = null
+
+    /// Some phones freeze the app while locked, and its links die with it.
+    private val screenOn = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = send("screenOn", null)
+    }
 
     /// What Dart was last told about the service; null before the first news.
     private var reportedHeld: Boolean? = null
@@ -113,7 +120,10 @@ object MediaSessionHost {
         val resumed = next.wantsToPlay && state?.wantsToPlay != true
         state = next
         if (call.hasArgument("artwork")) artwork.load(call.argument("artwork"))
-        if (session == null) session = PlayerMediaSession(context, ::send)
+        if (session == null) {
+            session = PlayerMediaSession(context, ::send)
+            context.registerReceiver(screenOn, IntentFilter(Intent.ACTION_SCREEN_ON))
+        }
         render(promote = resumed)
         if (service == null) start()
     }
@@ -144,7 +154,10 @@ object MediaSessionHost {
         state = null
         reportedHeld = null
         artwork.clear()
-        session?.release()
+        session?.let {
+            it.release()
+            context?.unregisterReceiver(screenOn)
+        }
         session = null
         service = null
         routeVolumeKeys()

@@ -26,7 +26,8 @@ class LinkedPlaybackControls extends PlaybackControls {
        _values = LinkedValues(playback, _hub);
 
   /// A press that takes longer than this is no longer what the viewer means.
-  static const expires = Duration(seconds: 3);
+  /// Enough for a phone just picked up to find a dead link and make another.
+  static const expires = Duration(seconds: 8);
 
   final LinkHub _hub;
   final CommandSender _sender;
@@ -79,7 +80,7 @@ class LinkedPlaybackControls extends PlaybackControls {
   void update(LinkedPlayback playback) => _values.update(playback);
 
   LatestCommand _latest(String name) =>
-      LatestCommand(_sender, _deviceId, name, expires: expires);
+      LatestCommand(_sender, _deviceId, name, expires: expires, waits: true);
 
   Map<String, dynamic> _meant(Map<String, dynamic> arguments) => {
     SessionCommand.session: _values.at.session.id,
@@ -96,6 +97,7 @@ class LinkedPlaybackControls extends PlaybackControls {
       arguments: _meant(arguments),
       epoch: _values.at.session.epoch,
       expires: expires,
+      waits: true,
     ),
   );
 

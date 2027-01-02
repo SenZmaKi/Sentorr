@@ -96,7 +96,7 @@ void main() {
     controls.pause();
     await d.pass(const Duration(seconds: 2));
     expect(controls.playing.value, isFalse);
-    await d.pass(const Duration(milliseconds: 1200));
+    await d.pass(LinkedPlaybackControls.expires);
     expect(controls.playing.value, isTrue);
   });
 

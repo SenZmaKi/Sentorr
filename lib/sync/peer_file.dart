@@ -44,7 +44,7 @@ PeerFile? peerFileForOffer(
     subtitles: buffered
         ? null
         : () => fetchPeerSubtitles(service, deviceId, media.id),
-    linked: () => service.isLinked(deviceId),
+    linked: () => service.isInTouch(deviceId),
     available: () async {
       final route = service.proxy.route(deviceId);
       if (route == null) return false;

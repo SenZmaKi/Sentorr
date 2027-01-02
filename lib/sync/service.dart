@@ -187,6 +187,20 @@ class SyncService
   /// Whether the device [id] is in touch right now.
   bool isLinked(String id) => _hub?.links[id]?.isOpen ?? false;
 
+  /// [isLinked], asked often of a device in use: one that is frozen rather
+  /// than gone says nothing, which the link alone is slow to notice.
+  bool isInTouch(String id) {
+    final link = _hub?.links[id];
+    if (link != null && _asked.elapsed >= _askEvery) {
+      _asked.reset();
+      unawaited(link.check(within: _askEvery));
+    }
+    return isLinked(id);
+  }
+
+  static const _askEvery = Duration(seconds: 4);
+  final _asked = Stopwatch()..start();
+
   /// Trusts [device] from now on and syncs with it, unless [valid] fails
   /// before it is saved. Whether it was paired.
   Future<bool> addPaired(PairedDevice device, {bool Function()? valid}) async {

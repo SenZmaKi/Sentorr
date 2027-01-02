@@ -365,6 +365,28 @@ void main() {
     expect(tv.asked, isEmpty);
   });
 
+  testControls('a locked phone keeps its controls without a link, and a press '
+      'waits for the next one', (d, tv) async {
+    tv.says();
+    await d.pass(settle);
+    await _become(d, AppLifecycleState.paused);
+    await d.phone.hub.links['tv']!.close();
+    await d.pass(LinkedPlayer.patience * 2);
+    expect(system.active, isTrue);
+
+    system.press(const MediaSessionPause());
+    await d.pass(const Duration(seconds: 3));
+    expect(tv.asked, isEmpty);
+    expect(system.shown.status, MediaSessionStatus.paused);
+    d.connect();
+    await d.pass(settle);
+    expect(tv.asked, ['pause']);
+
+    await d.phone.hub.links['tv']!.close();
+    await d.pass(LinkedPlayer.patienceUnseen + MediaControls.gap + settle);
+    expect(system.active, isFalse);
+  });
+
   testControls('it starts only in sight, and rests after a long pause', (
     d,
     tv,

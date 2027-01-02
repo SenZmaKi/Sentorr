@@ -7,6 +7,7 @@ import 'package:logging/logging.dart';
 import '../../shared/android_tv.dart';
 import '../../shared/app_lifecycle.dart';
 import '../../shared/throttle.dart';
+import '../../sync/link/hub.dart';
 import '../../sync/link/link.dart';
 import '../../sync/session/shared_session.dart';
 import '../linked/linked_player.dart';
@@ -207,6 +208,12 @@ class MediaControls {
   }
 
   Future<void> _act(MediaSessionAction action) async {
+    if (action is MediaSessionScreenOn) {
+      if (_follower?.linked != null) {
+        _ref.read(socketHubProvider).wake('the screen is on', probably: true);
+      }
+      return;
+    }
     _log.info('Media controls: ${action.runtimeType}');
     final follower = _follower;
     if (action is MediaSessionDismissed) {
@@ -255,6 +262,8 @@ class MediaControls {
         return controls.setVolume(
           level.clamp(0, follower.ceiling.at(controls.volume.value)).toDouble(),
         );
+      case MediaSessionScreenOn():
+        break;
       case MediaSessionStop():
         return _stop(controls);
       case MediaSessionDismissed():

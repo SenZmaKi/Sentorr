@@ -29,6 +29,56 @@ class FakeExtractor extends PreviewExtractor {
 }
 
 void main() {
+  testWidgets('a pointer that never rests still gets pictures', (tester) async {
+    final extractor = FakeExtractor();
+    final controller = PreviewController(
+      source: () => 'local',
+      allowed: () => true,
+      extractor: extractor,
+    );
+    for (var i = 0; i < 10; i++) {
+      controller.request(Duration(seconds: 100 + i * 5));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(extractor.calls, hasLength(1));
+    extractor.pending.last.complete(frame([1]));
+    await tester.pump();
+    expect(controller.value?.pixels, [1]);
+    expect(controller.stale, isFalse);
+    controller.request(const Duration(minutes: 20));
+    expect(controller.stale, isTrue);
+    controller.dispose();
+  });
+
+  testWidgets('a wait for data holds back only what is not here', (
+    tester,
+  ) async {
+    final extractor = FakeExtractor();
+    var waiting = true;
+    final controller = PreviewController(
+      source: () => 'local',
+      allowed: () => !waiting,
+      available: (target) => target.inSeconds < 60 ? true : null,
+      extractor: extractor,
+    );
+    controller.request(const Duration(seconds: 80));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(extractor.calls, isEmpty);
+    // The finger has not moved.
+    waiting = false;
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(extractor.calls, [const Duration(seconds: 80)]);
+    extractor.pending.last.complete(frame([1]));
+    await tester.pump();
+    waiting = true;
+    controller.request(const Duration(seconds: 10));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(extractor.calls.last, const Duration(seconds: 10));
+    extractor.pending.last.complete(frame([2]));
+    await tester.pump();
+    controller.dispose();
+  });
+
   testWidgets(
     'stats count extraction, cache hits and failures without logging',
     (tester) async {
@@ -166,7 +216,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 181));
       extractor.pending.last.complete(frame([1]));
       await tester.pump();
-      controller.request(const Duration(seconds: 16));
+      controller.request(const Duration(seconds: 61));
       await tester.pump(const Duration(milliseconds: 181));
       expect(controller.value?.pixels, [1]);
       expect(controller.stale, isTrue);
@@ -176,7 +226,7 @@ void main() {
       controller.request(const Duration(seconds: 11));
       expect(controller.value?.pixels, [1]);
       expect(controller.stale, isFalse);
-      controller.request(const Duration(seconds: 21));
+      controller.request(const Duration(seconds: 91));
       await tester.pump(const Duration(milliseconds: 181));
       controller.request(null);
       expect(controller.value, isNull);
@@ -204,7 +254,7 @@ void main() {
   });
 
   testWidgets(
-    'debounces within buckets, serializes and discards stale results',
+    'debounces within buckets, serializes and settles on the latest',
     (tester) async {
       final diagnostics = <Map<String, Object?>>[];
       final extractor = FakeExtractor();
@@ -224,7 +274,8 @@ void main() {
       expect(extractor.calls.length, 1);
       extractor.pending.first.complete(frame([1]));
       await tester.pump();
-      expect(controller.value, isNull);
+      // Near enough to go on with.
+      expect(controller.value?.pixels, [1]);
       await tester.pump(const Duration(milliseconds: 180));
       expect(extractor.calls.last, const Duration(seconds: 30));
       extractor.pending.last.complete(frame([2]));
@@ -235,7 +286,7 @@ void main() {
       expect(controller.hits, 1);
       expect(diagnostics.where((e) => e['event'] == 'start').length, 2);
       final ends = diagnostics.where((e) => e['event'] == 'end').toList();
-      expect(ends.first['displayed'], isFalse);
+      expect(ends.first['displayed'], isTrue);
       expect(ends.last['displayed'], isTrue);
       expect(controller.framePosition, const Duration(seconds: 9));
       controller.dispose();

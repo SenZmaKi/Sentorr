@@ -164,7 +164,8 @@ class PlaybackEngine {
   late final PreviewController previews = PreviewController(
     available: (target) => previewAvailableAt(streaming.status.value, target),
     source: () => streaming.previewSource,
-    allowed: () => !player.state.buffering && !buffering.value,
+    // Not the player's own flag, which a pause can leave on.
+    allowed: () => !buffering.value,
   );
   final Player player;
   final buffering = PlaybackBuffering();

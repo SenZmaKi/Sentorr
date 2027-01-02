@@ -29,8 +29,17 @@ class PreviewController extends ValueNotifier<PreviewFrame?> {
   final _requested = Stopwatch();
   bool get busy => _busy;
 
-  /// The image shown is of an earlier target than the one asked for.
-  bool get stale => value != null && _shown != _wanted;
+  /// The image shown is of somewhere else than what was asked for, rather than
+  /// a moment off it while the next one loads.
+  bool get stale {
+    final shown = _shown, wanted = _wanted;
+    if (value == null || shown == wanted) return false;
+    return shown == null ||
+        wanted == null ||
+        (shown.$2 - wanted.$2).abs() > _near.inMilliseconds;
+  }
+
+  static const _near = Duration(seconds: 30);
   int get cacheBytes => _bytes;
   void _emit(String event, [Map<String, Object?> data = const {}]) =>
       onDiagnostic?.call({'event': event, ...data});
@@ -69,6 +78,13 @@ class PreviewController extends ValueNotifier<PreviewFrame?> {
         : extractionTime.inMicroseconds / 1000 / attempts,
   };
 
+  /// Starts on the latest target shortly. A pointer on the move does not put
+  /// it off, or there would be nothing to see until it rests.
+  void _schedule() {
+    if (_debounce?.isActive ?? false) return;
+    _debounce = Timer(const Duration(milliseconds: 180), _run);
+  }
+
   /// Hold the last image from this video until a replacement is ready or
   /// cannot be had.
   void request(Duration? time) {
@@ -87,21 +103,16 @@ class PreviewController extends ValueNotifier<PreviewFrame?> {
     }
     if (key == _wanted) {
       // Retry a target an earlier run skipped, e.g. while playback buffered.
-      if (key != null &&
-          !_busy &&
-          _shown != key &&
-          !(_debounce?.isActive ?? false)) {
-        _debounce = Timer(const Duration(milliseconds: 180), _run);
-      }
+      if (key != null && !_busy && _shown != key) _schedule();
       return;
     }
-    _debounce?.cancel();
     _wanted = key;
     _requestSerial++;
     _requested
       ..reset()
       ..start();
     if (key == null) {
+      _debounce?.cancel();
       return;
     }
     if (value != null && _shown != key) {
@@ -124,15 +135,11 @@ class PreviewController extends ValueNotifier<PreviewFrame?> {
       value = cached;
       return;
     }
-    _debounce = Timer(const Duration(milliseconds: 180), _run);
+    _schedule();
   }
 
   Future<void> _run() async {
     if (_closed || _busy) return;
-    if (!allowed()) {
-      _emit('skipped', {'reason': 'playback-busy'});
-      return;
-    }
     final key = _wanted;
     if (key == null || _cache.containsKey(key)) {
       return;
@@ -154,9 +161,7 @@ class PreviewController extends ValueNotifier<PreviewFrame?> {
     }
     if (_closed || serial != _requestSerial || source() != key.$1) {
       _busy = false;
-      if (!_closed && _wanted != null) {
-        _debounce = Timer(const Duration(milliseconds: 180), _run);
-      }
+      if (!_closed && _wanted != null) _schedule();
       return;
     }
     _emit('availability', {
@@ -169,8 +174,11 @@ class PreviewController extends ValueNotifier<PreviewFrame?> {
       _busy = false;
       return;
     }
-    if (!allowed()) {
+    // What is known to be here takes nothing from playback waiting for data.
+    if (present != true && !allowed()) {
+      _emit('skipped', {'reason': 'playback-busy'});
       _busy = false;
+      _schedule();
       return;
     }
     attempts++;
@@ -199,7 +207,16 @@ class PreviewController extends ValueNotifier<PreviewFrame?> {
       // Timeout invalidates the decoder before another request can use it.
       await _extractor.dispose();
     }
-    if (image == null) await _extractor.dispose();
+    if (image == null) {
+      if (error == null && _failedSource != key.$1) {
+        _failedSource = key.$1;
+        _log.info(
+          'Seek preview gave no frame, retrying on later hovers: '
+          '${_extractor.timings['failureStage'] ?? 'unknown'}',
+        );
+      }
+      await _extractor.dispose();
+    }
     extractionTime += watch.elapsed;
     lastExtractionMs = watch.elapsedMilliseconds;
     lastRequestMs = waitMs + lastExtractionMs!;
@@ -212,8 +229,7 @@ class PreviewController extends ValueNotifier<PreviewFrame?> {
       'displayed':
           !_closed &&
           image != null &&
-          _wanted == key &&
-          allowed() &&
+          _wanted?.$1 == key.$1 &&
           source() == key.$1,
       'frameSeconds': _extractor.framePosition?.inMilliseconds == null
           ? null
@@ -238,7 +254,12 @@ class PreviewController extends ValueNotifier<PreviewFrame?> {
         }
         _bytes += image.bytes;
       }
-      if (_wanted == key && allowed()) {
+      // Also once the pointer has moved on: near it beats nothing.
+      if (_wanted?.$1 == key.$1 && !_cache.containsKey(_wanted)) {
+        _shown = key;
+        framePosition = _extractor.framePosition;
+        value = image;
+      } else if (_wanted == key) {
         _shown = key;
         framePosition = _extractor.framePosition;
         value = image;
@@ -250,9 +271,7 @@ class PreviewController extends ValueNotifier<PreviewFrame?> {
       if (_wanted == key) _clearImage();
     }
     _busy = false;
-    if (!_closed && _wanted != key) {
-      _debounce = Timer(const Duration(milliseconds: 180), _run);
-    }
+    if (!_closed && _wanted != null && _wanted != key) _schedule();
     _releaseWhenIdle();
   }
 
